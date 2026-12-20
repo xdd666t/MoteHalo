@@ -13,8 +13,10 @@ import (
 	"motehalo/backend/internal/ai/hostenv"
 	"motehalo/backend/internal/ai/spi"
 	"motehalo/backend/internal/core/contract"
+	"motehalo/backend/internal/core/i18n"
 	"motehalo/backend/internal/feature/codex/appserver"
 	"motehalo/backend/internal/feature/codex/degrade"
+	_ "motehalo/backend/internal/feature/codex/locales"
 	"motehalo/backend/internal/feature/codex/proto"
 	"motehalo/backend/internal/feature/codex/reset"
 	"motehalo/backend/internal/feature/codex/revproxy"
@@ -436,7 +438,7 @@ func (p *Plugin) LaunchClient(ctx context.Context, _ string) error {
 		_, err := p.svc.Host.Launcher().LaunchDetachedWithEnv(target.ExePath, nil, nil, "")
 		return err
 	default:
-		return errors.New("未检测到 Codex 客户端可执行文件，请在设置中手动指定路径")
+		return errors.New(i18n.T("codex.clientExeNotDetected"))
 	}
 }
 
@@ -456,7 +458,7 @@ func (p *Plugin) ReconcileClient(ctx context.Context, accs []spi.StoredAccount, 
 	matchedID := ""
 	if p.isLocalProxyConfigActive() {
 		st.ActiveAccountID = revproxy.VirtualActiveID
-		st.ActiveLabel = "Codex 反代池"
+		st.ActiveLabel = i18n.T("codex.revproxyPoolLabel")
 		st.DiskMatched = true
 		return st, ""
 	}

@@ -10,6 +10,7 @@ import (
 	"sync"
 	"time"
 
+	"motehalo/backend/internal/core/i18n"
 	"motehalo/backend/internal/core/persistence"
 )
 
@@ -47,7 +48,7 @@ func checkSafeNonSymlink(path string) error {
 		return err
 	}
 	if info.Mode()&os.ModeSymlink != 0 {
-		return errors.New("检测到不安全的符号链接路径")
+		return errors.New(i18n.T("codex.degradeUnsafeSymlink"))
 	}
 	return nil
 }
@@ -61,7 +62,7 @@ func ensureSafeDir(dir string) error {
 		return err
 	}
 	if info.Mode()&os.ModeSymlink != 0 || !info.IsDir() {
-		return errors.New("检测到不安全的目录路径")
+		return errors.New(i18n.T("codex.degradeUnsafeDir"))
 	}
 	return nil
 }
@@ -181,7 +182,7 @@ func sortDegradeSummaries(list []DegradeBatchSummary) {
 
 func (s *degradeStore) batchFilePath(batchID string) (string, error) {
 	if !isValidDegradeUUID(batchID) {
-		return "", errors.New("无效的检测批次 ID")
+		return "", errors.New(i18n.T("codex.degradeInvalidBatchID"))
 	}
 	p := filepath.Join(s.root, "batches", batchID+".json")
 	if err := checkSafeNonSymlink(p); err != nil {
@@ -192,7 +193,7 @@ func (s *degradeStore) batchFilePath(batchID string) (string, error) {
 
 func (s *degradeStore) artifactFilePath(batchID, itemID string) (string, error) {
 	if !isValidDegradeUUID(batchID) || !isValidDegradeUUID(itemID) {
-		return "", errors.New("无效的检测结果标识")
+		return "", errors.New(i18n.T("codex.degradeInvalidItemID"))
 	}
 	p := filepath.Join(s.root, "artifacts", batchID+"_"+itemID+".json")
 	if err := checkSafeNonSymlink(p); err != nil {
@@ -203,7 +204,7 @@ func (s *degradeStore) artifactFilePath(batchID, itemID string) (string, error) 
 
 func (s *degradeStore) readBatchFileLocked(batchID string) (DegradeBatch, error) {
 	if s.root == "" {
-		return DegradeBatch{}, errors.New("本地数据目录未就绪")
+		return DegradeBatch{}, errors.New(i18n.T("codex.localDataDirNotReady"))
 	}
 	p, err := s.batchFilePath(batchID)
 	if err != nil {
@@ -290,7 +291,7 @@ func (s *degradeStore) GetBatch(batchID string) (DegradeBatch, error) {
 	}
 	b, err := s.readBatchFileLocked(batchID)
 	if err != nil {
-		return DegradeBatch{}, fmt.Errorf("未找到检测记录: %w", err)
+		return DegradeBatch{}, fmt.Errorf("%s: %w", i18n.T("codex.degradeRecordNotFound"), err)
 	}
 	return b, nil
 }
@@ -313,7 +314,7 @@ func (s *degradeStore) SaveArtifact(batchID, itemID string, art DegradeArtifact)
 		return err
 	}
 	if len(raw) > MaxDegradeArtifactBytes {
-		return errors.New("检测响应内容超过大小上限，已拒绝完整落盘")
+		return errors.New(i18n.T("codex.degradeArtifactTooLarge"))
 	}
 	return persistence.AtomicWriteFile(p, raw, 0o600)
 }
@@ -325,7 +326,7 @@ func (s *degradeStore) GetArtifact(batchID, itemID string) (DegradeArtifact, err
 		return DegradeArtifact{}, err
 	}
 	if s.root == "" {
-		return DegradeArtifact{}, errors.New("未找到结果产物")
+		return DegradeArtifact{}, errors.New(i18n.T("codex.degradeArtifactNotFound"))
 	}
 	p, err := s.artifactFilePath(batchID, itemID)
 	if err != nil {
@@ -336,7 +337,7 @@ func (s *degradeStore) GetArtifact(batchID, itemID string) (DegradeArtifact, err
 		return DegradeArtifact{}, err
 	}
 	if !info.Mode().IsRegular() || info.Size() > MaxDegradeArtifactBytes {
-		return DegradeArtifact{}, errors.New("产物文件无效或超过大小上限")
+		return DegradeArtifact{}, errors.New(i18n.T("codex.degradeArtifactInvalid"))
 	}
 	raw, err := os.ReadFile(p)
 	if err != nil {
@@ -469,7 +470,7 @@ func (s *degradeStore) GetRetention() (int, error) {
 
 func (s *degradeStore) SetRetention(days int) (int, error) {
 	if days < 1 || days > MaxDegradeRetention {
-		return 0, fmt.Errorf("保留天数必须在 1 到 %d 天之间", MaxDegradeRetention)
+		return 0, errors.New(i18n.T("codex.degradeRetentionRange", MaxDegradeRetention))
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()

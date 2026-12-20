@@ -1,6 +1,8 @@
 import React, { useLayoutEffect, useRef } from "react";
 import * as Dialog from "@radix-ui/react-dialog";
 import { X } from "lucide-react";
+import { t, useAppLocale } from "@motehalo/core-i18n";
+import "../../locales/zh-CN";
 
 export type MoteHaloDialogSize = "sm" | "md" | "lg" | "xl" | "auto";
 
@@ -65,6 +67,7 @@ export const MoteHaloDialogSurface: React.FC<MoteHaloDialogSurfaceProps> = ({
   onClose,
   children,
 }) => {
+  useAppLocale();
   const bodyRef = useRef<HTMLDivElement | null>(null);
 
   useLayoutEffect(() => {
@@ -144,7 +147,7 @@ export const MoteHaloDialogSurface: React.FC<MoteHaloDialogSurfaceProps> = ({
             {dismissible && (
               <button
                 type="button"
-                aria-label="关闭弹窗"
+                aria-label={t("designSystem:overlay.closeDialog")}
                 onClick={onClose}
                 className="motehalo-focus-ring inline-flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-[8px] transition-colors hover:bg-[var(--motehalo-surface-subtle)]"
                 style={{ color: "var(--motehalo-text-secondary)" }}

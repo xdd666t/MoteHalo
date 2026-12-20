@@ -11,6 +11,7 @@ import (
 	"motehalo/backend/internal/ai/hostenv"
 	"motehalo/backend/internal/ai/spi"
 	"motehalo/backend/internal/core/contract"
+	"motehalo/backend/internal/core/i18n"
 )
 
 func (p *Plugin) ProcessImageNames(_ string) []string {
@@ -173,7 +174,7 @@ func extractMinimaxJSONItems(trimmed string) ([]map[string]any, bool) {
 func (p *Plugin) ImportTokens(ctx context.Context, text, partitionKey string) (int, int, error) {
 	trimmed := strings.TrimSpace(text)
 	if trimmed == "" {
-		return 0, 0, errors.New("请粘贴 MiniMax Code Access Token 或 Cockpit 导出 JSON")
+		return 0, 0, errors.New(i18n.T("minimaxcode.pastePrompt"))
 	}
 	region := NormalizeRegion(partitionKey)
 	var cmds []spi.UpsertAccountCmd
@@ -187,7 +188,7 @@ func (p *Plugin) ImportTokens(ctx context.Context, text, partitionKey string) (i
 		cmds = p.buildMinimaxLineTokenCmds(ctx, trimmed, region)
 	}
 	if len(cmds) == 0 {
-		return 0, 0, errors.New("未解析到可导入的 MiniMax Code 账号")
+		return 0, 0, errors.New(i18n.T("minimaxcode.noImportableAccount"))
 	}
 	existing := map[string]bool{}
 	accs, _ := p.svc.Store.ListAccounts(ctx)

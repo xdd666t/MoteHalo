@@ -1,0 +1,9 @@
+{
+  "pickFolderBtn": "Select Folder",
+  "createDialogFailed": "Failed to create native file picker (0x%x)",
+  "queryCustomizeFailed": "Failed to query file dialog customize interface (0x%x)",
+  "addPickFolderBtnFailed": "Failed to add Select Folder button (0x%x)",
+  "adviseEventsFailed": "Failed to bind file dialog events (0x%x)",
+  "initVtablesFailed": "Failed to initialize file dialog COM callback table",
+  "allocEventFailed": "Failed to allocate file dialog event object memory"
+}

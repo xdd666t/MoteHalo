@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"motehalo/backend/internal/core/foundation"
+	"motehalo/backend/internal/core/i18n"
 )
 
 type crossCompileTarget struct {
@@ -59,7 +60,7 @@ func resolveCrossCompileTargets(raw string) ([]crossCompileTarget, error) {
 		}
 		t, ok := byID[id]
 		if !ok {
-			return nil, fmt.Errorf("未知交叉编译目标: %s", id)
+			return nil, fmt.Errorf("%s", i18n.T("cliRelease.release.unknownTarget", id))
 		}
 		seen[id] = true
 		selected = append(selected, t)
@@ -116,45 +117,45 @@ func CrossCompileReleaseCommand(repoRoot string, opts CrossCompileReleaseOptions
 		return 1
 	}
 	workers := resolveCrossCompileWorkers(opts.Concurrency)
-	fmt.Printf("[cross-compile] 开始并发交叉编译 v%s (%d 个二进制, concurrency=%d)...\n", version, len(jobs), workers)
+	fmt.Print(i18n.T("cliRelease.release.crossStart", version, len(jobs), workers))
 	if err := runCrossCompilePool(filepath.Join(repoRoot, "backend"), jobs, workers); err != nil {
 		fmt.Fprintf(os.Stderr, "[cross-compile] %v\n", err)
 		return 1
 	}
-	fmt.Printf("[cross-compile] 全部 %d 个平台二进制与图标资源编译完成 (总计 %.2fs) -> %s\n", len(jobs), time.Since(t0).Seconds(), outRoot)
+	fmt.Print(i18n.T("cliRelease.release.crossDone", len(jobs), time.Since(t0).Seconds(), outRoot))
 	return 0
 }
 
 func generateCrossCompileAssets(repoRoot, outRoot, version string) ([]byte, func(), error) {
 	assetsDir := filepath.Join(outRoot, "assets")
 	if err := os.MkdirAll(assetsDir, 0o755); err != nil {
-		return nil, func() {}, fmt.Errorf("创建资产目录失败: %w", err)
+		return nil, func() {}, fmt.Errorf("%s: %w", i18n.T("cliRelease.release.mkdirAssetsFailed"), err)
 	}
 	pngBytes := foundation.BuildAppIconPNG(256)
 	if _, err := pkgbuild.WriteFileIfChanged(filepath.Join(assetsDir, "MoteHalo.png"), pngBytes, 0o644); err != nil {
-		return nil, func() {}, fmt.Errorf("写入 MoteHalo.png 失败: %w", err)
+		return nil, func() {}, fmt.Errorf("%s: %w", i18n.T("cliRelease.release.writePngFailed"), err)
 	}
 	icoBytes, err := foundation.EncodeAppIconICO(foundation.DefaultWindowsIconSizes)
 	if err != nil {
-		return nil, func() {}, fmt.Errorf("编码 MoteHalo.ico 失败: %w", err)
+		return nil, func() {}, fmt.Errorf("%s: %w", i18n.T("cliRelease.release.encodeIcoFailed"), err)
 	}
 	if _, err := pkgbuild.WriteFileIfChanged(filepath.Join(assetsDir, "MoteHalo.ico"), icoBytes, 0o644); err != nil {
-		return nil, func() {}, fmt.Errorf("写入 MoteHalo.ico 失败: %w", err)
+		return nil, func() {}, fmt.Errorf("%s: %w", i18n.T("cliRelease.release.writeIcoFailed"), err)
 	}
 	icnsBytes, err := pkgbuild.EncodeICNSFromPNG(pngBytes)
 	if err != nil {
-		return nil, func() {}, fmt.Errorf("编码 MoteHalo.icns 失败: %w", err)
+		return nil, func() {}, fmt.Errorf("%s: %w", i18n.T("cliRelease.release.encodeIcnsFailed"), err)
 	}
 	if _, err := pkgbuild.WriteFileIfChanged(filepath.Join(assetsDir, "MoteHalo.icns"), icnsBytes, 0o644); err != nil {
-		return nil, func() {}, fmt.Errorf("写入 MoteHalo.icns 失败: %w", err)
+		return nil, func() {}, fmt.Errorf("%s: %w", i18n.T("cliRelease.release.writeIcnsFailed"), err)
 	}
 	sysoPath := filepath.Join(repoRoot, "backend", "cmd", "motehalo-desktop", "rsrc_windows_amd64.syso")
 	sysoBytes, err := foundation.BuildWindowsResourceSyso(version, "amd64")
 	if err != nil {
-		return nil, func() {}, fmt.Errorf("构建 rsrc_windows_amd64.syso 失败: %w", err)
+		return nil, func() {}, fmt.Errorf("%s: %w", i18n.T("cliRelease.release.buildSysoFailed"), err)
 	}
 	if err := os.WriteFile(sysoPath, sysoBytes, 0o644); err != nil {
-		return nil, func() {}, fmt.Errorf("写入 rsrc_windows_amd64.syso 失败: %w", err)
+		return nil, func() {}, fmt.Errorf("%s: %w", i18n.T("cliRelease.release.writeSysoFailed"), err)
 	}
 	return icoBytes, func() { _ = os.Remove(sysoPath) }, nil
 }
@@ -164,7 +165,7 @@ func planCrossCompileJobs(repoRoot, outRoot, version string, targets []crossComp
 	for _, tgt := range targets {
 		targetDir := filepath.Join(outRoot, tgt.ID)
 		if err := os.MkdirAll(targetDir, 0o755); err != nil {
-			return nil, fmt.Errorf("创建目录 %s 失败: %w", targetDir, err)
+			return nil, fmt.Errorf("%s: %w", i18n.T("cliRelease.release.mkdirDirFailed", targetDir), err)
 		}
 		if tgt.GOOS == "windows" {
 			_, _ = pkgbuild.WriteFileIfChanged(filepath.Join(targetDir, "MoteHalo.ico"), icoBytes, 0o644)
@@ -227,13 +228,13 @@ func runCrossCompilePool(backendDir string, jobs []crossCompileBuildJob, workers
 				if err := cliutil.RunStreamingContext(ctx, backendDir, env, "go", "build", "-trimpath", "-ldflags="+j.ldflags, "-o", j.outPath, j.pkgPath); err != nil {
 					errMu.Lock()
 					if firstErr == nil {
-						firstErr = fmt.Errorf("%s 编译失败: %w", j.label, err)
+						firstErr = fmt.Errorf("%s: %w", i18n.T("cliRelease.release.compileTargetFailed", j.label), err)
 					}
 					errMu.Unlock()
 					cancel()
 					return
 				}
-				fmt.Printf("[cross-compile] 完成 %-22s (%.2fs) -> %s\n", j.label, time.Since(jStart).Seconds(), j.outPath)
+				fmt.Print(i18n.T("cliRelease.release.crossItemDone", j.label, time.Since(jStart).Seconds(), j.outPath))
 			}
 		}()
 	}

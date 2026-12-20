@@ -1,5 +1,7 @@
 import type React from "react";
 import { classifyFileExt } from "@motehalo/core-foundation";
+import { t } from "@motehalo/core-i18n";
+import "./locales/zh-CN";
 
 export type MainRouteId = string;
 
@@ -70,10 +72,17 @@ export interface FeatureManifest {
 
 export const BuiltInToolboxRouteMeta: RouteMeta = {
   id: MainRouteIds.toolbox,
-  label: "百宝箱",
-  shortLabel: "百宝箱",
-  description: "浏览、搜索全部功能并自定义固定到侧边栏",
+  get label() {
+    return t("navigation:toolbox.label");
+  },
+  get shortLabel() {
+    return t("navigation:toolbox.shortLabel");
+  },
+  get description() {
+    return t("navigation:toolbox.description");
+  },
   phaseStatus: "live",
+  // @i18n-ignore: bilingual search keywords for command palette
   keywords: ["toolbox", "all", "feature", "pin", "百宝箱", "全部功能", "侧边栏", "固定"],
   pinEligible: false,
   fixedSelectable: true,
@@ -293,11 +302,11 @@ export function analyzeDroppedFiles(fileNames: readonly string[]): {
   }
 
   const parts: string[] = [];
-  if (image > 0) parts.push(`${image} 张图片`);
-  if (doc > 0) parts.push(`${doc} 份文档`);
-  if (media > 0) parts.push(`${media} 个音视频`);
-  if (archive > 0) parts.push(`${archive} 个归档`);
-  const summary = parts.length > 0 ? parts.join(" · ") : `${fileNames.length} 个本地文件`;
+  if (image > 0) parts.push(t("navigation:dropSummary.images", { count: image }));
+  if (doc > 0) parts.push(t("navigation:dropSummary.docs", { count: doc }));
+  if (media > 0) parts.push(t("navigation:dropSummary.media", { count: media }));
+  if (archive > 0) parts.push(t("navigation:dropSummary.archives", { count: archive }));
+  const summary = parts.length > 0 ? parts.join(" · ") : t("navigation:dropSummary.localFiles", { count: fileNames.length });
 
   return { total: fileNames.length, summary, suggestions };
 }

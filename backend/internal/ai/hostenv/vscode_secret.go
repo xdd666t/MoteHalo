@@ -11,6 +11,7 @@ import (
 
 	_ "modernc.org/sqlite"
 
+	"motehalo/backend/internal/core/i18n"
 	"motehalo/backend/internal/core/platform"
 )
 
@@ -84,7 +85,7 @@ func WriteVSCodeItems(dbPath string, items map[string]string) error {
 
 	for k, v := range items {
 		if _, err = stmt.Exec(k, v); err != nil {
-			return fmt.Errorf("写入 state.vscdb 键 %s 失败: %w", k, err)
+			return fmt.Errorf("%s", i18n.T("ai.hostenv.writeVSCodeItemErr", i18n.Vars{"key": k, "err": err}))
 		}
 	}
 	return tx.Commit()

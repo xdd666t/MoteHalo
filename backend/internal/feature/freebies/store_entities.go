@@ -6,6 +6,8 @@ import (
 	"fmt"
 	"strings"
 	"time"
+
+	"motehalo/backend/internal/core/i18n"
 )
 
 func (r *repository) upsertCustomOffer(ctx context.Context, it OfferItem) (OfferItem, error) {
@@ -192,7 +194,7 @@ func (r *repository) saveProxy(ctx context.Context, p ProxyRecord) (ProxyRecord,
 	switch p.Scheme {
 	case "http", "https", "socks5", "socks5h":
 	default:
-		return p, fmt.Errorf("不支持的代理协议: %s", p.Scheme)
+		return p, fmt.Errorf("%s", i18n.T("freebies.unsupportedProxyProto", p.Scheme))
 	}
 	_, err := r.db.ExecContext(ctx, `
 		INSERT INTO freebies_proxies

@@ -13,6 +13,7 @@ import (
 	"strings"
 	"time"
 
+	"motehalo/backend/internal/core/i18n"
 	"motehalo/backend/internal/core/process/unixparse"
 )
 
@@ -323,7 +324,7 @@ end tell`, appleScriptEscape(script))
 	var stderr bytes.Buffer
 	cmd.Stderr = &stderr
 	if err := cmd.Run(); err != nil {
-		return fmt.Errorf("通过 macOS Terminal 启动命令失败: %s (%w)", strings.TrimSpace(stderr.String()), err)
+		return fmt.Errorf("%s: %w", i18n.T("core.process.macTerminalLaunchFailed", strings.TrimSpace(stderr.String())), err)
 	}
 	return nil
 }

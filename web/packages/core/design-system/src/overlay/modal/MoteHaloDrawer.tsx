@@ -1,7 +1,9 @@
 import React, { useState } from "react";
 import * as Dialog from "@radix-ui/react-dialog";
 import { X } from "lucide-react";
+import { t, useAppLocale } from "@motehalo/core-i18n";
 import { MoteHaloOverlayPortal } from "../MoteHaloOverlayPortal";
+import "../../locales/zh-CN";
 import { useRetainedValue, type MoteHaloOverlayTier } from "../overlayStack";
 
 export interface MoteHaloDrawerProps {
@@ -49,6 +51,7 @@ export const MoteHaloDrawer: React.FC<MoteHaloDrawerProps> = ({
   footer,
   children,
 }) => {
+  useAppLocale();
   const [nudging, setNudging] = useState(false);
 
   const retainedTitle = useRetainedValue(title, open);
@@ -128,7 +131,7 @@ export const MoteHaloDrawer: React.FC<MoteHaloDrawerProps> = ({
               {retainedDismissible && (
                 <button
                   type="button"
-                  aria-label="关闭抽屉"
+                  aria-label={t("designSystem:overlay.closeDrawer")}
                   onClick={onClose}
                   className="motehalo-focus-ring inline-flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-[8px] transition-colors hover:bg-[var(--motehalo-surface-subtle)]"
                   style={{ color: "var(--motehalo-text-secondary)" }}

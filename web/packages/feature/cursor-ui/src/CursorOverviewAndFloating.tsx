@@ -1,6 +1,8 @@
+import "./locales/zh-CN";
 import React from "react";
 import { Clock, Loader2 } from "lucide-react";
 import { MoteHaloBadge, MoteHaloProgressBar } from "@motehalo/core-design-system";
+import { t, useAppLocale } from "@motehalo/core-i18n";
 import {
   formatCentsUSD,
   formatRemainingDuration,
@@ -60,13 +62,16 @@ const MiniCell: React.FC<{
 export const ActiveCursorSummary: React.FC<{
   readonly ctx: PlatformOverviewBodyContext<CursorPayload, CursorQuota>;
 }> = ({ ctx }) => {
+  useAppLocale();
   const { account, privacyMode, nowMs } = ctx;
   const p = account.payload ?? {};
   const q = account.quota;
   const isBanned = account.status === "banned" || account.status === "disabled";
   const plan = (q?.planLabel || q?.planBadge || p.membershipType || "FREE").toUpperCase();
   const walletHint =
-    q?.credits?.balanceCents !== undefined ? `钱包 ${formatCentsUSD(q.credits.balanceCents)}` : "";
+    q?.credits?.balanceCents !== undefined
+      ? t("cursor:plugin.walletPrefix", { amount: formatCentsUSD(q.credits.balanceCents) })
+      : "";
 
   return (
     <div className="flex flex-col gap-2">
@@ -81,18 +86,18 @@ export const ActiveCursorSummary: React.FC<{
       </div>
       {q?.hasUsage || q?.isUnlimited ? (
         <MiniCell
-          label={q.allowancePeriod === "weekly" ? "周窗口" : "月窗口"}
+          label={q.allowancePeriod === "weekly" ? t("cursor:overview.weeklyShort") : t("cursor:overview.monthlyShort")}
           pct={q.isUnlimited ? 100 : q.remainingPercent}
           hint={
             walletHint ||
             (q.allowanceResetAt && q.allowanceResetAt > nowMs
-              ? `${formatRemainingDuration(q.allowanceResetAt, nowMs)}后重置`
-              : "正常")
+              ? t("cursor:common.resetIn", { wait: formatRemainingDuration(q.allowanceResetAt, nowMs) })
+              : t("cursor:common.normal"))
           }
         />
       ) : (
         <div className="text-[11px]" style={{ color: "var(--motehalo-text-tertiary)" }}>
-          {walletHint || "尚未拉取配额，点击右上角刷新"}
+          {walletHint || t("cursor:overview.noQuotaHint")}
         </div>
       )}
     </div>
@@ -102,13 +107,16 @@ export const ActiveCursorSummary: React.FC<{
 export const FloatingCursorBody: React.FC<{
   readonly ctx: PlatformOverviewBodyContext<CursorPayload, CursorQuota>;
 }> = ({ ctx }) => {
+  useAppLocale();
   const { account, privacyMode, nowMs, refreshing } = ctx;
   const p = account.payload ?? {};
   const q = account.quota;
   const isBanned = account.status === "banned" || account.status === "disabled";
   const plan = (q?.planLabel || q?.planBadge || p.membershipType || "FREE").toUpperCase();
   const walletHint =
-    q?.credits?.balanceCents !== undefined ? `钱包 ${formatCentsUSD(q.credits.balanceCents)}` : "";
+    q?.credits?.balanceCents !== undefined
+      ? t("cursor:plugin.walletPrefix", { amount: formatCentsUSD(q.credits.balanceCents) })
+      : "";
 
   return (
     <>
@@ -120,8 +128,8 @@ export const FloatingCursorBody: React.FC<{
           {refreshing && (
             <span
               role="status"
-              title="正在刷新配额"
-              aria-label="正在刷新配额"
+              title={t("cursor:common.refreshingQuota")}
+              aria-label={t("cursor:common.refreshingQuota")}
               data-testid="popover-active-refresh-spinner"
               className="inline-flex shrink-0 items-center"
             >
@@ -133,19 +141,19 @@ export const FloatingCursorBody: React.FC<{
       </div>
       {q?.hasUsage || q?.isUnlimited ? (
         <MiniCell
-          label={q.allowancePeriod === "weekly" ? "周窗口" : "月窗口"}
+          label={q.allowancePeriod === "weekly" ? t("cursor:overview.weeklyShort") : t("cursor:overview.monthlyShort")}
           pct={q.isUnlimited ? 100 : q.remainingPercent}
           hint={
             walletHint ||
             (q.allowanceResetAt && q.allowanceResetAt > nowMs
-              ? `${formatRemainingDuration(q.allowanceResetAt, nowMs)}后重置`
-              : "正常")
+              ? t("cursor:common.resetIn", { wait: formatRemainingDuration(q.allowanceResetAt, nowMs) })
+              : t("cursor:common.normal"))
           }
           compact
         />
       ) : (
         <div className="text-[11px]" style={{ color: "var(--motehalo-text-tertiary)" }}>
-          {walletHint || "待刷新配额"}
+          {walletHint || t("cursor:common.pendingRefreshQuota")}
         </div>
       )}
     </>

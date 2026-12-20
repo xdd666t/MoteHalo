@@ -1,3 +1,6 @@
+import "./locales/zh-CN";
+import { t } from "@motehalo/core-i18n";
+
 export interface CodeBuddyCheckinInfo {
   readonly checkedInToday: boolean;
   readonly active: boolean;
@@ -88,10 +91,20 @@ export function isCodeBuddyCN(partition?: string): boolean {
 }
 
 export function formatCodeBuddyPartitionLabel(partition?: string): string {
-  return isCodeBuddyCN(partition) ? "CN 国内" : "Global";
+  return isCodeBuddyCN(partition) ? t("codebuddy:partition.cnShort") : t("codebuddy:partition.globalShort");
 }
 
 export const CODEBUDDY_PARTITION_OPTIONS = [
-  { id: "codebuddy_cn", label: "CodeBuddy CN（国内版）" },
-  { id: "codebuddy", label: "CodeBuddy（国际版）" },
+  {
+    id: "codebuddy_cn",
+    get label() {
+      return t("codebuddy:partition.cnOption");
+    },
+  },
+  {
+    id: "codebuddy",
+    get label() {
+      return t("codebuddy:partition.globalOption");
+    },
+  },
 ] as const;

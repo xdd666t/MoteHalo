@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"motehalo/backend/internal/ai/spi"
+	"motehalo/backend/internal/core/i18n"
 	"motehalo/backend/internal/core/persistence"
 )
 
@@ -91,7 +92,7 @@ func (s *Service) CreateBackup(ctx context.Context, trigger, format, passphrase 
 		normFmt = "vault"
 	}
 	if normFmt == "encrypted" && strings.TrimSpace(passphrase) == "" {
-		return spi.AutoBackupEntry{}, errors.New("口令加密备份必须输入主密码，已拒绝降级为非口令格式")
+		return spi.AutoBackupEntry{}, errors.New(i18n.T("ai.transfer.encryptedBackupNeedsPass"))
 	}
 	bundle := s.ExportSyncBundle(ctx)
 	plain, err := json.Marshal(bundle)
@@ -162,7 +163,7 @@ func (s *Service) CreateBackup(ctx context.Context, trigger, format, passphrase 
 func (s *Service) DeleteBackup(fileName string) error {
 	clean := filepath.Base(strings.TrimSpace(fileName))
 	if clean == "" || clean == "." || clean == ".." {
-		return errors.New("无效备份文件名")
+		return errors.New(i18n.T("ai.transfer.invalidBackupName"))
 	}
 	return os.Remove(filepath.Join(s.BackupDir(), clean))
 }

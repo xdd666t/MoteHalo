@@ -1,6 +1,7 @@
 import React from "react";
 import { Check, Loader2, Play, Sparkles } from "lucide-react";
 import { MoteHaloBadge, MoteHaloButton } from "@motehalo/core-design-system";
+import { t, useAppLocale } from "@motehalo/core-i18n";
 import {
   maskIdentity,
   planBadgeTone,
@@ -36,6 +37,7 @@ export const FallbackFloatingProjectionBody: React.FC<{
   readonly privacy: boolean;
   readonly refreshing?: boolean;
 }> = ({ projection, privacy, refreshing = false }) => {
+  useAppLocale();
   const chips = projection.quotaChips ?? [];
   return (
     <div className="flex flex-col gap-1.5">
@@ -47,8 +49,8 @@ export const FallbackFloatingProjectionBody: React.FC<{
           {refreshing && (
             <span
               role="status"
-              title="正在刷新配额"
-              aria-label="正在刷新配额"
+              title={t("aiOverview:popover.refreshingQuota")}
+              aria-label={t("aiOverview:popover.refreshingQuota")}
               data-testid="popover-active-refresh-spinner"
               className="inline-flex shrink-0 items-center"
             >
@@ -91,7 +93,7 @@ export const FallbackFloatingProjectionBody: React.FC<{
         </div>
       ) : (
         <div className="font-mono text-[11px] font-semibold" style={{ color: "var(--motehalo-text-secondary)" }}>
-          {projection.primaryMetric || "待刷新"}
+          {projection.primaryMetric || t("aiOverview:popover.pendingRefresh")}
         </div>
       )}
     </div>
@@ -106,6 +108,7 @@ export const PopoverRecommendedSection: React.FC<{
   readonly switchingRec: boolean;
   readonly onSwitch: (accountId: string) => void;
 }> = ({ recInfo, totalCount, filterScoped, emptyHint, switchingRec, onSwitch }) => {
+  useAppLocale();
   if (recInfo) {
     return (
       <div
@@ -116,10 +119,10 @@ export const PopoverRecommendedSection: React.FC<{
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-1.5 text-[10px] font-semibold" style={{ color: "var(--motehalo-accent)" }}>
             <Sparkles size={10} />
-            <span>推荐切换</span>
+            <span>{t("aiOverview:popover.recommendedSwitch")}</span>
             {filterScoped && (
               <span className="rounded px-1 py-[1px] text-[9px] font-medium" style={{ backgroundColor: "var(--motehalo-surface)", color: "var(--motehalo-accent)" }}>
-                按筛选范围
+                {t("aiOverview:popover.scopedBadge")}
               </span>
             )}
           </div>
@@ -137,7 +140,7 @@ export const PopoverRecommendedSection: React.FC<{
           icon={switchingRec ? <Loader2 size={11} className="animate-spin" /> : <Play size={10} />}
           onClick={() => onSwitch(recInfo.id)}
         >
-          切号
+          {t("aiOverview:popover.switchBtn")}
         </MoteHaloButton>
       </div>
     );
@@ -163,22 +166,24 @@ export const PopoverAccountRowsSection: React.FC<{
   readonly busySwitchKey: string | null;
   readonly activeRefreshKey: string | null;
   readonly onSwitch: (accountId: string) => void;
-}> = ({ effectivePlatform, accountRows, filterScoped, busySwitchKey, activeRefreshKey, onSwitch }) => (
+}> = ({ effectivePlatform, accountRows, filterScoped, busySwitchKey, activeRefreshKey, onSwitch }) => {
+  useAppLocale();
+  return (
   <div className="flex flex-col gap-1">
     <div className="flex items-center justify-between px-0.5 text-[10.5px] font-medium" style={{ color: "var(--motehalo-text-tertiary)" }}>
       <span className="inline-flex items-center gap-1">
-        <span>点击账号立即切换</span>
+        <span>{t("aiOverview:popover.clickToSwitch")}</span>
         {filterScoped && (
           <span className="rounded px-1 py-[0.5px] text-[9.5px]" style={{ backgroundColor: "var(--motehalo-accent-soft)", color: "var(--motehalo-accent)" }}>
-            已筛选
+            {t("aiOverview:popover.filteredBadge")}
           </span>
         )}
       </span>
-      <span className="font-mono tabular-nums">{accountRows.length} 个</span>
+      <span className="font-mono tabular-nums">{t("aiOverview:popover.accountCount", { count: accountRows.length })}</span>
     </div>
     {accountRows.length === 0 ? (
       <div className="rounded-[9px] py-4 text-center text-[11px]" style={{ backgroundColor: "var(--motehalo-surface-subtle)", color: "var(--motehalo-text-tertiary)" }}>
-        {filterScoped ? "当前筛选范围内暂无匹配账号" : "尚未添加该平台账号"}
+        {filterScoped ? t("aiOverview:popover.emptyFiltered") : t("aiOverview:popover.emptyNoAccounts")}
       </div>
     ) : (
       accountRows.map((row) => {
@@ -214,7 +219,7 @@ export const PopoverAccountRowsSection: React.FC<{
                   <span className="truncate text-[11.5px] font-medium">{row.label}</span>
                   {row.plan && <MoteHaloBadge tone={planBadgeTone(row.plan)}>{row.plan}</MoteHaloBadge>}
                   {rowRefreshing && (
-                    <span role="status" title="正在刷新配额" aria-label="正在刷新配额" data-testid={`popover-account-refreshing-${row.id}`} className="inline-flex shrink-0 items-center">
+                    <span role="status" title={t("aiOverview:popover.refreshingQuota")} aria-label={t("aiOverview:popover.refreshingQuota")} data-testid={`popover-account-refreshing-${row.id}`} className="inline-flex shrink-0 items-center">
                       <Loader2 size={11} className="animate-spin" style={{ color: "var(--motehalo-accent)" }} />
                     </span>
                   )}
@@ -229,4 +234,5 @@ export const PopoverAccountRowsSection: React.FC<{
       })
     )}
   </div>
-);
+  );
+};

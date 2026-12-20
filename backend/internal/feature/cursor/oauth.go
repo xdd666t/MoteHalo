@@ -13,6 +13,7 @@ import (
 
 	"motehalo/backend/internal/ai/oauth"
 	"motehalo/backend/internal/ai/spi"
+	"motehalo/backend/internal/core/i18n"
 )
 
 const (
@@ -60,7 +61,7 @@ func (p *Plugin) StartOAuth(_ context.Context, req spi.StartOAuthReq) (spi.OAuth
 }
 
 func (p *Plugin) SubmitOAuthCallback(_ context.Context, _, _ string) error {
-	return errors.New("Cursor 采用深度链接轮询 OAuth，无需手工提交回调链接")
+	return errors.New(i18n.T("cursor.deepLinkNoManual"))
 }
 
 func (p *Plugin) ClearPendingOAuth() {
@@ -81,7 +82,7 @@ func (p *Plugin) pollOAuthLoop(ctx context.Context, pending *pendingOAuth) {
 		case <-time.After(delay):
 		}
 		if time.Now().UnixMilli() > pending.ExpiresAt {
-			p.svc.OAuth.Finish(pending.LoginID, "failed", "Cursor OAuth 授权已过期，请重试")
+			p.svc.OAuth.Finish(pending.LoginID, "failed", i18n.T("cursor.oauthExpired"))
 			return
 		}
 		req, err := http.NewRequestWithContext(ctx, http.MethodPost, endpoint, bytes.NewReader(reqBody))
@@ -107,7 +108,7 @@ func (p *Plugin) pollOAuthLoop(ctx context.Context, pending *pendingOAuth) {
 			continue
 		}
 		if resp.StatusCode < 200 || resp.StatusCode >= 300 {
-			p.svc.OAuth.Finish(pending.LoginID, "failed", fmt.Sprintf("Cursor 授权轮询失败 (HTTP %d)", resp.StatusCode))
+			p.svc.OAuth.Finish(pending.LoginID, "failed", i18n.T("cursor.oauthPollFailed", resp.StatusCode))
 			return
 		}
 		in, parseErr := parsePollResponse(raw)
@@ -142,16 +143,16 @@ func parsePollResponse(raw []byte) (upsertInput, error) {
 		TokenTypeAlt    string `json:"token_type"`
 	}
 	if err := json.Unmarshal(raw, &parsed); err != nil {
-		return upsertInput{}, fmt.Errorf("解析 Cursor 授权响应失败: %w", err)
+		return upsertInput{}, fmt.Errorf("%s: %w", i18n.T("cursor.parseOAuthRespFailed"), err)
 	}
 	tokType := spi.NonEmptyOr(parsed.TokenType, parsed.TokenTypeAlt)
 	rt := spi.NonEmptyOr(parsed.RefreshToken, parsed.RefreshTokenAlt)
 	if strings.EqualFold(tokType, "DPoP") || strings.HasPrefix(rt, "session_rt_") {
-		return upsertInput{}, errors.New("CURSOR_OAUTH_DEVICE_BOUND: Cursor 返回了设备绑定 DPoP 令牌，请改用「从本地导入」")
+		return upsertInput{}, errors.New(i18n.T("cursor.oauthDeviceBound"))
 	}
 	at := spi.NonEmptyOr(parsed.AccessToken, parsed.AccessTokenAlt)
 	if at == "" || rt == "" {
-		return upsertInput{}, errors.New("Cursor 授权响应缺少 accessToken 或 refreshToken")
+		return upsertInput{}, errors.New(i18n.T("cursor.oauthMissingTokens"))
 	}
 	authID := spi.NonEmptyOr(parsed.AuthID, parsed.AuthIDAlt)
 	email := ""

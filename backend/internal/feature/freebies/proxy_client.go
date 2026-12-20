@@ -11,6 +11,8 @@ import (
 	"time"
 
 	"golang.org/x/net/proxy"
+
+	"motehalo/backend/internal/core/i18n"
 )
 
 func (rt *Runtime) buildHTTPClientForProxy(ctx context.Context, proxyID string, timeout time.Duration) (*http.Client, error) {
@@ -51,7 +53,7 @@ func (rt *Runtime) buildHTTPClientForProxy(ctx context.Context, proxyID string, 
 	if rec.HasPassword && strings.TrimSpace(rec.AuthSealed) != "" {
 		password, err = openString(rt.vault, rec.AuthSealed)
 		if err != nil {
-			return nil, fmt.Errorf("解密代理凭据失败: %w", err)
+			return nil, fmt.Errorf("%s: %w", i18n.T("freebies.decryptProxyCredFailed"), err)
 		}
 	}
 
@@ -70,7 +72,7 @@ func (rt *Runtime) buildHTTPClientForProxy(ctx context.Context, proxyID string, 
 		}
 		dialer, dErr := proxy.SOCKS5("tcp", addr, auth, &net.Dialer{Timeout: 10 * time.Second, KeepAlive: 30 * time.Second})
 		if dErr != nil {
-			return nil, fmt.Errorf("初始化 SOCKS5 代理失败: %w", dErr)
+			return nil, fmt.Errorf("%s: %w", i18n.T("freebies.initSOCKS5Failed"), dErr)
 		}
 		baseTransport.Proxy = nil
 		if cd, okC := dialer.(proxy.ContextDialer); okC {
@@ -81,17 +83,17 @@ func (rt *Runtime) buildHTTPClientForProxy(ctx context.Context, proxyID string, 
 			}
 		}
 	default:
-		return nil, fmt.Errorf("不支持的代理协议: %s", rec.Scheme)
+		return nil, fmt.Errorf("%s", i18n.T("freebies.unsupportedProxyProto", rec.Scheme))
 	}
 	return &http.Client{Timeout: timeout, Transport: baseTransport}, nil
 }
 
 func (rt *Runtime) UpsertProxy(ctx context.Context, in ProxyUpsertInput) (ProxyView, error) {
 	if strings.TrimSpace(in.Name) == "" {
-		return ProxyView{}, fmt.Errorf("代理名称不能为空")
+		return ProxyView{}, fmt.Errorf("%s", i18n.T("freebies.emptyProxyName"))
 	}
 	if strings.TrimSpace(in.Host) == "" || in.Port <= 0 || in.Port > 65535 {
-		return ProxyView{}, fmt.Errorf("代理主机或端口无效")
+		return ProxyView{}, fmt.Errorf("%s", i18n.T("freebies.invalidProxyHostPort"))
 	}
 	rec := ProxyRecord{
 		ID:       strings.TrimSpace(in.ID),
@@ -146,7 +148,7 @@ func (rt *Runtime) TestProxy(ctx context.Context, id string, probeURL string) (P
 		return ProxyView{}, err
 	}
 	if !ok {
-		return ProxyView{}, fmt.Errorf("未找到目标代理")
+		return ProxyView{}, fmt.Errorf("%s", i18n.T("freebies.proxyNotFound"))
 	}
 	target := strings.TrimSpace(probeURL)
 	if target == "" {

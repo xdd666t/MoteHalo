@@ -1,11 +1,11 @@
 package safety
 
 import (
-	"fmt"
 	"strings"
 	"time"
 
 	"motehalo/backend/internal/ai/spi"
+	"motehalo/backend/internal/core/i18n"
 )
 
 type percentGuardActiveCtx struct {
@@ -40,7 +40,7 @@ func InspectPercentGuardAt(cfg spi.PercentAutoSwitchConfig, accs []spi.StoredAcc
 		Enabled:           cfg.AutoSwitchEnabled,
 		ExecutionMode:     execMode,
 		SelectionStrategy: spi.NormalizeAutoSwitchSelectionStrategy(cfg.SelectionStrategy),
-		TriggerHint:       fmt.Sprintf("剩余额度 ≤ %d%%", threshold),
+		TriggerHint:       i18n.T("ai.automation.pctTriggerHint", i18n.Vars{"pct": threshold}),
 	}
 	if len(accs) != len(projs) {
 		return insp
@@ -130,18 +130,18 @@ func evaluatePercentCandidate(
 	if !p.CanSwitch || !p.EligibleForAuto || p.Health == "abnormal" {
 		return percentCandMeta{}, &spi.AutoSwitchSkippedAccount{
 			ID: acc.ID, Title: title, Reason: "abnormal",
-			Detail: spi.NonEmptyOr(p.StatusWarning, "账号异常或需重新授权"),
+			Detail: spi.NonEmptyOr(p.StatusWarning, i18n.T("ai.automation.pctAbnormalFallback")),
 		}
 	}
 	candPart := strings.ToLower(strings.TrimSpace(spi.NonEmptyOr(p.PartitionKey, acc.PartitionKey)))
 	if act.part != "" && candPart != act.part {
 		return percentCandMeta{}, &spi.AutoSwitchSkippedAccount{
-			ID: acc.ID, Title: title, Reason: "wrong_partition", Detail: "所属分区与当前账号不一致",
+			ID: acc.ID, Title: title, Reason: "wrong_partition", Detail: i18n.T("ai.automation.pctWrongPartition"),
 		}
 	}
 	if !MatchPercentScope(acc, cfg) {
 		return percentCandMeta{}, &spi.AutoSwitchSkippedAccount{
-			ID: acc.ID, Title: title, Reason: "out_of_scope", Detail: "不在当前候选范围设置内",
+			ID: acc.ID, Title: title, Reason: "out_of_scope", Detail: i18n.T("ai.automation.pctOutOfScope"),
 		}
 	}
 	effScore, candResetAt, effPctPtr, skip := resolveCandidateQuotaEligibility(acc.ID, title, p, act, threshold, minCand, nowMs)
@@ -182,7 +182,7 @@ func resolveCandidateQuotaEligibility(
 		candResetAt = 0
 	case p.RemainingPct == nil:
 		return 0, 0, nil, &spi.AutoSwitchSkippedAccount{
-			ID: id, Title: title, Reason: "low_quota", Detail: "尚未获取有效余额",
+			ID: id, Title: title, Reason: "low_quota", Detail: i18n.T("ai.automation.pctNoQuota"),
 		}
 	default:
 		effPct = *p.RemainingPct
@@ -192,19 +192,19 @@ func resolveCandidateQuotaEligibility(
 	if effPct <= threshold {
 		return 0, 0, nil, &spi.AutoSwitchSkippedAccount{
 			ID: id, Title: title, Reason: "low_quota",
-			Detail: fmt.Sprintf("余量 %d%% ≤ 触发阈值 %d%%", effPct, threshold),
+			Detail: i18n.T("ai.automation.pctBelowThreshold", i18n.Vars{"pct": effPct, "threshold": threshold}),
 		}
 	}
 	if !act.abnormal && act.remainPtr != nil && effPct <= *act.remainPtr {
 		return 0, 0, nil, &spi.AutoSwitchSkippedAccount{
 			ID: id, Title: title, Reason: "low_quota",
-			Detail: fmt.Sprintf("余量 %d%% 不高于当前账号 (%d%%)", effPct, *act.remainPtr),
+			Detail: i18n.T("ai.automation.pctNotHigher", i18n.Vars{"pct": effPct, "activePct": *act.remainPtr}),
 		}
 	}
 	if minCand > 0 && effPct < minCand {
 		return 0, 0, nil, &spi.AutoSwitchSkippedAccount{
 			ID: id, Title: title, Reason: "low_quota",
-			Detail: fmt.Sprintf("余量 %d%% < 最低起跳 %d%%", effPct, minCand),
+			Detail: i18n.T("ai.automation.pctBelowMinCand", i18n.Vars{"pct": effPct, "min": minCand}),
 		}
 	}
 	return effScore, candResetAt, effPctPtr, nil
@@ -255,7 +255,7 @@ func resolvePercentSwitchTrigger(
 	if *cur.RemainingPct > threshold {
 		return "", false, false
 	}
-	reason = fmt.Sprintf("剩余额度 %d%% ≤ 阈值 %d%%", *cur.RemainingPct, threshold)
+	reason = i18n.T("ai.automation.pctTriggerReason", i18n.Vars{"pct": *cur.RemainingPct, "threshold": threshold})
 	urgent = *cur.RemainingPct <= 0 && spi.EffectiveUrgentBypass(cfg.UrgentBypassCooldown)
 	return reason, urgent, true
 }

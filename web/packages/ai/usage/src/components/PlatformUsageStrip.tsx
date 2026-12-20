@@ -1,6 +1,7 @@
 import React from "react";
 import { Activity, ChevronRight, Zap } from "lucide-react";
 import { MoteHaloTooltip } from "@motehalo/core-design-system";
+import { t, useAppLocale } from "@motehalo/core-i18n";
 import {
   cacheHitColor,
   formatCredits,
@@ -49,11 +50,12 @@ export const PlatformUsageStrip: React.FC<PlatformUsageStripProps> = ({
   testId,
   onOpenUsage,
 }) => {
+  useAppLocale();
   const cleanPlatform = platform.trim().toLowerCase();
   const plugin = getAIPlatformPlugin(cleanPlatform);
   const platformLabel = plugin?.displayName ?? platform;
   const metricMode = summary?.metricMode || plugin?.defaultUsageMetricMode || "usd_budget";
-  const periodLabel = summary?.periodLabel || plugin?.usagePeriodLabel || "周期";
+  const periodLabel = summary?.periodLabel || plugin?.usagePeriodLabel || t("aiUsage:strip.defaultPeriod");
   const resolvedTestId = testId || `${cleanPlatform}-usage-strip-${accountId}`;
 
   if (metricMode === "credits_ledger") {
@@ -109,19 +111,19 @@ export const PlatformUsageStrip: React.FC<PlatformUsageStripProps> = ({
         : "~";
   const sourceDesc =
     summary?.predictionSource === "official"
-      ? "官方账单额度"
+      ? t("aiUsage:strip.predOfficial")
       : summary
         ? predictionSourceLabel(summary.predictionSource, summary.predictionConfidence)
-        : "套餐先验参考";
+        : t("aiUsage:strip.predDefault");
 
   const hasActiveWindow = Boolean(!isCustomRange && summary?.windowStatus === "active" && summary.windowResetMs);
   const periodTitle = isCustomRange
-    ? `${rangeTitle}用量统计`
+    ? t("aiUsage:strip.rangeTitleStats", { range: rangeTitle })
     : hasActiveWindow
-      ? `本轮${periodLabel}统计`
+      ? t("aiUsage:strip.activePeriodStats", { period: periodLabel })
       : spentOnly
-        ? "近 7 天本地消耗"
-        : `本轮${periodLabel}参考`;
+        ? t("aiUsage:strip.recent7dLocal")
+        : t("aiUsage:strip.activePeriodRef", { period: periodLabel });
 
   const tooltipContent = (
     <div className="flex min-w-[248px] flex-col gap-1.5">
@@ -133,7 +135,7 @@ export const PlatformUsageStrip: React.FC<PlatformUsageStripProps> = ({
           </span>
         ) : hasActiveWindow && summary?.windowResetMs ? (
           <span className="shrink-0 rounded-[5px] px-1.5 py-[1px] font-mono text-[9.5px] font-medium tabular-nums" style={{ backgroundColor: "var(--motehalo-surface-subtle)", color: "var(--motehalo-text-secondary)", border: "1px solid var(--motehalo-border)" }}>
-            {formatCycleShort(summary.windowResetMs)} 重置
+            {t("aiUsage:strip.resetAt", { time: formatCycleShort(summary.windowResetMs) })}
           </span>
         ) : (
           <span className="shrink-0 rounded-[5px] px-1.5 py-[1px] text-[9.5px] font-medium" style={{ backgroundColor: "var(--motehalo-surface-subtle)", color: "var(--motehalo-text-tertiary)", border: "1px solid var(--motehalo-border)" }}>
@@ -148,7 +150,7 @@ export const PlatformUsageStrip: React.FC<PlatformUsageStripProps> = ({
         </div>
       ) : hasActiveWindow && summary?.windowStartMs ? (
         <div className="-mt-0.5 font-mono text-[10px] tabular-nums" style={{ color: "var(--motehalo-text-tertiary)" }}>
-          {formatCycleShort(summary.windowStartMs)} — 现在
+          {formatCycleShort(summary.windowStartMs)} — {t("aiUsage:strip.now")}
         </div>
       ) : null}
 
@@ -156,51 +158,82 @@ export const PlatformUsageStrip: React.FC<PlatformUsageStripProps> = ({
         {hasMultiPart && summary ? (
           <>
             <TooltipMetricRow
-              label="本轮综合估算"
+              label={t("aiUsage:strip.combinedEst")}
               value={`${hasGap ? "≈" : ""}${formatUsageMoney(displayCostUsd, currency, fxRate)}`}
-              sub={hasGap && hasSyncedOther ? "含他机同步与断档" : hasSyncedOther ? "含他机同步" : "含跨端断档弥补"}
+              sub={
+                hasGap && hasSyncedOther
+                  ? t("aiUsage:strip.subGapAndSync")
+                  : hasSyncedOther
+                    ? t("aiUsage:strip.subSyncOnly")
+                    : t("aiUsage:strip.subGapOnly")
+              }
             />
             <TooltipMetricRow
-              label="本机实测"
+              label={t("aiUsage:strip.localMeasured")}
               value={formatUsageMoney(observedCostUsd, currency, fxRate)}
-              sub={summary.requestCount > 0 ? `${summary.requestCount} 次 · ${formatUsageTokens(summary.totalTokens)}` : "0 次本地记录"}
+              sub={
+                summary.requestCount > 0
+                  ? t("aiUsage:strip.reqsAndTokens", {
+                      reqs: summary.requestCount,
+                      tokens: formatUsageTokens(summary.totalTokens),
+                    })
+                  : t("aiUsage:strip.zeroLocalReqs")
+              }
             />
             {hasSyncedOther && (
               <TooltipMetricRow
-                label="他机同步"
+                label={t("aiUsage:strip.syncedOther")}
                 value={formatUsageMoney(syncedOtherCostUsd, currency, fxRate)}
                 valueColor="var(--motehalo-accent)"
-                sub={syncedDeviceCount > 0 ? `${syncedDeviceCount} 台已同步设备` : "云端账本拼合"}
+                sub={
+                  syncedDeviceCount > 0
+                    ? t("aiUsage:strip.syncedDevices", { count: syncedDeviceCount })
+                    : t("aiUsage:strip.cloudLedgerMerge")
+                }
               />
             )}
             {hasGap && (
               <TooltipMetricRow
-                label="断档弥补"
+                label={t("aiUsage:strip.gapFill")}
                 value={formatUsageMoney(gapCostUsd, currency, fxRate)}
                 valueColor="var(--motehalo-warning)"
-                sub={summary.gapRatioPct ? `占 ${summary.gapRatioPct.toFixed(0)}%` : undefined}
+                sub={summary.gapRatioPct ? t("aiUsage:strip.gapRatio", { pct: summary.gapRatioPct.toFixed(0) }) : undefined}
               />
             )}
           </>
         ) : hasUsage && summary ? (
           <TooltipMetricRow
-            label={isCustomRange ? `${rangeShort}费用` : "本轮费用"}
+            label={isCustomRange ? t("aiUsage:strip.rangeCost", { range: rangeShort }) : t("aiUsage:strip.cycleCost")}
             value={formatUsageMoney(displayCostUsd, currency, fxRate)}
-            sub={summary.requestCount > 0 ? `${summary.requestCount} 次 · ${formatUsageTokens(summary.totalTokens)}` : "官方账单"}
+            sub={
+              summary.requestCount > 0
+                ? t("aiUsage:strip.reqsAndTokens", {
+                    reqs: summary.requestCount,
+                    tokens: formatUsageTokens(summary.totalTokens),
+                  })
+                : t("aiUsage:strip.officialBilling")
+            }
           />
         ) : (
-          <TooltipMetricRow label={isCustomRange ? `${rangeShort}费用` : "本轮费用"} value="暂无消耗" valueColor="var(--motehalo-text-tertiary)" />
+          <TooltipMetricRow
+            label={isCustomRange ? t("aiUsage:strip.rangeCost", { range: rangeShort }) : t("aiUsage:strip.cycleCost")}
+            value={t("aiUsage:strip.noCostYet")}
+            valueColor="var(--motehalo-text-tertiary)"
+          />
         )}
 
         {hasTokenUsage && summary && hitPct != null && (
           <TooltipMetricRow
-            label="缓存命中"
+            label={t("aiUsage:strip.cacheHit")}
             value={`${hitPct.toFixed(1)}%`}
             valueColor={cacheHitColor(hitPct)}
             sub={
               summary.cacheSavingsUsd > 0
-                ? `读 ${formatUsageTokens(summary.cacheReadTokens)} · 省 ${formatUsageMoney(summary.cacheSavingsUsd, currency, fxRate)}`
-                : `读 ${formatUsageTokens(summary.cacheReadTokens)}`
+                ? t("aiUsage:strip.cacheReadSaved", {
+                    read: formatUsageTokens(summary.cacheReadTokens),
+                    saved: formatUsageMoney(summary.cacheSavingsUsd, currency, fxRate),
+                  })
+                : t("aiUsage:strip.cacheReadOnly", { read: formatUsageTokens(summary.cacheReadTokens) })
             }
           />
         )}
@@ -209,41 +242,48 @@ export const PlatformUsageStrip: React.FC<PlatformUsageStripProps> = ({
           <TooltipMetricRow
             label={
               summary?.predictionSource === "official"
-                ? "套餐总额"
+                ? t("aiUsage:strip.planTotal")
                 : summary?.budgetScopeLabel
-                  ? `预测 ${summary.budgetScopeLabel}`
-                  : `预测${periodLabel}`
+                  ? t("aiUsage:strip.predScope", { scope: summary.budgetScopeLabel })
+                  : t("aiUsage:strip.predPeriod", { period: periodLabel })
             }
             value={`${predPrefix}${formatUsageMoney(predictedBudget, currency, fxRate, true)}`}
-            sub={`余 ${formatUsageMoney(remainingBudget, currency, fxRate, true)}`}
+            sub={t("aiUsage:strip.remaining", { amount: formatUsageMoney(remainingBudget, currency, fxRate, true) })}
           />
         )}
 
         {summary?.creditsTotal != null && summary.creditsTotal > 0 && (
           <TooltipMetricRow
-            label="积分折算"
+            label={t("aiUsage:strip.creditConv")}
             value={
               summary.usdPer100Credits != null && summary.usdPer100Credits > 0
-                ? `100 积分 ≈ ${formatCreditUnitRate(summary.usdPer100Credits, currency, fxRate)}`
-                : "待实测校准"
+                ? t("aiUsage:strip.creditRateUnit", {
+                    rate: formatCreditUnitRate(summary.usdPer100Credits, currency, fxRate),
+                  })
+                : t("aiUsage:strip.pendingCalibration")
             }
             valueColor={
               summary.usdPer100Credits != null && summary.usdPer100Credits > 0
                 ? "var(--motehalo-accent)"
                 : "var(--motehalo-text-tertiary)"
             }
-            sub={`已耗 ${formatCredits(summary.creditsUsed ?? 0)} / ${formatCredits(summary.creditsTotal)}`}
+            sub={t("aiUsage:strip.creditUsedTotal", {
+              used: formatCredits(summary.creditsUsed ?? 0),
+              total: formatCredits(summary.creditsTotal),
+            })}
           />
         )}
 
-        {!spentOnly && summary?.calibrationNote && <TooltipMetricRow label="校准依据" sub={summary.calibrationNote} />}
+        {!spentOnly && summary?.calibrationNote && (
+          <TooltipMetricRow label={t("aiUsage:strip.calibrationBasis")} sub={summary.calibrationNote} />
+        )}
       </div>
 
       {summary?.syncHint ? (
         <div className="text-[10px] leading-[1.4]" style={{ color: "var(--motehalo-text-tertiary)" }}>{summary.syncHint}</div>
       ) : null}
 
-      <TooltipCardFooter hint="概览、请求明细、缓存分析与价格校准" />
+      <TooltipCardFooter hint={t("aiUsage:strip.footerHint")} />
     </div>
   );
 
@@ -275,8 +315,12 @@ export const PlatformUsageStrip: React.FC<PlatformUsageStripProps> = ({
           ) : !hasUsage ? (
             <span className="truncate font-mono text-[10px] leading-none tabular-nums" style={{ color: "var(--motehalo-text-tertiary)" }}>
               {spentOnly
-                ? `${periodLabel} ${formatUsageMoney(0, currency, fxRate)}`
-                : `本轮 ${formatUsageMoney(0, currency, fxRate)} · ${periodLabel} ${predPrefix}${formatUsageMoney(predictedBudget, currency, fxRate, true)}`}
+                ? t("aiUsage:strip.spentOnlyZero", { period: periodLabel, amount: formatUsageMoney(0, currency, fxRate) })
+                : t("aiUsage:strip.cycleZero", {
+                    amount: formatUsageMoney(0, currency, fxRate),
+                    period: periodLabel,
+                    pred: `${predPrefix}${formatUsageMoney(predictedBudget, currency, fxRate, true)}`,
+                  })}
             </span>
           ) : (
             <>
@@ -309,7 +353,9 @@ export const PlatformUsageStrip: React.FC<PlatformUsageStripProps> = ({
             </span>
           )}
           {needsCloudSyncBadge && (
-            <span className="font-mono text-[10px] leading-none" style={{ color: "var(--motehalo-text-tertiary)" }}>同步明细</span>
+            <span className="font-mono text-[10px] leading-none" style={{ color: "var(--motehalo-text-tertiary)" }}>
+              {t("aiUsage:strip.syncDetails")}
+            </span>
           )}
           <ChevronRight size={12} className="shrink-0 opacity-60 transition-transform duration-150 group-hover:translate-x-0.5 group-hover:opacity-100" style={{ color: "var(--motehalo-text-secondary)" }} />
         </span>

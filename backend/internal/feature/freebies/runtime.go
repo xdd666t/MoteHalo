@@ -2,7 +2,7 @@ package freebies
 
 import (
 	"context"
-	"fmt"
+	"errors"
 	"strings"
 	"sync"
 	"time"
@@ -10,8 +10,10 @@ import (
 	"motehalo/backend/internal/ai/hostenv"
 	"motehalo/backend/internal/core/contract"
 	"motehalo/backend/internal/core/foundation"
+	"motehalo/backend/internal/core/i18n"
 	"motehalo/backend/internal/core/logging"
 	"motehalo/backend/internal/core/persistence"
+	_ "motehalo/backend/internal/feature/freebies/locales"
 )
 
 // RuntimeDeps 定义「羊毛雷达」无头运行时的外部倒置依赖（零 GUI 框架与零跨业务包耦合）。
@@ -276,7 +278,7 @@ func (rt *Runtime) RefreshFeeds(ctx context.Context, feedID string, force bool) 
 				defer wg.Done()
 				for j := range jobs {
 					if runCtx.Err() != nil {
-						results[j.idx] = FeedSyncResult{FeedID: j.feed.ID, FeedName: j.feed.Name, Status: "cancelled", Message: "已终止"}
+						results[j.idx] = FeedSyncResult{FeedID: j.feed.ID, FeedName: j.feed.Name, Status: "cancelled", Message: i18n.T("freebies.aborted")}
 						continue
 					}
 					results[j.idx] = rt.syncSingleFeed(runCtx, j.feed, force)
@@ -291,7 +293,7 @@ func (rt *Runtime) RefreshFeeds(ctx context.Context, feedID string, force bool) 
 
 func (rt *Runtime) UpsertFeed(ctx context.Context, f FeedSource) (FeedSource, error) {
 	if strings.TrimSpace(f.Name) == "" || strings.TrimSpace(f.URL) == "" {
-		return FeedSource{}, fmt.Errorf("订阅源名称与地址不能为空")
+		return FeedSource{}, errors.New(i18n.T("freebies.emptyFeedNameOrURL"))
 	}
 	if f.ID == DefaultAihotFeedID {
 		f.BuiltIn = true
@@ -317,7 +319,7 @@ func (rt *Runtime) DeleteFeed(ctx context.Context, id string) error {
 
 func (rt *Runtime) SetOfferState(ctx context.Context, st OfferState) error {
 	if strings.TrimSpace(st.OfferID) == "" {
-		return fmt.Errorf("缺少情报 ID")
+		return errors.New(i18n.T("freebies.missingFeedItemID"))
 	}
 	if err := rt.repo.upsertOfferState(ctx, st); err != nil {
 		return err
@@ -328,7 +330,7 @@ func (rt *Runtime) SetOfferState(ctx context.Context, st OfferState) error {
 
 func (rt *Runtime) UpsertCustomOffer(ctx context.Context, it OfferItem) (OfferItem, error) {
 	if strings.TrimSpace(it.Title) == "" {
-		return OfferItem{}, fmt.Errorf("羊毛标题不能为空")
+		return OfferItem{}, errors.New(i18n.T("freebies.emptyFreebieTitle"))
 	}
 	saved, err := rt.repo.upsertCustomOffer(ctx, it)
 	if err != nil {

@@ -1,6 +1,8 @@
+import "./locales/zh-CN";
 import React from "react";
 import { ExternalLink } from "lucide-react";
 import { MoteHaloBadge, MoteHaloButton, MoteHaloProgressBar } from "@motehalo/core-design-system";
+import { t, useAppLocale } from "@motehalo/core-i18n";
 import {
   formatCredits,
   formatRemainingDuration,
@@ -15,6 +17,7 @@ import type { QoderPayload, QoderQuota } from "./types";
 export const QoderDetailBody: React.FC<{
   readonly ctx: PlatformDetailRenderContext<QoderPayload, QoderQuota>;
 }> = ({ ctx }) => {
+  useAppLocale();
   const { account, nowMs, onOpenExternal } = ctx;
   const p = account.payload ?? { channel: "qoder_cn" };
   const q = account.quota;
@@ -30,15 +33,18 @@ export const QoderDetailBody: React.FC<{
         }}
       >
         <DetailMetaRow
-          label="隔离渠道"
+          label={t("qoder:detail.channel")}
           value={`${formatQoderChannelLabel(channel)} (${channel})`}
         />
-        <DetailMetaRow label="套餐标签" value={(q?.planTag || p.planType || "--").toUpperCase()} />
-        <DetailMetaRow label="用户类型" value={q?.userType} />
-        <DetailMetaRow label="企业托管" value={q?.isEnterpriseManaged ? "是" : "否"} />
+        <DetailMetaRow label={t("qoder:detail.planTag")} value={(q?.planTag || p.planType || "--").toUpperCase()} />
+        <DetailMetaRow label={t("qoder:detail.userType")} value={q?.userType} />
+        <DetailMetaRow
+          label={t("qoder:detail.enterpriseManaged")}
+          value={t(q?.isEnterpriseManaged ? "qoder:detail.yes" : "qoder:detail.no")}
+        />
         <DetailMetaRow label="User ID" value={p.userId} />
-        <DetailMetaRow label="最近刷新" value={formatShortDateTime(account.lastRefreshedAt)} />
-        <DetailMetaRow label="最近切号" value={formatShortDateTime(account.lastSwitchedAt)} />
+        <DetailMetaRow label={t("qoder:detail.lastRefreshed")} value={formatShortDateTime(account.lastRefreshedAt)} />
+        <DetailMetaRow label={t("qoder:detail.lastSwitched")} value={formatShortDateTime(account.lastSwitchedAt)} />
       </div>
 
       {q && q.hasUsage && (
@@ -50,7 +56,7 @@ export const QoderDetailBody: React.FC<{
           }}
         >
           <div className="flex items-center justify-between text-xs font-semibold">
-            <span>综合剩余配额</span>
+            <span>{t("qoder:detail.totalRemaining")}</span>
             <span className="font-mono tabular-nums">{q.remainingPercent}%</span>
           </div>
           <MoteHaloProgressBar
@@ -60,25 +66,33 @@ export const QoderDetailBody: React.FC<{
           />
           {q.userQuota?.present && (
             <DetailMetaRow
-              label="套餐积分桶"
-              value={`剩 ${formatCredits(q.userQuota.remaining)} / ${formatCredits(q.userQuota.total)} (已用 ${q.userQuota.percentage}%)`}
+              label={t("qoder:detail.planBucket")}
+              value={t("qoder:detail.bucketSummary", {
+                remaining: formatCredits(q.userQuota.remaining),
+                total: formatCredits(q.userQuota.total),
+                usedPct: q.userQuota.percentage,
+              })}
             />
           )}
           {q.addOnQuota?.present && (
             <DetailMetaRow
-              label="加量包积分桶"
-              value={`剩 ${formatCredits(q.addOnQuota.remaining)} / ${formatCredits(q.addOnQuota.total)} (已用 ${q.addOnQuota.percentage}%)`}
+              label={t("qoder:detail.addOnBucket")}
+              value={t("qoder:detail.bucketSummary", {
+                remaining: formatCredits(q.addOnQuota.remaining),
+                total: formatCredits(q.addOnQuota.total),
+                usedPct: q.addOnQuota.percentage,
+              })}
             />
           )}
           {q.sharedCreditPackageUsed ? (
             <DetailMetaRow
-              label="共享积分包已用"
+              label={t("qoder:detail.sharedBucketUsed")}
               value={formatCredits(q.sharedCreditPackageUsed)}
             />
           ) : null}
           {q.expiresAt && q.expiresAt > nowMs ? (
             <DetailMetaRow
-              label="配额到期"
+              label={t("qoder:detail.expiresAt")}
               value={`${formatShortDateTime(q.expiresAt)} (${formatRemainingDuration(q.expiresAt, nowMs)})`}
             />
           ) : null}
@@ -94,16 +108,16 @@ export const QoderDetailBody: React.FC<{
           }}
         >
           <div className="flex items-center justify-between text-xs font-semibold">
-            <span>Qoder CN 活动签到</span>
+            <span>{t("qoder:detail.cnCheckinTitle")}</span>
             <MoteHaloBadge tone={p.checkin.checkedInToday ? "success" : "neutral"}>
-              {p.checkin.checkedInToday ? "今日已签" : "待签到"}
+              {t(p.checkin.checkedInToday ? "qoder:detail.checkedInToday" : "qoder:detail.pendingCheckin")}
             </MoteHaloBadge>
           </div>
           {p.checkin.amount ? (
-            <DetailMetaRow label="单次奖励" value={`${formatCredits(p.checkin.amount)} Credits`} />
+            <DetailMetaRow label={t("qoder:detail.singleReward")} value={`${formatCredits(p.checkin.amount)} Credits`} />
           ) : null}
-          <DetailMetaRow label="最近签到" value={formatShortDateTime(p.checkin.lastCheckinAt)} />
-          <DetailMetaRow label="状态说明" value={p.checkin.lastMessage} />
+          <DetailMetaRow label={t("qoder:detail.lastCheckin")} value={formatShortDateTime(p.checkin.lastCheckinAt)} />
+          <DetailMetaRow label={t("qoder:detail.statusNote")} value={p.checkin.lastMessage} />
         </div>
       )}
 
@@ -116,7 +130,7 @@ export const QoderDetailBody: React.FC<{
               icon={<ExternalLink size={12} />}
               onClick={() => onOpenExternal(q.detailUrl!)}
             >
-              配额详情页
+              {t("qoder:detail.openDetailUrl")}
             </MoteHaloButton>
           )}
           {q.upgradeUrl && (
@@ -126,7 +140,7 @@ export const QoderDetailBody: React.FC<{
               icon={<ExternalLink size={12} />}
               onClick={() => onOpenExternal(q.upgradeUrl!)}
             >
-              升级套餐
+              {t("qoder:detail.upgradePlan")}
             </MoteHaloButton>
           )}
           {q.addCreditsUrl && (
@@ -136,7 +150,7 @@ export const QoderDetailBody: React.FC<{
               icon={<ExternalLink size={12} />}
               onClick={() => onOpenExternal(q.addCreditsUrl!)}
             >
-              购买加量包
+              {t("qoder:detail.buyAddOn")}
             </MoteHaloButton>
           )}
         </div>

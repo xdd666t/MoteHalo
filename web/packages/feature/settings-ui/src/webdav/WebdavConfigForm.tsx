@@ -16,7 +16,9 @@ import {
   type WebdavOperation,
   type WebdavStatusSnapshot,
 } from "@motehalo/domain";
+import { t, useAppLocale } from "@motehalo/core-i18n";
 import { MoteHaloBadge, MoteHaloButton, MoteHaloInput, MoteHaloSwitch } from "@motehalo/core-design-system";
+import "../locales/zh-CN";
 
 export interface WebdavConfigFormProps {
   readonly snapshot: WebdavStatusSnapshot;
@@ -67,6 +69,7 @@ export const WebdavConfigForm: React.FC<WebdavConfigFormProps> = ({
   onUploadNow,
   onPreviewLatest,
 }) => {
+  useAppLocale();
   const [showPass, setShowPass] = useState(false);
   const [showSyncPass, setShowSyncPass] = useState(false);
   const [retentionDraft, setRetentionDraft] = useState(String(retentionDays));
@@ -92,14 +95,12 @@ export const WebdavConfigForm: React.FC<WebdavConfigFormProps> = ({
       >
         <div className="flex min-w-0 flex-1 items-center gap-2">
           <ShieldCheck size={15} className="shrink-0" />
-          <span className="truncate font-medium" title={hasSyncKey ? "全量端到端加密已就绪：PBKDF2-SHA256 + AES-256-GCM 密文上云，凭据由本机 SecretVault 托管" : "请先设置下方「同步加密主密码」：MoteHalo 严禁明文凭据上云，设置后即可启用手动及 24h 自动加密同步"}>
-            {hasSyncKey
-              ? "全量端到端加密已就绪：PBKDF2-SHA256 + AES-256-GCM 密文上云，凭据由本机 SecretVault 托管"
-              : "请先设置下方「同步加密主密码」：MoteHalo 严禁明文凭据上云，设置后即可启用手动及 24h 自动加密同步"}
+          <span className="truncate font-medium" title={hasSyncKey ? t("settings:webdav.e2eeReady") : t("settings:webdav.e2eePending")}>
+            {hasSyncKey ? t("settings:webdav.e2eeReady") : t("settings:webdav.e2eePending")}
           </span>
         </div>
         <MoteHaloBadge tone={hasSyncKey ? "success" : "warning"}>
-          {hasSyncKey ? "E2EE 已保护" : "待设主密码"}
+          {hasSyncKey ? t("settings:webdav.e2eeReadyBadge") : t("settings:webdav.e2eePendingBadge")}
         </MoteHaloBadge>
       </div>
 
@@ -107,7 +108,7 @@ export const WebdavConfigForm: React.FC<WebdavConfigFormProps> = ({
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex flex-wrap items-center gap-1.5">
           <span className="text-[11px] font-medium" style={{ color: "var(--motehalo-text-tertiary)" }}>
-            网盘模板：
+            {t("settings:webdav.presetsLabel")}
           </span>
           {WebdavProviderPresets.map((preset) => {
             const selected = url.trim().startsWith(preset.url.replace("USERNAME/", ""));
@@ -139,7 +140,7 @@ export const WebdavConfigForm: React.FC<WebdavConfigFormProps> = ({
       {/* 服务地址 */}
       <div className="flex flex-col gap-1">
         <label className="text-xs font-medium" style={{ color: "var(--motehalo-text-secondary)" }}>
-          WebDAV 服务地址（支持公网 HTTPS 与局域网 NAS，自动复用系统代理）
+          {t("settings:webdav.urlLabel")}
         </label>
         <MoteHaloInput
           type="url"
@@ -161,7 +162,7 @@ export const WebdavConfigForm: React.FC<WebdavConfigFormProps> = ({
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         <div className="flex flex-col gap-1">
           <label className="text-xs font-medium" style={{ color: "var(--motehalo-text-secondary)" }}>
-            账号 / 用户名
+            {t("settings:webdav.usernameLabel")}
           </label>
           <MoteHaloInput
             type="text"
@@ -176,7 +177,7 @@ export const WebdavConfigForm: React.FC<WebdavConfigFormProps> = ({
         <div className="flex flex-col gap-1">
           <div className="flex items-center justify-between gap-2">
             <label className="text-xs font-medium" style={{ color: "var(--motehalo-text-secondary)" }}>
-              应用专用密码
+              {t("settings:webdav.passwordLabel")}
             </label>
             <span
               className="text-[11px] font-medium"
@@ -187,7 +188,7 @@ export const WebdavConfigForm: React.FC<WebdavConfigFormProps> = ({
                     : "var(--motehalo-text-tertiary)",
               }}
             >
-              {snapshot.config.hasPassword && !passwordDraft ? "已保存 · SecretVault" : "AES-256-GCM 托管"}
+              {snapshot.config.hasPassword && !passwordDraft ? t("settings:webdav.passwordSaved") : t("settings:webdav.passwordManaged")}
             </span>
           </div>
           <div className="relative">
@@ -197,13 +198,13 @@ export const WebdavConfigForm: React.FC<WebdavConfigFormProps> = ({
               value={passwordDraft}
               onChange={(e) => onChangePasswordDraft(e.target.value)}
               onBlur={onBlurPersist}
-              placeholder={snapshot.config.hasPassword ? "已安全托管，留空保持不变" : "输入 WebDAV 应用密码..."}
+              placeholder={snapshot.config.hasPassword ? t("settings:webdav.passwordSavedPlaceholder") : t("settings:webdav.passwordPlaceholder")}
               className="pr-9"
             />
             <button
               type="button"
               tabIndex={-1}
-              aria-label={showPass ? "隐藏密码" : "显示密码"}
+              aria-label={showPass ? t("settings:webdav.hidePassword") : t("settings:webdav.showPassword")}
               onClick={() => setShowPass((v) => !v)}
               className="absolute right-2.5 top-1/2 -translate-y-1/2 cursor-pointer opacity-60 hover:opacity-100"
               style={{ color: "var(--motehalo-text-secondary)" }}
@@ -223,7 +224,7 @@ export const WebdavConfigForm: React.FC<WebdavConfigFormProps> = ({
               style={{ color: "var(--motehalo-text-secondary)" }}
             >
               <KeyRound size={12} />
-              同步加密主密码
+              {t("settings:webdav.syncPassLabel")}
             </label>
             <span
               className="text-[11px] font-medium"
@@ -237,10 +238,10 @@ export const WebdavConfigForm: React.FC<WebdavConfigFormProps> = ({
               }}
             >
               {snapshot.config.hasSyncPassphrase && !syncPassDraft
-                ? "已托管"
+                ? t("settings:webdav.syncPassManaged")
                 : !hasSyncKey
-                  ? "上传必填"
-                  : "待保存"}
+                  ? t("settings:webdav.syncPassRequired")
+                  : t("settings:webdav.syncPassPending")}
             </span>
           </div>
           <div className="relative">
@@ -251,7 +252,7 @@ export const WebdavConfigForm: React.FC<WebdavConfigFormProps> = ({
               onChange={(e) => onChangeSyncPassDraft(e.target.value)}
               onBlur={onBlurPersist}
               placeholder={
-                snapshot.config.hasSyncPassphrase ? "已托管，输入新密码可更换" : "设置跨机解密主密码（上传必填）..."
+                snapshot.config.hasSyncPassphrase ? t("settings:webdav.syncPassSavedPlaceholder") : t("settings:webdav.syncPassPlaceholder")
               }
               className="pr-9"
               style={
@@ -265,7 +266,7 @@ export const WebdavConfigForm: React.FC<WebdavConfigFormProps> = ({
             <button
               type="button"
               tabIndex={-1}
-              aria-label={showSyncPass ? "隐藏同步主密码" : "显示同步主密码"}
+              aria-label={showSyncPass ? t("settings:webdav.hideSyncPass") : t("settings:webdav.showSyncPass")}
               onClick={() => setShowSyncPass((v) => !v)}
               className="absolute right-2.5 top-1/2 -translate-y-1/2 cursor-pointer opacity-60 hover:opacity-100"
               style={{ color: "var(--motehalo-text-secondary)" }}
@@ -277,7 +278,7 @@ export const WebdavConfigForm: React.FC<WebdavConfigFormProps> = ({
 
         <div className="flex flex-col gap-1">
           <label className="text-xs font-medium" style={{ color: "var(--motehalo-text-secondary)" }}>
-            远端目录路径
+            {t("settings:webdav.remoteDirLabel")}
           </label>
           <MoteHaloInput
             type="text"
@@ -294,9 +295,9 @@ export const WebdavConfigForm: React.FC<WebdavConfigFormProps> = ({
           <label
             className="text-xs font-medium"
             style={{ color: "var(--motehalo-text-secondary)" }}
-            title="超过保留天数的历史云端备份将在新备份上传后自动清理，填 0 表示永久保留"
+            title={t("settings:webdav.retentionTitle")}
           >
-            保留天数（0 不清理）
+            {t("settings:webdav.retentionLabel")}
           </label>
           <MoteHaloInput
             type="number"
@@ -331,16 +332,16 @@ export const WebdavConfigForm: React.FC<WebdavConfigFormProps> = ({
         <div className="min-w-0">
           <div className="flex items-center gap-1.5 text-xs font-semibold" style={{ color: "var(--motehalo-text-primary)" }}>
             <Lock size={13} style={{ color: "var(--motehalo-accent)" }} />
-            <span>开启 24 小时后台静默加密同步（SHA-256 指纹去重）</span>
+            <span>{t("settings:webdav.autoSyncTitle")}</span>
           </div>
           <div className="mt-0.5 text-[11px]" style={{ color: "var(--motehalo-text-tertiary)" }}>
-            启动或托盘常驻期间每 24 小时自动检测；若设置、AIHub 账号与 Hosts 均未变更则自动跳过上传。
+            {t("settings:webdav.autoSyncDesc")}
           </div>
         </div>
         <MoteHaloSwitch
           checked={autoSync}
           disabled={!hasSyncKey && !autoSync}
-          ariaLabel="开启 24 小时后台静默加密同步"
+          ariaLabel={t("settings:webdav.autoSyncAria")}
           onChange={onChangeAutoSync}
         />
       </div>
@@ -356,7 +357,7 @@ export const WebdavConfigForm: React.FC<WebdavConfigFormProps> = ({
         >
           {snapshot.lastSyncAt && (
             <div>
-              上次同步：{formatWebdavDateTime(snapshot.lastSyncAt)} ·{" "}
+              {t("settings:webdav.lastSyncLabel", { time: formatWebdavDateTime(snapshot.lastSyncAt) })}
               <span
                 style={{
                   color: snapshot.lastSyncStatus === "error" ? "var(--motehalo-danger)" : "var(--motehalo-success)",
@@ -364,20 +365,16 @@ export const WebdavConfigForm: React.FC<WebdavConfigFormProps> = ({
                 }}
               >
                 {snapshot.lastSyncStatus === "error"
-                  ? `异常（${snapshot.lastSyncError || "未知错误"}）`
-                  : `成功（${snapshot.lastUploadFileName || "已上传"}）`}
+                  ? t("settings:webdav.lastSyncErr", { msg: snapshot.lastSyncError || t("settings:webdav.unknownErr") })
+                  : t("settings:webdav.lastSyncOk", { file: snapshot.lastUploadFileName || t("settings:webdav.uploaded") })}
               </span>
             </div>
           )}
           {snapshot.lastAutoSkipAt && (
-            <div>
-              上次自动巡检：{formatWebdavDateTime(snapshot.lastAutoSkipAt)}（数据指纹一致，已跳过重复备份）
-            </div>
+            <div>{t("settings:webdav.lastAutoSkip", { time: formatWebdavDateTime(snapshot.lastAutoSkipAt) })}</div>
           )}
           {snapshot.lastRestoreAt && (
-            <div>
-              上次云端恢复：{formatWebdavDateTime(snapshot.lastRestoreAt)}（{snapshot.lastRestoreFileName}）
-            </div>
+            <div>{t("settings:webdav.lastRestore", { time: formatWebdavDateTime(snapshot.lastRestoreAt), file: snapshot.lastRestoreFileName ?? "" })}</div>
           )}
         </div>
       )}
@@ -392,18 +389,18 @@ export const WebdavConfigForm: React.FC<WebdavConfigFormProps> = ({
           icon={<CheckCircle2 size={14} />}
           onClick={onTest}
         >
-          {operation === "testing" ? "校验连接中..." : "保存并测试连接"}
+          {operation === "testing" ? t("settings:webdav.testingBtn") : t("settings:webdav.testBtn")}
         </MoteHaloButton>
         <MoteHaloButton
           size="sm"
           variant="primary"
           disabled={busy || Boolean(urlHint) || !hasSyncKey}
           data-testid="webdav-upload-btn"
-          title={!hasSyncKey ? "请先设置「同步加密主密码」后再执行云端上传" : undefined}
+          title={!hasSyncKey ? t("settings:webdav.uploadNeedPassHint") : undefined}
           icon={hasSyncKey ? <CloudUpload size={14} /> : <Lock size={14} />}
           onClick={onUploadNow}
         >
-          {operation === "uploading" ? "加密同步中..." : "立即加密同步"}
+          {operation === "uploading" ? t("settings:webdav.uploadingBtn") : t("settings:webdav.uploadBtn")}
         </MoteHaloButton>
         <MoteHaloButton
           size="sm"
@@ -413,7 +410,7 @@ export const WebdavConfigForm: React.FC<WebdavConfigFormProps> = ({
           icon={<Download size={14} />}
           onClick={onPreviewLatest}
         >
-          {operation === "restoring" ? "拉取预览中..." : "从最新快照恢复"}
+          {operation === "restoring" ? t("settings:webdav.restoringBtn") : t("settings:webdav.restoreLatestBtn")}
         </MoteHaloButton>
         {!hasSyncKey && (
           <span
@@ -422,7 +419,7 @@ export const WebdavConfigForm: React.FC<WebdavConfigFormProps> = ({
             style={{ color: "var(--motehalo-warning)" }}
           >
             <Lock size={12} />
-            上传前必须先设置同步加密主密码
+            {t("settings:webdav.uploadNeedPassInline")}
           </span>
         )}
       </div>

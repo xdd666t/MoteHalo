@@ -1,5 +1,7 @@
 import React, { useState } from "react";
+import { t, useAppLocale } from "@motehalo/core-i18n";
 import { MoteHaloButton } from "../../controls";
+import "../../locales/zh-CN";
 import { MoteHaloDialogSurface, type MoteHaloDialogSize } from "./MoteHaloDialogSurface";
 import { MoteHaloOverlayPortal } from "../MoteHaloOverlayPortal";
 import { useRetainedValue, type MoteHaloOverlayTier } from "../overlayStack";
@@ -141,14 +143,17 @@ export const MoteHaloConfirmDialog: React.FC<MoteHaloConfirmDialogProps> = ({
   open,
   title,
   description,
-  confirmLabel = "确认",
-  cancelLabel = "取消",
+  confirmLabel,
+  cancelLabel,
   danger = false,
   busy = false,
   onCancel,
   onConfirm,
 }) => {
+  useAppLocale();
   const retainedDesc = useRetainedValue(description, open);
+  const resolvedConfirm = confirmLabel ?? t("designSystem:overlay.confirm");
+  const resolvedCancel = cancelLabel ?? t("designSystem:overlay.cancel");
 
   return (
     <MoteHaloDialogFrame
@@ -161,10 +166,10 @@ export const MoteHaloConfirmDialog: React.FC<MoteHaloConfirmDialogProps> = ({
       footer={
         <>
           <MoteHaloButton variant="secondary" disabled={busy} onClick={onCancel}>
-            {cancelLabel}
+            {resolvedCancel}
           </MoteHaloButton>
           <MoteHaloButton variant={danger ? "danger" : "primary"} disabled={busy} onClick={onConfirm}>
-            {confirmLabel}
+            {resolvedConfirm}
           </MoteHaloButton>
         </>
       }

@@ -6,6 +6,8 @@ import (
 	"time"
 
 	"motehalo/backend/internal/core/contract"
+	"motehalo/backend/internal/core/i18n"
+	_ "motehalo/backend/internal/feature/systools/locales"
 )
 
 type Collector struct{}
@@ -18,7 +20,7 @@ func (c *Collector) ListAdapters() []NetworkAdapterInfo {
 
 func (c *Collector) Sample(adapterName string) contract.SystemMetricsSample {
 	if adapterName == "" {
-		adapterName = "自动聚合"
+		adapterName = i18n.T("systools.autoAggregate")
 	}
 	return contract.SystemMetricsSample{
 		AdapterName: adapterName,

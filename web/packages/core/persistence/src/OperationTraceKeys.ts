@@ -8,6 +8,7 @@ export const DefaultOperationTraceValues = {
   "settings.diagnostics_level": "ALL",
   "settings.diagnostics_query": "",
   "settings.font_size": "14",
+  "settings.locale": "zh-CN",
   "settings.theme_mode": "system",
   "settings.ui_scale": "100",
   "settings.webdav_restore_mode": "merge",
@@ -33,6 +34,7 @@ export interface CoreOperationTraceKeyMap {
   "settings.diagnostics_level": string;
   "settings.diagnostics_query": string;
   "settings.font_size": string;
+  "settings.locale": string;
   "settings.theme_mode": string;
   "settings.ui_scale": string;
   "settings.webdav_restore_mode": string;
@@ -60,6 +62,7 @@ export const OperationTraceKeys = {
   settingsDiagnosticsLevel: "settings.diagnostics_level",
   settingsDiagnosticsQuery: "settings.diagnostics_query",
   settingsFontSize: "settings.font_size",
+  settingsLocale: "settings.locale",
   settingsThemeMode: "settings.theme_mode",
   settingsUIScale: "settings.ui_scale",
   settingsWebdavRestoreMode: "settings.webdav_restore_mode",

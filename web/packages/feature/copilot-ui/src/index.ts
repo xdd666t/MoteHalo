@@ -1,3 +1,4 @@
+import "./locales/zh-CN";
 import "./generated/rpcContract";
 
 export { CopilotIcon } from "./CopilotIcon";

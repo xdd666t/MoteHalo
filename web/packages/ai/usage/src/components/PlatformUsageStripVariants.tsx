@@ -1,6 +1,7 @@
 import React from "react";
 import { Activity, ChevronRight } from "lucide-react";
 import { MoteHaloTooltip } from "@motehalo/core-design-system";
+import { t, useAppLocale } from "@motehalo/core-i18n";
 import type { AccountUsageSummary } from "@motehalo/ai-sdk";
 
 function formatCrShort(v: number | null | undefined): string {
@@ -62,6 +63,7 @@ export const CreditsLedgerUsageStrip: React.FC<{
   readonly resolvedTestId: string;
   readonly onOpenUsage?: () => void;
 }> = ({ platformLabel, summary, resolvedTestId, onOpenUsage }) => {
+  useAppLocale();
   const hasCr = summary?.creditsTotal != null && summary.creditsTotal > 0;
   const usedCr = summary?.creditsUsed ?? 0;
   const totalCr = summary?.creditsTotal ?? 0;
@@ -72,7 +74,7 @@ export const CreditsLedgerUsageStrip: React.FC<{
     <div className="flex min-w-[236px] flex-col gap-1.5">
       <div className="flex items-center justify-between gap-2">
         <span className="text-[11px] font-semibold" style={{ color: "var(--motehalo-text-primary)" }}>
-          {platformLabel} 积分消耗快照
+          {t("aiUsage:strip.creditsTitle", { name: platformLabel })}
         </span>
         <span
           className="rounded-[5px] px-1.5 py-[1px] font-mono text-[9.5px] font-medium"
@@ -83,22 +85,22 @@ export const CreditsLedgerUsageStrip: React.FC<{
       </div>
       <div className="flex flex-col gap-1">
         <TooltipMetricRow
-          label="当前周期已耗"
-          value={hasCr ? `${formatCrShort(usedCr)} / ${formatCrShort(totalCr)} Cr` : "待刷新采集"}
+          label={t("aiUsage:strip.creditsUsedLabel")}
+          value={hasCr ? `${formatCrShort(usedCr)} / ${formatCrShort(totalCr)} Cr` : t("aiUsage:strip.creditsPending")}
           valueColor={hasCr ? "var(--motehalo-text-primary)" : "var(--motehalo-text-tertiary)"}
         />
         {burn != null && burn > 0 && (
           <TooltipMetricRow
-            label="估算日均消耗"
-            value={`${burn.toFixed(1)} Cr/天`}
-            sub={daysLeft != null && daysLeft > 0 ? `约可用 ${Math.round(daysLeft)} 天` : undefined}
+            label={t("aiUsage:strip.creditsDailyBurn")}
+            value={t("aiUsage:strip.creditsDailyVal", { val: burn.toFixed(1) })}
+            sub={daysLeft != null && daysLeft > 0 ? t("aiUsage:strip.creditsDaysLeft", { days: Math.round(daysLeft) }) : undefined}
           />
         )}
       </div>
       <div className="text-[10px] leading-[1.4]" style={{ color: "var(--motehalo-text-tertiary)" }}>
-        官方接口未暴露单次 Token 与缓存明细
+        {t("aiUsage:strip.creditsNoDetailNote")}
       </div>
-      <TooltipCardFooter hint="查看 Credits 燃尽趋势与扣减流水" />
+      <TooltipCardFooter hint={t("aiUsage:strip.creditsFooterHint")} />
     </div>
   );
 
@@ -124,19 +126,19 @@ export const CreditsLedgerUsageStrip: React.FC<{
             </>
           ) : (
             <span className="truncate font-mono text-[10px] leading-none tabular-nums" style={{ color: "var(--motehalo-text-tertiary)" }}>
-              积分快照 · 待刷新记录
+              {t("aiUsage:strip.creditsPendingShort")}
             </span>
           )}
         </span>
         <span className="flex shrink-0 items-center gap-1.5 whitespace-nowrap">
           {burn != null && burn > 0 && (
             <span className="font-mono text-[10px] font-medium leading-none tabular-nums" style={{ color: "var(--motehalo-text-secondary)" }}>
-              日均 {burn.toFixed(1)}
+              {t("aiUsage:strip.creditsDailyShort", { val: burn.toFixed(1) })}
             </span>
           )}
           {daysLeft != null && daysLeft > 0 && (
             <span className="font-mono text-[10px] leading-none tabular-nums" style={{ color: "var(--motehalo-text-tertiary)" }}>
-              ~{Math.round(daysLeft)}天
+              {t("aiUsage:strip.creditsDaysShort", { days: Math.round(daysLeft) })}
             </span>
           )}
           <ChevronRight size={12} className="shrink-0 opacity-60 transition-transform duration-150 group-hover:translate-x-0.5 group-hover:opacity-100" style={{ color: "var(--motehalo-text-secondary)" }} />
@@ -151,26 +153,32 @@ export const NoLocalLogsUsageStrip: React.FC<{
   readonly resolvedTestId: string;
   readonly onOpenUsage?: () => void;
 }> = ({ summary, resolvedTestId, onOpenUsage }) => {
+  useAppLocale();
   const usedCr = summary?.creditsUsed;
   const totCr = summary?.creditsTotal;
   const tooltipContent = (
     <div className="flex min-w-[236px] flex-col gap-1.5">
       <div className="flex items-center justify-between gap-2">
-        <span className="text-[11px] font-semibold" style={{ color: "var(--motehalo-text-primary)" }}>本地用量状态</span>
+        <span className="text-[11px] font-semibold" style={{ color: "var(--motehalo-text-primary)" }}>
+          {t("aiUsage:strip.noLogsTitle")}
+        </span>
         <span
           className="rounded-[5px] px-1.5 py-[1px] text-[9.5px] font-medium"
           style={{ backgroundColor: "var(--motehalo-surface-subtle)", color: "var(--motehalo-text-tertiary)", border: "1px solid var(--motehalo-border)" }}
         >
-          暂无日志
+          {t("aiUsage:strip.noLogsBadge")}
         </span>
       </div>
       {usedCr != null && totCr != null && totCr > 0 && (
-        <TooltipMetricRow label="积分包累计已耗" value={`${formatCrShort(usedCr)} / ${formatCrShort(totCr)} 积分`} />
+        <TooltipMetricRow
+          label={t("aiUsage:strip.noLogsCreditsLabel")}
+          value={t("aiUsage:strip.noLogsCreditsVal", { used: formatCrShort(usedCr), total: formatCrShort(totCr) })}
+        />
       )}
       <div className="text-[10.5px] leading-[1.45]" style={{ color: "var(--motehalo-text-secondary)" }}>
-        {summary?.syncHint || "未在本机检测到含 usage 的本地 JSONL 会话日志"}
+        {summary?.syncHint || t("aiUsage:strip.noLogsHintFallback")}
       </div>
-      <TooltipCardFooter hint="打开用量统计与 429 日志诊断" />
+      <TooltipCardFooter hint={t("aiUsage:strip.noLogsFooterHint")} />
     </div>
   );
   return (
@@ -186,12 +194,14 @@ export const NoLocalLogsUsageStrip: React.FC<{
           <Activity size={11} className="shrink-0" style={{ color: "var(--motehalo-text-tertiary)" }} />
           <span className="truncate font-mono text-[10px] leading-none tabular-nums" style={{ color: "var(--motehalo-text-tertiary)" }}>
             {usedCr != null && totCr != null && totCr > 0
-              ? `已耗 ${formatCrShort(usedCr)} / ${formatCrShort(totCr)} 积分`
-              : "暂无本地 Token 日志"}
+              ? t("aiUsage:strip.noLogsCreditsShort", { used: formatCrShort(usedCr), total: formatCrShort(totCr) })
+              : t("aiUsage:strip.noLogsEmptyShort")}
           </span>
         </span>
         <span className="flex shrink-0 items-center gap-1 whitespace-nowrap">
-          <span className="font-mono text-[10px] leading-none" style={{ color: "var(--motehalo-text-tertiary)" }}>查看诊断</span>
+          <span className="font-mono text-[10px] leading-none" style={{ color: "var(--motehalo-text-tertiary)" }}>
+            {t("aiUsage:strip.viewDiagnostics")}
+          </span>
           <ChevronRight size={12} className="shrink-0 opacity-60 transition-transform duration-150 group-hover:translate-x-0.5 group-hover:opacity-100" style={{ color: "var(--motehalo-text-secondary)" }} />
         </span>
       </button>

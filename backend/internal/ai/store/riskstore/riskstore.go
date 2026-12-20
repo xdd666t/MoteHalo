@@ -10,6 +10,7 @@ import (
 
 	"motehalo/backend/internal/ai/spi"
 	"motehalo/backend/internal/ai/spi/risk"
+	"motehalo/backend/internal/core/i18n"
 )
 
 const (
@@ -207,11 +208,11 @@ func handleRecoveryTransition(ctx context.Context, db *sql.DB, plat, aid string,
 	); err != nil {
 		return false, err
 	}
-	summary := "已解除风控并恢复正常"
+	summary := i18n.T("ai.store.riskRecovered")
 	if latest.Kind == spi.RiskKindReauthRequired {
-		summary = "重新授权成功，账号已恢复正常"
+		summary = i18n.T("ai.store.riskReauthRecovered")
 	} else if latest.Kind == spi.RiskKindBanned {
-		summary = "已解除封禁/停用并恢复正常"
+		summary = i18n.T("ai.store.riskBanRecovered")
 	}
 	rec := spi.AccountRiskEvent{
 		ID:             "rk_" + spi.RandomHex(6),
@@ -237,12 +238,12 @@ func handleRecoveryTransition(ctx context.Context, db *sql.DB, plat, aid string,
 func AddManualEvent(ctx context.Context, db *sql.DB, in spi.AddAccountRiskEventInput, nowMs int64) (spi.AccountRiskEvent, error) {
 	plat, aid := normPlat(in.Platform), strings.TrimSpace(in.AccountID)
 	if plat == "" || aid == "" {
-		return spi.AccountRiskEvent{}, errors.New("缺少平台或账号标识")
+		return spi.AccountRiskEvent{}, errors.New(i18n.T("ai.store.riskMissingIDs"))
 	}
 	kind := normalizeManualKind(in.Kind)
 	summary := risk.TruncateRunes(in.Summary, spi.MaxSyncRiskSummaryRunes)
 	if summary == "" {
-		return spi.AccountRiskEvent{}, errors.New("请填写事件说明")
+		return spi.AccountRiskEvent{}, errors.New(i18n.T("ai.store.riskSummaryRequired"))
 	}
 	if nowMs <= 0 {
 		nowMs = time.Now().UnixMilli()
@@ -285,7 +286,7 @@ func UpdateEventNote(ctx context.Context, db *sql.DB, platform, accountID, event
 		return err
 	}
 	if aff, _ := res.RowsAffected(); aff == 0 {
-		return fmt.Errorf("未找到风控记录: %s", eventID)
+		return fmt.Errorf("%s", i18n.T("ai.store.riskNotFound", i18n.Vars{"id": eventID}))
 	}
 	return nil
 }
@@ -301,7 +302,7 @@ func DeleteManualEvent(ctx context.Context, db *sql.DB, platform, accountID, eve
 		return err
 	}
 	if aff, _ := res.RowsAffected(); aff == 0 {
-		return errors.New("仅支持删除手动补录的时间线记录")
+		return errors.New(i18n.T("ai.store.riskManualOnlyDelete"))
 	}
 	return nil
 }

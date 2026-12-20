@@ -8,11 +8,13 @@ import (
 
 	"motehalo/backend/internal/cli/arch"
 	"motehalo/backend/internal/cli/cliutil"
+	_ "motehalo/backend/internal/cli/cliutil/locales"
 	"motehalo/backend/internal/cli/mcp"
 	"motehalo/backend/internal/cli/release"
 	"motehalo/backend/internal/cli/release/changelog"
 	"motehalo/backend/internal/cli/release/pkgbuild"
 	"motehalo/backend/internal/cli/usercmd"
+	"motehalo/backend/internal/core/i18n"
 )
 
 func main() {
@@ -20,6 +22,7 @@ func main() {
 }
 
 func execute(args []string) int {
+	args = cliutil.ResolveAndApplyCLILocale(args)
 	if len(args) == 0 || args[0] == "-h" || args[0] == "--help" || args[0] == "help" {
 		printUsage()
 		return 0
@@ -36,7 +39,7 @@ func execute(args []string) int {
 	}
 
 	if len(args) < 2 {
-		fmt.Fprintf(os.Stderr, "[motehalo-cli] 缺少子命令，当前参数: %v\n", args)
+		fmt.Fprint(os.Stderr, i18n.T("cli.main.missingSubcommand", args))
 		printUsage()
 		return 2
 	}
@@ -78,12 +81,12 @@ func cliValueFlags() map[string]bool {
 		"archs": true, "target": true, "targets": true, "dir": true, "out": true, "out-dir": true,
 		"ref": true, "release-id": true, "upload-url": true, "checksums": true,
 		"checksums-out": true, "manifest-dir": true, "expected-count": true, "concurrency": true,
-		"github-output": true, "days": true, "top": true, "max-commits": true,
+		"github-output": true, "days": true, "top": true, "max-commits": true, "lang": true,
 	}
 }
 
 func unknownCommand(group, sub string) int {
-	fmt.Fprintf(os.Stderr, "[motehalo-cli] 未知命令: %s %s\n", group, sub)
+	fmt.Fprint(os.Stderr, i18n.T("cli.main.unknownCommand", group, sub))
 	printUsage()
 	return 2
 }
@@ -93,44 +96,44 @@ func runArchCommand(repoRoot, sub string, flags cliutil.ParsedFlags) int {
 	case "gen-rpc":
 		written, err := arch.GenerateRPCContracts(repoRoot, flags.Strings["feature"])
 		if err != nil {
-			fmt.Fprintf(os.Stderr, "[arch gen-rpc] 失败: %v\n", err)
+			fmt.Fprint(os.Stderr, i18n.T("cli.main.archGenRPCFailed", err))
 			return 1
 		}
-		fmt.Printf("[arch gen-rpc] 已同步生成 %d 份 RPC 契约文件\n", len(written))
+		fmt.Print(i18n.T("cli.main.archGenRPCDone", len(written)))
 		return 0
 	case "gen-trace":
 		written, err := arch.GenerateTraceContracts(repoRoot, flags.Strings["feature"])
 		if err != nil {
-			fmt.Fprintf(os.Stderr, "[arch gen-trace] 失败: %v\n", err)
+			fmt.Fprint(os.Stderr, i18n.T("cli.main.archGenTraceFailed", err))
 			return 1
 		}
-		fmt.Printf("[arch gen-trace] 已同步生成 %d 份 OperationTrace 契约文件\n", len(written))
+		fmt.Print(i18n.T("cli.main.archGenTraceDone", len(written)))
 		return 0
 	case "gen-openapi":
 		written, err := arch.GenerateOpenAPISchemas(repoRoot, flags.Strings["feature"])
 		if err != nil {
-			fmt.Fprintf(os.Stderr, "[arch gen-openapi] 失败: %v\n", err)
+			fmt.Fprint(os.Stderr, i18n.T("cli.main.archGenOpenAPIFailed", err))
 			return 1
 		}
-		fmt.Printf("[arch gen-openapi] 已同步生成 %d 份 OpenAPI 3.1 契约文件\n", len(written))
+		fmt.Print(i18n.T("cli.main.archGenOpenAPIDone", len(written)))
 		return 0
 	case "gen-contracts":
 		rpcFiles, err := arch.GenerateRPCContracts(repoRoot, flags.Strings["feature"])
 		if err != nil {
-			fmt.Fprintf(os.Stderr, "[arch gen-contracts] RPC 生成失败: %v\n", err)
+			fmt.Fprint(os.Stderr, i18n.T("cli.main.archGenContractsRPCFailed", err))
 			return 1
 		}
 		traceFiles, err := arch.GenerateTraceContracts(repoRoot, flags.Strings["feature"])
 		if err != nil {
-			fmt.Fprintf(os.Stderr, "[arch gen-contracts] Trace 生成失败: %v\n", err)
+			fmt.Fprint(os.Stderr, i18n.T("cli.main.archGenContractsTraceFailed", err))
 			return 1
 		}
 		openapiFiles, err := arch.GenerateOpenAPISchemas(repoRoot, flags.Strings["feature"])
 		if err != nil {
-			fmt.Fprintf(os.Stderr, "[arch gen-contracts] OpenAPI 生成失败: %v\n", err)
+			fmt.Fprint(os.Stderr, i18n.T("cli.main.archGenContractsOpenAPIFailed", err))
 			return 1
 		}
-		fmt.Printf("[arch gen-contracts] 已同步生成 %d 份 RPC、%d 份 OperationTrace 与 %d 份 OpenAPI 3.1 契约\n", len(rpcFiles), len(traceFiles), len(openapiFiles))
+		fmt.Print(i18n.T("cli.main.archGenContractsDone", len(rpcFiles), len(traceFiles), len(openapiFiles)))
 		return 0
 	case "check":
 		return arch.RunArchCheckWithOptions(repoRoot, arch.ArchCheckOptions{
@@ -315,21 +318,7 @@ func runReleaseCommand(repoRoot, sub string, flags cliutil.ParsedFlags) int {
 }
 
 func printUsage() {
-	fmt.Println(`MoteHalo Unified Go CLI
-
-用法:
-  go -C backend run ./cmd/motehalo-cli <group> <command> [options]
-
-支持的领域与命令:
-  doctor      [--data-dir <dir>] [--json]                                         检查本机 MoteHalo 后台连通性与账号概览
-  account     platforms | list <platform> | quota <platform> <id> [--refresh] | switch <platform> <id> [--target <v>]
-  mcp         serve [--data-dir <dir>]                                            启动本机 stdio MCP Server（零外部依赖）
-  arch        gen-rpc [--feature <id>] | gen-trace [--feature <id>] | gen-contracts [--feature <id>] | check [--scope <id>] [--base <ref>] [--json] | audit [--days <n>] [--top <n>] [--json] | test-feature <id>
-  changelog   next-version | add <entry>... | bump [--notes <text>] | check | normalize
-  windows     generate-icon | stop-processes [--root <dir>] | build-exe [--skip-tests] [--skip-web] [--skip-build] | build-installer [--skip-web] [--skip-build] [--compression fast|normal|max] | build-portable [--skip-build] | package-all [--skip-web] [--skip-build]
-  macos       build-app [--arch arm64|amd64] [--skip-web] [--skip-build] | build-dmg [--arch arm64|amd64] [--skip-web] [--skip-build] | package-all [--archs arm64,amd64] [--skip-web] [--skip-build]
-  linux       build-bin [--arch amd64|arm64] [--skip-web] [--skip-build] | build-deb | build-rpm | build-appimage | package-all [--archs amd64,arm64] [--skip-web] [--skip-build]
-  release     keygen [--force] | ship [--bump] [--watch] [--dry-run] [--draft] [--prerelease] [--force-update] [--allow-dirty] [--dispatch] | cross-compile [--targets ...] | prepare | upload-assets | atomic-publish | build-and-package | publish-release`)
+	fmt.Println(i18n.T("cli.main.usage"))
 }
 
 // normalizeShipCompatArgs 兼容原有 PowerShell 风格单横杠参数（如 -Bump / -DryRun / -AllowDirty），保障双击脚本零迁移成本。

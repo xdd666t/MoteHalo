@@ -1,6 +1,7 @@
 import React from "react";
 import { RefreshCw } from "lucide-react";
 import { MoteHaloButton } from "@motehalo/core-design-system";
+import { t, useAppLocale } from "@motehalo/core-i18n";
 import type { PricingState } from "@motehalo/ai-sdk";
 
 export interface UsageModelPricingCardProps {
@@ -19,7 +20,9 @@ export const UsageModelPricingCard: React.FC<UsageModelPricingCardProps> = ({
   showPromoToggle = false,
   onRefreshPricing,
   onChangePricingMode,
-}) => (
+}) => {
+  useAppLocale();
+  return (
   <div
     className="overflow-hidden rounded-[14px]"
     style={{
@@ -33,11 +36,11 @@ export const UsageModelPricingCard: React.FC<UsageModelPricingCardProps> = ({
     >
       <div className="flex items-center gap-2">
         <span className="text-[14px] font-medium" style={{ color: "var(--motehalo-text-primary)" }}>
-          模型参考单价（每百万 Token / USD）
+          {t("aiUsage:tables.pricingTitle")}
         </span>
         {pricing && (
           <span className="text-[11px] tabular-nums" style={{ color: "var(--motehalo-text-tertiary)" }}>
-            {pricing.status === "live" ? "实时同步" : "内置快照"} · {pricing.checkedAt.slice(0, 10)}
+            {pricing.status === "live" ? t("aiUsage:tables.pricingLive") : t("aiUsage:tables.pricingSnapshot")} · {pricing.checkedAt.slice(0, 10)}
           </span>
         )}
       </div>
@@ -53,8 +56,8 @@ export const UsageModelPricingCard: React.FC<UsageModelPricingCardProps> = ({
           >
             {(
               [
-                { id: "standard", label: "标准价" },
-                { id: "promo", label: "促销价" },
+                { id: "standard", label: t("aiUsage:tables.modeStandard") },
+                { id: "promo", label: t("aiUsage:tables.modePromo") },
               ] as const
             ).map((opt) => {
               const active = pricingMode === opt.id;
@@ -84,7 +87,7 @@ export const UsageModelPricingCard: React.FC<UsageModelPricingCardProps> = ({
           icon={<RefreshCw size={12} className={refreshingPricing ? "animate-spin" : ""} />}
           onClick={onRefreshPricing}
         >
-          同步价格/汇率
+          {t("aiUsage:tables.syncPricingBtn")}
         </MoteHaloButton>
       </div>
     </div>
@@ -99,11 +102,11 @@ export const UsageModelPricingCard: React.FC<UsageModelPricingCardProps> = ({
               borderBottom: "1px solid var(--usage-card-border, var(--motehalo-border))",
             }}
           >
-            <th className="px-4 font-normal">模型标识</th>
-            <th className="px-3 text-right font-normal">未缓存输入</th>
-            <th className="px-3 text-right font-normal">缓存读取</th>
-            <th className="px-3 text-right font-normal">输出（含思考）</th>
-            <th className="px-4 text-right font-normal">备注</th>
+            <th className="px-4 font-normal">{t("aiUsage:tables.colModelId")}</th>
+            <th className="px-3 text-right font-normal">{t("aiUsage:tables.colUncachedInput")}</th>
+            <th className="px-3 text-right font-normal">{t("aiUsage:tables.colCacheRead")}</th>
+            <th className="px-3 text-right font-normal">{t("aiUsage:tables.colOutputThinking")}</th>
+            <th className="px-4 text-right font-normal">{t("aiUsage:tables.colNote")}</th>
           </tr>
         </thead>
         <tbody>
@@ -134,7 +137,11 @@ export const UsageModelPricingCard: React.FC<UsageModelPricingCardProps> = ({
                   ${out.toFixed(2)}
                 </td>
                 <td className="px-4 text-right text-[11.5px]" style={{ color: "var(--motehalo-text-tertiary)" }}>
-                  {r.until ? `促销期至 ${r.until}` : r.cacheWrite ? `缓存写入 $${r.cacheWrite}` : "标准计费"}
+                  {r.until
+                    ? t("aiUsage:tables.promoUntil", { date: r.until })
+                    : r.cacheWrite
+                      ? t("aiUsage:tables.cacheWritePrice", { price: r.cacheWrite })
+                      : t("aiUsage:tables.standardBilling")}
                 </td>
               </tr>
             );
@@ -143,4 +150,5 @@ export const UsageModelPricingCard: React.FC<UsageModelPricingCardProps> = ({
       </table>
     </div>
   </div>
-);
+  );
+};

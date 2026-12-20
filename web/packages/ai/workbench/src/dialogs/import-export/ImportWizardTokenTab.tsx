@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { Eye, EyeOff, Loader2, Lock, Sparkles } from "lucide-react";
 import { MoteHaloButton, MoteHaloInlineFeedback, showMoteHaloToast } from "@motehalo/core-design-system";
+import { t, useAppLocale } from "@motehalo/core-i18n";
 import {
   getAIPlatformPlugin,
   getAllAIPlatformPlugins,
@@ -67,17 +68,18 @@ function formatImportToast(res: ImportCommitResult, summaries: readonly ImportPl
     const s = summaries[0];
     const name = getAIPlatformPlugin(s.platform)?.displayName ?? s.label ?? s.platform;
     const parts: string[] = [];
-    if (s.newCount > 0) parts.push(`新增 ${s.newCount}`);
-    if (s.mergeCount > 0) parts.push(`更新 ${s.mergeCount}`);
-    return `已识别并导入 ${name}${parts.length > 0 ? `（${parts.join("，")}）` : `（${s.count || total} 个账号）`}`;
+    if (s.newCount > 0) parts.push(t("aiWorkbench:tokenImport.toastAdded", { count: s.newCount }));
+    if (s.mergeCount > 0) parts.push(t("aiWorkbench:tokenImport.toastUpdated", { count: s.mergeCount }));
+    const detail = parts.length > 0 ? parts.join("，") : t("aiWorkbench:tokenImport.toastSingleCount", { count: s.count || total });
+    return t("aiWorkbench:tokenImport.toastSingle", { name, detail });
   }
   if (summaries.length > 1) {
     const names = summaries
       .map((s) => `${getAIPlatformPlugin(s.platform)?.displayName ?? s.label ?? s.platform} ${s.count}`)
       .join("、");
-    return `已识别并导入 ${summaries.length} 个平台共 ${total} 个账号（${names}）`;
+    return t("aiWorkbench:tokenImport.toastMulti", { platforms: summaries.length, total, names });
   }
-  return `导入完成：新增 ${res.importedCount ?? 0}，更新 ${res.updatedCount ?? 0}`;
+  return t("aiWorkbench:tokenImport.toastFallback", { imported: res.importedCount ?? 0, updated: res.updatedCount ?? 0 });
 }
 
 export const ImportWizardTokenTab: React.FC<ImportWizardTokenTabProps> = ({
@@ -89,6 +91,7 @@ export const ImportWizardTokenTab: React.FC<ImportWizardTokenTabProps> = ({
   onImportTokens,
   onClose,
 }) => {
+  useAppLocale();
   const [rawToken, setRawToken] = useState("");
   const [passphrase, setPassphrase] = useState("");
   const [showPassphrase, setShowPassphrase] = useState(false);
@@ -154,7 +157,7 @@ export const ImportWizardTokenTab: React.FC<ImportWizardTokenTabProps> = ({
     const trimmed = rawToken.trim();
     if (!trimmed) return;
     if (needsPassphrase && !passphrase.trim()) {
-      setErrorText("请输入导出时设置的主密码以解密授权内容");
+      setErrorText(t("aiWorkbench:tokenImport.needPassphraseErr"));
       passInputRef.current?.focus();
       return;
     }
@@ -176,7 +179,7 @@ export const ImportWizardTokenTab: React.FC<ImportWizardTokenTabProps> = ({
       setShowFallbackPicker(false);
       showMoteHaloToast(formatImportToast(res, summaries));
     } catch (err) {
-      setErrorText(err instanceof Error ? err.message : "解析导入失败");
+      setErrorText(err instanceof Error ? err.message : t("aiWorkbench:tokenImport.parseFailedErr"));
       if (!needsPassphrase) {
         setShowFallbackPicker(true);
         if (!fallbackPlatform && orderedPlugins[0]) setFallbackPlatform(orderedPlugins[0].id);
@@ -197,10 +200,10 @@ export const ImportWizardTokenTab: React.FC<ImportWizardTokenTabProps> = ({
       {hasCustomTab && !importResult && (
         <div className="flex items-center gap-2">
           <MoteHaloButton size="sm" variant={subMode === "token" ? "soft" : "ghost"} onClick={() => setSubMode("token")}>
-            智能识别（Token / 加密授权）
+            {t("aiWorkbench:tokenImport.tabSmartDetect")}
           </MoteHaloButton>
           <MoteHaloButton size="sm" variant={subMode === "custom" ? "soft" : "ghost"} onClick={() => setSubMode("custom")}>
-            添加 API Key / 自定义凭据
+            {t("aiWorkbench:tokenImport.tabCustomApiKey")}
           </MoteHaloButton>
         </div>
       )}
@@ -222,7 +225,7 @@ export const ImportWizardTokenTab: React.FC<ImportWizardTokenTabProps> = ({
           <div className="flex items-center justify-between gap-3" data-testid="token-import-header-row">
             <span className="inline-flex min-w-0 items-center gap-1.5 text-[11px]" style={{ color: "var(--motehalo-text-secondary)" }}>
               <Sparkles size={12} className="shrink-0" style={{ color: "var(--motehalo-accent)" }} />
-              <span className="truncate">无需手动选择平台，粘贴内容后将自动识别所属 AI 平台</span>
+              <span className="truncate">{t("aiWorkbench:tokenImport.autoDetectHint")}</span>
             </span>
             <MoteHaloButton
               size="sm"
@@ -233,8 +236,8 @@ export const ImportWizardTokenTab: React.FC<ImportWizardTokenTabProps> = ({
               onClick={() => void handleSubmit(showFallbackPicker && !needsPassphrase)}
             >
               {submitting
-                ? needsPassphrase ? "正在解密并导入..." : "正在识别并导入..."
-                : needsPassphrase ? "解密并导入账号" : showFallbackPicker ? "按指定平台导入" : "自动识别并导入"}
+                ? needsPassphrase ? t("aiWorkbench:tokenImport.submittingDecrypt") : t("aiWorkbench:tokenImport.submittingDetect")
+                : needsPassphrase ? t("aiWorkbench:tokenImport.submitDecrypt") : showFallbackPicker ? t("aiWorkbench:tokenImport.submitForced") : t("aiWorkbench:tokenImport.submitAuto")}
             </MoteHaloButton>
           </div>
 
@@ -249,7 +252,7 @@ export const ImportWizardTokenTab: React.FC<ImportWizardTokenTabProps> = ({
               setShowFallbackPicker(false);
               if (!next.trim()) setPassphrase("");
             }}
-            placeholder="粘贴任意平台 Token / 账号 JSON，或 MoteHalo 加密授权文本（支持批量粘贴，自动识别平台）..."
+            placeholder={t("aiWorkbench:tokenImport.textareaPlaceholder")}
             className={`motehalo-focus-ring mt-2.5 w-full resize-none rounded-[11px] p-3 font-mono text-xs leading-5 outline-none transition-colors duration-150 ${
               hasCustomTab ? "h-[196px]" : "h-[236px]"
             }`}
@@ -273,7 +276,7 @@ export const ImportWizardTokenTab: React.FC<ImportWizardTokenTabProps> = ({
               style={{ color: needsPassphrase ? "var(--motehalo-text-primary)" : "var(--motehalo-text-secondary)" }}
             >
               <Lock size={13} style={{ color: needsPassphrase ? "var(--motehalo-accent)" : "var(--motehalo-text-tertiary)" }} />
-              加密主密码
+              {t("aiWorkbench:tokenImport.passphraseLabel")}
             </span>
             <div className="relative min-w-0 flex-1">
               <input
@@ -291,7 +294,7 @@ export const ImportWizardTokenTab: React.FC<ImportWizardTokenTabProps> = ({
                     void handleSubmit(false);
                   }
                 }}
-                placeholder={needsPassphrase ? "已识别加密授权，请输入导出时设置的主密码解密" : "仅 MoteHalo 加密授权文本需要（普通 Token 可留空）"}
+                placeholder={needsPassphrase ? t("aiWorkbench:tokenImport.passphrasePlaceholderActive") : t("aiWorkbench:tokenImport.passphrasePlaceholderIdle")}
                 className="motehalo-focus-ring h-8 w-full rounded-[9px] px-2.5 pr-8 text-xs transition-colors placeholder:text-[var(--motehalo-text-tertiary)]"
                 style={{
                   backgroundColor: "var(--motehalo-surface)",
@@ -302,7 +305,7 @@ export const ImportWizardTokenTab: React.FC<ImportWizardTokenTabProps> = ({
               <button
                 type="button"
                 data-testid="token-passphrase-toggle"
-                aria-label={showPassphrase ? "隐藏主密码" : "显示主密码"}
+                aria-label={showPassphrase ? t("aiWorkbench:tokenImport.hidePassphraseAria") : t("aiWorkbench:tokenImport.showPassphraseAria")}
                 onClick={() => setShowPassphrase((v) => !v)}
                 className="motehalo-focus-ring absolute right-1.5 top-1/2 flex h-6 w-6 -translate-y-1/2 items-center justify-center rounded-[6px] cursor-pointer transition-colors hover:bg-[var(--motehalo-surface-subtle)]"
                 style={{ color: "var(--motehalo-text-tertiary)" }}
@@ -327,7 +330,7 @@ export const ImportWizardTokenTab: React.FC<ImportWizardTokenTabProps> = ({
               >
                 <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
                   <span className="font-medium" style={{ color: "var(--motehalo-text-primary)" }}>
-                    未能自动识别或需指定分区？手动选择目标平台重试：
+                    {t("aiWorkbench:tokenImport.fallbackHint")}
                   </span>
                   <div className="flex items-center gap-1.5">
                     <select
@@ -346,7 +349,7 @@ export const ImportWizardTokenTab: React.FC<ImportWizardTokenTabProps> = ({
                       ))}
                     </select>
                     <MoteHaloButton size="sm" variant="ghost" onClick={() => { setShowFallbackPicker(false); setErrorText(""); }}>
-                      收起
+                      {t("aiWorkbench:tokenImport.collapse")}
                     </MoteHaloButton>
                   </div>
                 </div>

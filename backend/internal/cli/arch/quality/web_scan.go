@@ -9,6 +9,9 @@ import (
 	"runtime"
 	"strconv"
 	"strings"
+
+	_ "motehalo/backend/internal/cli/arch/locales"
+	"motehalo/backend/internal/core/i18n"
 )
 
 // TSSuppressHit 描述生产 TS/TSX 源码中的 @ts-ignore / @ts-nocheck / @ts-expect-error 注释逃逸。
@@ -96,7 +99,7 @@ func resolveTSQualityScript(repoRoot string) (string, error) {
 			}
 		}
 	}
-	return "", fmt.Errorf("未找到 web/scripts/check-ts-quality.mjs 或 web/node_modules/typescript，请先执行 `pnpm --dir web install`")
+	return "", fmt.Errorf("%s", i18n.T("cliArch.quality.missingWebScript"))
 }
 
 // ScanWebQuality 调用真实 TypeScript Compiler AST 扫描前端质量、深嵌套、类型逃逸与运行时循环依赖。
@@ -126,11 +129,11 @@ func ScanWebQuality(repoRoot string, maxComponentLines, maxFuncLines, maxNesting
 		if exitErr, ok := runErr.(*exec.ExitError); ok && len(exitErr.Stderr) > 0 {
 			detail = strings.TrimSpace(string(exitErr.Stderr))
 		}
-		return emptyTSQualityReport(), fmt.Errorf("执行 TypeScript AST 质量扫描失败: %s", detail)
+		return emptyTSQualityReport(), fmt.Errorf("%s", i18n.T("cliArch.quality.webScanFailed", detail))
 	}
 	report := emptyTSQualityReport()
 	if err := json.Unmarshal(out, &report); err != nil {
-		return emptyTSQualityReport(), fmt.Errorf("解析 TypeScript AST 质量报告失败: %w", err)
+		return emptyTSQualityReport(), fmt.Errorf("%s: %w", i18n.T("cliArch.quality.webReportParseFailed"), err)
 	}
 	return report, nil
 }

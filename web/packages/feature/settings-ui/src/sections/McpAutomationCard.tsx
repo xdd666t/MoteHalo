@@ -1,6 +1,8 @@
 import React from "react";
 import { Copy, Terminal } from "lucide-react";
 import { useAppEnvironment, useRpcQuery } from "@motehalo/app-desktop-ipc";
+import { t, useAppLocale } from "@motehalo/core-i18n";
+import "../locales/zh-CN";
 import {
   MoteHaloBadge,
   MoteHaloButton,
@@ -23,6 +25,7 @@ const DEFAULT_MCP_JSON = JSON.stringify(
 );
 
 export const McpAutomationCard: React.FC = () => {
+  useAppLocale();
   const env = useAppEnvironment();
   const infoQuery = useRpcQuery("host.automationInfo", EMPTY_PARAMS, {
     staleTime: 30_000,
@@ -37,15 +40,15 @@ export const McpAutomationCard: React.FC = () => {
   const copyText = async (text: string, label: string) => {
     try {
       await env.backend.call("host.writeClipboard", { text });
-      showMoteHaloToast(`已复制${label}`);
+      showMoteHaloToast(t("settings:mcp.copied", { label }));
       return;
     } catch {
       try {
         await navigator.clipboard.writeText(text);
-        showMoteHaloToast(`已复制${label}`);
+        showMoteHaloToast(t("settings:mcp.copied", { label }));
         return;
       } catch {
-        showMoteHaloToast(`复制${label}失败，请手动复制`);
+        showMoteHaloToast(t("settings:mcp.copyFailed", { label }));
       }
     }
   };
@@ -55,9 +58,9 @@ export const McpAutomationCard: React.FC = () => {
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2">
           <Terminal size={15} style={{ color: "var(--motehalo-accent)" }} />
-          <span className="text-[14px] font-semibold">CLI 与本机 MCP 接入</span>
+          <span className="text-[14px] font-semibold">{t("settings:mcp.title")}</span>
           <MoteHaloBadge tone={cliDetected ? "success" : "neutral"} dot={cliDetected}>
-            {cliDetected ? "motehalo-cli 已就绪" : "独立 CLI 工具"}
+            {cliDetected ? t("settings:mcp.readyBadge") : t("settings:mcp.standaloneBadge")}
           </MoteHaloBadge>
         </div>
         <div className="flex items-center gap-1.5">
@@ -66,33 +69,34 @@ export const McpAutomationCard: React.FC = () => {
             variant="secondary"
             data-testid="settings-copy-doctor-btn"
             icon={<Copy size={12} />}
-            onClick={() => void copyText(doctorCommand, " CLI 诊断命令")}
+            onClick={() => void copyText(doctorCommand, t("settings:mcp.copyDoctorLabel"))}
           >
-            复制诊断命令
+            {t("settings:mcp.copyDoctorBtn")}
           </MoteHaloButton>
           <MoteHaloButton
             size="sm"
             variant="primary"
             data-testid="settings-copy-mcp-btn"
             icon={<Copy size={12} />}
-            onClick={() => void copyText(mcpConfigJson, " MCP 配置 JSON")}
+            onClick={() => void copyText(mcpConfigJson, t("settings:mcp.copyMcpLabel"))}
           >
-            复制 MCP 配置
+            {t("settings:mcp.copyMcpBtn")}
           </MoteHaloButton>
         </div>
       </div>
 
       <div className="text-xs leading-5" style={{ color: "var(--motehalo-text-secondary)" }}>
-        通过本机回环会话令牌提供零凭据账号查询、配额刷新与安全切号（stdio MCP 协议，支持{" "}
+        {t("settings:mcp.descPrefix")}
         <span className="font-mono">check_connection</span> /{" "}
         <span className="font-mono">list_platforms</span> /{" "}
         <span className="font-mono">list_accounts</span> /{" "}
         <span className="font-mono">get_quota</span> /{" "}
-        <span className="font-mono">switch_account</span>）。
+        <span className="font-mono">switch_account</span>
+        {t("settings:mcp.descSuffix")}
       </div>
 
       <div className="flex flex-wrap items-center gap-2 text-[11px]" style={{ color: "var(--motehalo-text-tertiary)" }}>
-        <span>命令路径：</span>
+        <span>{t("settings:mcp.cliPathLabel")}</span>
         <span className="truncate font-mono select-text" title={cliPath} style={{ color: "var(--motehalo-text-secondary)" }}>
           {cliPath}
         </span>
@@ -118,7 +122,7 @@ export const McpAutomationCard: React.FC = () => {
         }}
       >
         <div className="text-[11px] font-semibold" style={{ color: "var(--motehalo-text-secondary)" }}>
-          三端快速将 motehalo-cli 加入系统 PATH
+          {t("settings:mcp.addToPathTitle")}
         </div>
         {[
           {
@@ -150,10 +154,10 @@ export const McpAutomationCard: React.FC = () => {
               size="sm"
               variant="ghost"
               data-testid={`settings-copy-path-${item.id}`}
-              onClick={() => void copyText(item.cmd, ` ${item.label} PATH 命令`)}
+              onClick={() => void copyText(item.cmd, t("settings:mcp.pathCommandLabel", { label: item.label }))}
             >
               <Copy size={11} />
-              复制
+              {t("settings:mcp.copyBtn")}
             </MoteHaloButton>
           </div>
         ))}

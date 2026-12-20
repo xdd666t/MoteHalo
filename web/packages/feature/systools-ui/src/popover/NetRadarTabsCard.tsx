@@ -1,6 +1,8 @@
+import "../locales/zh-CN";
 import React from "react";
 import { Globe, Search, X } from "lucide-react";
 import { MoteHaloSwitch } from "@motehalo/core-design-system";
+import { t, useAppLocale } from "@motehalo/core-i18n";
 import type {
   HostsProfileSummary,
   ProcessConnSummary,
@@ -42,11 +44,12 @@ export const NetRadarTabsCard: React.FC<NetRadarTabsCardProps> = ({
   hostsBusyId,
   onToggleHosts,
 }) => {
+  useAppLocale();
   const hasHosts = hostsProfiles.length > 0;
   const tabs: ReadonlyArray<{ id: NetTabId; label: string }> = [
-    { id: "conns", label: `活跃连接 ${activeConns.length}` },
-    { id: "ports", label: `监听端口 ${totalListeningPorts}` },
-    ...(hasHosts ? [{ id: "hosts" as const, label: `Hosts ${hostsProfiles.length}` }] : []),
+    { id: "conns", label: t("systools:popover.tabConns", { count: activeConns.length }) },
+    { id: "ports", label: t("systools:popover.tabPorts", { count: totalListeningPorts }) },
+    ...(hasHosts ? [{ id: "hosts" as const, label: t("systools:popover.tabHosts", { count: hostsProfiles.length }) }] : []),
   ];
 
   return (
@@ -98,7 +101,7 @@ export const NetRadarTabsCard: React.FC<NetRadarTabsCardProps> = ({
                 color: "var(--motehalo-text-tertiary)",
               }}
             >
-              当前无活跃外部 TCP 连接
+              {t("systools:popover.noConns")}
             </div>
           ) : (
             activeConns.slice(0, 8).map((c) => (
@@ -123,7 +126,7 @@ export const NetRadarTabsCard: React.FC<NetRadarTabsCardProps> = ({
                     color: "var(--motehalo-accent)",
                   }}
                 >
-                  {c.count} 连接
+                  {t("systools:popover.connsCount", { count: c.count })}
                 </span>
               </div>
             ))
@@ -146,7 +149,7 @@ export const NetRadarTabsCard: React.FC<NetRadarTabsCardProps> = ({
               data-testid="net-port-filter"
               value={portQuery}
               onChange={(e) => onPortQueryChange(e.target.value)}
-              placeholder="过滤端口 / 进程名 / PID..."
+              placeholder={t("systools:popover.portFilterPlaceholder")}
               className="min-w-0 flex-1 bg-transparent text-[11px] outline-none"
               style={{ color: "var(--motehalo-text-primary)" }}
             />
@@ -169,7 +172,7 @@ export const NetRadarTabsCard: React.FC<NetRadarTabsCardProps> = ({
                 color: "var(--motehalo-text-tertiary)",
               }}
             >
-              {portQuery ? "无匹配监听端口" : "暂无 TCP 监听端口"}
+              {t(portQuery ? "systools:popover.noPortsMatch" : "systools:popover.noPorts")}
             </div>
           ) : (
             <div className="flex flex-col gap-1">
@@ -213,7 +216,7 @@ export const NetRadarTabsCard: React.FC<NetRadarTabsCardProps> = ({
                           className="h-[20px] rounded px-1.5 text-[10px] font-semibold cursor-pointer"
                           style={{ backgroundColor: "#DC2626", color: "#FFFFFF" }}
                         >
-                          {busy ? "..." : "结束"}
+                          {busy ? "..." : t("systools:popover.kill")}
                         </button>
                         <button
                           type="button"
@@ -221,14 +224,14 @@ export const NetRadarTabsCard: React.FC<NetRadarTabsCardProps> = ({
                           className="h-[20px] rounded px-1 text-[10px] cursor-pointer"
                           style={{ color: "var(--motehalo-text-secondary)" }}
                         >
-                          取消
+                          {t("systools:popover.cancel")}
                         </button>
                       </div>
                     ) : (
                       <button
                         type="button"
                         data-testid={`net-port-kill-${p.pid}`}
-                        title={`安全结束 ${p.processName} (PID ${p.pid})`}
+                        title={t("systools:popover.killTitle", { name: p.processName, pid: p.pid })}
                         onClick={() => onRequestKillPid(p.pid)}
                         className="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded cursor-pointer transition-colors hover:bg-[var(--motehalo-danger-soft)] hover:text-[var(--motehalo-danger)]"
                         style={{ color: "var(--motehalo-text-tertiary)" }}
@@ -259,14 +262,14 @@ export const NetRadarTabsCard: React.FC<NetRadarTabsCardProps> = ({
                   className="shrink-0 font-mono text-[9.5px]"
                   style={{ color: "var(--motehalo-text-tertiary)" }}
                 >
-                  {hp.entryCount} 条
+                  {t("systools:popover.entriesCount", { count: hp.entryCount })}
                 </span>
               </div>
               <MoteHaloSwitch
                 checked={hp.enabled}
                 disabled={hostsBusyId === hp.id}
                 onChange={(v) => onToggleHosts(hp.id, v)}
-                ariaLabel={`切换 Hosts 方案 ${hp.name}`}
+                ariaLabel={t("systools:popover.toggleHostsAria", { name: hp.name })}
               />
             </div>
           ))}

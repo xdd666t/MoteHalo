@@ -10,7 +10,9 @@ import (
 
 	"motehalo/backend/internal/app/background"
 	"motehalo/backend/internal/app/desktopipc"
+	_ "motehalo/backend/internal/cli/arch/locales"
 	"motehalo/backend/internal/core/contract"
+	"motehalo/backend/internal/core/i18n"
 	"motehalo/backend/internal/core/persistence"
 )
 
@@ -44,7 +46,7 @@ func GenerateRPCContracts(repoRoot, featureID string) ([]string, error) {
 		written = append(written, target)
 	}
 	if featureID != "" && !matched {
-		return nil, fmt.Errorf("未找到名为 %q 的业务模块契约", featureID)
+		return nil, fmt.Errorf("%s", i18n.T("cliArch.gen.contractNotFound", featureID))
 	}
 	return written, nil
 }
@@ -79,7 +81,7 @@ func GenerateTraceContracts(repoRoot, featureID string) ([]string, error) {
 		written = append(written, target)
 	}
 	if featureID != "" && !matched {
-		return nil, fmt.Errorf("未找到名为 %q 的业务模块契约", featureID)
+		return nil, fmt.Errorf("%s", i18n.T("cliArch.gen.contractNotFound", featureID))
 	}
 	return written, nil
 }
@@ -186,7 +188,7 @@ func checkRPCContractDrift(repoRoot string) []string {
 	errs = append(errs, checkGeneratedFileDrift(
 		coreRPCContractPath(repoRoot),
 		RenderCoreRPCContractTS(),
-		"web/packages/app/desktop-ipc/src/RpcContractMap.ts 与 Go 平台 RPC 契约存在漂移，请运行 `motehalo-cli arch gen-rpc`",
+		i18n.T("cliArch.gen.rpcDrift"),
 	)...)
 	for _, fc := range background.WorkshopFeatureContracts() {
 		if strings.TrimSpace(fc.FrontendPkg) == "" {
@@ -196,7 +198,7 @@ func checkRPCContractDrift(repoRoot string) []string {
 		errs = append(errs, checkGeneratedFileDrift(
 			target,
 			RenderFeatureRPCContractTS(fc),
-			fmt.Sprintf("模块 %s 的前端 RPC 契约存在漂移，请运行 `motehalo-cli arch gen-rpc --feature %s`", fc.ID, fc.ID),
+			i18n.T("cliArch.gen.featureRpcDrift", fc.ID, fc.ID),
 		)...)
 	}
 	return errs
@@ -207,7 +209,7 @@ func checkOperationTraceAlignment(repoRoot string) []string {
 	errs = append(errs, checkGeneratedFileDrift(
 		coreTraceKeysPath(repoRoot),
 		RenderCoreTraceKeysTS(),
-		"web/packages/core/persistence/src/OperationTraceKeys.ts 与 Go 核心 OperationTrace 键表存在漂移，请运行 `motehalo-cli arch gen-trace`",
+		i18n.T("cliArch.gen.traceDrift"),
 	)...)
 	for _, fc := range background.WorkshopFeatureContracts() {
 		if fc.Trace == nil || len(fc.Trace.Defaults) == 0 || strings.TrimSpace(fc.FrontendPkg) == "" {
@@ -217,7 +219,7 @@ func checkOperationTraceAlignment(repoRoot string) []string {
 		errs = append(errs, checkGeneratedFileDrift(
 			target,
 			RenderFeatureTraceKeysTS(fc),
-			fmt.Sprintf("模块 %s 的前端 OperationTrace 键表存在漂移，请运行 `motehalo-cli arch gen-trace --feature %s`", fc.ID, fc.ID),
+			i18n.T("cliArch.gen.featureTraceDrift", fc.ID, fc.ID),
 		)...)
 	}
 	return errs
@@ -248,11 +250,11 @@ func writeGeneratedFile(targetPath, content string) error {
 
 func checkGeneratedFileDrift(path, want, msg string) []string {
 	if !cliutil.FileExists(path) {
-		return []string{"缺少自动生成文件 (" + filepath.ToSlash(path) + "): " + msg}
+		return []string{i18n.T("cliArch.gen.missingGenerated") + filepath.ToSlash(path) + "): " + msg}
 	}
 	raw, err := os.ReadFile(path)
 	if err != nil {
-		return []string{"读取生成文件失败 (" + filepath.ToSlash(path) + "): " + err.Error()}
+		return []string{i18n.T("cliArch.gen.readGeneratedFailed") + filepath.ToSlash(path) + "): " + err.Error()}
 	}
 	if strings.ReplaceAll(string(raw), "\r\n", "\n") != want {
 		return []string{msg}

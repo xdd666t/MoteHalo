@@ -1,6 +1,11 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
-import { ArrowRight, Layers, Search } from "lucide-react";
+import { ArrowRight, Globe, Layers, Search } from "lucide-react";
+import { useAppEnvironment } from "@motehalo/app-desktop-ipc";
+import { setAppLocale, t, useAppLocale, type AppLocale } from "@motehalo/core-i18n";
+import { OperationTraceKeys } from "@motehalo/core-persistence";
+import { normalizeSettingsSnapshot } from "@motehalo/domain";
 import { ensurePinyinLoaded, toPinyinTokensSync } from "./lazyPinyin";
+import "./locales/zh-CN";
 import {
   getRegisteredCommandEntries,
   getRegisteredRoutes,
@@ -31,6 +36,8 @@ export const CommandPaletteDialog: React.FC<{
   readonly onNavigate: (route: MainRouteId) => void;
   readonly onRunCommandEntry?: (route: MainRouteId, subTab?: string) => void;
 }> = ({ open, onClose, onNavigate, onRunCommandEntry }) => {
+  const env = useAppEnvironment();
+  const locale = useAppLocale();
   const [query, setQuery] = useState("");
   const [selectedIndex, setSelectedIndex] = useState(0);
   const [pinyinReady, setPinyinReady] = useState(false);
@@ -57,7 +64,7 @@ export const CommandPaletteDialog: React.FC<{
       routeId: r.id,
       label: r.label,
       description: r.description,
-      category: "功能",
+      category: t("shell:common.featureCategory"),
       searchable: buildSearchableText(r.label, r.description, r.keywords),
       run: () => {
         onNavigate(r.id);
@@ -86,8 +93,33 @@ export const CommandPaletteDialog: React.FC<{
       },
     }));
 
-    return [...routeItems, ...featureCommandItems];
-  }, [open, onNavigate, onRunCommandEntry, onClose, registryRev, pinyinReady]);
+    const nextLocale: AppLocale = locale === "en-US" ? "zh-CN" : "en-US";
+    const switchLocaleItem: PaletteItem = {
+      id: "cmd:switch-language",
+      label: nextLocale === "en-US" ? t("shell:commandPalette.switchToEnLabel") : t("shell:commandPalette.switchToZhLabel"),
+      description: nextLocale === "en-US" ? t("shell:commandPalette.switchToEnDesc") : t("shell:commandPalette.switchToZhDesc"),
+      category: t("shell:commandPalette.switchLanguageCategory"),
+      // @i18n-ignore: bilingual search keywords
+      searchable: "language locale switch english chinese 切换语言 中文 英文 简体中文 yuyan qiehuanyuyan",
+      run: () => {
+        env.traceManager.set(OperationTraceKeys.settingsLocale, nextLocale);
+        void setAppLocale(nextLocale);
+        void env.backend
+          .call("settings.snapshot", {})
+          .then((raw) => {
+            const norm = normalizeSettingsSnapshot(raw);
+            return env.backend.call("settings.update", {
+              ...norm.settings,
+              locale: nextLocale,
+            });
+          })
+          .catch(() => {});
+        onClose();
+      },
+    };
+
+    return [...routeItems, ...featureCommandItems, switchLocaleItem];
+  }, [open, onNavigate, onRunCommandEntry, onClose, registryRev, pinyinReady, locale, env]);
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -115,7 +147,7 @@ export const CommandPaletteDialog: React.FC<{
     <MoteHaloOverlayPortal
       open={open}
       onClose={onClose}
-      ariaLabel="全局命令面板"
+      ariaLabel={t("shell:commandPalette.ariaLabel")}
       tier="commandPalette"
       motion="palette"
       containerClassName="items-start justify-center pt-[12vh] px-4"
@@ -153,7 +185,7 @@ export const CommandPaletteDialog: React.FC<{
             data-autofocus="true"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="搜索功能、扩展或快捷动作（支持拼音）..."
+            placeholder={t("shell:commandPalette.placeholder")}
             className="h-full flex-1 bg-transparent text-[14px] outline-none"
             style={{ color: "var(--motehalo-text-primary)" }}
           />
@@ -171,7 +203,7 @@ export const CommandPaletteDialog: React.FC<{
         <div ref={listRef} className="flex-1 overflow-y-auto p-2">
           {filtered.length === 0 ? (
             <div className="py-10 text-center text-[13px]" style={{ color: "var(--motehalo-text-tertiary)" }}>
-              未匹配到相关命令或功能
+              {t("shell:commandPalette.empty")}
             </div>
           ) : (
             filtered.map((item, idx) => {
@@ -198,6 +230,8 @@ export const CommandPaletteDialog: React.FC<{
                     >
                       {item.routeId ? (
                         <RouteGlyph routeId={item.routeId} size={14} strokeWidth={1.8} />
+                      ) : item.id === "cmd:switch-language" ? (
+                        <Globe size={14} />
                       ) : (
                         <Layers size={14} />
                       )}

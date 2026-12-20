@@ -1,3 +1,4 @@
+import { t } from "@motehalo/core-i18n";
 import type {
   AccountGroup,
   AccountTag,
@@ -22,7 +23,7 @@ const TIER_RANK_ORDER: Readonly<Record<string, number>> = {
 const TIER_FALLBACK_LABELS: Readonly<Record<string, string>> = {
   ULTRA: "ULTRA 20X",
   ULTRA_LITE: "ULTRA 5X",
-  ENTERPRISE: "企业版",
+  get ENTERPRISE() { return t("aiWorkbench:candidatePicker.tierEnterprise"); },
   PRO: "PRO",
   API_KEY: "API Key",
   TRIAL: "TRIAL",
@@ -34,19 +35,24 @@ function resolveAccountTierKey(acc: PublicAccountEnvelope): string {
   const raw = (acc.projection.tierKey || acc.projection.planLabel || "").trim().toUpperCase();
   if (!raw) return "FREE";
   if ((raw.includes("ULTRA") && raw.includes("LITE")) || raw.includes("5X")) return "ULTRA_LITE";
+  // @i18n-ignore: 匹配后端套餐标签关键字
   if (raw.includes("ULTRA") || raw.includes("FLAGSHIP") || raw.includes("旗舰")) return "ULTRA";
   if (
     raw.includes("ENTERPRISE") ||
     raw.includes("TEAM") ||
     raw.includes("BUSINESS") ||
     raw.includes("POWER") ||
+    // @i18n-ignore: 匹配后端套餐标签关键字
     raw.includes("企业")
   ) {
     return "ENTERPRISE";
   }
+  // @i18n-ignore: 匹配后端套餐标签关键字
   if (raw.includes("PRO") || raw.includes("PLUS") || raw.includes("专业")) return "PRO";
   if (raw.includes("API")) return "API_KEY";
+  // @i18n-ignore: 匹配后端套餐标签关键字
   if (raw.includes("TRIAL") || raw.includes("试用")) return "TRIAL";
+  // @i18n-ignore: 匹配后端套餐标签关键字
   if (raw.includes("FREE") || raw.includes("免费")) return "FREE";
   return raw;
 }

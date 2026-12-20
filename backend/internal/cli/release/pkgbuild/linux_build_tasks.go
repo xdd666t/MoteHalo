@@ -9,6 +9,7 @@ import (
 
 	"motehalo/backend/internal/cli/cliutil"
 	"motehalo/backend/internal/cli/release/changelog"
+	"motehalo/backend/internal/core/i18n"
 )
 
 // BuildLinuxBin 编译零 CGO Linux 二进制（motehalo + motehalo-cli + web-dist）并输出 tar.gz 便携包。
@@ -25,7 +26,7 @@ func BuildLinuxBin(repoRoot string, opts UnixBuildOptions) int {
 
 	outDir := filepath.Join(repoRoot, "dist", "linux-"+arch)
 	if err := os.MkdirAll(outDir, 0o755); err != nil {
-		fmt.Fprintf(os.Stderr, "[linux build-bin] 创建目录失败: %v\n", err)
+		fmt.Fprint(os.Stderr, i18n.T("cliRelease.pkgbuild.linuxMkdirFailed", err))
 		return 1
 	}
 	if err := prepareLinuxBinaries(repoRoot, outDir, arch, version, opts.SkipBuild); err != nil {
@@ -33,7 +34,7 @@ func BuildLinuxBin(repoRoot string, opts UnixBuildOptions) int {
 		return 1
 	}
 	if _, err := SyncDirIncremental(filepath.Join(repoRoot, "web", "dist"), filepath.Join(outDir, "web-dist")); err != nil {
-		fmt.Fprintf(os.Stderr, "[linux build-bin] 同步 web-dist 失败: %v\n", err)
+		fmt.Fprint(os.Stderr, i18n.T("cliRelease.pkgbuild.linuxSyncWebFailed", err))
 		return 1
 	}
 	if pngBytes, rErr := os.ReadFile(filepath.Join(repoRoot, "docs", "installer", "assets", "MoteHalo.png")); rErr == nil {
@@ -44,13 +45,13 @@ func BuildLinuxBin(repoRoot string, opts UnixBuildOptions) int {
 	if !opts.SkipTarGz {
 		tgzPath := filepath.Join(repoRoot, "dist", "installer", fmt.Sprintf("MoteHalo-%s-linux-%s.tar.gz", version, arch))
 		if err := createTarGzFromDir(outDir, tgzPath); err != nil {
-			fmt.Fprintf(os.Stderr, "[linux build-bin] 打包 tar.gz 失败: %v\n", err)
+			fmt.Fprint(os.Stderr, i18n.T("cliRelease.pkgbuild.linuxTarFailed", err))
 			return 1
 		}
-		fmt.Printf("[linux build-bin] 构建完成 (linux/%s) -> %s\n", arch, tgzPath)
+		fmt.Print(i18n.T("cliRelease.pkgbuild.linuxBuildDone", arch, tgzPath))
 		return 0
 	}
-	fmt.Printf("[linux build-bin] 产物就绪 (linux/%s) -> %s\n", arch, outDir)
+	fmt.Print(i18n.T("cliRelease.pkgbuild.linuxArtifactReady", arch, outDir))
 	return 0
 }
 
@@ -62,17 +63,17 @@ func prepareLinuxBinaries(repoRoot, outDir, arch, version string, skipBuild bool
 			crossDir := filepath.Join(repoRoot, "dist", "cross", "linux-"+arch)
 			if cliutil.FileExists(filepath.Join(crossDir, "motehalo")) {
 				if err := cliutil.CopyFile(filepath.Join(crossDir, "motehalo"), motehaloOut); err != nil {
-					return fmt.Errorf("复制预编译 motehalo 失败: %w", err)
+					return fmt.Errorf("%s: %w", i18n.T("cliRelease.pkgbuild.copyPrebuiltAppFailed"), err)
 				}
 			}
 			if cliutil.FileExists(filepath.Join(crossDir, "motehalo-cli")) {
 				if err := cliutil.CopyFile(filepath.Join(crossDir, "motehalo-cli"), cliOut); err != nil {
-					return fmt.Errorf("复制预编译 motehalo-cli 失败: %w", err)
+					return fmt.Errorf("%s: %w", i18n.T("cliRelease.pkgbuild.copyPrebuiltCLIFailed"), err)
 				}
 			}
 		}
 		if !cliutil.FileExists(motehaloOut) {
-			return fmt.Errorf("已指定 --skip-build 但缺少预编译二进制: %s", motehaloOut)
+			return fmt.Errorf("%s", i18n.T("cliRelease.pkgbuild.skipBuildMissingBin", motehaloOut))
 		}
 		_ = os.Chmod(motehaloOut, 0o755)
 		if cliutil.FileExists(cliOut) {
@@ -87,11 +88,11 @@ func prepareLinuxBinaries(repoRoot, outDir, arch, version string, skipBuild bool
 		ldflags += upFlags
 	}
 	if err := cliutil.RunStreaming(backendDir, buildEnv, "go", "build", "-trimpath", "-ldflags="+ldflags, "-o", motehaloOut, "./cmd/motehalo-desktop"); err != nil {
-		return fmt.Errorf("编译 motehalo 失败: %w", err)
+		return fmt.Errorf("%s: %w", i18n.T("cliRelease.pkgbuild.buildAppFailed"), err)
 	}
 	cliLdflags := fmt.Sprintf("-s -w -X motehalo/backend/internal/core/foundation.BuildVersion=%s", version)
 	if err := cliutil.RunStreaming(backendDir, buildEnv, "go", "build", "-trimpath", "-ldflags="+cliLdflags, "-o", cliOut, "./cmd/motehalo-cli"); err != nil {
-		return fmt.Errorf("编译 motehalo-cli 失败: %w", err)
+		return fmt.Errorf("%s: %w", i18n.T("cliRelease.pkgbuild.buildCLIFailed"), err)
 	}
 	return nil
 }
@@ -120,12 +121,12 @@ func BuildLinuxDeb(repoRoot string, opts UnixBuildOptions) int {
 	ctrlDir := filepath.Join(stageDir, "DEBIAN")
 	for _, d := range []string{optDir, binDir, appsDir, iconDir, ctrlDir} {
 		if err := os.MkdirAll(d, 0o755); err != nil {
-			fmt.Fprintf(os.Stderr, "[linux build-deb] 创建暂存目录失败: %v\n", err)
+			fmt.Fprint(os.Stderr, i18n.T("cliRelease.pkgbuild.debMkdirFailed", err))
 			return 1
 		}
 	}
 	if _, err := SyncDirIncremental(srcDir, optDir); err != nil {
-		fmt.Fprintf(os.Stderr, "[linux build-deb] 复制产物失败: %v\n", err)
+		fmt.Fprint(os.Stderr, i18n.T("cliRelease.pkgbuild.debCopyFailed", err))
 		return 1
 	}
 	_ = os.Chmod(filepath.Join(optDir, "motehalo"), 0o755)
@@ -140,16 +141,16 @@ func BuildLinuxDeb(repoRoot string, opts UnixBuildOptions) int {
 
 	dpkgDeb, err := exec.LookPath("dpkg-deb")
 	if err != nil {
-		fmt.Fprintf(os.Stderr, "[linux build-deb] 未找到 dpkg-deb（请在 Ubuntu/Debian Runner 上执行 build-deb）\n")
+		fmt.Fprint(os.Stderr, i18n.T("cliRelease.pkgbuild.debToolMissing"))
 		return 1
 	}
 	debPath := filepath.Join(repoRoot, "dist", "installer", fmt.Sprintf("motehalo_%s_%s.deb", version, arch))
 	_ = os.MkdirAll(filepath.Dir(debPath), 0o755)
 	if err := cliutil.RunStreaming(repoRoot, nil, dpkgDeb, "--build", "--root-owner-group", stageDir, debPath); err != nil {
-		fmt.Fprintf(os.Stderr, "[linux build-deb] dpkg-deb 构建失败: %v\n", err)
+		fmt.Fprint(os.Stderr, i18n.T("cliRelease.pkgbuild.debBuildFailed", err))
 		return 1
 	}
-	fmt.Printf("[linux build-deb] DEB 打包完成 -> %s\n", debPath)
+	fmt.Print(i18n.T("cliRelease.pkgbuild.debBuildDone", debPath))
 	return 0
 }
 
@@ -170,11 +171,11 @@ func BuildLinuxAppImage(repoRoot string, opts UnixBuildOptions) int {
 	_ = os.RemoveAll(appDir)
 	binDir := filepath.Join(appDir, "usr", "bin")
 	if err := os.MkdirAll(binDir, 0o755); err != nil {
-		fmt.Fprintf(os.Stderr, "[linux build-appimage] 创建 AppDir 失败: %v\n", err)
+		fmt.Fprint(os.Stderr, i18n.T("cliRelease.pkgbuild.appImageMkdirFailed", err))
 		return 1
 	}
 	if _, err := SyncDirIncremental(srcDir, binDir); err != nil {
-		fmt.Fprintf(os.Stderr, "[linux build-appimage] 复制产物失败: %v\n", err)
+		fmt.Fprint(os.Stderr, i18n.T("cliRelease.pkgbuild.appImageCopyFailed", err))
 		return 1
 	}
 	_ = os.Chmod(filepath.Join(binDir, "motehalo"), 0o755)
@@ -187,7 +188,7 @@ func BuildLinuxAppImage(repoRoot string, opts UnixBuildOptions) int {
 
 	tool, err := exec.LookPath("appimagetool")
 	if err != nil {
-		fmt.Printf("[linux build-appimage] 已生成标准 AppDir -> %s（安装 appimagetool 后可直接封包为 .AppImage）\n", appDir)
+		fmt.Print(i18n.T("cliRelease.pkgbuild.appImageDirReady", appDir))
 		return 0
 	}
 	outImg := filepath.Join(repoRoot, "dist", "installer", fmt.Sprintf("MoteHalo-%s-linux-%s.AppImage", version, arch))
@@ -201,9 +202,9 @@ func BuildLinuxAppImage(repoRoot string, opts UnixBuildOptions) int {
 		}
 	}
 	if err := cliutil.RunStreaming(repoRoot, appImgEnv, tool, appDir, outImg); err != nil {
-		fmt.Fprintf(os.Stderr, "[linux build-appimage] appimagetool 失败: %v\n", err)
+		fmt.Fprint(os.Stderr, i18n.T("cliRelease.pkgbuild.appImageToolFailed", err))
 		return 1
 	}
-	fmt.Printf("[linux build-appimage] AppImage 打包完成 -> %s\n", outImg)
+	fmt.Print(i18n.T("cliRelease.pkgbuild.appImageBuildDone", outImg))
 	return 0
 }

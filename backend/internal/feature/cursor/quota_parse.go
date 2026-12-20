@@ -10,6 +10,7 @@ import (
 
 	"motehalo/backend/internal/ai/hostenv"
 	"motehalo/backend/internal/ai/spi"
+	"motehalo/backend/internal/core/i18n"
 )
 
 // decodeWalletBalanceGRPCWeb 解析 gRPC-Web 帧 + Protobuf field 2 (total) -> field 1 (Cent.val) 取反得余额分。
@@ -18,13 +19,13 @@ func decodeWalletBalanceGRPCWeb(body []byte) (int64, bool, error) {
 	statusOK := false
 	for len(body) > 0 {
 		if len(body) < 5 {
-			return 0, false, errors.New("gRPC-Web 帧头不完整")
+			return 0, false, errors.New(i18n.T("cursor.grpcFrameHeaderIncomplete"))
 		}
 		flags := body[0]
 		sz := int(binary.BigEndian.Uint32(body[1:5]))
 		body = body[5:]
 		if len(body) < sz {
-			return 0, false, errors.New("gRPC-Web 帧体不完整")
+			return 0, false, errors.New(i18n.T("cursor.grpcFrameBodyIncomplete"))
 		}
 		chunk := body[:sz]
 		body = body[sz:]
@@ -40,7 +41,7 @@ func decodeWalletBalanceGRPCWeb(body []byte) (int64, bool, error) {
 		}
 	}
 	if !statusOK || msg == nil {
-		return 0, false, errors.New("Cursor 钱包 gRPC-Web 查询未成功")
+		return 0, false, errors.New(i18n.T("cursor.grpcWalletQueryFailed"))
 	}
 	totalBytes, found := readProtoField(msg, 2, 2)
 	if !found {
@@ -52,7 +53,7 @@ func decodeWalletBalanceGRPCWeb(body []byte) (int64, bool, error) {
 	}
 	uVal, n := binary.Uvarint(valBytes)
 	if n <= 0 {
-		return 0, false, errors.New("解析 Protobuf varint 失败")
+		return 0, false, errors.New(i18n.T("cursor.parseVarintFailed"))
 	}
 	return -int64(uVal), true, nil
 }

@@ -23,6 +23,7 @@ import (
 	"motehalo/backend/internal/core/contract"
 	"motehalo/backend/internal/core/foundation"
 	netutil "motehalo/backend/internal/core/http"
+	"motehalo/backend/internal/core/i18n"
 	"motehalo/backend/internal/core/persistence"
 )
 
@@ -158,16 +159,16 @@ func selfUpdateBlockReasonForOS(goos, exePath, appImagePath string) string {
 	norm := filepath.ToSlash(strings.TrimSpace(exePath))
 	if goos == "darwin" && strings.Contains(norm, "/AppTranslocation/") {
 		// macOS Gatekeeper App Translocation 只读卷内禁止原地热更新
-		return "当前应用运行于 macOS 临时隔离卷（AppTranslocation），请先将 MoteHalo.app 拖入「应用程序」目录后再检查更新"
+		return i18n.T("desktop_updater.bridge.macTranslocation")
 	}
 	if goos == "linux" {
 		// mygo v0.7.4 updater 明确禁用 AppImage 原地自更新（$APPIMAGE 非空时拒绝 install）
 		if strings.TrimSpace(appImagePath) != "" {
-			return "当前以 AppImage 格式运行，不支持应用内原地热更新，请前往 GitHub Release 下载新版 AppImage 替换"
+			return i18n.T("desktop_updater.bridge.linuxAppImage")
 		}
 		for _, sysPrefix := range []string{"/usr/bin/", "/usr/lib/", "/opt/motehalo/", "/snap/", "/app/"} {
 			if strings.HasPrefix(norm, sysPrefix) {
-				return "当前通过系统安装包运行于只读目录，请使用对应的 .deb/.rpm 或软件包管理器升级"
+				return i18n.T("desktop_updater.bridge.linuxReadOnly")
 			}
 		}
 	}
@@ -180,7 +181,7 @@ func (p *mygoUpdateProvider) DisabledReason() string {
 			return reason
 		}
 	}
-	return "当前为开发/未打包模式或安装目录无写入权限，自更新仅在可写的生产版本中启用"
+	return i18n.T("desktop_updater.bridge.disabledGeneric")
 }
 
 func (p *mygoUpdateProvider) Enabled() bool {
@@ -283,7 +284,7 @@ func (p *mygoUpdateProvider) Check(ctx context.Context) (*contract.DesktopReleas
 				return nil
 			}
 			p.handleInstallResult(installErr)
-			return fmt.Errorf("%w（退出后暂存替换兜底失败: %v）", installErr, stageErr)
+			return fmt.Errorf(i18n.T("desktop_updater.bridge.stagedFallbackFailed"), installErr, stageErr)
 		}
 		p.handleInstallResult(installErr)
 		return installErr
@@ -305,7 +306,7 @@ func (p *mygoUpdateProvider) checkWindowsStagedOnly(ctx context.Context, src *pu
 
 	m := src.lastManifestSnapshot()
 	if strings.TrimSpace(m.Version) == "" || strings.TrimSpace(m.URL) == "" || strings.TrimSpace(m.Signature) == "" {
-		return nil, fmt.Errorf("更新清单不完整")
+		return nil, fmt.Errorf("%s", i18n.T("desktop_updater.bridge.manifestIncomplete"))
 	}
 	if compareUpdateSemver(m.Version, foundation.AppVersion()) <= 0 {
 		return nil, nil
@@ -444,7 +445,7 @@ func (s *publicUpdateSource) Manifest(ctx context.Context, _ bool) (io.ReadClose
 
 	raw, err := io.ReadAll(io.LimitReader(body, maxManifestReadBytes))
 	if err != nil {
-		return nil, fmt.Errorf("读取更新清单失败: %w", err)
+		return nil, fmt.Errorf(i18n.T("desktop_updater.bridge.readManifestFailed"), err)
 	}
 
 	var meta updateManifest
@@ -491,7 +492,7 @@ func (s *publicUpdateSource) candidateURLs(rawURL string) []string {
 func (s *publicUpdateSource) fetchWithFallback(ctx context.Context, client *http.Client, rawURL string) (io.ReadCloser, error) {
 	candidates := s.candidateURLs(rawURL)
 	if len(candidates) == 0 {
-		return nil, fmt.Errorf("更新地址为空")
+		return nil, fmt.Errorf("%s", i18n.T("desktop_updater.bridge.emptyUpdateUrl"))
 	}
 	var lastErr error
 	for _, target := range candidates {
@@ -513,7 +514,7 @@ func fetchPublicURL(ctx context.Context, client *http.Client, rawURL string) (io
 		return nil, err
 	}
 	if parsed.Scheme != "https" && !(parsed.Scheme == "http" && isLoopbackHost(parsed.Hostname())) {
-		return nil, fmt.Errorf("拒绝非 HTTPS 更新源: %s", rawURL)
+		return nil, fmt.Errorf(i18n.T("desktop_updater.bridge.nonHttpsRefused"), rawURL)
 	}
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, rawURL, nil)
 	if err != nil {

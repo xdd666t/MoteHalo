@@ -1,5 +1,6 @@
 import { useEffect } from "react";
 import type { AppEnvironment } from "@motehalo/app-desktop-ipc";
+import { t } from "@motehalo/core-i18n";
 import {
   filterAccountProjections,
   hasActiveAccountFilter,
@@ -162,9 +163,9 @@ export interface PlatformQuickViewModel {
 }
 
 function resolveEmptyHint(filterScoped: boolean, totalCount: number): string {
-  if (filterScoped) return "当前筛选范围内暂无更优备用账号";
-  if (totalCount <= 1) return "添加更多备用账号即可启用智能推荐";
-  return "当前账号已是可用池内最优余量";
+  if (filterScoped) return t("aiSdk:quickView.emptyFilterScoped");
+  if (totalCount <= 1) return t("aiSdk:quickView.emptyFewAccounts");
+  return t("aiSdk:quickView.emptyAlreadyBest");
 }
 
 export function resolvePlatformQuickView(
@@ -194,7 +195,7 @@ export function resolvePlatformQuickView(
       id: best.id,
       label: maskIdentity(best.title, privacyMode),
       tier: best.planLabel,
-      reason: best.recommendReason || best.primaryMetric || "余量最优",
+      reason: best.recommendReason || best.primaryMetric || t("aiSdk:quickView.defaultReason"),
     };
   } else if (!filterScoped && card.summary.recommended && card.summary.recommended.id !== activeId) {
     const rec = card.summary.recommended;
@@ -202,7 +203,7 @@ export function resolvePlatformQuickView(
       id: rec.id,
       label: maskIdentity(rec.title, privacyMode),
       tier: rec.planLabel,
-      reason: rec.recommendReason || rec.primaryMetric || "余量最优",
+      reason: rec.recommendReason || rec.primaryMetric || t("aiSdk:quickView.defaultReason"),
     };
   }
 
@@ -210,7 +211,7 @@ export function resolvePlatformQuickView(
     id: a.id,
     label: maskIdentity(a.title, privacyMode),
     plan: a.planLabel || undefined,
-    quotaSummary: a.primaryMetric || a.secondaryMetric || "待刷新",
+    quotaSummary: a.primaryMetric || a.secondaryMetric || t("aiSdk:quickView.pendingRefresh"),
     pct: typeof a.remainingPct === "number" ? a.remainingPct : null,
     active: a.id === activeId,
   }));

@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"motehalo/backend/internal/ai/spi"
+	"motehalo/backend/internal/core/i18n"
 	"motehalo/backend/internal/core/persistence"
 )
 
@@ -26,10 +27,10 @@ func (s *Service) PreviewImport(ctx context.Context, filePaths []string, rawText
 		}
 		info, err := os.Stat(clean)
 		if err != nil || info.IsDir() {
-			return spi.ImportPreviewResult{}, fmt.Errorf("无法读取导入文件: %s", clean)
+			return spi.ImportPreviewResult{}, fmt.Errorf("%s", i18n.T("ai.transfer.readImportFileErr", i18n.Vars{"path": clean}))
 		}
 		if info.Size() > maxZipTotalBytes {
-			return spi.ImportPreviewResult{}, fmt.Errorf("导入文件超过安全上限 (64 MB): %s", filepath.Base(clean))
+			return spi.ImportPreviewResult{}, fmt.Errorf("%s", i18n.T("ai.transfer.importFileTooLarge", i18n.Vars{"name": filepath.Base(clean)}))
 		}
 		data, err := os.ReadFile(clean)
 		if err != nil {
@@ -48,10 +49,10 @@ func (s *Service) PreviewImport(ctx context.Context, filePaths []string, rawText
 	}
 
 	if trimmed := strings.TrimSpace(rawText); trimmed != "" {
-		labels = append(labels, "粘贴文本")
+		labels = append(labels, i18n.T("ai.transfer.pastedTextLabel"))
 		if needsPass, err := s.parseDataIntoPreview([]byte(trimmed), "paste.json", platformHint, passphrase, pv); needsPass {
 			return spi.ImportPreviewResult{
-				DetectedFormat: EncryptedEnvelopeFormatV2, SourceLabel: "加密备份内容",
+				DetectedFormat: EncryptedEnvelopeFormatV2, SourceLabel: i18n.T("ai.transfer.encryptedBackupLabel"),
 				Encrypted: true, NeedsPassphrase: true,
 				Platforms: []spi.ImportPlatformPreview{},
 			}, nil
@@ -62,7 +63,7 @@ func (s *Service) PreviewImport(ctx context.Context, filePaths []string, rawText
 
 	s.dedupePreviewCommands(pv)
 	if pv.totalCount() == 0 {
-		return spi.ImportPreviewResult{}, errors.New("未识别到有效的 AI 平台账号数据")
+		return spi.ImportPreviewResult{}, errors.New(i18n.T("ai.transfer.noValidAccounts"))
 	}
 	pv.SourceLabel = strings.Join(labels, ", ")
 	if pv.DetectedFormat == "" {
@@ -74,10 +75,10 @@ func (s *Service) PreviewImport(ctx context.Context, filePaths []string, rawText
 
 func (s *Service) PreviewImportBytes(ctx context.Context, fileName string, data []byte, platformHint, passphrase string) (spi.ImportPreviewResult, error) {
 	if len(data) == 0 {
-		return spi.ImportPreviewResult{}, errors.New("上传文件内容为空")
+		return spi.ImportPreviewResult{}, errors.New(i18n.T("ai.transfer.uploadEmpty"))
 	}
 	if int64(len(data)) > maxZipTotalBytes {
-		return spi.ImportPreviewResult{}, errors.New("导入文件超过安全上限 (64 MB)")
+		return spi.ImportPreviewResult{}, errors.New(i18n.T("ai.transfer.uploadTooLarge"))
 	}
 	pv := newPendingPreview()
 	cleanName := spi.NonEmptyOr(filepath.Base(strings.TrimSpace(fileName)), "upload.json")
@@ -92,7 +93,7 @@ func (s *Service) PreviewImportBytes(ctx context.Context, fileName string, data 
 	}
 	s.dedupePreviewCommands(pv)
 	if pv.totalCount() == 0 {
-		return spi.ImportPreviewResult{}, errors.New("未识别到有效的 AI 平台账号数据")
+		return spi.ImportPreviewResult{}, errors.New(i18n.T("ai.transfer.noValidAccounts"))
 	}
 	pv.SourceLabel = cleanName
 	if pv.DetectedFormat == "" {
@@ -105,7 +106,7 @@ func (s *Service) PreviewImportBytes(ctx context.Context, fileName string, data 
 func (s *Service) CommitImport(ctx context.Context, in spi.ImportCommitInput) (spi.ImportCommitResult, error) {
 	pv := s.takePreview(in.PreviewID)
 	if pv == nil {
-		return spi.ImportCommitResult{}, errors.New("导入预览已过期，请重新选择文件")
+		return spi.ImportCommitResult{}, errors.New(i18n.T("ai.transfer.previewExpired"))
 	}
 	allowPlat := make(map[string]bool)
 	for _, p := range in.Platforms {
@@ -325,12 +326,12 @@ func (s *Service) parseJSONPayload(raw []byte, platformHint, passphrase string, 
 		vaultWrap.Sealed != "" {
 		plain := s.env.OpenSecret(vaultWrap.Sealed)
 		if plain == "" {
-			return false, errors.New("无法使用本机密钥解密该托管备份文件")
+			return false, errors.New(i18n.T("ai.transfer.vaultDecryptErr"))
 		}
 		if strings.EqualFold(vaultWrap.Compression, "gzip") {
 			unpacked, gErr := persistence.GzipDecompress([]byte(plain), maxZipTotalBytes)
 			if gErr != nil {
-				return false, fmt.Errorf("解压托管备份失败: %w", gErr)
+				return false, fmt.Errorf("%s", i18n.T("ai.transfer.vaultDecompressErr", i18n.Vars{"err": gErr}))
 			}
 			raw = unpacked
 		} else {

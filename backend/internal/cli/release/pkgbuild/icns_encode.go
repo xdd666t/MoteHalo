@@ -10,13 +10,16 @@ import (
 	"path/filepath"
 
 	"golang.org/x/image/draw"
+
+	_ "motehalo/backend/internal/cli/release/locales"
+	"motehalo/backend/internal/core/i18n"
 )
 
 // EncodeICNSFromPNG 将 PNG 字节编码为标准 macOS .icns 容器（ic08 256px + ic09 512px PNG chunk，零外部依赖）。
 func EncodeICNSFromPNG(pngData []byte) ([]byte, error) {
 	src, err := png.Decode(bytes.NewReader(pngData))
 	if err != nil {
-		return nil, fmt.Errorf("解码源 PNG 失败: %w", err)
+		return nil, fmt.Errorf("%s: %w", i18n.T("cliRelease.pkgbuild.decodePngFailed"), err)
 	}
 	type icnsSlot struct {
 		tag  [4]byte
@@ -33,7 +36,7 @@ func EncodeICNSFromPNG(pngData []byte) ([]byte, error) {
 		draw.CatmullRom.Scale(dst, dst.Bounds(), src, src.Bounds(), draw.Over, nil)
 		var chunkBuf bytes.Buffer
 		if err := png.Encode(&chunkBuf, dst); err != nil {
-			return nil, fmt.Errorf("编码 %dx%d PNG chunk 失败: %w", slot.size, slot.size, err)
+			return nil, fmt.Errorf("%s: %w", i18n.T("cliRelease.pkgbuild.encodePngChunkFailed", slot.size, slot.size), err)
 		}
 		chunkBytes := chunkBuf.Bytes()
 		body.Write(slot.tag[:])

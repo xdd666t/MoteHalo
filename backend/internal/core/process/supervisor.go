@@ -11,6 +11,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"motehalo/backend/internal/core/i18n"
 )
 
 const maxRingBufferBytes = 16 * 1024
@@ -67,7 +69,7 @@ type ManagedProcess struct {
 // StartProcess 启动受管子进程并立即绑定操作系统级进程树隔离（Windows Job Object / POSIX PGID）。
 func StartProcess(opts StartOptions) (*ManagedProcess, error) {
 	if strings.TrimSpace(opts.Executable) == "" {
-		return nil, fmt.Errorf("子进程可执行文件路径为空 (%s)", opts.Name)
+		return nil, fmt.Errorf("%s", i18n.T("core.process.emptySubprocessExe", opts.Name))
 	}
 	cmd := exec.Command(opts.Executable, opts.Args...)
 	configurePlatformCommand(cmd)
@@ -88,7 +90,7 @@ func StartProcess(opts StartOptions) (*ManagedProcess, error) {
 	}
 
 	if err = cmd.Start(); err != nil {
-		return nil, fmt.Errorf("启动子进程 %s 失败: %w", opts.Name, err)
+		return nil, fmt.Errorf("%s: %w", i18n.T("core.process.startSubprocessFailed", opts.Name), err)
 	}
 
 	jobHandle := attachProcessTreeGuard(cmd.Process)
@@ -202,7 +204,7 @@ func (mp *ManagedProcess) Stop(grace time.Duration) error {
 	case <-mp.done:
 		return nil
 	case <-time.After(3 * time.Second):
-		return fmt.Errorf("等待子进程 %s (PID=%d) 退出超时", mp.name, mp.PID())
+		return fmt.Errorf("%s", i18n.T("core.process.waitSubprocessPIDExitTimeout", mp.name, mp.PID()))
 	}
 }
 

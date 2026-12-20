@@ -16,13 +16,14 @@ import (
 	"motehalo/backend/internal/ai/hostenv"
 	"motehalo/backend/internal/ai/spi"
 	"motehalo/backend/internal/core/contract"
+	"motehalo/backend/internal/core/i18n"
 	"motehalo/backend/internal/feature/codex/appserver"
 	"motehalo/backend/internal/feature/codex/proto"
 )
 
 const resetCreditTTL = 15 * time.Minute
 
-var errResetUnknown = errors.New("重置结果未确认，请先在 Codex 核对，勿重复操作")
+var errResetUnknown = proto.LocalizedErr("codex.resetUnknown")
 
 type Deps struct {
 	Svc             spi.RuntimeServices
@@ -177,31 +178,31 @@ func (e resetCreditEntry) isValidFor(acc spi.StoredAccount, now time.Time) bool 
 func formatResetWait(d time.Duration) string {
 	secs := max(1, int(math.Ceil(d.Seconds())))
 	if secs < 60 {
-		return fmt.Sprintf("%d秒", secs)
+		return i18n.T("codex.durationSec", secs)
 	}
 	if secs < 3600 {
 		mins := secs / 60
 		rem := secs % 60
 		if rem == 0 {
-			return fmt.Sprintf("%d分钟", mins)
+			return i18n.T("codex.durationMin", mins)
 		}
-		return fmt.Sprintf("%d分%d秒", mins, rem)
+		return i18n.T("codex.durationMinSec", mins, rem)
 	}
 	hours := secs / 3600
 	mins := (secs % 3600) / 60
 	if mins == 0 {
-		return fmt.Sprintf("%d小时", hours)
+		return i18n.T("codex.durationHour", hours)
 	}
-	return fmt.Sprintf("%d小时%d分钟", hours, mins)
+	return i18n.T("codex.durationHourMin", hours, mins)
 }
 
 func (e *Engine) checkRateLimit(host spi.HostServices, id string, now time.Time) error {
 	if now.Before(e.backoffUntil) {
-		return fmt.Errorf("Codex 正在限流，请约 %s 后再试", formatResetWait(e.backoffUntil.Sub(now)))
+		return errors.New(i18n.T("codex.resetRateLimitedWait", formatResetWait(e.backoffUntil.Sub(now))))
 	}
 	if env, ok := host.(*hostenv.Env); ok && env != nil && env.RiskGuard != nil {
 		if rem, _ := env.RiskGuard.AccountBackoffRemaining(proto.PlatformID, id, now); rem > 0 {
-			return fmt.Errorf("该账号刚触发限流，请约 %s 后再试", formatResetWait(rem))
+			return errors.New(i18n.T("codex.resetAccountRateLimitedWait", formatResetWait(rem)))
 		}
 	}
 	return nil
@@ -231,12 +232,12 @@ func identityMismatch(a, b string) bool {
 func (e *Engine) resetIdentity(acc spi.StoredAccount, pl proto.Payload) (proto.Identity, error) {
 	creds := e.deps.OpenCredentials(acc)
 	if creds.AccessToken == "" || proto.IsJWTExpired(creds.AccessToken) {
-		return proto.Identity{}, errors.New("登录凭据已过期，请等待账号同步")
+		return proto.Identity{}, errors.New(i18n.T("codex.resetCredExpiredSync"))
 	}
 	ident := proto.ExtractIdentity(creds.IDToken, creds.AccessToken)
 	accountID := spi.NonEmptyOr(pl.AccountID, ident.AccountID)
 	if accountID == "" || identityMismatch(ident.AccountID, pl.AccountID) || proto.UserIDsConflict(ident.UserID, pl.UserID) || proto.CheckCredentialIdentityMismatch(acc, pl, creds) != "" {
-		return proto.Identity{}, errors.New("无法确认账号身份，已停止操作")
+		return proto.Identity{}, errors.New(i18n.T("codex.resetIdentityUnconfirmed"))
 	}
 	return proto.Identity{AccountID: accountID, UserID: spi.NonEmptyOr(pl.UserID, ident.UserID)}, nil
 }
@@ -298,18 +299,18 @@ func (e *Engine) CachedResetTimes(ctx context.Context, id string) (*ResetCreditR
 func (e *Engine) GetResetCreditTimes(ctx context.Context, id string) (ResetCreditResult, error) {
 	var empty ResetCreditResult
 	if id == "" || e.deps.Svc.Store == nil || e.deps.Svc.Host == nil {
-		return empty, errors.New("无法读取账号")
+		return empty, errors.New(i18n.T("codex.resetCannotReadAccount"))
 	}
 	acc, found, err := e.deps.Svc.Store.GetAccount(ctx, id)
 	if err != nil || !found || acc.Platform != proto.PlatformID || acc.ID != id {
-		return empty, errors.New("找不到对应的 Codex 账号")
+		return empty, errors.New(i18n.T("codex.accountNotFound"))
 	}
 	pl := proto.DecodePayload(acc)
 	if !resetAllowed(acc, pl) {
-		return empty, errors.New("账号状态异常，已暂停查询有效期")
+		return empty, errors.New(i18n.T("codex.resetAccountAbnormal"))
 	}
 	if !e.mu.TryLock() {
-		return empty, errors.New("正在查询有效期，请稍后再试")
+		return empty, errors.New(i18n.T("codex.resetQueryInProgress"))
 	}
 	defer e.mu.Unlock()
 	now := time.Now()
@@ -324,7 +325,7 @@ func (e *Engine) GetResetCreditTimes(ctx context.Context, id string) (ResetCredi
 	}
 	delete(e.entries, key)
 	if !e.reserveSpace(now) {
-		return empty, errors.New("查询次数过多，请稍后再试")
+		return empty, errors.New(i18n.T("codex.resetTooManyQueries"))
 	}
 	result, wait, err := e.requestResetCreditTimesViaCLI(ctx, acc, pl)
 	now = time.Now()
@@ -352,7 +353,7 @@ func (e *Engine) GetResetCreditTimes(ctx context.Context, id string) (ResetCredi
 func (e *Engine) requestResetCreditTimesViaCLI(ctx context.Context, acc spi.StoredAccount, pl proto.Payload) (ResetCreditResult, time.Duration, error) {
 	var empty ResetCreditResult
 	if e.deps.AppServer == nil {
-		return empty, 0, errors.New("Codex app-server 引擎未就绪")
+		return empty, 0, errors.New(i18n.T("codex.appServerNotReady"))
 	}
 	ident, err := e.resetIdentity(acc, pl)
 	if err != nil {
@@ -373,12 +374,12 @@ func (e *Engine) requestResetCreditTimesViaCLI(ctx context.Context, acc spi.Stor
 		var rpcErr *appserver.RPCError
 		if errors.As(err, &rpcErr) && rpcErr.IsRateLimited {
 			cooldown := e.deps.Svc.Host.RecordRateLimit(proto.PlatformID, acc.ID, 0, "codex_reset_credits_429", true)
-			return empty, max(cooldown, resetCreditTTL), errors.New("Codex 正在限流，已暂停查询")
+			return empty, max(cooldown, resetCreditTTL), errors.New(i18n.T("codex.resetRateLimitedPaused"))
 		}
-		return empty, 0, errors.New("Codex 未返回有效期，请稍后再试")
+		return empty, 0, errors.New(i18n.T("codex.resetNoExpiryReturned"))
 	}
 	if identityMismatch(rl.AccountID, ident.AccountID) {
-		return empty, 0, errors.New("无法核实该账号的重置明细")
+		return empty, 0, errors.New(i18n.T("codex.resetCannotVerifyDetails"))
 	}
 	credits := make([]proto.ResetCreditTime, 0, len(rl.ResetCredits))
 	for _, c := range rl.ResetCredits {
@@ -398,32 +399,32 @@ func (e *Engine) ConsumeResetCredit(ctx context.Context, raw json.RawMessage) (a
 		Confirmation string `json:"confirmation"`
 	}](raw)
 	if err != nil || in.AccountID == "" || in.Confirmation == "" {
-		return nil, errors.New("请先查询并确认重置次数")
+		return nil, errors.New(i18n.T("codex.resetConfirmFirst"))
 	}
 	id := in.AccountID
 	if !e.mu.TryLock() {
-		return nil, errors.New("已有操作进行中，请勿重复提交")
+		return nil, errors.New(i18n.T("codex.resetOpInProgress"))
 	}
 	defer e.mu.Unlock()
 	lock := e.deps.Svc.Host.LockForAccount(proto.PlatformID, id)
 	if !lock.TryLock() {
-		return nil, errors.New("账号正在同步，请稍后再试")
+		return nil, errors.New(i18n.T("codex.resetAccountSyncing"))
 	}
 	defer lock.Unlock()
 	acc, ok, err := e.deps.Svc.Store.GetAccount(ctx, id)
 	pl := proto.DecodePayload(acc)
 	if err != nil || !ok || acc.ID != id || acc.Platform != proto.PlatformID || !resetAllowed(acc, pl) {
-		return nil, errors.New("账号状态异常，无法重置")
+		return nil, errors.New(i18n.T("codex.resetAccountAbnormalCannot"))
 	}
 	key := [3]string{id, pl.AccountID, pl.UserID}
 	entry := e.entries[key]
 	r := entry.result
 	now := time.Now()
 	if r.Confirmation != in.Confirmation || r.creditID == "" || !now.Before(entry.until) || r.Credits[0].ExpiresAt <= now.UnixMilli() {
-		return nil, errors.New("重置明细已失效，请重新查询")
+		return nil, errors.New(i18n.T("codex.resetDetailsExpired"))
 	}
 	if !r.matches(acc, now) {
-		return nil, errors.New("可用次数已变化，请稍后再查")
+		return nil, errors.New(i18n.T("codex.resetCountChanged"))
 	}
 	if err := e.checkRateLimit(e.deps.Svc.Host, id, now); err != nil {
 		return nil, err
@@ -440,7 +441,7 @@ func (e *Engine) executeConsumeResetViaCLI(
 	now time.Time,
 ) (any, error) {
 	if e.deps.AppServer == nil {
-		return nil, errors.New("Codex app-server 引擎未就绪")
+		return nil, errors.New(i18n.T("codex.appServerNotReady"))
 	}
 	if _, err := e.resetIdentity(acc, pl); err != nil {
 		return nil, err
@@ -473,7 +474,7 @@ func (e *Engine) executeConsumeResetViaCLI(
 		e.entries[key] = failedEntry
 		return nil, callErr
 	}
-	okEntry := newResetCreditErrorEntry(acc, errors.New("已重置，请等待额度同步"), doneNow.Add(resetCreditTTL), doneNow)
+	okEntry := newResetCreditErrorEntry(acc, errors.New(i18n.T("codex.resetDoneWaitSync")), doneNow.Add(resetCreditTTL), doneNow)
 	okEntry.consumedPendingSync = true
 	e.entries[key] = okEntry
 	return map[string]bool{"reset": true}, nil
@@ -486,7 +487,7 @@ func (e *Engine) interpretConsumeOutcome(accID, binaryPath string, res appserver
 		if errors.As(err, &rpcErr) && rpcErr.IsRateLimited {
 			cooldown := e.deps.Svc.Host.RecordRateLimit(proto.PlatformID, accID, 0, "codex_reset_429", true)
 			e.backoffUntil = time.Now().Add(max(cooldown, resetCreditTTL))
-			return errors.New("Codex 已限流，已暂停重置")
+			return errors.New(i18n.T("codex.resetRateLimitedStop"))
 		}
 		return errResetUnknown
 	}
@@ -494,11 +495,11 @@ func (e *Engine) interpretConsumeOutcome(accID, binaryPath string, res appserver
 	case "reset":
 		return nil
 	case "nothingToReset":
-		return errors.New("当前额度无需重置")
+		return errors.New(i18n.T("codex.resetNothingToReset"))
 	case "noCredit":
-		return errors.New("已无可用重置次数，请同步额度")
+		return errors.New(i18n.T("codex.resetNoCredit"))
 	case "alreadyRedeemed":
-		return errors.New("该次重置已使用，请同步额度")
+		return errors.New(i18n.T("codex.resetAlreadyRedeemed"))
 	default:
 		return errResetUnknown
 	}

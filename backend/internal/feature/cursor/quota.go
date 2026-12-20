@@ -15,6 +15,7 @@ import (
 
 	"motehalo/backend/internal/ai/hostenv"
 	"motehalo/backend/internal/ai/spi"
+	"motehalo/backend/internal/core/i18n"
 )
 
 const cursorBalancePath = "/grok_api_v2.GrokBuildBilling/ListPrepaidBalanceChanges"
@@ -36,7 +37,7 @@ func (p *Plugin) RefreshAccount(ctx context.Context, acc spi.StoredAccount, _ bo
 	creds := p.openCredentials(acc)
 	accessTok := strings.TrimSpace(creds.AccessToken)
 	if accessTok == "" {
-		return spi.AccountMutation{TouchedRefreshed: true}, errors.New("Cursor 账号缺少 accessToken")
+		return spi.AccountMutation{TouchedRefreshed: true}, errors.New(i18n.T("cursor.missingAccessToken"))
 	}
 	st := &cursorRefreshState{
 		accID: acc.ID, pl: decodePayload(acc), creds: creds,
@@ -78,7 +79,7 @@ func (p *Plugin) tryRefreshCursorSession(ctx context.Context, st *cursorRefreshS
 	st.didRefresh = true
 	newAT, newRT, shouldLogout, rErr := p.refreshOAuthToken(ctx, st.refreshTok)
 	if shouldLogout {
-		reason := "Cursor 会话已登出，请重新登录"
+		reason := i18n.T("cursor.sessionLoggedOut")
 		return spi.AccountMutation{
 			RequiresReauth: hostenv.BoolPtr(true), ReauthReason: &reason, QuotaError: &reason, TouchedRefreshed: true,
 		}, errors.New(reason)
@@ -212,7 +213,7 @@ func (p *Plugin) resolveCursorUsageMap(st *cursorRefreshState, periodResp, legac
 		mut.CredentialsSealed = &sealed
 	}
 	if strings.Contains(errStr, "HTTP 401") {
-		reason := "Cursor 授权已过期 (HTTP 401)，请重新登录"
+		reason := i18n.T("cursor.authExpired401")
 		mut.RequiresReauth = hostenv.BoolPtr(true)
 		mut.ReauthReason = &reason
 		mut.QuotaError = &reason
@@ -348,7 +349,7 @@ func sessionCookieHeader(accessTok string) string {
 func (p *Plugin) fetchUsageSummary(ctx context.Context, token string) (map[string]any, error) {
 	cookie := sessionCookieHeader(token)
 	if cookie == "" {
-		return nil, errors.New("Cursor token 无法构造 Session Cookie")
+		return nil, errors.New(i18n.T("cursor.cookieBuildFailed"))
 	}
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, p.webBase()+"/api/usage-summary", nil)
 	if err != nil {
@@ -462,11 +463,11 @@ func (p *Plugin) readWalletBalance(ctx context.Context, token string) (int64, bo
 	walletTok := hostenv.FirstString(cred, "token")
 	edgeBase := hostenv.FirstString(cred, "edgeBaseUrl")
 	if walletTok == "" || edgeBase == "" {
-		return 0, false, errors.New("Cursor 钱包响应缺少凭据或地址")
+		return 0, false, errors.New(i18n.T("cursor.walletMissingCred"))
 	}
 	u, err := url.Parse(edgeBase)
 	if err != nil || (u.Scheme != "https" && p.APIBaseURL == "") || u.Host == "" {
-		return 0, false, errors.New("Cursor 钱包地址无效")
+		return 0, false, errors.New(i18n.T("cursor.walletInvalidAddr"))
 	}
 	u.Path = cursorBalancePath
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, u.String(), bytes.NewReader([]byte{0, 0, 0, 0, 0}))

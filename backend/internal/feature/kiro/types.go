@@ -10,6 +10,7 @@ import (
 	"motehalo/backend/internal/ai/hostenv"
 	"motehalo/backend/internal/ai/spi"
 	"motehalo/backend/internal/core/contract"
+	"motehalo/backend/internal/core/i18n"
 )
 
 const (
@@ -98,11 +99,11 @@ func (p *Plugin) Descriptor() spi.PlatformDescriptor {
 		GlyphKind:   "kiro",
 		GlyphLayers: []contract.GlyphLayerSpec{{Path: kiroBrandSVG, Opacity: 1.0}},
 		GlyphScale:  2.15,
-		Subtitle:    "AWS Social / Builder ID / Enterprise IdC 鉴权、Prompt Credits 消耗账本与隔离多开",
+		Subtitle:    i18n.T("kiro.manifestDescription"),
 		Order:       60, DefaultPinned: true,
 		SupportsOAuth: true, SupportsCheckin: false, SupportsUsage: true, SupportsMulti: true, SupportsTokenKeepalive: true,
 		PathKeys: []spi.PathKeySpec{
-			{Key: PlatformID, Label: "Kiro 客户端路径"},
+			{Key: PlatformID, Label: i18n.T("kiro.clientPathLabel")},
 		},
 	}
 }
@@ -162,10 +163,10 @@ func (p *Plugin) ProjectAccount(acc spi.StoredAccount, nowMs int64) spi.AccountP
 	}
 	if isBanned {
 		proj.Health, proj.Score = "abnormal", -100
-		proj.StatusWarning = spi.NonEmptyOr(pl.StatusReason, "账号已被官方暂停/封禁")
+		proj.StatusWarning = spi.NonEmptyOr(pl.StatusReason, i18n.T("kiro.statusSuspended"))
 	} else if acc.RequiresReauth {
 		proj.Health, proj.Score = "abnormal", -100
-		proj.StatusWarning = spi.NonEmptyOr(acc.ReauthReason, "登录态失效，请重新登录")
+		proj.StatusWarning = spi.NonEmptyOr(acc.ReauthReason, i18n.T("kiro.statusExpiredRelogin"))
 	} else if acc.QuotaError != "" {
 		proj.StatusWarning = acc.QuotaError
 	}
@@ -188,7 +189,7 @@ func (p *Plugin) ProjectAccount(acc spi.StoredAccount, nowMs int64) spi.AccountP
 		if q.HasBonus && q.BonusTotal > 0 {
 			bPct := int(hostenv.ClampFloat(q.BonusRemaining/q.BonusTotal*100, 0, 100))
 			proj.QuotaChips = append(proj.QuotaChips, spi.QuotaChip{
-				Key: "bonus", Label: "赠送", Percentage: bPct,
+				Key: "bonus", Label: i18n.T("kiro.labelBonus"), Percentage: bPct,
 				ValueText: fmt.Sprintf("%s/%s", hostenv.FormatCompactCredits(q.BonusRemaining), hostenv.FormatCompactCredits(q.BonusTotal)),
 				Tone:      "accent",
 			})

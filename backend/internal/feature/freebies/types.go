@@ -12,7 +12,7 @@ const (
 	DefaultAihotFeedID   = "aihot-free-tokens"
 	DefaultAihotFeedURL  = "https://aihot.news/free-tokens.md"
 	DefaultAihotPageURL  = "https://aihot.news/free-tokens"
-	DefaultAihotFeedName = "AIHOT · Token 羊毛清单"
+	DefaultAihotFeedName = "AIHOT · Token 羊毛清单" // @i18n-ignore: built-in feed seed name in DB
 
 	OfferCatDaily   = "daily"
 	OfferCatWeekly  = "weekly"

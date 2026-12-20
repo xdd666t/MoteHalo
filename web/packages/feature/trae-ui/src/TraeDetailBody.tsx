@@ -1,5 +1,7 @@
+import "./locales/zh-CN";
 import React from "react";
 import { MoteHaloBadge, MoteHaloProgressBar } from "@motehalo/core-design-system";
+import { t, useAppLocale } from "@motehalo/core-i18n";
 import {
   formatCredits,
   formatRemainingDuration,
@@ -14,6 +16,7 @@ import type { TraePayload, TraeQuota } from "./types";
 export const TraeDetailBody: React.FC<{
   readonly ctx: PlatformDetailRenderContext<TraePayload, TraeQuota>;
 }> = ({ ctx }) => {
+  useAppLocale();
   const { account, nowMs } = ctx;
   const p = account.payload ?? { variant: "trae_cn" };
   const q = account.quota;
@@ -31,15 +34,15 @@ export const TraeDetailBody: React.FC<{
         }}
       >
         <DetailMetaRow
-          label="变体渠道"
+          label={t("trae:detail.variantChannel")}
           value={`${formatTraeVariantLabel(variant)} (${variant})`}
         />
-        <DetailMetaRow label="区域" value={p.region} />
-        <DetailMetaRow label="套餐" value={(q?.planLabel || p.planType || "--").toUpperCase()} />
-        <DetailMetaRow label="计费模型" value={q?.usageModel} />
+        <DetailMetaRow label={t("trae:detail.region")} value={p.region} />
+        <DetailMetaRow label={t("trae:detail.plan")} value={(q?.planLabel || p.planType || "--").toUpperCase()} />
+        <DetailMetaRow label={t("trae:detail.billingModel")} value={q?.usageModel} />
         <DetailMetaRow label="User ID" value={p.userId} />
-        <DetailMetaRow label="最近刷新" value={formatShortDateTime(account.lastRefreshedAt)} />
-        <DetailMetaRow label="最近切号" value={formatShortDateTime(account.lastSwitchedAt)} />
+        <DetailMetaRow label={t("trae:detail.lastRefreshed")} value={formatShortDateTime(account.lastRefreshedAt)} />
+        <DetailMetaRow label={t("trae:detail.lastSwitched")} value={formatShortDateTime(account.lastSwitchedAt)} />
       </div>
 
       {q && (q.hasUsage || q.creditsUnlimited) && (
@@ -51,7 +54,7 @@ export const TraeDetailBody: React.FC<{
           }}
         >
           <div className="flex items-center justify-between text-xs font-semibold">
-            <span>{q.creditsUnlimited ? "无限积分套餐" : "剩余配额"}</span>
+            <span>{t(q.creditsUnlimited ? "trae:detail.unlimitedPlan" : "trae:detail.remainingQuota")}</span>
             <span className="font-mono tabular-nums">{pct}%</span>
           </div>
           <MoteHaloProgressBar
@@ -62,45 +65,58 @@ export const TraeDetailBody: React.FC<{
           <div className="flex flex-col gap-1 pt-1">
             {q.usageModel === "credits" && (
               <DetailMetaRow
-                label="积分明细"
-                value={`剩余 ${formatCredits(q.creditsRemaining)} / 总额 ${formatCredits(q.creditsLimit)} (已用 ${formatCredits(q.creditsUsed)})`}
+                label={t("trae:detail.creditsBreakdown")}
+                value={t("trae:detail.creditsSummary", {
+                  remaining: formatCredits(q.creditsRemaining),
+                  total: formatCredits(q.creditsLimit),
+                  used: formatCredits(q.creditsUsed),
+                })}
               />
             )}
             {q.usageModel === "fast_request" && (
               <DetailMetaRow
-                label="Fast 请求"
-                value={`剩余 ${formatCredits(q.fastRequestAvailable ?? Math.max(0, (q.fastRequestLimit ?? 0) - (q.fastRequestUsed ?? 0)))} / 总额 ${formatCredits(q.fastRequestLimit)} (已用 ${formatCredits(q.fastRequestUsed)})`}
+                label={t("trae:detail.fastRequest")}
+                value={t("trae:detail.creditsSummary", {
+                  remaining: formatCredits(
+                    q.fastRequestAvailable ?? Math.max(0, (q.fastRequestLimit ?? 0) - (q.fastRequestUsed ?? 0)),
+                  ),
+                  total: formatCredits(q.fastRequestLimit),
+                  used: formatCredits(q.fastRequestUsed),
+                })}
               />
             )}
             {q.usageModel === "usd" && (
               <>
                 <DetailMetaRow
-                  label="USD 总额度"
-                  value={`已用 ${formatUSD(q.spentUsd)} / 总额 ${formatUSD(q.totalUsd)}`}
+                  label={t("trae:detail.usdTotal")}
+                  value={t("trae:detail.usdSummary", {
+                    spent: formatUSD(q.spentUsd),
+                    total: formatUSD(q.totalUsd),
+                  })}
                 />
                 {(q.basicQuota ?? 0) > 0 && (
                   <DetailMetaRow
-                    label="基础配额"
+                    label={t("trae:detail.basicQuota")}
                     value={`${formatUSD(q.basicUsage)} / ${formatUSD(q.basicQuota)}`}
                   />
                 )}
                 {(q.bonusQuota ?? 0) > 0 && (
                   <DetailMetaRow
-                    label="赠送配额"
+                    label={t("trae:detail.bonusQuota")}
                     value={`${formatUSD(q.bonusUsage)} / ${formatUSD(q.bonusQuota)}`}
                   />
                 )}
                 {q.payAsYouGoOpen && (
                   <DetailMetaRow
-                    label="按量付费"
-                    value={`已开启 · ${formatUSD(q.payAsYouGoUsd)}`}
+                    label={t("trae:detail.payg")}
+                    value={t("trae:detail.paygEnabled", { value: formatUSD(q.payAsYouGoUsd) })}
                   />
                 )}
               </>
             )}
             {resetAt && resetAt > nowMs ? (
               <DetailMetaRow
-                label="下次重置"
+                label={t("trae:detail.nextReset")}
                 value={`${formatShortDateTime(resetAt)} (${formatRemainingDuration(resetAt, nowMs)})`}
               />
             ) : null}
@@ -117,16 +133,16 @@ export const TraeDetailBody: React.FC<{
           }}
         >
           <div className="flex items-center justify-between text-xs font-semibold">
-            <span>Trae CN 每日签到</span>
+            <span>{t("trae:detail.cnCheckinTitle")}</span>
             <MoteHaloBadge tone={p.checkin.checkedInToday ? "success" : "neutral"}>
-              {p.checkin.checkedInToday ? "今日已签" : "待签到"}
+              {t(p.checkin.checkedInToday ? "trae:detail.checkedInToday" : "trae:detail.pendingCheckin")}
             </MoteHaloBadge>
           </div>
           {p.checkin.totalCredits !== undefined && (
-            <DetailMetaRow label="累计签到积分" value={formatCredits(p.checkin.totalCredits)} />
+            <DetailMetaRow label={t("trae:detail.totalCheckinCredits")} value={formatCredits(p.checkin.totalCredits)} />
           )}
-          <DetailMetaRow label="最近签到" value={formatShortDateTime(p.checkin.lastCheckinAt)} />
-          <DetailMetaRow label="状态说明" value={p.checkin.lastMessage} />
+          <DetailMetaRow label={t("trae:detail.lastCheckin")} value={formatShortDateTime(p.checkin.lastCheckinAt)} />
+          <DetailMetaRow label={t("trae:detail.statusNote")} value={p.checkin.lastMessage} />
         </div>
       )}
     </div>

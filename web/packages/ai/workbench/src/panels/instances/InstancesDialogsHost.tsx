@@ -1,6 +1,7 @@
 import React, { Suspense } from "react";
 import { AlertTriangle, CheckCircle2, Play, XCircle } from "lucide-react";
 import { useAppEnvironment } from "@motehalo/app-desktop-ipc";
+import { t, useAppLocale } from "@motehalo/core-i18n";
 import { MoteHaloButton, MoteHaloDialogFrame, MoteHaloSwitch, showMoteHaloToast } from "@motehalo/core-design-system";
 import type {
   InstancePreflightReport,
@@ -67,6 +68,7 @@ export const InstancesDialogsHost: React.FC<InstancesDialogsHostProps> = ({
   onReloadPlatform,
 }) => {
   const env = useAppEnvironment();
+  useAppLocale();
 
   return (
     <>
@@ -75,7 +77,7 @@ export const InstancesDialogsHost: React.FC<InstancesDialogsHostProps> = ({
         open={editorOpen}
         platform={platform}
         editingInstance={editingInstance}
-        defaultName={`${label} 实例 ${scopedCount + 1}`}
+        defaultName={t("aiWorkbench:instances.defaultInstanceName", { label, index: scopedCount + 1 })}
         accountOptions={accountOptions}
         proxyProfiles={snapshot.proxyProfiles}
         fingerprintProfiles={snapshot.fingerprintProfiles}
@@ -160,7 +162,7 @@ export const InstancesDialogsHost: React.FC<InstancesDialogsHostProps> = ({
         }}
         onCopyText={(text, lbl) => {
           void env.backend.call("host.writeClipboard", { text }).catch(() => {});
-          showMoteHaloToast(`已复制 ${lbl}`);
+          showMoteHaloToast(t("aiWorkbench:instances.copiedToast", { label: lbl }));
         }}
       />
       </Suspense>
@@ -168,17 +170,17 @@ export const InstancesDialogsHost: React.FC<InstancesDialogsHostProps> = ({
       <MoteHaloDialogFrame
         open={Boolean(preflightReport)}
         onClose={onClosePreflight}
-        title={`启动前合规预检 — ${preflightReport?.name ?? ""}`}
+        title={t("aiWorkbench:instances.preflightTitle", { name: preflightReport?.name ?? "" })}
         subtitle={
           preflightReport?.report.canStart
-            ? "全部强门禁通过，可安全启动"
+            ? t("aiWorkbench:instances.preflightAllPass")
             : preflightReport?.report.blockingError
         }
         size="sm"
         fixedHeight="420px"
         footer={
           <>
-            <MoteHaloButton variant="secondary" onClick={onClosePreflight}>关闭</MoteHaloButton>
+            <MoteHaloButton variant="secondary" onClick={onClosePreflight}>{t("aiWorkbench:instances.close")}</MoteHaloButton>
             {preflightReport?.report.canStart && (
               <MoteHaloButton
                 variant="primary"
@@ -189,7 +191,7 @@ export const InstancesDialogsHost: React.FC<InstancesDialogsHostProps> = ({
                   void onStartInstance(id, false);
                 }}
               >
-                立即启动
+                {t("aiWorkbench:instances.startNowBtn")}
               </MoteHaloButton>
             )}
           </>
@@ -224,13 +226,13 @@ export const InstancesDialogsHost: React.FC<InstancesDialogsHostProps> = ({
       <MoteHaloDialogFrame
         open={Boolean(resetTarget)}
         onClose={onCloseReset}
-        title="重置实例隔离目录"
+        title={t("aiWorkbench:instances.resetTitle")}
         subtitle={resetTarget?.name}
         size="sm"
         fixedHeight="280px"
         footer={
           <>
-            <MoteHaloButton variant="secondary" onClick={onCloseReset}>取消</MoteHaloButton>
+            <MoteHaloButton variant="secondary" onClick={onCloseReset}>{t("aiWorkbench:instances.cancel")}</MoteHaloButton>
             <MoteHaloButton
               variant="danger"
               onClick={async () => {
@@ -240,23 +242,23 @@ export const InstancesDialogsHost: React.FC<InstancesDialogsHostProps> = ({
                 await onConfirmReset(targetId, resetKeepPrefs);
               }}
             >
-              确认重置目录
+              {t("aiWorkbench:instances.confirmResetBtn")}
             </MoteHaloButton>
           </>
         }
       >
         <div className="flex flex-col gap-3 text-xs" style={{ color: "var(--motehalo-text-secondary)" }}>
           <p>
-            将清空该实例的隔离缓存、Cookie、锁文件与旧会话数据（不影响你的账号库凭据与实例代理/指纹配置）。下次启动时会重新写入干净隔离环境。
+            {t("aiWorkbench:instances.resetDesc")}
           </p>
           <div
             className="flex items-center justify-between rounded-[9px] p-2.5"
             style={{ backgroundColor: "var(--motehalo-surface-subtle)", border: "1px solid var(--motehalo-border)" }}
           >
             <span className="text-[11px] font-medium" style={{ color: "var(--motehalo-text-primary)" }}>
-              保留编辑器偏好（settings / keybindings）
+              {t("aiWorkbench:instances.keepPrefsLabel")}
             </span>
-            <MoteHaloSwitch checked={resetKeepPrefs} onChange={onSetResetKeepPrefs} ariaLabel="保留编辑器偏好" />
+            <MoteHaloSwitch checked={resetKeepPrefs} onChange={onSetResetKeepPrefs} ariaLabel={t("aiWorkbench:instances.keepPrefsAria")} />
           </div>
         </div>
       </MoteHaloDialogFrame>

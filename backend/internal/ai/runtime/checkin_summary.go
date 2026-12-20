@@ -8,6 +8,7 @@ import (
 
 	"motehalo/backend/internal/ai/spi"
 	"motehalo/backend/internal/core/contract"
+	"motehalo/backend/internal/core/i18n"
 )
 
 // SummarizeCheckins 动态汇总所有支持每日签到的 AI 平台当日进度（严格零平台硬编码）。
@@ -52,7 +53,7 @@ func (r *Runtime) SummarizeCheckins(ctx context.Context) []contract.AICheckinPla
 		var lastMsg string
 		if logs, lErr := r.Repo.ListCheckinLogs(ctx, desc.ID); lErr == nil && len(logs) > 0 {
 			lastAt = logs[0].CreatedAt
-			lastMsg = fmt.Sprintf("成功 %d · 已签 %d · 失败 %d", logs[0].SuccessCount, logs[0].AlreadyCheckedCount, logs[0].FailedCount)
+			lastMsg = i18n.T("ai.runtime.checkinSummary", i18n.Vars{"ok": logs[0].SuccessCount, "already": logs[0].AlreadyCheckedCount, "fail": logs[0].FailedCount})
 		}
 
 		out = append(out, contract.AICheckinPlatformSummary{
@@ -72,16 +73,16 @@ func (r *Runtime) SummarizeCheckins(ctx context.Context) []contract.AICheckinPla
 // TriggerPlatformCheckinAll 触发单个支持签到的 AI 平台全量账号签到，并返回最新摘要。
 func (r *Runtime) TriggerPlatformCheckinAll(ctx context.Context, platformID string, trigger string) (contract.AICheckinPlatformSummary, error) {
 	if r == nil {
-		return contract.AICheckinPlatformSummary{}, fmt.Errorf("AI 运行时未初始化")
+		return contract.AICheckinPlatformSummary{}, fmt.Errorf("%s", i18n.T("ai.runtime.runtimeNotInit"))
 	}
 	pid := strings.ToLower(strings.TrimSpace(platformID))
 	plug, ok := r.Plugin(pid)
 	if !ok {
-		return contract.AICheckinPlatformSummary{}, fmt.Errorf("未找到目标平台: %s", platformID)
+		return contract.AICheckinPlatformSummary{}, fmt.Errorf("%s", i18n.T("ai.runtime.platformNotFound", i18n.Vars{"platform": platformID}))
 	}
 	cc := spi.ResolveCapabilities(plug).Checkin.Checkin
 	if cc == nil {
-		return contract.AICheckinPlatformSummary{}, fmt.Errorf("平台 %s 未启用签到能力", plug.Descriptor().DisplayName)
+		return contract.AICheckinPlatformSummary{}, fmt.Errorf("%s", i18n.T("ai.runtime.platformCheckinDisabled", i18n.Vars{"name": plug.Descriptor().DisplayName}))
 	}
 	rec, err := cc.PerformCheckinAll(ctx, spi.NonEmptyOr(strings.TrimSpace(trigger), "freebies_overview"))
 	if err != nil {
@@ -95,7 +96,7 @@ func (r *Runtime) TriggerPlatformCheckinAll(ctx context.Context, platformID stri
 			if rec.CreatedAt > 0 {
 				item.LastCheckinAt = rec.CreatedAt
 			}
-			item.LastMessage = fmt.Sprintf("成功 %d · 已签 %d · 失败 %d", rec.SuccessCount, rec.AlreadyCheckedCount, rec.FailedCount)
+			item.LastMessage = i18n.T("ai.runtime.checkinSummary", i18n.Vars{"ok": rec.SuccessCount, "already": rec.AlreadyCheckedCount, "fail": rec.FailedCount})
 			return item, nil
 		}
 	}
@@ -105,6 +106,6 @@ func (r *Runtime) TriggerPlatformCheckinAll(ctx context.Context, platformID stri
 		DisplayName:   desc.DisplayName,
 		ShortName:     spi.NonEmptyOr(desc.ShortName, desc.DisplayName),
 		LastCheckinAt: rec.CreatedAt,
-		LastMessage:   fmt.Sprintf("成功 %d · 已签 %d · 失败 %d", rec.SuccessCount, rec.AlreadyCheckedCount, rec.FailedCount),
+		LastMessage:   i18n.T("ai.runtime.checkinSummary", i18n.Vars{"ok": rec.SuccessCount, "already": rec.AlreadyCheckedCount, "fail": rec.FailedCount}),
 	}, nil
 }

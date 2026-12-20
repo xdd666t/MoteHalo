@@ -11,6 +11,7 @@ import {
   UserCheck,
   Users,
 } from "lucide-react";
+import { t, useAppLocale } from "@motehalo/core-i18n";
 import { MoteHaloBadge, MoteHaloInput, MoteHaloSwitch } from "@motehalo/core-design-system";
 import {
   formatShortDateTime,
@@ -32,19 +33,19 @@ const RESUME_MODE_OPTIONS: readonly {
 }[] = [
   {
     id: "auto",
-    label: "智能双模",
-    badge: "推荐",
-    desc: "优先原会话续跑，跨号自动无损交接",
+    get label() { return t("aiWorkbench:relay.modeAutoLabel"); },
+    get badge() { return t("aiWorkbench:relay.recommended"); },
+    get desc() { return t("aiWorkbench:relay.modeAutoDesc"); },
   },
   {
     id: "direct_only",
-    label: "原会话续跑",
-    desc: "仅调用官方 resume，不新建交接会话",
+    get label() { return t("aiWorkbench:relay.modeDirectLabel"); },
+    get desc() { return t("aiWorkbench:relay.modeDirectDesc"); },
   },
   {
     id: "handoff_only",
-    label: "无损交接",
-    desc: "始终合成目标、进展与 Git 现场开新会话",
+    get label() { return t("aiWorkbench:relay.modeHandoffLabel"); },
+    get desc() { return t("aiWorkbench:relay.modeHandoffDesc"); },
   },
 ];
 
@@ -52,10 +53,10 @@ const MIN_CUSTOM_RELAYS = 1;
 const MAX_CUSTOM_RELAYS = 100;
 
 const MAX_RELAY_PRESETS: readonly { readonly value: number; readonly label: string }[] = [
-  { value: 2, label: "2 次" },
-  { value: 3, label: "3 次" },
-  { value: 5, label: "5 次" },
-  { value: 8, label: "8 次" },
+  { value: 2, get label() { return t("aiWorkbench:relay.relayCountUnit", { count: 2 }); } },
+  { value: 3, get label() { return t("aiWorkbench:relay.relayCountUnit", { count: 3 }); } },
+  { value: 5, get label() { return t("aiWorkbench:relay.relayCountUnit", { count: 5 }); } },
+  { value: 8, get label() { return t("aiWorkbench:relay.relayCountUnit", { count: 8 }); } },
 ];
 const MAX_RELAY_PRESET_VALUES = new Set(MAX_RELAY_PRESETS.map((p) => p.value));
 
@@ -69,15 +70,17 @@ function resolveResumeBadge(
   lastResume?: TaskResumeResult,
 ): { readonly tone: "success" | "warning" | "danger" | "neutral"; readonly text: string } {
   if (!lastResume) {
-    return enabled ? { tone: "success", text: "已就绪" } : { tone: "neutral", text: "未开启" };
+    return enabled
+      ? { tone: "success", text: t("aiWorkbench:relay.badgeReady") }
+      : { tone: "neutral", text: t("aiWorkbench:relay.badgeDisabled") };
   }
-  if (lastResume.mode === "circuit_open") return { tone: "warning", text: "已触发熔断" };
+  if (lastResume.mode === "circuit_open") return { tone: "warning", text: t("aiWorkbench:relay.badgeCircuitOpen") };
   const tone = lastResume.succeeded ? "success" : "danger";
-  if (lastResume.mode === "native_resumed") return { tone, text: "上次原生续跑已确认" };
-  if (lastResume.mode === "direct_resume") return { tone, text: "上次原会话续跑成功" };
-  if (lastResume.mode === "handoff_relay") return { tone, text: "上次跨号交接成功" };
-  if (lastResume.mode === "skipped") return { tone, text: "上次无中断任务" };
-  return { tone, text: "上次续跑失败" };
+  if (lastResume.mode === "native_resumed") return { tone, text: t("aiWorkbench:relay.badgeNativeResumed") };
+  if (lastResume.mode === "direct_resume") return { tone, text: t("aiWorkbench:relay.badgeDirectOk") };
+  if (lastResume.mode === "handoff_relay") return { tone, text: t("aiWorkbench:relay.badgeHandoffOk") };
+  if (lastResume.mode === "skipped") return { tone, text: t("aiWorkbench:relay.badgeSkipped") };
+  return { tone, text: t("aiWorkbench:relay.badgeFailed") };
 }
 
 export const AutoSwitchTaskResumeCard: React.FC<{
@@ -87,6 +90,7 @@ export const AutoSwitchTaskResumeCard: React.FC<{
   readonly onPatchImmediate: (patch: Partial<AutoSwitchGuardTunables>) => void;
   readonly onPatchDebounced: (patch: Partial<AutoSwitchGuardTunables>) => void;
 }> = ({ displayName, tunables, lastResume, onPatchImmediate, onPatchDebounced }) => {
+  useAppLocale();
   const enabled = tunables.autoResumeEnabled === true;
   const mode: TaskResumeMode =
     tunables.autoResumeMode === "direct_only" || tunables.autoResumeMode === "handoff_only"
@@ -137,18 +141,18 @@ export const AutoSwitchTaskResumeCard: React.FC<{
           <div className="min-w-0 flex-1">
             <div className="flex flex-wrap items-center gap-2">
               <span className="text-[13px] font-semibold tracking-tight" style={{ color: "var(--motehalo-text-primary)" }}>
-                切号后任务自动续跑
+                {t("aiWorkbench:relay.resumeCardTitle")}
               </span>
               {enabled && <MoteHaloBadge tone={resumeBadge.tone}>{resumeBadge.text}</MoteHaloBadge>}
             </div>
             <div className="mt-0.5 text-[11px]" style={{ color: "var(--motehalo-text-tertiary)" }}>
-              如 {displayName} 在强切时打断当前任务，自动交接上下文给新号继续执行
+              {t("aiWorkbench:relay.resumeCardDesc", { name: displayName })}
             </div>
           </div>
         </div>
         <MoteHaloSwitch
           checked={enabled}
-          ariaLabel="开启切号后任务自动续跑"
+          ariaLabel={t("aiWorkbench:relay.resumeToggleAria")}
           onChange={(autoResumeEnabled) => onPatchImmediate({ autoResumeEnabled })}
         />
       </div>
@@ -187,7 +191,7 @@ export const AutoSwitchTaskResumeCard: React.FC<{
           className="flex flex-col gap-3.5 pt-3.5"
           style={{ borderTop: "1px solid var(--motehalo-border)" }}
         >
-          <div className="grid grid-cols-1 gap-2 sm:grid-cols-3" role="radiogroup" aria-label="任务续跑模式">
+          <div className="grid grid-cols-1 gap-2 sm:grid-cols-3" role="radiogroup" aria-label={t("aiWorkbench:relay.resumeModeAria")}>
             {RESUME_MODE_OPTIONS.map((opt) => {
               const active = mode === opt.id;
               return (
@@ -249,10 +253,10 @@ export const AutoSwitchTaskResumeCard: React.FC<{
             <div className="flex min-w-0 flex-col gap-2">
               <div className="flex h-5 items-center justify-between gap-2 text-xs">
                 <span className="truncate font-medium" style={{ color: "var(--motehalo-text-secondary)" }}>
-                  30 分钟连续接力熔断上限
+                  {t("aiWorkbench:relay.maxRelaysTitle")}
                 </span>
                 <span className="shrink-0 text-[10px]" style={{ color: "var(--motehalo-text-tertiary)" }}>
-                  防止死循环耗尽号池
+                  {t("aiWorkbench:relay.maxRelaysHint")}
                 </span>
               </div>
               <div className="flex flex-wrap items-center gap-1.5">
@@ -282,7 +286,7 @@ export const AutoSwitchTaskResumeCard: React.FC<{
                 })}
                 <label
                   data-testid="resume-max-relays-custom-box"
-                  title="自定义 1-100 次"
+                  title={t("aiWorkbench:relay.customRelaysTitle")}
                   className="inline-flex h-8 items-center gap-1 rounded-[8px] px-2.5 text-xs font-medium cursor-text transition-colors focus-within:ring-2 focus-within:ring-[var(--motehalo-accent)]/25"
                   style={{
                     backgroundColor: !isPresetRelay ? "var(--motehalo-accent-soft)" : "var(--motehalo-surface-subtle)",
@@ -295,8 +299,8 @@ export const AutoSwitchTaskResumeCard: React.FC<{
                     inputMode="numeric"
                     pattern="[0-9]*"
                     data-testid="resume-max-relays-custom-input"
-                    aria-label="自定义连续接力熔断次数"
-                    placeholder="自定义"
+                    aria-label={t("aiWorkbench:relay.customRelaysAria")}
+                    placeholder={t("aiWorkbench:relay.customRelaysPlaceholder")}
                     value={customRelayDraft}
                     onFocus={() => setEditingCustomRelay(true)}
                     onChange={(e) => {
@@ -347,7 +351,7 @@ export const AutoSwitchTaskResumeCard: React.FC<{
                     className="select-none text-[11px]"
                     style={{ color: !isPresetRelay ? "var(--motehalo-accent)" : "var(--motehalo-text-tertiary)" }}
                   >
-                    次
+                    {t("aiWorkbench:relay.relayUnitSuffix")}
                   </span>
                 </label>
               </div>
@@ -356,11 +360,11 @@ export const AutoSwitchTaskResumeCard: React.FC<{
             <div className="flex min-w-0 flex-col gap-2">
               <div className="flex h-5 items-center justify-between gap-2 text-xs">
                 <span className="truncate font-medium" style={{ color: "var(--motehalo-text-secondary)" }}>
-                  交接附带工作区 Git 变更摘要
+                  {t("aiWorkbench:relay.includeGitTitle")}
                 </span>
                 <MoteHaloSwitch
                   checked={includeGit}
-                  ariaLabel="交接上下文附带 Git 变更文件清单"
+                  ariaLabel={t("aiWorkbench:relay.includeGitAria")}
                   onChange={(autoResumeIncludeGit) => onPatchImmediate({ autoResumeIncludeGit })}
                 />
               </div>
@@ -368,7 +372,7 @@ export const AutoSwitchTaskResumeCard: React.FC<{
                 data-testid="resume-prompt-input"
                 className="h-8 text-xs"
                 value={tunables.autoResumePrompt ?? ""}
-                placeholder="自定义续跑指令（留空使用内置标准交接词）"
+                placeholder={t("aiWorkbench:relay.customPromptPlaceholder")}
                 onChange={(e) => onPatchDebounced({ autoResumePrompt: e.target.value })}
               />
             </div>
@@ -397,7 +401,9 @@ function buildFallbackRuntimeView(snapshot: PlatformSnapshot): AutoSwitchRuntime
       planLabel: acc.projection.planLabel,
       primaryMetric: acc.projection.primaryMetric,
       effectivePct: acc.projection.remainingPct,
-      reasonTag: acc.projection.unlimited ? "无限额度" : `余量 ${acc.projection.primaryMetric}`,
+      reasonTag: acc.projection.unlimited
+        ? t("aiWorkbench:relay.unlimitedQuota")
+        : t("aiWorkbench:relay.remainingMetric", { metric: acc.projection.primaryMetric }),
     });
   }
   return {
@@ -421,6 +427,7 @@ export const AutoSwitchRelayQueue: React.FC<{
   readonly embedded?: boolean;
   readonly onOpenCandidatePicker?: () => void;
 }> = ({ snapshot, embedded = false, onOpenCandidatePicker }) => {
+  useAppLocale();
   const privacy = snapshot.globalSettings.privacyMode;
   const view = snapshot.autoSwitchView ?? buildFallbackRuntimeView(snapshot);
   const candidates = view.candidates ?? [];
@@ -448,7 +455,7 @@ export const AutoSwitchRelayQueue: React.FC<{
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex min-w-0 items-center gap-1.5 text-xs font-semibold" style={{ color: "var(--motehalo-text-primary)" }}>
           <UserCheck size={13} className="shrink-0" style={{ color: "var(--motehalo-accent)" }} />
-          <span>实时接力顺位</span>
+          <span>{t("aiWorkbench:relay.queueTitle")}</span>
           {view.triggerHint && (
             <span className="truncate text-[11px] font-normal" style={{ color: "var(--motehalo-text-tertiary)" }}>
               · {view.triggerHint}
@@ -460,7 +467,7 @@ export const AutoSwitchRelayQueue: React.FC<{
             <button
               type="button"
               data-testid="relay-candidates-picker-btn"
-              title="点击自定义自动切号候选账号池"
+              title={t("aiWorkbench:relay.pickerBtnTitle")}
               onClick={onOpenCandidatePicker}
               className="motehalo-focus-ring inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-semibold cursor-pointer transition-colors hover:brightness-95"
               style={{
@@ -478,16 +485,16 @@ export const AutoSwitchRelayQueue: React.FC<{
                     : "1px solid rgba(217,119,6,0.28)",
               }}
             >
-              <span>可用候补 {candidates.length}</span>
-              <span className="opacity-75">· 自定义</span>
+              <span>{t("aiWorkbench:relay.availableCount", { count: candidates.length })}</span>
+              <span className="opacity-75">{t("aiWorkbench:relay.customSuffix")}</span>
             </button>
           ) : (
             <MoteHaloBadge tone={candidates.length > 0 ? "success" : "warning"}>
-              可用候补 {candidates.length}
+              {t("aiWorkbench:relay.availableCount", { count: candidates.length })}
             </MoteHaloBadge>
           )}
           {(view.quarantinedCount ?? 0) > 0 && (
-            <MoteHaloBadge tone="warning">临时隔离 {view.quarantinedCount}</MoteHaloBadge>
+            <MoteHaloBadge tone="warning">{t("aiWorkbench:relay.quarantinedCount", { count: view.quarantinedCount })}</MoteHaloBadge>
           )}
           {skipped.length > 0 && (
             <button
@@ -501,7 +508,7 @@ export const AutoSwitchRelayQueue: React.FC<{
                 border: "1px solid var(--motehalo-border)",
               }}
             >
-              <span>已跳过 {skipped.length}</span>
+              <span>{t("aiWorkbench:relay.skippedCount", { count: skipped.length })}</span>
               {showSkippedDetail ? <ChevronUp size={11} /> : <ChevronDown size={11} />}
             </button>
           )}
@@ -523,7 +530,7 @@ export const AutoSwitchRelayQueue: React.FC<{
                 className="h-1.5 w-1.5 rounded-full"
                 style={{ backgroundColor: view.activeTitle || activeAccount ? "var(--motehalo-success)" : "var(--motehalo-border-strong)" }}
               />
-              当前值守
+              {t("aiWorkbench:relay.currentDuty")}
             </span>
             {activeAccount?.projection.planLabel && (
               <MoteHaloBadge tone="accent">{activeAccount.projection.planLabel}</MoteHaloBadge>
@@ -541,7 +548,7 @@ export const AutoSwitchRelayQueue: React.FC<{
                 className="flex items-center justify-between gap-1.5 font-mono text-[11px] tabular-nums"
                 style={{ color: "var(--motehalo-text-secondary)" }}
               >
-                <span>余量 {view.activeMetric || activeAccount?.projection.primaryMetric || "--"}</span>
+                <span>{t("aiWorkbench:relay.remainingMetric", { metric: view.activeMetric || activeAccount?.projection.primaryMetric || "--" })}</span>
                 {activeAccount?.projection.resetHint && (
                   <span className="text-[10px]" style={{ color: "var(--motehalo-text-tertiary)" }}>
                     {activeAccount.projection.resetHint}
@@ -551,7 +558,7 @@ export const AutoSwitchRelayQueue: React.FC<{
             </>
           ) : (
             <div className="text-[11px]" style={{ color: "var(--motehalo-text-tertiary)" }}>
-              尚未绑定活跃账号
+              {t("aiWorkbench:relay.noActiveAccount")}
             </div>
           )}
         </div>
@@ -581,10 +588,10 @@ export const AutoSwitchRelayQueue: React.FC<{
             <Users size={15} className="shrink-0" style={{ color: "var(--motehalo-text-tertiary)" }} />
             <div className="min-w-0">
               <div className="text-xs font-medium" style={{ color: "var(--motehalo-text-secondary)" }}>
-                当前规则下暂无可用健康候补
+                {t("aiWorkbench:relay.noCandidateTitle")}
               </div>
               <div className="mt-0.5 text-[11px]" style={{ color: "var(--motehalo-text-tertiary)" }}>
-                可导入更多账号，或在「高级护栏」放宽最低起跳余量
+                {t("aiWorkbench:relay.noCandidateHint")}
               </div>
             </div>
           </div>
@@ -605,16 +612,16 @@ export const AutoSwitchRelayQueue: React.FC<{
                     className="inline-flex min-w-0 items-center gap-1 text-[10px] font-semibold"
                     style={{ color: idx === 0 ? "var(--motehalo-accent)" : "var(--motehalo-text-tertiary)" }}
                   >
-                    <span className="shrink-0">{idx === 0 ? "下一棒 #1" : `顺位 #${idx + 1}`}</span>
+                    <span className="shrink-0">{idx === 0 ? t("aiWorkbench:relay.rankFirst") : t("aiWorkbench:relay.rankNth", { rank: idx + 1 })}</span>
                     {item.prewarmed && (
                       <span
                         data-testid={`relay-prewarmed-${idx + 1}`}
-                        title="OAuth 令牌与余额已提前预热，触阈 0 RTT 接管"
+                        title={t("aiWorkbench:relay.prewarmedTitle")}
                         className="inline-flex shrink-0 items-center gap-0.5 rounded px-1 py-0.5 text-[9px] leading-none"
                         style={{ backgroundColor: "var(--motehalo-success-soft, rgba(22,163,74,0.12))", color: "var(--motehalo-success)" }}
                       >
                         <Flame size={9} />
-                        已预热
+                        {t("aiWorkbench:relay.prewarmedBadge")}
                       </span>
                     )}
                   </span>
@@ -639,7 +646,7 @@ export const AutoSwitchRelayQueue: React.FC<{
 
       {restCount > 0 && (
         <div className="flex items-center justify-end gap-2 text-[11px]" style={{ color: "var(--motehalo-text-tertiary)" }}>
-          <span>另有 {restCount} 个健康备用号在池待命（失败时按序自动降级）</span>
+          <span>{t("aiWorkbench:relay.moreCandidates", { count: restCount })}</span>
           {onOpenCandidatePicker && (
             <button
               type="button"
@@ -647,7 +654,7 @@ export const AutoSwitchRelayQueue: React.FC<{
               className="cursor-pointer font-medium hover:underline"
               style={{ color: "var(--motehalo-accent)" }}
             >
-              管理候选池 ›
+              {t("aiWorkbench:relay.manageCandidatesBtn")}
             </button>
           )}
         </div>

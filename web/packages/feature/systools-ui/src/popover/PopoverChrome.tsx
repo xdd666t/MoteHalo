@@ -1,5 +1,7 @@
+import "../locales/zh-CN";
 import React from "react";
 import { AlertCircle, CheckCircle2, ExternalLink, RefreshCw, X } from "lucide-react";
+import { t, useAppLocale } from "@motehalo/core-i18n";
 
 export interface PopoverPureHeaderProps {
   readonly icon: React.ReactNode;
@@ -24,7 +26,9 @@ export const PopoverPureHeader: React.FC<PopoverPureHeaderProps> = ({
   onOpenMainWindow,
   onClose,
   testId = "systools-popover-header",
-}) => (
+}) => {
+  useAppLocale();
+  return (
   <div
     data-testid={testId}
     className="flex h-[44px] shrink-0 items-center justify-between gap-2 px-3"
@@ -52,8 +56,8 @@ export const PopoverPureHeader: React.FC<PopoverPureHeaderProps> = ({
     <div className="flex shrink-0 items-center gap-0.5">
       <button
         type="button"
-        title="立即刷新"
-        aria-label="立即刷新"
+        title={t("systools:popover.refreshNow")}
+        aria-label={t("systools:popover.refreshNow")}
         onClick={onRefresh}
         className="motehalo-focus-ring inline-flex h-7 w-7 items-center justify-center rounded-[7px] cursor-pointer transition-colors hover:bg-[var(--motehalo-surface-subtle)]"
         style={{ color: "var(--motehalo-text-secondary)" }}
@@ -62,8 +66,8 @@ export const PopoverPureHeader: React.FC<PopoverPureHeaderProps> = ({
       </button>
       <button
         type="button"
-        title="在主窗口中打开系统工具"
-        aria-label="打开主窗口"
+        title={t("systools:popover.openMain")}
+        aria-label={t("systools:popover.openMainAria")}
         onClick={onOpenMainWindow}
         className="motehalo-focus-ring inline-flex h-7 w-7 items-center justify-center rounded-[7px] cursor-pointer transition-colors hover:bg-[var(--motehalo-surface-subtle)]"
         style={{ color: "var(--motehalo-text-secondary)" }}
@@ -72,8 +76,8 @@ export const PopoverPureHeader: React.FC<PopoverPureHeaderProps> = ({
       </button>
       <button
         type="button"
-        title="关闭浮窗 (Esc)"
-        aria-label="关闭浮窗"
+        title={t("systools:popover.close")}
+        aria-label={t("systools:popover.closeAria")}
         onClick={onClose}
         className="motehalo-focus-ring inline-flex h-7 w-7 items-center justify-center rounded-[7px] cursor-pointer transition-colors hover:bg-[var(--motehalo-surface-subtle)]"
         style={{ color: "var(--motehalo-text-secondary)" }}
@@ -82,7 +86,8 @@ export const PopoverPureHeader: React.FC<PopoverPureHeaderProps> = ({
       </button>
     </div>
   </div>
-);
+  );
+};
 
 export const SysToolsPopoverSkeleton: React.FC = () => (
   <div className="flex min-h-0 flex-1 flex-col gap-2.5 p-3">
@@ -131,6 +136,7 @@ export const PopoverFloatingNotice: React.FC<{
   readonly onDismiss: () => void;
   readonly testId: string;
 }> = ({ notice, onDismiss, testId }) => {
+  useAppLocale();
   if (!notice) return null;
   const isErr = notice.tone === "err";
   return (
@@ -157,7 +163,7 @@ export const PopoverFloatingNotice: React.FC<{
         <span className="truncate">{notice.text}</span>
         <button
           type="button"
-          aria-label="关闭提示"
+          aria-label={t("systools:popover.dismissNoticeAria")}
           onClick={onDismiss}
           className="ml-0.5 inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-full opacity-55 transition-opacity hover:opacity-100 cursor-pointer"
           style={{ color: "var(--motehalo-text-secondary)" }}

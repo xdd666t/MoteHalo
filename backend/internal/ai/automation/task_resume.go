@@ -2,11 +2,11 @@ package automation
 
 import (
 	"context"
-	"fmt"
 	"strings"
 	"time"
 
 	"motehalo/backend/internal/ai/spi"
+	"motehalo/backend/internal/core/i18n"
 )
 
 const resumeRelayWindowMs = 30 * 60 * 1000
@@ -86,7 +86,7 @@ func (c *Coordinator) dispatchPostSwitchTaskResume(
 	if captured == nil {
 		c.setLastTaskResume(plat, spi.TaskResumeResult{
 			Attempted: false, Succeeded: true, Mode: "skipped",
-			Message: "切号前未检测到正在进行的未完结任务，无需自动续跑", ExecutedAtMs: nowMs,
+			Message: i18n.T("ai.automation.resumeNoActiveTask"), ExecutedAtMs: nowMs,
 		})
 		c.host.NotifyPlatformChanged(plat)
 		return
@@ -97,12 +97,12 @@ func (c *Coordinator) dispatchPostSwitchTaskResume(
 		res := spi.TaskResumeResult{
 			Attempted: true, Succeeded: false, Mode: "circuit_open",
 			SessionID: captured.SessionID, WorkspaceDir: captured.WorkspaceDir, RelayCount: relayIdx,
-			Message:      fmt.Sprintf("30 分钟内已连续自动续跑 %d/%d 次，触发安全熔断以防止死循环耗尽号池", relayIdx, maxRelays),
+			Message:      i18n.T("ai.automation.resumeCircuitOpen", i18n.Vars{"count": relayIdx, "max": maxRelays}),
 			ExecutedAtMs: nowMs,
 		}
 		c.setLastTaskResume(plat, res)
 		if c.env != nil && c.env.Log != nil {
-			c.env.Log.Warn("ai.autoguard", "自动续跑触发熔断 platform=%s relays=%d/%d", plat, relayIdx, maxRelays)
+			c.env.Log.Warn("ai.autoguard", "%s", i18n.T("ai.automation.resumeCircuitLog", i18n.Vars{"plat": plat, "count": relayIdx, "max": maxRelays}))
 		}
 		c.host.NotifyPlatformChanged(plat)
 		return
@@ -136,9 +136,9 @@ func (c *Coordinator) dispatchPostSwitchTaskResume(
 		c.setLastTaskResume(plat, res)
 		if c.env != nil && c.env.Log != nil {
 			if res.Succeeded {
-				c.env.Log.Info("ai.autoguard", "切号后任务自动续跑已触发 platform=%s mode=%s relay=%d/%d msg=%s", plat, res.Mode, relayIdx, maxRelays, res.Message)
+				c.env.Log.Info("ai.autoguard", "%s", i18n.T("ai.automation.resumeTriggeredLog", i18n.Vars{"plat": plat, "mode": res.Mode, "count": relayIdx, "max": maxRelays, "msg": res.Message}))
 			} else {
-				c.env.Log.Warn("ai.autoguard", "切号后任务自动续跑失败 platform=%s mode=%s err=%s", plat, res.Mode, res.Error)
+				c.env.Log.Warn("ai.autoguard", "%s", i18n.T("ai.automation.resumeFailedLog", i18n.Vars{"plat": plat, "mode": res.Mode, "err": res.Error}))
 			}
 		}
 		c.host.NotifyPlatformChanged(plat)

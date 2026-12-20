@@ -1,6 +1,7 @@
 import React from "react";
 import { ChevronDown, ChevronUp, Copy, Edit3, Trash2 } from "lucide-react";
 import { MoteHaloBadge, MoteHaloButton } from "@motehalo/core-design-system";
+import { t, useAppLocale } from "@motehalo/core-i18n";
 import type { AccountRiskEvent } from "@motehalo/ai-sdk";
 import {
   formatDurationZh,
@@ -40,17 +41,18 @@ export const RiskTimelineNode: React.FC<RiskTimelineNodeProps> = ({
   onDeleteManual,
   onCopyText,
 }) => {
+  useAppLocale();
   const visual = getRiskKindVisual(ev.kind);
   const isOngoing =
     ev.source !== "manual" &&
     (ev.kind === "risk_triggered" || ev.kind === "banned" || ev.kind === "reauth_required") &&
     !ev.resolvedAt;
   const durLabel = isOngoing
-    ? `进行中 · 已 ${formatDurationZh(Math.max(0, nowMs - ev.occurredAt))}`
+    ? t("aiWorkbench:risk.nodeOngoing", { dur: formatDurationZh(Math.max(0, nowMs - ev.occurredAt)) })
     : ev.durationMs && ev.durationMs > 0
       ? ev.kind === "recovered"
-        ? `本次异常共历时 ${formatDurationZh(ev.durationMs)}`
-        : `持续 ${formatDurationZh(ev.durationMs)}`
+        ? t("aiWorkbench:risk.nodeRecoveredDur", { dur: formatDurationZh(ev.durationMs) })
+        : t("aiWorkbench:risk.nodeDur", { dur: formatDurationZh(ev.durationMs) })
       : "";
 
   return (
@@ -117,7 +119,7 @@ export const RiskTimelineNode: React.FC<RiskTimelineNodeProps> = ({
               border: "1px solid var(--motehalo-border)",
             }}
           >
-            备注：{ev.note}
+            {t("aiWorkbench:risk.nodeNotePrefix", { note: ev.note })}
           </div>
         )}
 
@@ -127,7 +129,7 @@ export const RiskTimelineNode: React.FC<RiskTimelineNodeProps> = ({
               type="text"
               value={editingNote}
               onChange={(e) => onChangeEditingNote(e.target.value)}
-              placeholder="输入此条风控节点的备注..."
+              placeholder={t("aiWorkbench:risk.nodeNotePlaceholder")}
               className="motehalo-focus-ring h-7 flex-1 rounded-[7px] px-2 text-[11px]"
               style={{
                 backgroundColor: "var(--motehalo-surface)",
@@ -136,10 +138,10 @@ export const RiskTimelineNode: React.FC<RiskTimelineNodeProps> = ({
               }}
             />
             <MoteHaloButton size="sm" variant="primary" disabled={mutating} onClick={onSaveNote}>
-              保存
+              {t("aiWorkbench:risk.save")}
             </MoteHaloButton>
             <MoteHaloButton size="sm" variant="ghost" onClick={onCancelEditNote}>
-              取消
+              {t("aiWorkbench:risk.cancel")}
             </MoteHaloButton>
           </div>
         )}
@@ -168,16 +170,16 @@ export const RiskTimelineNode: React.FC<RiskTimelineNodeProps> = ({
                   style={{ color: "var(--motehalo-text-secondary)" }}
                 >
                   {rawExpanded ? <ChevronUp size={12} /> : <ChevronDown size={12} />}
-                  <span>{rawExpanded ? "收起本机原始诊断" : "展开本机原始诊断"}</span>
+                  <span>{rawExpanded ? t("aiWorkbench:risk.collapseRaw") : t("aiWorkbench:risk.expandRaw")}</span>
                 </button>
                 <button
                   type="button"
-                  onClick={() => onCopyText(ev.rawDetail!, "原始诊断信息")}
+                  onClick={() => onCopyText(ev.rawDetail!, t("aiWorkbench:risk.rawDiagLabel"))}
                   className="inline-flex items-center gap-1 cursor-pointer hover:underline"
                   style={{ color: "var(--motehalo-text-tertiary)" }}
                 >
                   <Copy size={11} />
-                  <span>复制原文</span>
+                  <span>{t("aiWorkbench:risk.copyRaw")}</span>
                 </button>
               </>
             )}
@@ -190,7 +192,7 @@ export const RiskTimelineNode: React.FC<RiskTimelineNodeProps> = ({
               style={{ color: "var(--motehalo-text-tertiary)" }}
             >
               <Edit3 size={11} />
-              <span>{ev.note ? "编辑备注" : "加备注"}</span>
+              <span>{ev.note ? t("aiWorkbench:risk.editNote") : t("aiWorkbench:risk.addNote")}</span>
             </button>
             {ev.source === "manual" && (
               <button
@@ -201,7 +203,7 @@ export const RiskTimelineNode: React.FC<RiskTimelineNodeProps> = ({
                 style={{ color: "var(--motehalo-danger)" }}
               >
                 <Trash2 size={11} />
-                <span>删除</span>
+                <span>{t("aiWorkbench:risk.delete")}</span>
               </button>
             )}
           </div>

@@ -9,11 +9,12 @@ import (
 	"strings"
 
 	"golang.org/x/sys/windows/registry"
+
+	"motehalo/backend/internal/core/i18n"
 )
 
 const (
 	contextMenuVerbName = "MoteHaloFileUnlocker"
-	contextMenuLabel    = "使用 MoteHalo 解除占用 / 强制删除"
 	contextMenuFileKey  = `Software\Classes\*\shell\` + contextMenuVerbName
 	contextMenuDirKey   = `Software\Classes\Directory\shell\` + contextMenuVerbName
 )
@@ -51,7 +52,7 @@ func SetContextMenuEnabled(enabled bool) (ContextMenuStatus, error) {
 	exe := resolveCurrentDesktopExePath()
 	if enabled {
 		if exe == "" {
-			return GetContextMenuStatus(), fmt.Errorf("无法定位当前 MoteHalo 可执行文件路径")
+			return GetContextMenuStatus(), fmt.Errorf("%s", i18n.T("systools.cannotLocateExe"))
 		}
 		if err := installContextMenuAt(registry.CURRENT_USER, contextMenuFileKey, contextMenuDirKey, exe); err != nil {
 			return GetContextMenuStatus(), err
@@ -69,7 +70,7 @@ func inspectContextMenuAt(root registry.Key, fileSubKey, dirSubKey, currentExe s
 		Supported:      true,
 		CurrentExePath: currentExe,
 		Scope:          "HKCU",
-		Win11Hint:      "零管理员写入当前用户注册表；Win11 默认菜单下按 Shift+右键 或点「显示更多选项」即可见。",
+		Win11Hint:      i18n.T("systools.ctxMenuHint"),
 	}
 	fileCmd, fileOK := readVerbCommand(root, fileSubKey)
 	dirCmd, dirOK := readVerbCommand(root, dirSubKey)
@@ -92,13 +93,13 @@ func inspectContextMenuAt(root registry.Key, fileSubKey, dirSubKey, currentExe s
 func installContextMenuAt(root registry.Key, fileSubKey, dirSubKey, exePath string) error {
 	cleanExe := filepath.Clean(strings.TrimSpace(exePath))
 	if cleanExe == "" {
-		return fmt.Errorf("可执行文件路径为空")
+		return fmt.Errorf("%s", i18n.T("systools.emptyExePath"))
 	}
 	cmdValue := fmt.Sprintf(`"%s" --unlock "%%1"`, cleanExe)
 	iconValue := fmt.Sprintf(`"%s",0`, cleanExe)
 
 	for _, sub := range []string{fileSubKey, dirSubKey} {
-		if err := writeShellVerb(root, sub, contextMenuLabel, iconValue, cmdValue); err != nil {
+		if err := writeShellVerb(root, sub, i18n.T("systools.ctxMenuLabel"), iconValue, cmdValue); err != nil {
 			return err
 		}
 	}
@@ -109,7 +110,7 @@ func uninstallContextMenuAt(root registry.Key, fileSubKey, dirSubKey string) err
 	for _, sub := range []string{fileSubKey, dirSubKey} {
 		_ = registry.DeleteKey(root, sub+`\command`)
 		if err := registry.DeleteKey(root, sub); err != nil && err != registry.ErrNotExist {
-			return fmt.Errorf("清理注册表右键项失败 (%s): %w", sub, err)
+			return fmt.Errorf("%s: %w", i18n.T("systools.cleanRegFailed", sub), err)
 		}
 	}
 	return nil
@@ -118,7 +119,7 @@ func uninstallContextMenuAt(root registry.Key, fileSubKey, dirSubKey string) err
 func writeShellVerb(root registry.Key, subKey, label, icon, command string) error {
 	key, _, err := registry.CreateKey(root, subKey, registry.SET_VALUE)
 	if err != nil {
-		return fmt.Errorf("写入 HKCU 右键项失败 (%s): %w", subKey, err)
+		return fmt.Errorf("%s: %w", i18n.T("systools.writeRegFailed", subKey), err)
 	}
 	defer key.Close()
 
@@ -131,7 +132,7 @@ func writeShellVerb(root registry.Key, subKey, label, icon, command string) erro
 
 	cmdKey, _, err := registry.CreateKey(root, subKey+`\command`, registry.SET_VALUE)
 	if err != nil {
-		return fmt.Errorf("写入 HKCU 右键命令失败 (%s): %w", subKey, err)
+		return fmt.Errorf("%s: %w", i18n.T("systools.writeRegCmdFailed", subKey), err)
 	}
 	defer cmdKey.Close()
 	return cmdKey.SetStringValue("", command)

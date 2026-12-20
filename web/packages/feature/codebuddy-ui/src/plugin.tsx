@@ -1,3 +1,5 @@
+import "./locales/zh-CN";
+import { t } from "@motehalo/core-i18n";
 import type { AIPlatformClientPlugin } from "@motehalo/ai-sdk";
 import { maskIdentity } from "@motehalo/ai-sdk";
 import { CodeBuddyAccountCard } from "./CodeBuddyAccountCard";
@@ -27,41 +29,66 @@ export const codebuddyAIPlugin: AIPlatformClientPlugin<CodeBuddyPayload, CodeBud
   brandColorLight: "#0052D9",
   brandColorDark: "#4F8CFF",
   brandSoftBg: "rgba(0, 82, 217, 0.12)",
-  tierFilterOptions: [
-    { value: "ENTERPRISE", label: "企业版" },
-    { value: "TEAM", label: "Team" },
-    { value: "PRO", label: "Pro" },
-    { value: "TRIAL", label: "体验版" },
-    { value: "FREE", label: "Free" },
-  ],
-  shortHint: "国内/国际双区",
-  localImportDesc:
-    "按所选分区（CodeBuddy CN / 国际版）独立解密本机 state.vscdb 凭据，绝不跨区覆盖。",
-  tokenImportPlaceholder: "粘贴 CodeBuddy Access Token、uid+token 或 Cockpit 导出 JSON",
-  oauthButtonLabel: "CodeBuddy 授权登录",
-  isolationHint:
-    "国内版（CodeBuddy CN）与国际版（CodeBuddy）独立 --user-data-dir 与 SecretStorage 加密写入，禁止跨区混写。",
-  instanceVariantOptions: [
-    { value: "", label: "跟随绑定账号分区（默认）" },
-    { value: "codebuddy_cn", label: "CodeBuddy CN（国内版）" },
-    { value: "codebuddy", label: "CodeBuddy（国际版）" },
-  ],
+  get tierFilterOptions() {
+    return [
+      { value: "ENTERPRISE", label: t("codebuddy:tier.enterprise") },
+      { value: "TEAM", label: "Team" },
+      { value: "PRO", label: "Pro" },
+      { value: "TRIAL", label: t("codebuddy:tier.trial") },
+      { value: "FREE", label: "Free" },
+    ];
+  },
+  get shortHint() {
+    return t("codebuddy:plugin.shortHint");
+  },
+  get localImportDesc() {
+    return t("codebuddy:plugin.localImportDesc");
+  },
+  get tokenImportPlaceholder() {
+    return t("codebuddy:plugin.tokenImportPlaceholder");
+  },
+  get oauthButtonLabel() {
+    return t("codebuddy:plugin.oauthButtonLabel");
+  },
+  get isolationHint() {
+    return t("codebuddy:plugin.isolationHint");
+  },
+  get instanceVariantOptions() {
+    return [
+      { value: "", label: t("codebuddy:partition.followAccount") },
+      { value: "codebuddy_cn", label: t("codebuddy:partition.cnOption") },
+      { value: "codebuddy", label: t("codebuddy:partition.globalOption") },
+    ];
+  },
   supportsExtensionsIsolation: true,
   supportsLocalStateBootstrap: true,
   supportsCliInstance: true,
   cliInstanceLabel: "CodeBuddy CLI",
   launchCliCommand: "codebuddy",
-  refreshProfileTags: ["CN / Global 严格隔离", "个人资源包 & 企业用量", "CN 每日签到"],
-  refreshTransportDesc:
-    "严格按分区域名（codebuddy.cn / codebuddy.ai）刷新令牌、查询资源包或企业用量；国内版额外同步每日签到状态。",
-  refreshSkipRuleDesc: "自动跳过需重新授权或已停用的账号。",
+  get refreshProfileTags() {
+    return [
+      t("codebuddy:plugin.tagIsolation"),
+      t("codebuddy:plugin.tagPackages"),
+      t("codebuddy:plugin.tagCheckin"),
+    ];
+  },
+  get refreshTransportDesc() {
+    return t("codebuddy:plugin.refreshTransportDesc");
+  },
+  get refreshSkipRuleDesc() {
+    return t("codebuddy:plugin.refreshSkipRuleDesc");
+  },
   checkinTabLabel: "CodeBuddy CN",
-  autoGuardSwitchDesc: "严格遵守国内/国际分区隔离，仅在同分区账号池内择优切号接管",
-  clientPathEntries: [
-    { key: "codebuddy_cn", label: "CodeBuddy CN" },
-    { key: "codebuddy", label: "CodeBuddy 国际版" },
-    { key: "codebuddy_cli", label: "CodeBuddy Code CLI (cbc)" },
-  ],
+  get autoGuardSwitchDesc() {
+    return t("codebuddy:plugin.autoGuardSwitchDesc");
+  },
+  get clientPathEntries() {
+    return [
+      { key: "codebuddy_cn", label: "CodeBuddy CN" },
+      { key: "codebuddy", label: t("codebuddy:plugin.clientGlobal") },
+      { key: "codebuddy_cli", label: "CodeBuddy Code CLI (cbc)" },
+    ];
+  },
   order: 100,
   defaultPinned: false,
   renderIcon: (props) => <CodeBuddyIcon {...props} />,
@@ -81,8 +108,12 @@ export const codebuddyAIPlugin: AIPlatformClientPlugin<CodeBuddyPayload, CodeBud
       planLabel: (acc.projection?.planLabel || q?.plan || p.planType || "FREE").toUpperCase(),
       isActive: ctx.isActive,
       chips,
-      creditsText: q?.isUnlimited ? "无限制" : q?.hasUsage ? `${partLabel} · 剩余 ${q.remainingPercent}%` : `${partLabel} · 待刷新`,
-      warning: acc.requiresReauth ? acc.reauthReason || "需重登" : acc.quotaError,
+      creditsText: q?.isUnlimited
+        ? t("codebuddy:plugin.unlimited")
+        : q?.hasUsage
+          ? t("codebuddy:plugin.remainingPct", { partLabel, pct: q.remainingPercent })
+          : t("codebuddy:plugin.pendingRefresh", { partLabel }),
+      warning: acc.requiresReauth ? acc.reauthReason || t("codebuddy:plugin.reauthNeeded") : acc.quotaError,
       canRefresh: true,
       canCheckin: isCodeBuddyCN(part),
       checkedInToday: p.checkin?.checkedInToday,
@@ -95,10 +126,10 @@ export const codebuddyAIPlugin: AIPlatformClientPlugin<CodeBuddyPayload, CodeBud
     const partLabel = formatCodeBuddyPartitionLabel(part);
     const rawIdentity = p.nickname || p.email || acc.identity || acc.id;
     const summary = q?.isUnlimited
-      ? `${partLabel} · 无限制`
+      ? t("codebuddy:plugin.unlimitedWithPart", { partLabel })
       : q?.hasUsage
-        ? `${partLabel} · 剩余 ${q.remainingPercent}%`
-        : `${partLabel} · 待刷新`;
+        ? t("codebuddy:plugin.remainingPct", { partLabel, pct: q.remainingPercent })
+        : t("codebuddy:plugin.pendingRefresh", { partLabel });
     return {
       platform: "codebuddy",
       id: acc.id,
@@ -109,7 +140,7 @@ export const codebuddyAIPlugin: AIPlatformClientPlugin<CodeBuddyPayload, CodeBud
       planLabel: (acc.projection?.planLabel || q?.plan || p.planType || "FREE").toUpperCase(),
       quotaSummary: summary,
       quotaPercent: q?.hasUsage ? (q.isUnlimited ? 100 : q.remainingPercent) : undefined,
-      statusWarn: acc.requiresReauth ? acc.reauthReason || "需重登" : acc.quotaError,
+      statusWarn: acc.requiresReauth ? acc.reauthReason || t("codebuddy:plugin.reauthNeeded") : acc.quotaError,
       isActive: ctx.isActive,
       canRefresh: true,
       canCheckin: isCodeBuddyCN(part),

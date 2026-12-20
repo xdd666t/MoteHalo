@@ -17,6 +17,7 @@ import (
 	"time"
 
 	"motehalo/backend/internal/ai/spi"
+	"motehalo/backend/internal/core/i18n"
 	"motehalo/backend/internal/feature/antigravity/proto"
 )
 
@@ -25,9 +26,9 @@ func (m *Manager) downloadAgyPayloadWithResume(ctx context.Context, client *http
 	for attempt := 1; attempt <= agyDownloadMaxRetries; attempt++ {
 		if ctx.Err() != nil {
 			if errors.Is(ctx.Err(), context.DeadlineExceeded) {
-				return "ANTIGRAVITY_CLI_INSTALL_TIMEOUT", "下载 agy 超时，请重试或检查网络代理"
+				return "ANTIGRAVITY_CLI_INSTALL_TIMEOUT", i18n.T("antigravity.downloadTimeout")
 			}
-			return "ANTIGRAVITY_CLI_INSTALL_CANCELLED", "安装已取消"
+			return "ANTIGRAVITY_CLI_INSTALL_CANCELLED", i18n.T("antigravity.installCancelled")
 		}
 		var offset int64
 		if st, err := os.Stat(destPath); err == nil && st.Size() > 0 {
@@ -39,10 +40,10 @@ func (m *Manager) downloadAgyPayloadWithResume(ctx context.Context, client *http
 		}
 		lastErr = errMsg
 		if attempt < agyDownloadMaxRetries && !waitDownloadRetryDelay(ctx, time.Duration(attempt)*1500*time.Millisecond) {
-			return "ANTIGRAVITY_CLI_INSTALL_CANCELLED", "安装已取消"
+			return "ANTIGRAVITY_CLI_INSTALL_CANCELLED", i18n.T("antigravity.installCancelled")
 		}
 	}
-	return "ANTIGRAVITY_CLI_DOWNLOAD_FAILED", spi.NonEmptyOr(lastErr, "下载官方 agy 二进制失败，请检查网络代理后重试")
+	return "ANTIGRAVITY_CLI_DOWNLOAD_FAILED", spi.NonEmptyOr(lastErr, i18n.T("antigravity.downloadFailedFallback"))
 }
 
 func waitDownloadRetryDelay(ctx context.Context, d time.Duration) bool {
@@ -67,7 +68,7 @@ func (m *Manager) downloadAgyChunkAttempt(ctx context.Context, client *http.Clie
 	resp, err := client.Do(req)
 	if err != nil {
 		if errors.Is(ctx.Err(), context.Canceled) {
-			return "ANTIGRAVITY_CLI_INSTALL_CANCELLED", "安装已取消"
+			return "ANTIGRAVITY_CLI_INSTALL_CANCELLED", i18n.T("antigravity.installCancelled")
 		}
 		return "ANTIGRAVITY_CLI_DOWNLOAD_FAILED", err.Error()
 	}
@@ -107,7 +108,7 @@ func openDownloadTargetFile(destPath string, offset int64, resp *http.Response) 
 		}
 		return file, 0, total, "", ""
 	default:
-		return nil, 0, 0, "ANTIGRAVITY_CLI_DOWNLOAD_FAILED", fmt.Sprintf("下载服务返回 HTTP %d", resp.StatusCode)
+		return nil, 0, 0, "ANTIGRAVITY_CLI_DOWNLOAD_FAILED", i18n.T("antigravity.downloadHTTP", resp.StatusCode)
 	}
 }
 
@@ -128,12 +129,12 @@ func readChunkWithIdleTimeout(ctx context.Context, body io.ReadCloser, buf []byt
 	case <-ctx.Done():
 		_ = body.Close()
 		if errors.Is(ctx.Err(), context.DeadlineExceeded) {
-			return 0, "ANTIGRAVITY_CLI_INSTALL_TIMEOUT", "下载 agy 总耗时超时", nil
+			return 0, "ANTIGRAVITY_CLI_INSTALL_TIMEOUT", i18n.T("antigravity.downloadTotalTimeout"), nil
 		}
-		return 0, "ANTIGRAVITY_CLI_INSTALL_CANCELLED", "安装已取消", nil
+		return 0, "ANTIGRAVITY_CLI_INSTALL_CANCELLED", i18n.T("antigravity.installCancelled"), nil
 	case <-idleTimer.C:
 		_ = body.Close()
-		return 0, "ANTIGRAVITY_CLI_INSTALL_TIMEOUT", "下载连接长时间无响应（已自动准备断点续传重试）", nil
+		return 0, "ANTIGRAVITY_CLI_INSTALL_TIMEOUT", i18n.T("antigravity.downloadIdleTimeout"), nil
 	case res := <-readCh:
 		return res.n, "", "", res.err
 	}
@@ -190,7 +191,7 @@ func verifyFileSHA512(path, expectedHex string) error {
 		return err
 	}
 	if !strings.EqualFold(hex.EncodeToString(h.Sum(nil)), strings.TrimSpace(expectedHex)) {
-		return errors.New("下载文件 SHA-512 校验不匹配，已丢弃文件")
+		return errors.New(i18n.T("antigravity.checksumMismatch"))
 	}
 	return nil
 }
@@ -240,7 +241,7 @@ func extractAgyFromTarGz(archivePath, destPath string) (string, string) {
 			return "ANTIGRAVITY_CLI_ARCHIVE_INVALID", err.Error()
 		}
 		if hasUnsafeArchivePath(hdr.Name) {
-			return "ANTIGRAVITY_CLI_ARCHIVE_INVALID", "压缩包包含非法路径穿越项"
+			return "ANTIGRAVITY_CLI_ARCHIVE_INVALID", i18n.T("antigravity.archivePathTraversal")
 		}
 		if hdr.Typeflag != tar.TypeReg || !isAgyArchiveBinaryName(hdr.Name) {
 			continue
@@ -250,7 +251,7 @@ func extractAgyFromTarGz(archivePath, destPath string) (string, string) {
 		}
 		return "", ""
 	}
-	return "ANTIGRAVITY_CLI_ARCHIVE_BINARY_MISSING", "压缩包内未找到 agy 可执行文件"
+	return "ANTIGRAVITY_CLI_ARCHIVE_BINARY_MISSING", i18n.T("antigravity.archiveBinaryMissing")
 }
 
 func extractAgyFromZip(archivePath, destPath string) (string, string) {
@@ -261,7 +262,7 @@ func extractAgyFromZip(archivePath, destPath string) (string, string) {
 	defer zr.Close()
 	for _, zf := range zr.File {
 		if hasUnsafeArchivePath(zf.Name) {
-			return "ANTIGRAVITY_CLI_ARCHIVE_INVALID", "ZIP 包含非法路径穿越项"
+			return "ANTIGRAVITY_CLI_ARCHIVE_INVALID", i18n.T("antigravity.zipPathTraversal")
 		}
 		if zf.FileInfo().IsDir() || !isAgyArchiveBinaryName(zf.Name) {
 			continue
@@ -277,7 +278,7 @@ func extractAgyFromZip(archivePath, destPath string) (string, string) {
 		}
 		return "", ""
 	}
-	return "ANTIGRAVITY_CLI_ARCHIVE_BINARY_MISSING", "ZIP 内未找到 agy 可执行文件"
+	return "ANTIGRAVITY_CLI_ARCHIVE_BINARY_MISSING", i18n.T("antigravity.zipBinaryMissing")
 }
 
 func copyFileSynced(src, dst string) error {

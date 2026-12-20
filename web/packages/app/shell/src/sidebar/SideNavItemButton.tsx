@@ -1,6 +1,8 @@
 import React, { useState } from "react";
 import { MoteHaloTooltip } from "@motehalo/core-design-system";
+import { t, useAppLocale } from "@motehalo/core-i18n";
 import { GripVertical } from "lucide-react";
+import "../locales/zh-CN";
 import { RouteGlyph } from "./NavIcons";
 import {
   ShellTestTags,
@@ -38,6 +40,7 @@ export const SideNavItemButton: React.FC<SideNavItemButtonProps> = ({
   onDrop,
   onDragEnd,
 }) => {
+  useAppLocale();
   const [hovered, setHovered] = useState(false);
   const [focused, setFocused] = useState(false);
   const [dragHandleHovered, setDragHandleHovered] = useState(false);
@@ -198,8 +201,8 @@ export const SideNavItemButton: React.FC<SideNavItemButtonProps> = ({
             <span
               data-testid={ShellTestTags.dragHandle(item.routeId)}
               role="button"
-              aria-label={`拖动排序 ${item.label}`}
-              title={`拖动排序 ${item.label}`}
+              aria-label={t("shell:sidebar.dragSortAria", { label: item.label })}
+              title={t("shell:sidebar.dragSortAria", { label: item.label })}
               onMouseEnter={() => setDragHandleHovered(true)}
               onMouseLeave={() => setDragHandleHovered(false)}
               onPointerDown={onDragHandlePointerDown}
@@ -236,7 +239,7 @@ export const SideNavItemButton: React.FC<SideNavItemButtonProps> = ({
                 flexShrink: 0,
               }}
             >
-              临时
+              {t("shell:common.temporaryBadge")}
             </span>
           ) : null}
         </>

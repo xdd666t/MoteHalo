@@ -1,0 +1,78 @@
+import { registerI18nNamespace } from "@motehalo/core-i18n";
+
+export const shellZhCN = {
+  common: {
+    featureCategory: "功能",
+    settings: "设置",
+    settingsWithVersion: "设置 · {{version}}",
+    commandPaletteSource: "命令面板",
+    globalDropSource: "全局投递",
+    temporaryBadge: "临时",
+  },
+  sidebar: {
+    mainNavAria: "主功能导航",
+    emptyPinned: "未固定功能",
+    resizeAria: "拖动调整侧边栏宽度，双击恢复默认宽度",
+    dragSortAria: "拖动排序 {{label}}",
+    toggleToRail: "切换为单图标侧边栏",
+    toggleToRailTitle: "切换为单图标侧边栏（展开 → 单图标 → 隐藏）",
+    toggleToHidden: "隐藏侧边栏",
+    toggleToHiddenTitle: "隐藏侧边栏（全幅画布）",
+    toggleToExpanded: "展开侧边栏",
+    toggleToExpandedTitle: "展开侧边栏",
+  },
+  topbar: {
+    commandTriggerAria: "全局命令搜索",
+    commandTriggerTitle: "快速搜索 ({{shortcut}})",
+    themeToggleAria: "切换明暗主题",
+    switchToLight: "切换浅色外观",
+    switchToDark: "切换冷夜深色",
+  },
+  errorBoundary: {
+    title: "「{{label}}」页面渲染异常",
+    description: "该模块遇到意外渲染错误，其余模块仍可正常使用。",
+    backToToolbox: "返回工具箱",
+  },
+  commandPalette: {
+    ariaLabel: "全局命令面板",
+    placeholder: "搜索功能、扩展或快捷动作（支持拼音）...",
+    empty: "未匹配到相关命令或功能",
+    switchLanguageCategory: "语言",
+    switchToEnLabel: "切换界面语言为 English",
+    switchToEnDesc: "Switch UI, tray, taskbar menu, and CLI output to English",
+    switchToZhLabel: "切换界面语言为简体中文",
+    switchToZhDesc: "将界面、托盘、任务栏菜单与 CLI 输出切换为简体中文",
+  },
+  dropOverlay: {
+    stagingAria: "正在安全暂存到本地文件总线",
+    dragAria: "拖拽投递文件",
+    stagingTitle: "正在安全暂存到本地文件总线...",
+    dragTitle: "松手即投入 MoteHalo 万能本地处理台",
+    subtitle: "100% 本机磁盘流式暂存并直接送入目标功能，绝不上传云端",
+    dialogTitleWithSummary: "已装载 {{summary}}",
+    dialogTitleDefault: "万能文件投递路由",
+    moreFiles: " 等 {{count}} 项",
+    footerHint: "文件仅在本地流式处理，绝不上传云端",
+    cancel: "取消",
+    stageFailed: "暂存本地文件失败",
+    pickFilesTitle: "选择本地文件投递到 MoteHalo",
+  },
+  toolbox: {
+    title: "百宝箱",
+    subtitle: "自定义侧边栏固定功能与排序，点击任意卡片可立即进入",
+    searchPlaceholder: "搜索功能（支持拼音）",
+    searchAria: "搜索功能",
+    clearSearchAria: "清空搜索",
+    empty: "未找到匹配功能",
+    pinned: "已固定在侧栏",
+    unpinned: "未固定",
+    remove: "移除",
+    addToSidebar: "添加到侧边栏",
+  },
+} as const;
+
+registerI18nNamespace({
+  ns: "shell",
+  zhCN: shellZhCN,
+  loadEnUS: () => import("./en-US"),
+});

@@ -1,3 +1,6 @@
+import { formatLocaleDateTime, t } from "@motehalo/core-i18n";
+import "./locales/zh-CN";
+
 export type WebdavOperation =
   | "idle"
   | "testing"
@@ -146,31 +149,31 @@ export interface WebdavProviderPreset {
 export const WebdavProviderPresets: readonly WebdavProviderPreset[] = [
   {
     id: "jianguoyun",
-    label: "坚果云",
+    get label() { return t("domain:webdav.providers.jianguoyun.label"); },
     url: "https://dav.jianguoyun.com/dav/",
     remoteDir: "MoteHaloBackups",
-    hint: "请在坚果云「账户信息 → 安全选项」生成第三方应用专用密码",
+    get hint() { return t("domain:webdav.providers.jianguoyun.hint"); },
   },
   {
     id: "nextcloud",
-    label: "Nextcloud",
+    get label() { return t("domain:webdav.providers.nextcloud.label"); },
     url: "https://cloud.example.com/remote.php/dav/files/USERNAME/",
     remoteDir: "MoteHaloBackups",
-    hint: "请替换为你的公网 HTTPS 域名与用户名路径",
+    get hint() { return t("domain:webdav.providers.nextcloud.hint"); },
   },
   {
     id: "koofr",
-    label: "Koofr",
+    get label() { return t("domain:webdav.providers.koofr.label"); },
     url: "https://app.koofr.net/dav/Koofr",
     remoteDir: "MoteHaloBackups",
-    hint: "请在 Koofr Account → Preferences → Password 中生成 App Password",
+    get hint() { return t("domain:webdav.providers.koofr.hint"); },
   },
   {
     id: "infinicloud",
-    label: "InfiniCLOUD",
+    get label() { return t("domain:webdav.providers.infinicloud.label"); },
     url: "https://teracloud.jp/dav/",
     remoteDir: "MoteHaloBackups",
-    hint: "请在 My Page 开启 Apps Connection 并获取专用连接密码",
+    get hint() { return t("domain:webdav.providers.infinicloud.hint"); },
   },
 ];
 
@@ -247,30 +250,25 @@ export function normalizeWebdavSnapshot(raw: unknown): WebdavStatusSnapshot {
 }
 
 export function formatWebdavDateTime(ts?: number): string {
-  if (!ts || !Number.isFinite(ts)) return "--";
-  try {
-    return new Date(ts).toLocaleString();
-  } catch {
-    return "--";
-  }
+  return formatLocaleDateTime(ts);
 }
 
 export function validateWebdavUrlHint(raw: string): string | null {
   const trimmed = raw.trim();
   if (!trimmed) return null;
   if (!/^https?:\/\//i.test(trimmed)) {
-    return "WebDAV 服务地址需以 https:// 或 http:// 开头";
+    return t("domain:webdav.validation.protocol");
   }
   try {
     const parsed = new URL(trimmed);
     if (parsed.username || parsed.password) {
-      return "请勿在 URL 中直接嵌入账号或密码";
+      return t("domain:webdav.validation.embeddedCredentials");
     }
     if (parsed.search || parsed.hash) {
-      return "WebDAV 服务地址不应包含查询参数或锚点";
+      return t("domain:webdav.validation.queryOrHash");
     }
     return null;
   } catch {
-    return "WebDAV 服务地址格式无效";
+    return t("domain:webdav.validation.invalidUrl");
   }
 }

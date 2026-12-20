@@ -9,6 +9,7 @@ import (
 
 	"motehalo/backend/internal/ai/hostenv"
 	"motehalo/backend/internal/ai/spi"
+	"motehalo/backend/internal/core/i18n"
 )
 
 func (p *Plugin) HostDataRoots() []string {
@@ -28,7 +29,7 @@ func (p *Plugin) IsInstanceLocalStateReady(profileDir string) bool {
 func (p *Plugin) PreflightInstance(_ context.Context, _ spi.ManagedInstance, acc *spi.StoredAccount) []spi.InstancePreflightCheck {
 	if acc != nil && acc.RequiresReauth {
 		return []spi.InstancePreflightCheck{{
-			Key: "zcode_auth", Label: "ZCode 授权", Status: "block", Message: "账号会话已失效，请重新授权",
+			Key: "zcode_auth", Label: i18n.T("zcode.authTitle"), Status: "block", Message: i18n.T("zcode.sessionExpiredReauth"),
 		}}
 	}
 	return nil
@@ -53,7 +54,7 @@ func (p *Plugin) PrepareInstanceLaunch(_ context.Context, req spi.InstanceLaunch
 	}
 	exe := p.ResolveExecutable(req.CustomPaths)
 	if exe.ExePath == "" {
-		return spi.InstanceLaunchSpec{}, hostenv.MissingClientPathError("ZCode 客户端")
+		return spi.InstanceLaunchSpec{}, hostenv.MissingClientPathError(i18n.T("zcode.clientLabel"))
 	}
 	env := append([]string{}, req.ProxyEnv...)
 	env = append(env,

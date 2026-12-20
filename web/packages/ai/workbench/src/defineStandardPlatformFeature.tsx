@@ -55,9 +55,15 @@ export function defineStandardPlatformFeature(
     defaultPinned: spec.defaultPinned ?? false,
     route: {
       id: routeId,
-      label: spec.label,
-      shortLabel: spec.shortLabel ?? spec.label,
-      description: spec.description,
+      get label() {
+        return spec.label;
+      },
+      get shortLabel() {
+        return spec.shortLabel ?? spec.label;
+      },
+      get description() {
+        return spec.description;
+      },
       phaseStatus: spec.phaseStatus ?? "live",
       keywords: spec.keywords,
       pinEligible: spec.pinEligible ?? true,

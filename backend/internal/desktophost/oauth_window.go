@@ -9,6 +9,7 @@ import (
 	"github.com/egoist/mygo"
 
 	"motehalo/backend/internal/core/contract"
+	"motehalo/backend/internal/core/i18n"
 )
 
 // OAuthWebViewManager 管理内置隔离 OAuth 授权拦截窗口：
@@ -31,19 +32,19 @@ func NewOAuthWebViewManager(headlessSim bool) *OAuthWebViewManager {
 func validateOAuthWindowRequest(req contract.OAuthWebViewRequest) (string, string, map[string]struct{}, error) {
 	loginID := strings.TrimSpace(req.LoginID)
 	if loginID == "" {
-		return "", "", nil, errors.New("OAuth 窗口缺少 loginId")
+		return "", "", nil, errors.New(i18n.T("desktophost.errors.oauthMissingLoginId"))
 	}
 	rawURL := strings.TrimSpace(req.AuthURL)
 	parsed, err := url.Parse(rawURL)
 	if err != nil || parsed == nil {
-		return "", "", nil, errors.New("OAuth 授权地址格式无效")
+		return "", "", nil, errors.New(i18n.T("desktophost.errors.oauthInvalidUrl"))
 	}
 	scheme := strings.ToLower(strings.TrimSpace(parsed.Scheme))
 	if scheme != "https" && scheme != "http" {
-		return "", "", nil, errors.New("OAuth 窗口仅允许打开 http/https 授权地址")
+		return "", "", nil, errors.New(i18n.T("desktophost.errors.oauthHttpOnly"))
 	}
 	if strings.TrimSpace(parsed.Host) == "" {
-		return "", "", nil, errors.New("OAuth 授权地址缺少主机名")
+		return "", "", nil, errors.New(i18n.T("desktophost.errors.oauthMissingHost"))
 	}
 	schemes := make(map[string]struct{}, len(req.CallbackSchemes))
 	for _, s := range req.CallbackSchemes {
@@ -105,7 +106,7 @@ func buildOAuthWindowOptions(req contract.OAuthWebViewRequest) (mygo.WindowOptio
 	}
 	title := strings.TrimSpace(req.Title)
 	if title == "" {
-		title = "授权登录"
+		title = i18n.T("desktophost.window.oauthDefault")
 	}
 	var sess *mygo.Session
 	if req.Incognito {

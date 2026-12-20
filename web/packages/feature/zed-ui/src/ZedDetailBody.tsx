@@ -1,5 +1,7 @@
+import "./locales/zh-CN";
 import React from "react";
 import { MoteHaloBadge, MoteHaloProgressBar } from "@motehalo/core-design-system";
+import { t, useAppLocale } from "@motehalo/core-i18n";
 import {
   formatShortDateTime,
   maskIdentity,
@@ -16,6 +18,7 @@ function formatCents(cents?: number): string {
 export const ZedDetailBody: React.FC<{
   readonly ctx: PlatformDetailRenderContext<ZedPayload, ZedQuota>;
 }> = ({ ctx }) => {
+  useAppLocale();
   const { account, privacyMode } = ctx;
   const p = account.payload ?? {};
   const q = account.quota;
@@ -26,7 +29,7 @@ export const ZedDetailBody: React.FC<{
       <div className="grid grid-cols-2 gap-2">
         <div className="rounded-[9px] p-2.5" style={{ backgroundColor: "var(--motehalo-surface-subtle)" }}>
           <div className="text-[11px]" style={{ color: "var(--motehalo-text-tertiary)" }}>
-            GitHub / 用户名
+            {t("zed:detail.username")}
           </div>
           <div className="mt-0.5 truncate font-semibold">
             {maskIdentity(p.githubLogin || account.identity, privacyMode)}
@@ -34,11 +37,11 @@ export const ZedDetailBody: React.FC<{
         </div>
         <div className="rounded-[9px] p-2.5" style={{ backgroundColor: "var(--motehalo-surface-subtle)" }}>
           <div className="text-[11px]" style={{ color: "var(--motehalo-text-tertiary)" }}>
-            订阅计划
+            {t("zed:detail.plan")}
           </div>
           <div className="mt-0.5 flex items-center gap-1.5">
             <MoteHaloBadge tone={planBadgeTone(plan)}>{plan}</MoteHaloBadge>
-            {p.hasOverdueInvoices ? <MoteHaloBadge tone="danger">逾期</MoteHaloBadge> : null}
+            {p.hasOverdueInvoices ? <MoteHaloBadge tone="danger">{t("zed:detail.overdue")}</MoteHaloBadge> : null}
           </div>
         </div>
       </div>
@@ -48,8 +51,11 @@ export const ZedDetailBody: React.FC<{
           <div className="flex items-center justify-between text-[11px]">
             <span className="font-semibold">Token Spend</span>
             <span className="font-mono tabular-nums">
-              已用 {formatCents(q.tokenSpendUsedCents)} / 上限 {formatCents(q.tokenSpendLimitCents)}（剩余{" "}
-              {formatCents(q.tokenSpendRemainingCents)}）
+              {t("zed:detail.tokenSpendValue", {
+                used: formatCents(q.tokenSpendUsedCents),
+                limit: formatCents(q.tokenSpendLimitCents),
+                remaining: formatCents(q.tokenSpendRemainingCents),
+              })}
             </span>
           </div>
           <MoteHaloProgressBar percent={q.tokenSpendPercent} tone={quotaTone(q.tokenSpendPercent)} height={6} />
@@ -62,8 +68,12 @@ export const ZedDetailBody: React.FC<{
             <span className="font-semibold">Edit Predictions</span>
             <span className="font-mono tabular-nums">
               {q.editPredictionsUnlimited
-                ? `已用 ${q.editPredictionsUsed ?? 0} / 无限制`
-                : `已用 ${q.editPredictionsUsed ?? 0} / ${q.editPredictionsLimitRaw || "--"}（剩余 ${q.editPredictionsPercent}%）`}
+                ? t("zed:detail.editPredictionsUnlimited", { used: q.editPredictionsUsed ?? 0 })
+                : t("zed:detail.editPredictionsLimited", {
+                    used: q.editPredictionsUsed ?? 0,
+                    limit: q.editPredictionsLimitRaw || "--",
+                    pct: q.editPredictionsPercent,
+                  })}
             </span>
           </div>
           <MoteHaloProgressBar
@@ -75,9 +85,9 @@ export const ZedDetailBody: React.FC<{
       ) : null}
 
       <div className="grid grid-cols-2 gap-2 text-[11px]" style={{ color: "var(--motehalo-text-tertiary)" }}>
-        <div>Zed User ID：{p.userId || "--"}</div>
+        <div>{t("zed:detail.userId", { id: p.userId || "--" })}</div>
         <div>
-          账单周期结束：{q?.billingPeriodEndMs ? formatShortDateTime(q.billingPeriodEndMs) : "--"}
+          {t("zed:detail.billingEnd", { time: q?.billingPeriodEndMs ? formatShortDateTime(q.billingPeriodEndMs) : "--" })}
         </div>
       </div>
     </div>

@@ -9,6 +9,8 @@ import (
 	"net/url"
 	"strings"
 	"time"
+
+	"motehalo/backend/internal/core/i18n"
 )
 
 // FeedSyncResult 描述一次情报源刷新结果。
@@ -28,13 +30,13 @@ func (rt *Runtime) syncSingleFeed(ctx context.Context, feed FeedSource, force bo
 	res := FeedSyncResult{FeedID: feed.ID, FeedName: feed.Name}
 	if !feed.Enabled {
 		res.Status = "skipped_cooldown"
-		res.Message = "订阅源已停用"
+		res.Message = i18n.T("freebies.feedDisabled")
 		return res
 	}
 	parsedURL, err := url.Parse(strings.TrimSpace(feed.URL))
 	if err != nil || (parsedURL.Scheme != "https" && parsedURL.Scheme != "http") || parsedURL.Host == "" {
 		res.Status = "error"
-		res.Message = "订阅地址无效"
+		res.Message = i18n.T("freebies.feedURLInvalid")
 		return res
 	}
 
@@ -43,7 +45,7 @@ func (rt *Runtime) syncSingleFeed(ctx context.Context, feed FeedSource, force bo
 	if !force && feed.LastFetchedAt > 0 && nowMs-feed.LastFetchedAt < cooldownMs && feed.ItemCount > 0 {
 		res.Status = "skipped_cooldown"
 		res.Total = feed.ItemCount
-		res.Message = fmt.Sprintf("处于 %d 分钟防刷冷却内，已复用本地缓存", maxInt(feed.CooldownMin, 30))
+		res.Message = i18n.T("freebies.feedCooldown", maxInt(feed.CooldownMin, 30))
 		return res
 	}
 
@@ -63,7 +65,7 @@ func (rt *Runtime) syncSingleFeed(ctx context.Context, feed FeedSource, force bo
 	added, changed, removed, err := rt.repo.replaceFeedOffers(ctx, feed.ID, items)
 	if err != nil {
 		res.Status = "error"
-		res.Message = "保存情报快照失败: " + err.Error()
+		res.Message = i18n.T("freebies.saveSnapshotFailed") + err.Error()
 		return res
 	}
 	rt.recordFeedSyncSuccess(ctx, &feed, nowMs, etag, lastMod, sourceUpdated)
@@ -74,7 +76,7 @@ func (rt *Runtime) syncSingleFeed(ctx context.Context, feed FeedSource, force bo
 	res.Changed = changed
 	res.Removed = removed
 	res.SourceUpdated = feed.SourceUpdated
-	res.Message = fmt.Sprintf("同步成功：共 %d 项（新增 %d · 变动 %d · 下架 %d）", len(items), added, changed, removed)
+	res.Message = i18n.T("freebies.syncSuccess", len(items), added, changed, removed)
 	return res
 }
 
@@ -105,13 +107,13 @@ func (rt *Runtime) fetchFeedPayload(
 	if err != nil {
 		if ctx.Err() != nil {
 			res.Status = "cancelled"
-			res.Message = "已终止"
+			res.Message = i18n.T("freebies.aborted")
 			return nil, "", "", res, false
 		}
 		feed.LastError = err.Error()
 		_, _ = rt.repo.upsertFeed(ctx, *feed)
 		res.Status = "error"
-		res.Message = "拉取失败: " + err.Error()
+		res.Message = i18n.T("freebies.fetchFailed") + err.Error()
 		return nil, "", "", res, false
 	}
 	defer resp.Body.Close()
@@ -123,13 +125,13 @@ func (rt *Runtime) fetchFeedPayload(
 		res.Status = "not_modified"
 		res.Total = feed.ItemCount
 		res.SourceUpdated = feed.SourceUpdated
-		res.Message = "远端内容无变更（ETag 304 命中）"
+		res.Message = i18n.T("freebies.notModified304")
 		return nil, "", "", res, false
 	}
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
 		msg := fmt.Sprintf("HTTP %d", resp.StatusCode)
 		if resp.StatusCode == http.StatusTooManyRequests {
-			msg = "触发源站限流 (HTTP 429)，请稍后再试"
+			msg = i18n.T("freebies.rateLimited429")
 		}
 		feed.LastError = msg
 		_, _ = rt.repo.upsertFeed(ctx, *feed)
@@ -152,14 +154,14 @@ func readFeedHTTPBody(resp *http.Response) ([]byte, error) {
 	if strings.EqualFold(resp.Header.Get("Content-Encoding"), "gzip") {
 		gz, err := gzip.NewReader(resp.Body)
 		if err != nil {
-			return nil, fmt.Errorf("解压 gzip 响应失败: %w", err)
+			return nil, fmt.Errorf("%s: %w", i18n.T("freebies.gzipDecompressFailed"), err)
 		}
 		defer gz.Close()
 		reader = gz
 	}
 	rawBytes, err := io.ReadAll(io.LimitReader(reader, 4*1024*1024))
 	if err != nil {
-		return nil, fmt.Errorf("读取响应失败: %w", err)
+		return nil, fmt.Errorf("%s: %w", i18n.T("freebies.readResponseFailed"), err)
 	}
 	return rawBytes, nil
 }

@@ -1,4 +1,5 @@
 import React from "react";
+import { t, useAppLocale } from "@motehalo/core-i18n";
 
 const METER_SLOTS = [
   { labelW: 54, pctW: 26, hintW: "72%", delay: "80ms" },
@@ -12,12 +13,14 @@ const ACCOUNT_ROW_SLOTS = [
   { nameW: 92, badgeW: 46, accentBadge: false, quotaW: 70, opacity: 0.78, delay: "290ms" },
 ] as const;
 
-export const TaskbarPopoverSkeleton: React.FC = () => (
+export const TaskbarPopoverSkeleton: React.FC = () => {
+  useAppLocale();
+  return (
   <div
     data-testid="popover-loading-skeleton"
     role="status"
     aria-busy="true"
-    aria-label="正在加载账号配额"
+    aria-label={t("aiOverview:popover.skeletonAria")}
     className="flex min-h-0 flex-1 flex-col gap-2.5 overflow-hidden p-3"
   >
     {/* 当前活跃账号配额大卡骨架 */}
@@ -156,4 +159,5 @@ export const TaskbarPopoverSkeleton: React.FC = () => (
       ))}
     </div>
   </div>
-);
+  );
+};

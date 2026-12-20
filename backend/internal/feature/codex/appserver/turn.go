@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"motehalo/backend/internal/ai/hostenv"
+	"motehalo/backend/internal/core/i18n"
 	"motehalo/backend/internal/feature/codex/proto"
 )
 
@@ -56,7 +57,7 @@ func (s *stdioSession) startEphemeralThread(ctx context.Context, req TurnRequest
 		} `json:"thread"`
 	}
 	if err := json.Unmarshal(raw, &resp); err != nil || strings.TrimSpace(resp.Thread.ID) == "" {
-		return "", "", errors.New("thread/start 响应缺少 thread.id")
+		return "", "", errors.New(i18n.T("codex.turnStartMissingThreadID"))
 	}
 	return strings.TrimSpace(resp.Thread.ID), strings.TrimSpace(resp.Model), nil
 }
@@ -84,7 +85,7 @@ func (s *stdioSession) startTurn(ctx context.Context, threadID string, req TurnR
 		} `json:"turn"`
 	}
 	if err := json.Unmarshal(raw, &resp); err != nil {
-		return "", fmt.Errorf("解析 turn/start 响应失败: %w", err)
+		return "", fmt.Errorf("%s: %w", i18n.T("codex.turnStartParseFailed"), err)
 	}
 	return strings.TrimSpace(resp.Turn.ID), nil
 }
@@ -150,16 +151,16 @@ func (s *stdioSession) waitTurnLoop(ctx context.Context, threadID, turnID, start
 }
 
 func (st *turnLoopState) idleTimeoutErr(d time.Duration) error {
-	stageLabel := "等待模型响应"
+	stageLabel := i18n.T("codex.turnStageWaiting")
 	switch st.lastStage {
 	case "thinking":
-		stageLabel = "模型思考中"
+		stageLabel = i18n.T("codex.turnStageThinking")
 	case "streaming":
-		stageLabel = fmt.Sprintf("正文生成中(已输出 %d 字符)", len([]rune(st.deltaBuf.String())))
+		stageLabel = i18n.T("codex.turnStageStreaming", len([]rune(st.deltaBuf.String())))
 	}
-	msg := fmt.Sprintf("官方 Codex CLI 空闲无输出超时（%s，阶段=%s）", d.Round(time.Second), stageLabel)
+	msg := i18n.T("codex.turnIdleTimeout", d.Round(time.Second), stageLabel)
 	if st.lastErr != nil && st.lastErr.Message != "" {
-		msg += "；最后错误=" + st.lastErr.Message
+		msg += i18n.T("codex.turnLastErrorSuffix", st.lastErr.Message)
 	}
 	return &RPCError{Method: "turn/start", Message: msg, IsIdleTimeout: true}
 }
@@ -296,7 +297,7 @@ func (st *turnLoopState) handleTurnCompleted(params json.RawMessage) (bool, Turn
 		} `json:"turn"`
 	}
 	if json.Unmarshal(params, &n) != nil {
-		return true, st.buildResult(), errors.New("解析 turn/completed 事件失败")
+		return true, st.buildResult(), errors.New(i18n.T("codex.turnCompletedParseFailed"))
 	}
 	for _, it := range n.Turn.Items {
 		t := strings.ToLower(hostenv.FirstString(it, "type"))
@@ -314,11 +315,11 @@ func (st *turnLoopState) handleTurnCompleted(params json.RawMessage) (bool, Turn
 		if st.lastErr != nil {
 			return true, st.buildResult(), st.lastErr
 		}
-		return true, st.buildResult(), &RPCError{Method: "turn/start", Message: fmt.Sprintf("Codex 对话未完成 (status=%s)", status)}
+		return true, st.buildResult(), &RPCError{Method: "turn/start", Message: i18n.T("codex.turnIncomplete", status)}
 	}
 	res := st.buildResult()
 	if strings.TrimSpace(res.Reply) == "" {
-		return true, res, &RPCError{Method: "turn/start", Message: "官方 Codex CLI 未返回有效正文"}
+		return true, res, &RPCError{Method: "turn/start", Message: i18n.T("codex.turnEmptyReply")}
 	}
 	return true, res, nil
 }

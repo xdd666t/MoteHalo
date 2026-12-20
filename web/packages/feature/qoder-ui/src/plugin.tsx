@@ -1,3 +1,5 @@
+import "./locales/zh-CN";
+import { t } from "@motehalo/core-i18n";
 import type { AIPlatformClientPlugin } from "@motehalo/ai-sdk";
 import { maskIdentity } from "@motehalo/ai-sdk";
 import { QoderAccountCard } from "./QoderAccountCard";
@@ -21,47 +23,70 @@ export const qoderAIPlugin: AIPlatformClientPlugin<QoderPayload, QoderQuota, Qod
   brandColorLight: "#EA580C",
   brandColorDark: "#FB923C",
   brandSoftBg: "rgba(234, 88, 12, 0.12)",
-  usageMenuLabel: "Qoder 用量分析",
+  get usageMenuLabel() {
+    return t("qoder:plugin.usageMenuLabel");
+  },
   usagePriorBudgetFallback: (tier) => {
     const up = tier.trim().toUpperCase();
     if (up.includes("ULTRA")) return 150;
     if (up.includes("PRO") || up.includes("ENTERPRISE") || up.includes("TEAM")) return 60;
     return 15;
   },
-  tierFilterOptions: [
-    { value: "ULTRA", label: "ULTRA" },
-    { value: "PRO", label: "PRO" },
-    { value: "ENTERPRISE", label: "企业版" },
-    { value: "TRIAL", label: "试用版" },
-    { value: "FREE", label: "FREE" },
-  ],
-  shortHint: "双渠道隔离",
-  localImportDesc:
-    "按所选渠道（国内版 / 国际版）严格隔离解密本机 Qoder IDE / Desktop / CLI 凭据，绝不跨渠道混用或覆盖。",
-  tokenImportPlaceholder: "粘贴 Qoder token / refresh_token 或 JSON 对象/数组（将严格归属上方所选渠道）",
-  oauthButtonLabel: "Qoder 授权登录",
-  isolationHint:
-    "国内/国际双渠道严格隔离多开 + 独立 user-data-dir + 本地态引导；停机自动回采最新 Token，严禁跨渠道混写。",
-  instanceVariantOptions: [
-    { value: "", label: "跟随绑定账号渠道（默认）" },
-    { value: "qoder_cn", label: "Qoder CN（国内版）" },
-    { value: "qoder", label: "Qoder（国际版）" },
-  ],
+  get tierFilterOptions() {
+    return [
+      { value: "ULTRA", label: "ULTRA" },
+      { value: "PRO", label: "PRO" },
+      { value: "ENTERPRISE", label: t("qoder:tier.enterprise") },
+      { value: "TRIAL", label: t("qoder:tier.trial") },
+      { value: "FREE", label: "FREE" },
+    ];
+  },
+  get shortHint() {
+    return t("qoder:plugin.shortHint");
+  },
+  get localImportDesc() {
+    return t("qoder:plugin.localImportDesc");
+  },
+  get tokenImportPlaceholder() {
+    return t("qoder:plugin.tokenImportPlaceholder");
+  },
+  get oauthButtonLabel() {
+    return t("qoder:plugin.oauthButtonLabel");
+  },
+  get isolationHint() {
+    return t("qoder:plugin.isolationHint");
+  },
+  get instanceVariantOptions() {
+    return [
+      { value: "", label: t("qoder:channel.followAccount") },
+      { value: "qoder_cn", label: t("qoder:channel.cnInstanceOption") },
+      { value: "qoder", label: t("qoder:channel.globalInstanceOption") },
+    ];
+  },
   supportsExtensionsIsolation: true,
   supportsLocalStateBootstrap: true,
-  refreshProfileTags: ["双渠道严格隔离", "套餐与加量包双桶", "CN 活动签到"],
-  refreshTransportDesc:
-    "严格按渠道域名（qoder.cn / qoder.com）隔离查询套餐积分桶、加量包与活动签到状态，防跨渠道污染。",
-  refreshSkipRuleDesc: "自动跳过需重新登录或渠道不匹配的账号。",
+  get refreshProfileTags() {
+    return [t("qoder:plugin.tagIsolation"), t("qoder:plugin.tagBuckets"), t("qoder:plugin.tagCheckin")];
+  },
+  get refreshTransportDesc() {
+    return t("qoder:plugin.refreshTransportDesc");
+  },
+  get refreshSkipRuleDesc() {
+    return t("qoder:plugin.refreshSkipRuleDesc");
+  },
   checkinTabLabel: "Qoder CN",
-  autoGuardSwitchDesc: "自动遵守国内/国际严格渠道隔离，仅从同渠道健康账号池择优接管",
-  clientPathEntries: [
-    { key: "qoder_cn", label: "Qoder CN 客户端" },
-    { key: "qoder_cn_ide", label: "Qoder CN IDE" },
-    { key: "qoder_cn_cli", label: "Qoder CN CLI (qoderclicn)" },
-    { key: "qoder", label: "Qoder 国际版" },
-    { key: "qoder_cli", label: "Qoder CLI (qodercli)" },
-  ],
+  get autoGuardSwitchDesc() {
+    return t("qoder:plugin.autoGuardSwitchDesc");
+  },
+  get clientPathEntries() {
+    return [
+      { key: "qoder_cn", label: t("qoder:plugin.clientCnDesktop") },
+      { key: "qoder_cn_ide", label: "Qoder CN IDE" },
+      { key: "qoder_cn_cli", label: "Qoder CN CLI (qoderclicn)" },
+      { key: "qoder", label: t("qoder:plugin.clientGlobal") },
+      { key: "qoder_cli", label: "Qoder CLI (qodercli)" },
+    ];
+  },
   order: 50,
   defaultPinned: false,
   renderIcon: (props) => <QoderIcon {...props} />,
@@ -81,8 +106,8 @@ export const qoderAIPlugin: AIPlatformClientPlugin<QoderPayload, QoderQuota, Qod
       planLabel: (q?.planTag || p.planType || chLabel).toUpperCase(),
       isActive: ctx.isActive,
       chips,
-      creditsText: `${chLabel} · 待刷新`,
-      warning: acc.requiresReauth ? acc.reauthReason || "需重登" : acc.quotaError,
+      creditsText: t("qoder:plugin.pendingRefresh", { chLabel }),
+      warning: acc.requiresReauth ? acc.reauthReason || t("qoder:plugin.reauthNeeded") : acc.quotaError,
       canRefresh: true,
       canCheckin: isQoderCNChannel(channel),
       checkedInToday: p.checkin?.checkedInToday,
@@ -93,7 +118,9 @@ export const qoderAIPlugin: AIPlatformClientPlugin<QoderPayload, QoderQuota, Qod
     const q = acc.quota;
     const channel = p.channel || acc.partitionKey || "qoder_cn";
     const chLabel = formatQoderChannelLabel(channel);
-    const summary = q?.hasUsage ? `${chLabel} · 剩余 ${q.remainingPercent}%` : `${chLabel} · 待刷新`;
+    const summary = q?.hasUsage
+      ? t("qoder:plugin.remainingPct", { chLabel, pct: q.remainingPercent })
+      : t("qoder:plugin.pendingRefresh", { chLabel });
     const rawIdentity = acc.identity || p.userId || p.displayName || acc.id;
     return {
       platform: "qoder",
@@ -105,7 +132,7 @@ export const qoderAIPlugin: AIPlatformClientPlugin<QoderPayload, QoderQuota, Qod
       planLabel: (q?.planTag || p.planType || chLabel).toUpperCase(),
       quotaSummary: summary,
       quotaPercent: q?.hasUsage ? q.remainingPercent : undefined,
-      statusWarn: acc.requiresReauth ? acc.reauthReason || "需重登" : acc.quotaError,
+      statusWarn: acc.requiresReauth ? acc.reauthReason || t("qoder:plugin.reauthNeeded") : acc.quotaError,
       isActive: ctx.isActive,
       canRefresh: true,
       canCheckin: isQoderCNChannel(channel),

@@ -9,6 +9,7 @@ import (
 
 	"motehalo/backend/internal/ai/spi"
 	"motehalo/backend/internal/core/contract"
+	"motehalo/backend/internal/core/i18n"
 	"motehalo/backend/internal/feature/freebies"
 	"motehalo/backend/internal/feature/settings"
 	"motehalo/backend/internal/feature/systools"
@@ -109,9 +110,9 @@ func (p *backgroundWebdavPort) DiffPortableData(incoming webdav.PortableData, mo
 	if decodeInto(incoming.Settings, &inSettings) {
 		localSettings := p.g.SettingsRuntime.Snapshot().Settings
 		if reflect.DeepEqual(localSettings, inSettings) {
-			addMod("外观与系统设置", 0, 0, 1, 0)
+			addMod(i18n.T("background.webdavDiff.settings"), 0, 0, 1, 0)
 		} else {
-			addMod("外观与系统设置", 0, 1, 0, 0)
+			addMod(i18n.T("background.webdavDiff.settings"), 0, 1, 0, 0)
 		}
 	}
 
@@ -125,24 +126,24 @@ func (p *backgroundWebdavPort) DiffPortableData(incoming webdav.PortableData, mo
 	var inTaskbar contract.TaskbarMonitorConfig
 	if decodeInto(incoming.TaskbarConfig, &inTaskbar) {
 		u, k := p.g.SysToolsRuntime.DiffTaskbarConfig(inTaskbar)
-		addMod("任务栏监控配置", 0, u, k, 0)
+		addMod(i18n.T("background.webdavDiff.taskbar"), 0, u, k, 0)
 	}
 
 	var inHosts []systools.HostsProfile
 	if decodeInto(incoming.HostsProfile, &inHosts) {
 		a, u, k, r := p.g.SysToolsRuntime.DiffHostsProfiles(inHosts, mode)
-		addMod("Hosts 方案库", a, u, k, r)
+		addMod(i18n.T("background.webdavDiff.hosts"), a, u, k, r)
 	}
 
 	var inFreebies freebies.PortableBundle
 	if p.g.FreebiesRuntime != nil && decodeInto(incoming.Freebies, &inFreebies) {
 		a, u, k, r := p.g.FreebiesRuntime.DiffPortableBundle(context.Background(), inFreebies, mode)
-		addMod("羊毛雷达", a, u, k, r)
+		addMod(i18n.T("background.webdavDiff.freebies"), a, u, k, r)
 	}
 
 	if len(incoming.Trace) > 0 || mode == "replace" {
 		a, u, k, r := p.diffPortableTrace(incoming.Trace, mode)
-		addMod("操作现场记忆", a, u, k, r)
+		addMod(i18n.T("background.webdavDiff.trace"), a, u, k, r)
 	}
 
 	out := webdav.SyncDiffPreview{Mode: mode, Modules: modules}

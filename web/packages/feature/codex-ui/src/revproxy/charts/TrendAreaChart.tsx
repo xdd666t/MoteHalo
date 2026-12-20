@@ -1,4 +1,6 @@
+import "../../locales/zh-CN";
 import React, { useEffect, useMemo, useRef, useState } from "react";
+import { t, useAppLocale } from "@motehalo/core-i18n";
 import type { Report } from "../types";
 
 export type TrendMetric = "n" | "tokens" | "p50" | "cost" | "errors" | "cached" | "p95" | "totalP95";
@@ -55,6 +57,7 @@ export const TrendAreaChart: React.FC<TrendAreaChartProps> = ({
   formatTime,
   onSelectRange,
 }) => {
+  useAppLocale();
   const wrapRef = useRef<HTMLDivElement>(null);
   // @ephemeral-state: 图表当前容器宽度与悬停数据点索引
   const [width, setWidth] = useState(560);
@@ -97,7 +100,7 @@ export const TrendAreaChart: React.FC<TrendAreaChartProps> = ({
         className="grid h-[182px] place-items-center rounded-[10px] text-xs text-ink-muted"
         style={{ backgroundColor: "var(--motehalo-surface-subtle)" }}
       >
-        {report.total.n ? "该统计区间暂无此指标数据" : "当前时间范围暂无反代请求"}
+        {report.total.n ? t("codex:revproxy.charts.trendNoMetric") : t("codex:revproxy.charts.trendNoData")}
       </div>
     );
   }
@@ -188,7 +191,7 @@ export const TrendAreaChart: React.FC<TrendAreaChartProps> = ({
             type="button"
             className="min-w-0 flex-1 cursor-pointer bg-transparent focus:outline-none"
             aria-label={`${formatTime(p.ts)} ${formatValue(metric, p.value)}`}
-            title={canInspect(p.ts) ? "点击钻取该时段请求明细" : "超出 30 天明细留存期"}
+            title={canInspect(p.ts) ? t("codex:revproxy.charts.drillTip") : t("codex:revproxy.charts.expiredTip")}
             onMouseEnter={() => setHoverIdx(i)}
             onFocus={() => setHoverIdx(i)}
             onClick={() => {
@@ -217,8 +220,8 @@ export const TrendAreaChart: React.FC<TrendAreaChartProps> = ({
             <span className="font-mono font-semibold text-accent-ink">{formatValue(metric, activePt.value)}</span>
           </div>
           <div className="mt-0.5 flex items-center gap-2 font-mono text-[10px]" style={{ color: "var(--motehalo-text-secondary)" }}>
-            <span>请求 {activePt.n}</span>
-            {activePt.errors > 0 && <span style={{ color: "var(--motehalo-danger)" }}>失败 {activePt.errors}</span>}
+            <span>{t("codex:revproxy.charts.reqCount", { count: activePt.n })}</span>
+            {activePt.errors > 0 && <span style={{ color: "var(--motehalo-danger)" }}>{t("codex:revproxy.charts.errCount", { count: activePt.errors })}</span>}
           </div>
         </div>
       )}

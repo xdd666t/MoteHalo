@@ -1,7 +1,9 @@
+import "../locales/zh-CN";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Cpu, RefreshCw } from "lucide-react";
 import { useAppEnvironment, useTraceState, useTraceString } from "@motehalo/app-desktop-ipc";
 import { MoteHaloBadge } from "@motehalo/core-design-system";
+import { t, useAppLocale } from "@motehalo/core-i18n";
 import { SysToolsTraceKeys } from "../generated/traceKeys";
 import type { PerfRadarSnapshot } from "../types";
 import { formatMemMbCompact, formatUptime } from "../formatters";
@@ -23,6 +25,7 @@ let cachedPerfSnap: PerfRadarSnapshot | null = null;
 const normalizePerfSort = (raw: string): "mem" | "cpu" => (raw === "cpu" ? "cpu" : "mem");
 
 export const TaskbarPerfPopover: React.FC = () => {
+  useAppLocale();
   const env = useAppEnvironment();
   const [snap, setSnap] = useState<PerfRadarSnapshot | null>(() => cachedPerfSnap);
   const [sortBy, setSortBy] = useTraceState<"mem" | "cpu">(SysToolsTraceKeys.systoolsPerfSortBy, normalizePerfSort);
@@ -54,7 +57,7 @@ export const TaskbarPerfPopover: React.FC = () => {
           setSnap(parsed);
         }
       } catch (err) {
-        if (!silent) showNotice(err instanceof Error ? err.message : "读取性能数据失败", "err");
+        if (!silent) showNotice(err instanceof Error ? err.message : t("systools:popover.loadPerfFailed"), "err");
       } finally {
         setLoading(false);
         setRefreshing(false);
@@ -119,11 +122,11 @@ export const TaskbarPerfPopover: React.FC = () => {
     setTrimBusy(true);
     try {
       const res = await env.backend.call("systools.trimMemory", {});
-      const freedText = res.freedMb > 0 ? `释放 ${formatMemMbCompact(res.freedMb)}` : "工作集已处于紧凑态";
-      showNotice(`已整理 ${res.trimmedCount} 个进程 · ${freedText}`);
+      const freedText = res.freedMb > 0 ? t("systools:popover.trimFreed", { value: formatMemMbCompact(res.freedMb) }) : t("systools:popover.trimCompact");
+      showNotice(t("systools:popover.trimSummary", { count: res.trimmedCount, detail: freedText }));
       void loadSnapshot(sortByRef.current, true);
     } catch (err) {
-      showNotice(err instanceof Error ? err.message : "内存瘦身失败", "err");
+      showNotice(err instanceof Error ? err.message : t("systools:popover.trimFailed"), "err");
     } finally {
       setTrimBusy(false);
     }
@@ -134,10 +137,10 @@ export const TaskbarPerfPopover: React.FC = () => {
     try {
       await env.backend.call("systools.killProcess", { pid });
       setConfirmKillPid(null);
-      showNotice(`已结束 ${label} (PID ${pid})`);
+      showNotice(t("systools:popover.killedLabel", { label, pid }));
       void loadSnapshot(sortByRef.current, true);
     } catch (err) {
-      showNotice(err instanceof Error ? err.message : "结束进程失败", "err");
+      showNotice(err instanceof Error ? err.message : t("systools:popover.killFailed"), "err");
     } finally {
       setKillingPid(null);
     }
@@ -148,7 +151,7 @@ export const TaskbarPerfPopover: React.FC = () => {
     try {
       await env.backend.call("systools.revealInExplorer", { targetPath: exePath });
     } catch (err) {
-      showNotice(err instanceof Error ? err.message : "定位目录失败", "err");
+      showNotice(err instanceof Error ? err.message : t("systools:popover.revealFailed"), "err");
     }
   };
 
@@ -161,8 +164,8 @@ export const TaskbarPerfPopover: React.FC = () => {
       <PopoverPureHeader
         testId="perf-popover-header"
         icon={<Cpu size={13.5} />}
-        title="性能与进程"
-        badge={snap && snap.uptimeSec > 0 ? <MoteHaloBadge tone="neutral">运行 {formatUptime(snap.uptimeSec)}</MoteHaloBadge> : undefined}
+        title={t("systools:popover.perfTitle")}
+        badge={snap && snap.uptimeSec > 0 ? <MoteHaloBadge tone="neutral">{t("systools:popover.uptimeBadge", { value: formatUptime(snap.uptimeSec) })}</MoteHaloBadge> : undefined}
         refreshing={refreshing}
         onRefresh={() => void loadSnapshot(sortBy, false)}
         onOpenMainWindow={() => void env.backend.call("systools.openMainTool", { tool: "taskbar-monitor" }).catch(() => {})}
@@ -173,7 +176,7 @@ export const TaskbarPerfPopover: React.FC = () => {
         <SysToolsPopoverSkeleton />
       ) : !snap ? (
         <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-2 p-5 text-center">
-          <p className="text-xs" style={{ color: "var(--motehalo-text-secondary)" }}>未能读取系统性能指标</p>
+          <p className="text-xs" style={{ color: "var(--motehalo-text-secondary)" }}>{t("systools:popover.loadPerfEmpty")}</p>
           <button
             type="button"
             onClick={() => void loadSnapshot(sortBy, false)}
@@ -181,7 +184,7 @@ export const TaskbarPerfPopover: React.FC = () => {
             style={{ backgroundColor: "var(--motehalo-surface)", border: "1px solid var(--motehalo-border)" }}
           >
             <RefreshCw size={11} />
-            重试
+            {t("systools:popover.retry")}
           </button>
         </div>
       ) : (

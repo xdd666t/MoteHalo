@@ -1,6 +1,8 @@
+import "../locales/zh-CN";
 import React, { useEffect, useState } from "react";
 import { AlertTriangle, Check, Copy, Download, ShieldAlert, X } from "lucide-react";
 import { MoteHaloBadge, MoteHaloButton, MoteHaloDialogFrame, showMoteHaloToast } from "@motehalo/core-design-system";
+import { t, useAppLocale } from "@motehalo/core-i18n";
 import type { CodexDegradeArtifact, CodexDegradeItem } from "../types";
 import { CODEX_DEGRADE_TAG } from "./engine/degradeTagHelper";
 import type { ModelTraceReport } from "./engine/modeltraceCore";
@@ -36,6 +38,7 @@ export const CodexDegradeDetailModal: React.FC<CodexDegradeDetailModalProps> = (
   onToggleDegradeTag,
   onCopyText,
 }) => {
+  useAppLocale();
   const hasHtml = Boolean(artifact?.html);
   const hasTrace = Boolean(traceReport);
   // @ephemeral-state: 详情灯箱内临时查看页签
@@ -76,21 +79,23 @@ export const CodexDegradeDetailModal: React.FC<CodexDegradeDetailModalProps> = (
     if (!artifact?.html || !item) return;
     const safeName = accountLabel.replace(/[^a-zA-Z0-9._-]+/g, "_") || item.id;
     downloadDegradeHtmlFile(`codex-pelican-${safeName}.html`, artifact.html);
-    showMoteHaloToast("已导出原始 HTML（注意：应用外打开不再受沙盒隔离保护）");
+    showMoteHaloToast(t("codex:degrade.detail.exportedHtml"));
   };
 
   return (
     <MoteHaloDialogFrame
       open={Boolean(open && item)}
       onClose={onClose}
-      title={`${accountLabel} · 检测详情`}
+      title={t("codex:degrade.detail.title", { label: accountLabel })}
       subtitle={
         item
           ? [
-              item.responseModel ? `响应模型：${item.responseModel}` : "CLI 只读沙盒回复",
+              item.responseModel
+                ? t("codex:degrade.detail.responseModel", { model: item.responseModel })
+                : t("codex:degrade.detail.cliReadonly"),
               item.usage?.totalTokens ? `${item.usage.totalTokens} tokens` : "",
               item.startedAt && item.finishedAt
-                ? `耗时 ${((item.finishedAt - item.startedAt) / 1000).toFixed(1)}s`
+                ? t("codex:degrade.detail.elapsed", { sec: ((item.finishedAt - item.startedAt) / 1000).toFixed(1) })
                 : "",
             ]
               .filter(Boolean)
@@ -114,7 +119,9 @@ export const CodexDegradeDetailModal: React.FC<CodexDegradeDetailModalProps> = (
                 icon={hasDegradeTag ? <X size={12} /> : <ShieldAlert size={12} />}
                 onClick={onToggleDegradeTag}
               >
-                {hasDegradeTag ? `清除「${CODEX_DEGRADE_TAG}」标签` : `打标「${CODEX_DEGRADE_TAG}」`}
+                {hasDegradeTag
+                  ? t("codex:degrade.detail.clearTag", { tag: CODEX_DEGRADE_TAG })
+                  : t("codex:degrade.detail.addTag", { tag: CODEX_DEGRADE_TAG })}
               </MoteHaloButton>
             )}
             <MoteHaloButton
@@ -125,7 +132,11 @@ export const CodexDegradeDetailModal: React.FC<CodexDegradeDetailModalProps> = (
               disabled={!copySource}
               onClick={handleCopy}
             >
-              {copied ? "已复制" : effectiveTab === "html" ? "复制源码" : "复制回复"}
+              {copied
+                ? t("codex:degrade.detail.copied")
+                : effectiveTab === "html"
+                  ? t("codex:degrade.detail.copySource")
+                  : t("codex:degrade.detail.copyReply")}
             </MoteHaloButton>
             {hasHtml && (
               <MoteHaloButton
@@ -134,12 +145,12 @@ export const CodexDegradeDetailModal: React.FC<CodexDegradeDetailModalProps> = (
                 icon={<Download size={12} />}
                 onClick={handleExportHtml}
               >
-                导出 HTML
+                {t("codex:degrade.detail.exportHtml")}
               </MoteHaloButton>
             )}
           </div>
           <MoteHaloButton size="sm" variant="primary" onClick={onClose}>
-            关闭
+            {t("codex:degrade.detail.close")}
           </MoteHaloButton>
         </div>
       }
@@ -157,7 +168,7 @@ export const CodexDegradeDetailModal: React.FC<CodexDegradeDetailModalProps> = (
                   color: effectiveTab === "preview" ? "var(--motehalo-accent)" : "var(--motehalo-text-secondary)",
                 }}
               >
-                沙盒预览
+                {t("codex:degrade.detail.tabPreview")}
               </button>
             )}
             {hasTrace && (
@@ -170,7 +181,7 @@ export const CodexDegradeDetailModal: React.FC<CodexDegradeDetailModalProps> = (
                   color: effectiveTab === "trace" ? "var(--motehalo-accent)" : "var(--motehalo-text-secondary)",
                 }}
               >
-                ModelTrace 指纹
+                {t("codex:degrade.detail.tabTrace")}
               </button>
             )}
             <button
@@ -182,7 +193,7 @@ export const CodexDegradeDetailModal: React.FC<CodexDegradeDetailModalProps> = (
                 color: effectiveTab === "raw" ? "var(--motehalo-accent)" : "var(--motehalo-text-secondary)",
               }}
             >
-              原始回复
+              {t("codex:degrade.detail.tabRaw")}
             </button>
             {hasHtml && (
               <button
@@ -194,7 +205,7 @@ export const CodexDegradeDetailModal: React.FC<CodexDegradeDetailModalProps> = (
                   color: effectiveTab === "html" ? "var(--motehalo-accent)" : "var(--motehalo-text-secondary)",
                 }}
               >
-                HTML 源码
+                {t("codex:degrade.detail.tabHtml")}
               </button>
             )}
           </div>
@@ -203,7 +214,7 @@ export const CodexDegradeDetailModal: React.FC<CodexDegradeDetailModalProps> = (
             {hasDegradeTag && <MoteHaloBadge tone="danger">#{CODEX_DEGRADE_TAG}</MoteHaloBadge>}
             {score && (
               <MoteHaloBadge tone={score.status === "passed" ? "success" : score.status === "partial" ? "warning" : "danger"}>
-                客观校验 {score.passed}/{score.total}
+                {t("codex:degrade.detail.scoreBadge", { passed: score.passed, total: score.total })}
               </MoteHaloBadge>
             )}
           </div>
@@ -213,10 +224,10 @@ export const CodexDegradeDetailModal: React.FC<CodexDegradeDetailModalProps> = (
           <div className="flex min-h-0 flex-1 flex-col gap-1.5">
             <div className="flex items-center gap-1.5 text-[11px]" style={{ color: "var(--motehalo-text-tertiary)" }}>
               <AlertTriangle size={12} />
-              <span>已启用不透明源 iframe 沙盒（禁联网 / 禁访问宿主 DOM / 禁弹窗）</span>
+              <span>{t("codex:degrade.detail.sandboxNotice")}</span>
             </div>
             <iframe
-              title="Codex 降智检测 HTML 沙盒预览"
+              title={t("codex:degrade.detail.iframeTitle")}
               sandbox="allow-scripts"
               srcDoc={buildDegradeSandboxDocument(artifact.html)}
               className="min-h-0 w-full flex-1 rounded-[10px] bg-white"
@@ -231,10 +242,17 @@ export const CodexDegradeDetailModal: React.FC<CodexDegradeDetailModalProps> = (
             >
               <div>
                 <div className="font-semibold" style={{ color: "var(--motehalo-text-primary)" }}>
-                  Top-1 指纹倾向：{traceReport.predictionName} ({(traceReport.probability * 100).toFixed(1)}%)
+                  {t("codex:degrade.detail.traceTop1", {
+                    name: traceReport.predictionName,
+                    pct: (traceReport.probability * 100).toFixed(1),
+                  })}
                 </div>
                 <div className="text-[11px]" style={{ color: "var(--motehalo-text-tertiary)" }}>
-                  家族倾向：{traceReport.familyPredictionName} ({(traceReport.familyProbability * 100).toFixed(1)}%) · 有效采样 {traceReport.usedOutputs}/3 轮（闭集参考排序，非官方身份证明）
+                  {t("codex:degrade.detail.traceFamily", {
+                    family: traceReport.familyPredictionName,
+                    pct: (traceReport.familyProbability * 100).toFixed(1),
+                    used: traceReport.usedOutputs,
+                  })}
                 </div>
               </div>
             </div>
@@ -269,7 +287,7 @@ export const CodexDegradeDetailModal: React.FC<CodexDegradeDetailModalProps> = (
               border: "1px solid var(--motehalo-border)",
             }}
           >
-            {effectiveTab === "html" && artifact?.html ? artifact.html : rawText || "无正文输出"}
+            {effectiveTab === "html" && artifact?.html ? artifact.html : rawText || t("codex:degrade.detail.emptyOutput")}
           </pre>
         )}
       </div>

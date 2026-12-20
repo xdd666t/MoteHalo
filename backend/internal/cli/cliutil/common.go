@@ -14,6 +14,9 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	_ "motehalo/backend/internal/cli/cliutil/locales"
+	"motehalo/backend/internal/core/i18n"
 )
 
 // FindRepoRoot 向上查找包含 version.properties 与 backend/go.mod 的 MoteHalo 仓库根目录。
@@ -42,7 +45,7 @@ func FindRepoRoot(explicit string) (string, error) {
 		}
 	}
 	wd, _ := os.Getwd()
-	return "", fmt.Errorf("未找到 MoteHalo 仓库根目录 (起始: %s)", wd)
+	return "", fmt.Errorf("%s", i18n.T("cli.common.repoRootNotFound", wd))
 }
 
 func FileExists(p string) bool {

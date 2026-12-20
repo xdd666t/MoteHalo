@@ -15,6 +15,7 @@ import (
 
 	"motehalo/backend/internal/ai/hostenv"
 	"motehalo/backend/internal/ai/spi"
+	"motehalo/backend/internal/core/i18n"
 )
 
 func rejectAPIEnvelope(status int, body map[string]any, endpoint string) error {
@@ -23,10 +24,10 @@ func rejectAPIEnvelope(status int, body map[string]any, endpoint string) error {
 		if detail == "" {
 			detail = fmt.Sprintf("HTTP %d", status)
 		}
-		return fmt.Errorf("%s失败 (HTTP %d: %s)", endpoint, status, detail)
+		return fmt.Errorf("%s", i18n.T("minimaxcode.opFailedHTTP", endpoint, status, detail))
 	}
 	if errStr := hostenv.FirstString(body, "error"); errStr != "" {
-		return fmt.Errorf("%s失败 (%s)", endpoint, errStr)
+		return fmt.Errorf("%s", i18n.T("minimaxcode.opFailedMsg", endpoint, errStr))
 	}
 	for _, spec := range [][3]string{
 		{"base_resp", "status_code", "status_msg"},
@@ -39,7 +40,7 @@ func rejectAPIEnvelope(status int, body map[string]any, endpoint string) error {
 		code, ok := hostenv.JSONInt64Field(env, spec[1])
 		if ok && code != 0 {
 			msg := hostenv.FirstString(env, spec[2])
-			return fmt.Errorf("%s失败 (%s %s=%d: %s)", endpoint, spec[0], spec[1], code, msg)
+			return fmt.Errorf("%s", i18n.T("minimaxcode.opFailedCode", endpoint, spec[0], spec[1], code, msg))
 		}
 	}
 	return nil
@@ -65,15 +66,15 @@ func (p *Plugin) fetchUserInfo(ctx context.Context, accessToken, region string) 
 	req.Header.Set("User-Agent", minimaxCodeUA)
 	resp, err := p.httpClient().Do(req)
 	if err != nil {
-		return "", "", "", fmt.Errorf("查询 MiniMax 用户信息失败: %w", err)
+		return "", "", "", fmt.Errorf("%s: %w", i18n.T("minimaxcode.queryUserFailed"), err)
 	}
 	defer resp.Body.Close()
 	raw, _ := io.ReadAll(io.LimitReader(resp.Body, 512<<10))
 	var body map[string]any
 	if err := json.Unmarshal(raw, &body); err != nil {
-		return "", "", "", fmt.Errorf("解析 MiniMax 用户信息失败: %w", err)
+		return "", "", "", fmt.Errorf("%s: %w", i18n.T("minimaxcode.parseUserFailed"), err)
 	}
-	if err := rejectAPIEnvelope(resp.StatusCode, body, "查询 MiniMax 用户信息"); err != nil {
+	if err := rejectAPIEnvelope(resp.StatusCode, body, i18n.T("minimaxcode.queryUserLabel")); err != nil {
 		return "", "", "", err
 	}
 	data, _ := body["data"].(map[string]any)
@@ -98,13 +99,13 @@ func (p *Plugin) postAgentJSON(ctx context.Context, accessToken, region, path st
 	req.Header.Set("User-Agent", minimaxCodeUA)
 	resp, err := p.httpClient().Do(req)
 	if err != nil {
-		return nil, fmt.Errorf("%s失败: %w", label, err)
+		return nil, fmt.Errorf("%s: %w", i18n.T("minimaxcode.opFailed", label), err)
 	}
 	defer resp.Body.Close()
 	raw, _ := io.ReadAll(io.LimitReader(resp.Body, 1<<20))
 	var body map[string]any
 	if err := json.Unmarshal(raw, &body); err != nil {
-		return nil, fmt.Errorf("解析%s响应失败: %w", label, err)
+		return nil, fmt.Errorf("%s: %w", i18n.T("minimaxcode.parseOpRespFailed", label), err)
 	}
 	if err := rejectAPIEnvelope(resp.StatusCode, body, label); err != nil {
 		return nil, err
@@ -192,7 +193,7 @@ func (p *Plugin) fetchCreditDetails(ctx context.Context, accessToken, region str
 	if err := json.NewDecoder(io.LimitReader(resp.Body, 512<<10)).Decode(&body); err != nil {
 		return nil, 0, 0
 	}
-	if rejectAPIEnvelope(resp.StatusCode, body, "查询积分明细") != nil {
+	if rejectAPIEnvelope(resp.StatusCode, body, i18n.T("minimaxcode.queryPointsDetailLabel")) != nil {
 		return nil, 0, 0
 	}
 	data, _ := body["data"].(map[string]any)
@@ -212,7 +213,7 @@ func (p *Plugin) fetchCreditDetails(ctx context.Context, accessToken, region str
 		totSum += granted
 		remSum += math.Max(0, rem)
 		buckets = append(buckets, CreditBucket{
-			Name:      spi.NonEmptyOr(hostenv.FirstString(dm, "credit_type_name", "name", "source"), "积分包"),
+			Name:      spi.NonEmptyOr(hostenv.FirstString(dm, "credit_type_name", "name", "source"), i18n.T("minimaxcode.labelPointsPack")),
 			Granted:   granted,
 			Remaining: math.Max(0, rem),
 			ExpireAt:  hostenv.ParseTimestampMs(dm["expire_time"]),
@@ -222,7 +223,7 @@ func (p *Plugin) fetchCreditDetails(ctx context.Context, accessToken, region str
 }
 
 func (p *Plugin) fetchQuota(ctx context.Context, accessToken, region string) (*Quota, error) {
-	extra, err := p.postAgentJSON(ctx, accessToken, region, "/matrix/api/v1/user/get_user_extra_info", map[string]any{}, "查询 MiniMax 工作区")
+	extra, err := p.postAgentJSON(ctx, accessToken, region, "/matrix/api/v1/user/get_user_extra_info", map[string]any{}, i18n.T("minimaxcode.queryWorkspaceLabel"))
 	if err != nil {
 		return nil, err
 	}
@@ -238,7 +239,7 @@ func (p *Plugin) fetchQuota(ctx context.Context, accessToken, region string) (*Q
 			}
 		}
 	}
-	membership, err := p.postAgentJSON(ctx, accessToken, region, "/matrix/api/v1/commerce/get_membership_info", reqBody, "查询 MiniMax 套餐与积分")
+	membership, err := p.postAgentJSON(ctx, accessToken, region, "/matrix/api/v1/commerce/get_membership_info", reqBody, i18n.T("minimaxcode.queryPlanAndPointsLabel"))
 	if err != nil {
 		return nil, err
 	}
@@ -276,7 +277,7 @@ func (p *Plugin) RefreshAccount(ctx context.Context, acc spi.StoredAccount, _ bo
 	creds := p.openCredentials(acc)
 	if creds.AccessToken == "" {
 		reauth := true
-		reason := "缺少 MiniMax Code Access Token，请重新授权"
+		reason := i18n.T("minimaxcode.missingAccessTokenReauth")
 		return spi.AccountMutation{RequiresReauth: &reauth, ReauthReason: &reason, TouchedRefreshed: true}, nil
 	}
 

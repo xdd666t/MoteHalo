@@ -12,6 +12,7 @@ import (
 
 	"motehalo/backend/internal/ai/hostenv"
 	"motehalo/backend/internal/ai/spi"
+	"motehalo/backend/internal/core/i18n"
 	"motehalo/backend/internal/core/persistence"
 )
 
@@ -120,15 +121,15 @@ func (p *Plugin) syncGrokToOpenCode(ctx context.Context, accID string, pl Payloa
 	var entry map[string]any
 	if pl.AuthMode == AuthModeAPIKey {
 		if strings.TrimSpace(pl.APIBaseURL) != "" {
-			return false, "Grok 第三方兼容端点不写入 OpenCode 官方 xai 条目"
+			return false, i18n.T("grok.thirdPartySkipOpenCode")
 		}
 		if strings.TrimSpace(creds.APIKey) == "" {
-			return false, "Grok API Key 缺失，跳过 OpenCode 同步"
+			return false, i18n.T("grok.apiKeyMissingSkipOpenCode")
 		}
 		entry = map[string]any{"type": "api", "key": strings.TrimSpace(creds.APIKey)}
 	} else {
 		if strings.TrimSpace(creds.AccessToken) == "" {
-			return false, "Grok access_token 缺失，跳过 OpenCode 同步"
+			return false, i18n.T("grok.accessTokenMissingSkipOpenCode")
 		}
 		expMs := pl.ExpiresAt
 		if expMs > 0 && expMs <= 10_000_000_000 {
@@ -154,7 +155,7 @@ func (p *Plugin) syncGrokToOpenCode(ctx context.Context, accID string, pl Payloa
 			})
 			if usedV2 {
 				if v2Err != nil {
-					return false, "同步 OpenCode V2 失败: " + v2Err.Error()
+					return false, i18n.T("grok.syncOpenCodeV2FailedPrefix") + v2Err.Error()
 				}
 				return true, ""
 			}
@@ -167,7 +168,7 @@ func (p *Plugin) syncGrokToOpenCode(ctx context.Context, accID string, pl Payloa
 		}
 	}
 	if _, err := hostenv.UpsertOpenCodeAuthEntry(p.svc.Host.HomeDir(), p.svc.Host.AppDataDir(), p.svc.Host.IsolatedHost(), "xai", entry); err != nil {
-		return false, "同步 OpenCode 失败: " + err.Error()
+		return false, i18n.T("grok.syncOpenCodeFailedPrefix") + err.Error()
 	}
 	return true, ""
 }
@@ -181,7 +182,7 @@ func (p *Plugin) SwitchAccount(ctx context.Context, acc spi.StoredAccount, opts 
 
 	if pl.AuthMode == AuthModeAPIKey {
 		if creds.APIKey == "" {
-			return spi.SwitchResult{}, errors.New("该 Grok API Key 账号缺少有效 Key")
+			return spi.SwitchResult{}, errors.New(i18n.T("grok.apiKeyMissing"))
 		}
 		var snapFiles []string
 		if cfg.SyncOpenCodeOnSwitch && p.svc.Host != nil {
@@ -193,7 +194,7 @@ func (p *Plugin) SwitchAccount(ctx context.Context, acc spi.StoredAccount, opts 
 		if len(snapFiles) > 0 {
 			snapID = p.svc.SwitchSafety.CaptureSnapshot(PlatformID, snapFiles, nil)
 		}
-		writtenTarget := "已激活 API Key 账号（启动终端时自动注入 XAI_API_KEY，不覆盖官方 OAuth 登录）"
+		writtenTarget := i18n.T("grok.apiKeyActivated")
 		var warn string
 		if cfg.SyncOpenCodeOnSwitch {
 			if synced, w := p.syncGrokToOpenCode(ctx, acc.ID, pl, creds); synced {
@@ -217,7 +218,7 @@ func (p *Plugin) SwitchAccount(ctx context.Context, acc spi.StoredAccount, opts 
 		return spi.SwitchResult{}, refreshErr
 	}
 	if creds.AccessToken == "" {
-		return spi.SwitchResult{}, errors.New("该 Grok 账号缺少 Access Token，请先重新登录")
+		return spi.SwitchResult{}, errors.New(i18n.T("grok.missingAccessTokenRelogin"))
 	}
 
 	authPath := filepath.Join(p.defaultGrokHome(), "auth.json")
@@ -227,13 +228,13 @@ func (p *Plugin) SwitchAccount(ctx context.Context, acc spi.StoredAccount, opts 
 			snapFiles = append(snapFiles, ocPath)
 		}
 	}
-	p.svc.SwitchSafety.EmitStage(taskID, 1, 2, label, "留存 ~/.grok/auth.json 快照")
+	p.svc.SwitchSafety.EmitStage(taskID, 1, 2, label, i18n.T("grok.stageSnapshot"))
 	snapID := p.svc.SwitchSafety.CaptureSnapshot(PlatformID, snapFiles, nil)
-	p.svc.SwitchSafety.EmitStage(taskID, 2, 2, label, "正在写入 Grok CLI 官方凭据")
+	p.svc.SwitchSafety.EmitStage(taskID, 2, 2, label, i18n.T("grok.stageWriting"))
 	if err := writeAuthRegistryEntry(authPath, pl, creds); err != nil {
-		return spi.SwitchResult{SnapshotID: snapID, RollbackSafe: true}, fmt.Errorf("写入 ~/.grok/auth.json 失败: %w", err)
+		return spi.SwitchResult{SnapshotID: snapID, RollbackSafe: true}, fmt.Errorf("%s: %w", i18n.T("grok.writeAuthFailed"), err)
 	}
-	writtenTarget := "已原子写入 ~/.grok/auth.json"
+	writtenTarget := i18n.T("grok.atomicWrote")
 	var warn string
 	if cfg.SyncOpenCodeOnSwitch {
 		if synced, w := p.syncGrokToOpenCode(ctx, acc.ID, pl, creds); synced {
@@ -256,14 +257,14 @@ func (p *Plugin) ImportLocal(_ context.Context, _ string) ([]spi.UpsertAccountCm
 	authPath := filepath.Join(p.defaultGrokHome(), "auth.json")
 	entry := readActiveAuthEntry(authPath)
 	if entry == nil {
-		return nil, fmt.Errorf("未在 %s 中找到本机 Grok CLI 登录态", authPath)
+		return nil, fmt.Errorf("%s", i18n.T("grok.localAuthNotFound", authPath))
 	}
 	cmd, ok, err := p.ClaimImportItem(entry, PlatformID)
 	if err != nil {
 		return nil, err
 	}
 	if !ok {
-		return nil, errors.New("本机 ~/.grok/auth.json 缺少有效的 Grok OIDC key")
+		return nil, errors.New(i18n.T("grok.localAuthMissingKey"))
 	}
 	cmd.SetActive = true
 	return []spi.UpsertAccountCmd{cmd}, nil
@@ -287,7 +288,7 @@ func (p *Plugin) IsInstanceLocalStateReady(profileDir string) bool {
 func (p *Plugin) PreflightInstance(_ context.Context, _ spi.ManagedInstance, acc *spi.StoredAccount) []spi.InstancePreflightCheck {
 	if acc != nil && acc.RequiresReauth {
 		return []spi.InstancePreflightCheck{{
-			Key: "grok_auth", Label: "Grok 授权", Status: "block", Message: "账号授权已过期，请先重新登录",
+			Key: "grok_auth", Label: i18n.T("grok.authTitle"), Status: "block", Message: i18n.T("grok.authExpiredRelogin"),
 		}}
 	}
 	return nil
@@ -304,7 +305,7 @@ func (p *Plugin) PrepareInstanceLaunch(ctx context.Context, req spi.InstanceLaun
 		creds := p.openCredentials(*req.BoundAccount)
 		if pl.AuthMode == AuthModeAPIKey {
 			if creds.APIKey == "" {
-				return spi.InstanceLaunchSpec{}, errors.New("绑定的 Grok API Key 账号缺少密钥")
+				return spi.InstanceLaunchSpec{}, errors.New(i18n.T("grok.boundAPIKeyMissing"))
 			}
 			// 清空隔离目录 auth.json，避免 OAuth 会话覆盖 XAI_API_KEY
 			if err := persistence.AtomicWriteFile(authPath, []byte("{}\n"), 0o600); err != nil {
@@ -321,7 +322,7 @@ func (p *Plugin) PrepareInstanceLaunch(ctx context.Context, req spi.InstanceLaun
 				return spi.InstanceLaunchSpec{}, refreshErr
 			}
 			if creds.AccessToken == "" {
-				return spi.InstanceLaunchSpec{}, errors.New("绑定的 Grok OAuth 账号缺少 Access Token")
+				return spi.InstanceLaunchSpec{}, errors.New(i18n.T("grok.boundOAuthMissingToken"))
 			}
 			if err := writeAuthRegistryEntry(authPath, pl, creds); err != nil {
 				return spi.InstanceLaunchSpec{}, err
@@ -503,7 +504,7 @@ func extractGrokJSONItems(trimmed string) []map[string]any {
 func (p *Plugin) ImportTokens(ctx context.Context, text string) (int, int, error) {
 	trimmed := strings.TrimSpace(text)
 	if trimmed == "" {
-		return 0, 0, errors.New("请粘贴 Grok auth.json、Cockpit 导出 JSON 或 xAI API Key")
+		return 0, 0, errors.New(i18n.T("grok.pastePrompt"))
 	}
 	var cmds []spi.UpsertAccountCmd
 	var apiKeyAdded int
@@ -521,7 +522,7 @@ func (p *Plugin) ImportTokens(ctx context.Context, text string) (int, int, error
 		}
 	}
 	if len(cmds) == 0 && apiKeyAdded == 0 {
-		return 0, 0, errors.New("未识别到有效的 Grok 凭据（支持官方 auth.json、Cockpit 导出 JSON 或 xai- 开头的 API Key）")
+		return 0, 0, errors.New(i18n.T("grok.unrecognizedCred"))
 	}
 	added, updated := apiKeyAdded, 0
 	for _, cmd := range cmds {

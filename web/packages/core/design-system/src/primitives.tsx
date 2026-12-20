@@ -1,6 +1,8 @@
 import React from "react";
 import { Search, X } from "lucide-react";
+import { t, useAppLocale } from "@motehalo/core-i18n";
 import { cn } from "./cn";
+import "./locales/zh-CN";
 
 /**
  * 极简圆角白底工具栏容器（对标顶级开源桌面软件，单行高信息密度，零视觉噪音）。
@@ -262,7 +264,10 @@ export const MoteHaloSearchInput: React.FC<{
   readonly placeholder?: string;
   readonly ariaLabel?: string;
   readonly className?: string;
-}> = ({ value, onChange, placeholder = "搜索...", ariaLabel, className }) => (
+}> = ({ value, onChange, placeholder, ariaLabel, className }) => {
+  useAppLocale();
+  const resolvedPlaceholder = placeholder ?? t("designSystem:search.placeholder");
+  return (
   <div
     className={cn(
       "relative flex h-8 items-center rounded-full px-3 transition-colors focus-within:border-[var(--motehalo-accent)]",
@@ -277,16 +282,16 @@ export const MoteHaloSearchInput: React.FC<{
     <input
       type="text"
       value={value}
-      aria-label={ariaLabel ?? placeholder}
+      aria-label={ariaLabel ?? resolvedPlaceholder}
       onChange={(e) => onChange(e.target.value)}
-      placeholder={placeholder}
+      placeholder={resolvedPlaceholder}
       className="h-full min-w-0 flex-1 bg-transparent text-xs outline-none placeholder:text-[var(--motehalo-text-tertiary)]"
       style={{ color: "var(--motehalo-text-primary)" }}
     />
     {value && (
       <button
         type="button"
-        aria-label="清空搜索"
+        aria-label={t("designSystem:search.clear")}
         onClick={() => onChange("")}
         className="ml-1 inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-full cursor-pointer hover:bg-[var(--motehalo-border)]"
         style={{ color: "var(--motehalo-text-tertiary)" }}
@@ -295,4 +300,5 @@ export const MoteHaloSearchInput: React.FC<{
       </button>
     )}
   </div>
-);
+  );
+};

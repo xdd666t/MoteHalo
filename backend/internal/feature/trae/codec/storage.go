@@ -8,6 +8,7 @@ import (
 
 	"motehalo/backend/internal/ai/hostenv"
 	"motehalo/backend/internal/ai/spi"
+	"motehalo/backend/internal/core/i18n"
 )
 
 const (
@@ -160,7 +161,7 @@ func ReadLocalAuth(storagePath, variantHint string) (UpsertInput, error) {
 	}
 	var root map[string]any
 	if err := json.Unmarshal(raw, &root); err != nil || root == nil {
-		return UpsertInput{}, errors.New("Trae storage.json 格式非法")
+		return UpsertInput{}, errors.New(i18n.T("trae.invalidStorageJSON"))
 	}
 	authKey := ""
 	for k := range root {
@@ -170,18 +171,18 @@ func ReadLocalAuth(storagePath, variantHint string) (UpsertInput, error) {
 		}
 	}
 	if authKey == "" {
-		return UpsertInput{}, errors.New("未在 Trae storage.json 找到登录凭据")
+		return UpsertInput{}, errors.New(i18n.T("trae.storageMissingAuth"))
 	}
 	providerID := strings.TrimPrefix(authKey, AuthStoragePrefix)
 	authRaw := ParseStorageObject(root[authKey])
 	if authRaw == nil {
-		return UpsertInput{}, errors.New("解码 Trae 登录凭据失败")
+		return UpsertInput{}, errors.New(i18n.T("trae.decodeStorageAuthFailed"))
 	}
 	serverRaw := ParseStorageObject(root[ServerStoragePrefix+providerID])
 	entRaw := ParseStorageObject(root[EntitlementStoragePrefix+providerID])
 	accessTok := hostenv.FirstString(authRaw, "token", "accessToken", "access_token")
 	if accessTok == "" {
-		return UpsertInput{}, errors.New("Trae 本地凭据缺少 accessToken")
+		return UpsertInput{}, errors.New(i18n.T("trae.localCredMissingAccessToken"))
 	}
 	accObj, _ := authRaw["account"].(map[string]any)
 	uid := spi.NonEmptyOr(hostenv.FirstString(authRaw, "userId", "user_id", "uid"), hostenv.FirstString(accObj, "uid", "userId", "user_id"))

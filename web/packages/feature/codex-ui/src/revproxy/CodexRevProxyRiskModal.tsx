@@ -1,6 +1,8 @@
+import "../locales/zh-CN";
 import React, { useEffect, useState } from "react";
 import { AlertTriangle, Loader2, ShieldAlert } from "lucide-react";
 import { MoteHaloButton, MoteHaloDialogFrame } from "@motehalo/core-design-system";
+import { t, useAppLocale } from "@motehalo/core-i18n";
 import { maskIdentity } from "@motehalo/ai-sdk";
 
 export interface CodexRevProxyRiskModalProps {
@@ -28,6 +30,7 @@ export const CodexRevProxyRiskModal: React.FC<CodexRevProxyRiskModalProps> = ({
   onCancel,
   onConfirm,
 }) => {
+  useAppLocale();
   // @ephemeral-state: 危险操作二次确认勾选，禁止持久化
   const [acknowledged, setAcknowledged] = useState(false);
 
@@ -45,8 +48,8 @@ export const CodexRevProxyRiskModal: React.FC<CodexRevProxyRiskModalProps> = ({
       size="sm"
       maxWidth="500px"
       testId="codex-revproxy-risk-modal"
-      title="开启 Codex 本地反代风险告知"
-      subtitle="第三方开源反代转发存在账号风控风险，请仔细阅读后再决定"
+      title={t("codex:revproxy.risk.title")}
+      subtitle={t("codex:revproxy.risk.subtitle")}
       icon={
         <span
           className="flex h-8 w-8 items-center justify-center rounded-[10px]"
@@ -61,7 +64,7 @@ export const CodexRevProxyRiskModal: React.FC<CodexRevProxyRiskModalProps> = ({
       footer={
         <div className="flex items-center justify-end gap-2">
           <MoteHaloButton size="sm" variant="secondary" onClick={onCancel} disabled={busy}>
-            暂不开启
+            {t("codex:revproxy.risk.cancel")}
           </MoteHaloButton>
           <MoteHaloButton
             size="sm"
@@ -71,7 +74,7 @@ export const CodexRevProxyRiskModal: React.FC<CodexRevProxyRiskModalProps> = ({
             icon={busy ? <Loader2 size={12} className="animate-spin" /> : undefined}
             onClick={onConfirm}
           >
-            {launchCodex ? "我已知晓后果，启动并打开 Codex" : "我已知晓后果，确认开启反代"}
+            {launchCodex ? t("codex:revproxy.risk.confirmLaunch") : t("codex:revproxy.risk.confirmOnly")}
           </MoteHaloButton>
         </div>
       }
@@ -86,10 +89,10 @@ export const CodexRevProxyRiskModal: React.FC<CodexRevProxyRiskModalProps> = ({
         >
           <AlertTriangle size={16} className="mt-0.5 shrink-0" style={{ color: "var(--motehalo-danger)" }} />
           <div style={{ color: "var(--motehalo-text-primary)" }}>
-            <div className="font-semibold">免责声明与风险边界（后果自负）</div>
+            <div className="font-semibold">{t("codex:revproxy.risk.disclaimerTitle")}</div>
             <p className="mt-1" style={{ color: "var(--motehalo-text-secondary)" }}>
-              本次将仅使用你在白名单中手动勾选的 <strong>{poolHealthyCount}</strong> 个健康 Codex 账号，通过独立开源子进程{" "}
-              <code>CLIProxyAPI</code> 监听本机回环 <code>127.0.0.1:{port}</code> 进行转发。
+              {t("codex:revproxy.risk.disclaimerP1")}<strong>{poolHealthyCount}</strong>{t("codex:revproxy.risk.disclaimerP2")}{" "}
+              <code>CLIProxyAPI</code>{t("codex:revproxy.risk.disclaimerP3")}<code>127.0.0.1:{port}</code>{t("codex:revproxy.risk.disclaimerP4")}
             </p>
           </div>
         </div>
@@ -103,26 +106,26 @@ export const CodexRevProxyRiskModal: React.FC<CodexRevProxyRiskModalProps> = ({
           }}
         >
           <li>
-            <strong style={{ color: "var(--motehalo-text-primary)" }}>1. 账号风控与封禁风险：</strong>
-            反代聚合属于非官方客户端直连行为，高频调度、多号切换或上游风控升级可能触发限流（429）、模型降智、授权撤销甚至封号。
+            <strong style={{ color: "var(--motehalo-text-primary)" }}>{t("codex:revproxy.risk.item1Title")}</strong>
+            {t("codex:revproxy.risk.item1Body")}
           </li>
           {serviceOnly ? (
-            <li>仅启动本地服务，保留 Codex 当前登录与连接方式。</li>
+            <li>{t("codex:revproxy.risk.serviceOnlyItem")}</li>
           ) : (
             <li>
-              <strong style={{ color: "var(--motehalo-text-primary)" }}>2. 双轨配置与 OAuth 绑定：</strong>
-              开启后会自动留存加密快照，<code>auth.json</code> 保留绑定 OAuth 身份
+              <strong style={{ color: "var(--motehalo-text-primary)" }}>{t("codex:revproxy.risk.item2Title")}</strong>
+              {t("codex:revproxy.risk.item2Pre")}<code>auth.json</code>{t("codex:revproxy.risk.item2Mid")}
               {boundOAuthEmail ? (
                 <>
                   （<code>{maskIdentity(boundOAuthEmail, privacyMode)}</code>）
                 </>
               ) : null}
-              ，<code>config.toml</code> 将推理路由指向本地反代端口；停止反代或切回普通单号时会自动恢复官方直连。
+              ，<code>config.toml</code>{t("codex:revproxy.risk.item2Post")}
             </li>
           )}
           <li>
-            <strong style={{ color: "var(--motehalo-text-primary)" }}>3. 责任归属：</strong>
-            MoteHalo 仅做本地受管进程与配置联动，不对上游服务稳定性或账号处罚承担责任，开启即表示由你本人自行承担全部风险与后果。
+            <strong style={{ color: "var(--motehalo-text-primary)" }}>{t("codex:revproxy.risk.item3Title")}</strong>
+            {t("codex:revproxy.risk.item3Body")}
           </li>
         </ul>
 
@@ -146,7 +149,7 @@ export const CodexRevProxyRiskModal: React.FC<CodexRevProxyRiskModalProps> = ({
             className="mt-0.5 h-3.5 w-3.5 shrink-0 cursor-pointer accent-[var(--motehalo-danger)]"
           />
           <span className="font-medium" style={{ color: "var(--motehalo-text-primary)" }}>
-            我已完整阅读并理解上述风险，确认仅使用自选白名单账号开启本地反代，一切后果自负。
+            {t("codex:revproxy.risk.ackText")}
           </span>
         </label>
       </div>

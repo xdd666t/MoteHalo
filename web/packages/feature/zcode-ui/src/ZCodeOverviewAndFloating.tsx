@@ -1,7 +1,9 @@
+import "./locales/zh-CN";
 import React, { useState } from "react";
 import { Clock, KeyRound, Loader2 } from "lucide-react";
 import { useAppEnvironment } from "@motehalo/app-desktop-ipc";
 import { MoteHaloBadge, MoteHaloButton, MoteHaloInput, MoteHaloProgressBar, showMoteHaloToast } from "@motehalo/core-design-system";
+import { t, useAppLocale } from "@motehalo/core-i18n";
 import {
   formatRemainingDuration,
   maskIdentity,
@@ -62,13 +64,17 @@ const MiniCell: React.FC<{
 export const ActiveZCodeSummary: React.FC<{
   readonly ctx: PlatformOverviewBodyContext<ZCodePayload, ZCodeQuota>;
 }> = ({ ctx }) => {
+  useAppLocale();
   const { account, privacyMode, nowMs } = ctx;
   const p = account.payload ?? { provider: account.partitionKey || "bigmodel" };
   const q = account.quota;
   const isApiKey = p.authMode === "api_key";
   const provLabel = formatZCodeProviderLabel(p.provider || account.partitionKey);
   const plan = isApiKey ? "API KEY" : (account.projection?.planLabel || q?.plan || p.planType || "FREE").toUpperCase();
-  const hint = q?.resetAt && q.resetAt * 1000 > nowMs ? `${formatRemainingDuration(q.resetAt * 1000, nowMs)}后重置` : "正常";
+  const hint =
+    q?.resetAt && q.resetAt * 1000 > nowMs
+      ? t("zcode:common.resetIn", { wait: formatRemainingDuration(q.resetAt * 1000, nowMs) })
+      : t("zcode:common.normal");
 
   return (
     <div className="flex flex-col gap-2">
@@ -83,13 +89,13 @@ export const ActiveZCodeSummary: React.FC<{
       </div>
       {isApiKey ? (
         <div className="text-[11px]" style={{ color: "var(--motehalo-text-tertiary)" }}>
-          {provLabel} API Key 配置模式
+          {t("zcode:overview.apiKeyModeHint", { provider: provLabel })}
         </div>
       ) : q?.hasUsage ? (
-        <MiniCell label="配额余额" pct={q.remainingPercent} hint={hint} />
+        <MiniCell label={t("zcode:overview.quotaBalance")} pct={q.remainingPercent} hint={hint} />
       ) : (
         <div className="text-[11px]" style={{ color: "var(--motehalo-text-tertiary)" }}>
-          尚未拉取配额，点击右上角刷新
+          {t("zcode:overview.noQuotaHint")}
         </div>
       )}
     </div>
@@ -99,13 +105,17 @@ export const ActiveZCodeSummary: React.FC<{
 export const FloatingZCodeBody: React.FC<{
   readonly ctx: PlatformOverviewBodyContext<ZCodePayload, ZCodeQuota>;
 }> = ({ ctx }) => {
+  useAppLocale();
   const { account, privacyMode, nowMs, refreshing } = ctx;
   const p = account.payload ?? { provider: account.partitionKey || "bigmodel" };
   const q = account.quota;
   const isApiKey = p.authMode === "api_key";
   const provLabel = formatZCodeProviderLabel(p.provider || account.partitionKey);
   const plan = isApiKey ? "API KEY" : (account.projection?.planLabel || q?.plan || p.planType || "FREE").toUpperCase();
-  const hint = q?.resetAt && q.resetAt * 1000 > nowMs ? `${formatRemainingDuration(q.resetAt * 1000, nowMs)}后重置` : "正常";
+  const hint =
+    q?.resetAt && q.resetAt * 1000 > nowMs
+      ? t("zcode:common.resetIn", { wait: formatRemainingDuration(q.resetAt * 1000, nowMs) })
+      : t("zcode:common.normal");
 
   return (
     <>
@@ -117,8 +127,8 @@ export const FloatingZCodeBody: React.FC<{
           {refreshing && (
             <span
               role="status"
-              title="正在刷新配额"
-              aria-label="正在刷新配额"
+              title={t("zcode:common.refreshingQuota")}
+              aria-label={t("zcode:common.refreshingQuota")}
               data-testid="popover-active-refresh-spinner"
               className="inline-flex shrink-0 items-center"
             >
@@ -136,7 +146,7 @@ export const FloatingZCodeBody: React.FC<{
         <MiniCell label={provLabel} pct={q.remainingPercent} hint={hint} compact />
       ) : (
         <div className="text-[11px]" style={{ color: "var(--motehalo-text-tertiary)" }}>
-          待刷新配额
+          {t("zcode:common.pendingRefreshQuota")}
         </div>
       )}
     </>
@@ -146,6 +156,7 @@ export const FloatingZCodeBody: React.FC<{
 export const ZCodeProviderFilterExtra: React.FC<{
   readonly ctx: PlatformToolbarRenderContext<ZCodePayload, ZCodeQuota, ZCodeSettings>;
 }> = ({ ctx }) => {
+  useAppLocale();
   const subTab = useAIStore((s) => s.platformSubTabs.zcode ?? "accounts");
   if (subTab !== "accounts") return null;
   const accounts = ctx.snapshot.accounts;
@@ -153,7 +164,7 @@ export const ZCodeProviderFilterExtra: React.FC<{
   const bmCount = accounts.length - zaiCount;
   const cur = ctx.partitionKey === "bigmodel" || ctx.partitionKey === "zai" ? ctx.partitionKey : "all";
   const items = [
-    { value: "all", label: `全部 (${accounts.length})` },
+    { value: "all", label: t("zcode:overview.filterAll", { count: accounts.length }) },
     { value: "bigmodel", label: `BigModel (${bmCount})` },
     { value: "zai", label: `Z.ai (${zaiCount})` },
   ];
@@ -187,11 +198,12 @@ export const ZCodeProviderFilterExtra: React.FC<{
 export const ZCodePartitionPickerExtra: React.FC<{
   readonly ctx: PlatformImportTabExtraContext;
 }> = ({ ctx }) => {
+  useAppLocale();
   const active = ctx.partitionKey || "bigmodel";
   return (
     <div className="flex flex-col gap-1.5">
       <div className="text-[11px] font-medium" style={{ color: "var(--motehalo-text-secondary)" }}>
-        目标分区（BigModel 国内 / Z.ai 国际）
+        {t("zcode:overview.pickerLabel")}
       </div>
       <div className="grid grid-cols-2 gap-2">
         {ZCODE_PARTITION_OPTIONS.map((opt) => {
@@ -220,6 +232,7 @@ export const ZCodePartitionPickerExtra: React.FC<{
 export const ZCodeAuthExtras: React.FC<{
   readonly ctx: PlatformImportTabExtraContext;
 }> = ({ ctx }) => {
+  useAppLocale();
   const { backend } = useAppEnvironment();
   const provider = ctx.partitionKey || "bigmodel";
   // @ephemeral-state: 敏感 API Key 输入草稿，严禁持久化
@@ -231,7 +244,7 @@ export const ZCodeAuthExtras: React.FC<{
 
   const handleAddKey = async () => {
     if (!apiKey.trim()) {
-      showMoteHaloToast("请填写 ZCode API Key", { tone: "warning" });
+      showMoteHaloToast(t("zcode:overview.apiKeyRequired"), { tone: "warning" });
       return;
     }
     setSubmitting(true);
@@ -243,10 +256,10 @@ export const ZCodeAuthExtras: React.FC<{
       });
       setApiKey("");
       setLabel("");
-      showMoteHaloToast(`已添加 ${formatZCodeProviderLabel(provider)} API Key 账号`, { tone: "success" });
+      showMoteHaloToast(t("zcode:overview.apiKeyAdded", { provider: formatZCodeProviderLabel(provider) }), { tone: "success" });
       ctx.onDone();
     } catch (err) {
-      showMoteHaloToast(err instanceof Error ? err.message : "添加 API Key 失败", { tone: "error" });
+      showMoteHaloToast(err instanceof Error ? err.message : t("zcode:overview.apiKeyAddFailed"), { tone: "error" });
     } finally {
       setSubmitting(false);
     }
@@ -261,22 +274,22 @@ export const ZCodeAuthExtras: React.FC<{
       >
         <div className="flex items-center gap-1.5 text-xs font-semibold">
           <KeyRound size={13} />
-          <span>或直接托管 {formatZCodeProviderLabel(provider)} API Key</span>
+          <span>{t("zcode:overview.apiKeyHeading", { provider: formatZCodeProviderLabel(provider) })}</span>
         </div>
         <MoteHaloInput
           type="password"
           value={apiKey}
           onChange={(e) => setApiKey(e.target.value)}
-          placeholder="输入 BigModel 或 Z.ai API Key"
+          placeholder={t("zcode:overview.apiKeyPlaceholder")}
         />
         <MoteHaloInput
           value={label}
           onChange={(e) => setLabel(e.target.value)}
-          placeholder="可选：显示名称（默认自动取末四位）"
+          placeholder={t("zcode:overview.labelPlaceholder")}
         />
         <div className="flex justify-end">
           <MoteHaloButton size="sm" variant="secondary" disabled={submitting} onClick={() => void handleAddKey()}>
-            {submitting ? "保存中..." : "保存 API Key 账号"}
+            {submitting ? t("zcode:overview.saving") : t("zcode:overview.saveBtn")}
           </MoteHaloButton>
         </div>
       </div>

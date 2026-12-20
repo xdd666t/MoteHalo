@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"motehalo/backend/internal/ai/spi"
+	"motehalo/backend/internal/core/i18n"
 )
 
 const (
@@ -153,7 +154,7 @@ func (c *Coordinator) prewarmSingleCandidate(
 				c.guard.MarkFailQuarantine(plat, acc.ID, nowMs, quarantineMs)
 			}
 			if c.env != nil && c.env.Log != nil {
-				c.env.Log.Warn("ai.prewarm", "备用号预热令牌失败，已临时隔离并顺位预热下一候选 platform=%s candidate=%s err=%v", plat, acc.ID, pErr)
+				c.env.Log.Warn("ai.prewarm", "%s", i18n.T("ai.automation.prewarmFailLog", i18n.Vars{"plat": plat, "cid": acc.ID, "err": pErr}))
 			}
 			return false
 		}
@@ -168,7 +169,7 @@ func (c *Coordinator) prewarmSingleCandidate(
 	c.markPrewarmResult(plat, acc.ID, true, nowMs)
 	c.host.NotifyPlatformChanged(plat)
 	if c.env != nil && c.env.Log != nil {
-		c.env.Log.Info("ai.prewarm", "顺位备用号预热就绪 platform=%s candidate=%s", plat, acc.ID)
+		c.env.Log.Info("ai.prewarm", "%s", i18n.T("ai.automation.prewarmOKLog", i18n.Vars{"plat": plat, "cid": acc.ID}))
 	}
 	return true
 }

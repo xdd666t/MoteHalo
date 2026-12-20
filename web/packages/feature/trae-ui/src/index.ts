@@ -1,3 +1,4 @@
+import "./locales/zh-CN";
 import "./generated/rpcContract";
 export * from "./types";
 export * from "./traeHelpers";

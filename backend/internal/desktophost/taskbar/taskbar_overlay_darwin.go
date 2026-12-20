@@ -9,6 +9,7 @@ import (
 	"github.com/egoist/mygo"
 
 	"motehalo/backend/internal/core/contract"
+	"motehalo/backend/internal/core/i18n"
 	"motehalo/backend/internal/desktophost/taskbar/overlay"
 )
 
@@ -213,9 +214,9 @@ func (m *TaskbarOverlayManager) buildMonitorMenuItems() []*mygo.MenuItem {
 		return nil
 	}
 	items := []*mygo.MenuItem{
-		{Label: "打开 AI 快捷切号浮窗", Click: func(_ *mygo.MenuItem, _ *mygo.Window) { go m.openPopoverFromTray("ai") }},
-		{Label: "打开网络雷达", Click: func(_ *mygo.MenuItem, _ *mygo.Window) { go m.openPopoverFromTray("net") }},
-		{Label: "打开性能与进程", Click: func(_ *mygo.MenuItem, _ *mygo.Window) { go m.openPopoverFromTray("perf") }},
+		{Label: i18n.T("taskbar.mac.openAI"), Click: func(_ *mygo.MenuItem, _ *mygo.Window) { go m.openPopoverFromTray("ai") }},
+		{Label: i18n.T("taskbar.mac.openNet"), Click: func(_ *mygo.MenuItem, _ *mygo.Window) { go m.openPopoverFromTray("net") }},
+		{Label: i18n.T("taskbar.mac.openPerf"), Click: func(_ *mygo.MenuItem, _ *mygo.Window) { go m.openPopoverFromTray("perf") }},
 	}
 	if len(snap.Platforms) > 0 {
 		sub := make([]*mygo.MenuItem, 0, len(snap.Platforms))
@@ -239,11 +240,11 @@ func (m *TaskbarOverlayManager) buildMonitorMenuItems() []*mygo.MenuItem {
 				},
 			})
 		}
-		items = append(items, &mygo.MenuItem{Label: "菜单栏展示平台", Submenu: sub})
+		items = append(items, &mygo.MenuItem{Label: i18n.T("taskbar.mac.platformSubmenu"), Submenu: sub})
 	}
 	if onSettings != nil {
 		items = append(items, &mygo.MenuItem{
-			Label: "监控与胶囊设置",
+			Label: i18n.T("taskbar.mac.settings"),
 			Click: func(_ *mygo.MenuItem, _ *mygo.Window) { go onSettings() },
 		})
 	}

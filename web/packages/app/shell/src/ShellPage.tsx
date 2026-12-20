@@ -9,6 +9,8 @@ import {
 } from "lucide-react";
 import { useAppEnvironment } from "@motehalo/app-desktop-ipc";
 import { useScopedStore, type LocalFileRef } from "@motehalo/core-foundation";
+import { t, useAppLocale } from "@motehalo/core-i18n";
+import "./locales/zh-CN";
 import {
   getRegisteredRouteRenderers,
   MainRouteIds,
@@ -65,7 +67,7 @@ const ShellCommandPaletteHost: React.FC = () => {
           targetRoute,
           subTab,
           files: [],
-          sourceLabel: "命令面板",
+          sourceLabel: t("shell:common.commandPaletteSource"),
         })
       }
     />
@@ -86,7 +88,7 @@ const ShellGlobalDropOverlayHost: React.FC = () => {
       targetRoute: action.targetRoute,
       subTab: action.subTab,
       files,
-      sourceLabel: "全局投递",
+      sourceLabel: t("shell:common.globalDropSource"),
     });
   };
 
@@ -105,6 +107,7 @@ const ShellPageContent: React.FC<{
   readonly routeRenderers: RouteRendererMap;
 }> = ({ routeRenderers }) => {
   const env = useAppEnvironment();
+  const locale = useAppLocale();
   const theme = useMoteHaloTheme();
   const store = ShellStoreContext.useStoreApi();
   const {
@@ -163,19 +166,19 @@ const ShellPageContent: React.FC<{
   );
   const sideNavSections = useMemo(
     () => buildSideNavSections(pinnedRouteIds, activeRoute),
-    [pinnedRouteIds, activeRoute, registryRev],
+    [pinnedRouteIds, activeRoute, registryRev, locale],
   );
   const shellLayout = ShellLayoutSpec.forWidth(viewportWidth, sidebarWidth, sidebarMode);
   const maxSidebarWidth = ShellLayoutSpec.maxSidebarWidthForViewport(viewportWidth);
-  const activeRouteMeta = useMemo(() => getDefaultRouteMeta(activeRoute), [activeRoute, registryRev]);
+  const activeRouteMeta = useMemo(() => getDefaultRouteMeta(activeRoute), [activeRoute, registryRev, locale]);
   const isRailSidebar = sidebarMode === ShellSidebarModes.rail;
   const isHiddenSidebar = sidebarMode === ShellSidebarModes.hidden;
   const sidebarToggleMeta =
     sidebarMode === ShellSidebarModes.expanded
-      ? { label: "切换为单图标侧边栏", title: "切换为单图标侧边栏（展开 → 单图标 → 隐藏）" }
+      ? { label: t("shell:sidebar.toggleToRail"), title: t("shell:sidebar.toggleToRailTitle") }
       : sidebarMode === ShellSidebarModes.rail
-        ? { label: "隐藏侧边栏", title: "隐藏侧边栏（全幅画布）" }
-        : { label: "展开侧边栏", title: "展开侧边栏" };
+        ? { label: t("shell:sidebar.toggleToHidden"), title: t("shell:sidebar.toggleToHiddenTitle") }
+        : { label: t("shell:sidebar.toggleToExpanded"), title: t("shell:sidebar.toggleToExpandedTitle") };
 
   const navCtx = useMemo(
     () => ({
@@ -416,8 +419,8 @@ const ShellPageContent: React.FC<{
               <button
                 type="button"
                 data-testid="topbar-command-trigger"
-                title={`快速搜索 (${cmdShortcutLabel})`}
-                aria-label="全局命令搜索"
+                title={t("shell:topbar.commandTriggerTitle", { shortcut: cmdShortcutLabel })}
+                aria-label={t("shell:topbar.commandTriggerAria")}
                 onClick={() => store.getState().setCommandPaletteOpen(true)}
                 className="motehalo-focus-ring inline-flex h-7 items-center gap-1.5 rounded-[7px] px-2 text-[11px] font-medium cursor-pointer transition-colors hover:bg-[var(--motehalo-surface-subtle)]"
                 style={{ color: "var(--motehalo-text-tertiary)" }}
@@ -429,8 +432,8 @@ const ShellPageContent: React.FC<{
               <button
                 type="button"
                 data-testid="topbar-theme-toggle"
-                title={theme.resolvedDark ? "切换浅色外观" : "切换冷夜深色"}
-                aria-label="切换明暗主题"
+                title={theme.resolvedDark ? t("shell:topbar.switchToLight") : t("shell:topbar.switchToDark")}
+                aria-label={t("shell:topbar.themeToggleAria")}
                 onClick={toggleQuickTheme}
                 className="motehalo-focus-ring inline-flex h-7 w-7 items-center justify-center rounded-[7px] cursor-pointer transition-colors hover:bg-[var(--motehalo-surface-subtle)]"
                 style={{ color: "var(--motehalo-text-secondary)" }}
@@ -469,10 +472,10 @@ const ShellPageContent: React.FC<{
                   className="h-full w-full overflow-y-auto"
                 >
                   <MoteHaloErrorBoundary
-                    title={`「${routeMeta.label}」页面渲染异常`}
-                    description="该模块遇到意外渲染错误，其余模块仍可正常使用。"
+                    title={t("shell:errorBoundary.title", { label: routeMeta.label })}
+                    description={t("shell:errorBoundary.description")}
                     fallbackActionLabel={
-                      routeId !== MainRouteIds.toolbox ? "返回工具箱" : undefined
+                      routeId !== MainRouteIds.toolbox ? t("shell:errorBoundary.backToToolbox") : undefined
                     }
                     onFallbackAction={
                       routeId !== MainRouteIds.toolbox

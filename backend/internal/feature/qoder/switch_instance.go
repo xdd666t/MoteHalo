@@ -16,6 +16,7 @@ import (
 	"motehalo/backend/internal/ai/fingerprint"
 	"motehalo/backend/internal/ai/hostenv"
 	"motehalo/backend/internal/ai/spi"
+	"motehalo/backend/internal/core/i18n"
 	"motehalo/backend/internal/core/persistence"
 	"motehalo/backend/internal/feature/qoder/codec"
 )
@@ -27,11 +28,11 @@ func (p *Plugin) SwitchAccount(ctx context.Context, acc spi.StoredAccount, opts 
 	spec := specForChannel(ch)
 	creds := p.openCredentials(acc)
 	if err := validateChannelMarker(creds.UserInfoRaw, creds.UserPlanRaw, ch); err != nil {
-		return spi.SwitchResult{}, fmt.Errorf("渠道隔离拦截 (%s): 禁止跨区切号", err.Error())
+		return spi.SwitchResult{}, errors.New(i18n.T("qoder.channelBlockSwitch", err.Error()))
 	}
 	accessTok, refreshTok := strings.TrimSpace(creds.AccessToken), strings.TrimSpace(creds.RefreshToken)
 	if accessTok == "" {
-		return spi.SwitchResult{}, errors.New("Qoder 账号缺少 accessToken，请重新登录")
+		return spi.SwitchResult{}, errors.New(i18n.T("qoder.accountMissingAccessToken"))
 	}
 
 	var warnParts []string
@@ -49,20 +50,20 @@ func (p *Plugin) SwitchAccount(ctx context.Context, acc spi.StoredAccount, opts 
 
 	restart := opts.ShouldRestartClient()
 	taskID := opts.OperationID
-	p.svc.SwitchSafety.EmitStage(taskID, 1, 4, label, "留存 "+spec.DisplayName+" 键级快照")
+	p.svc.SwitchSafety.EmitStage(taskID, 1, 4, label, i18n.T("qoder.stageSnapshotPrefix")+spec.DisplayName+i18n.T("qoder.stageSnapshotSuffix"))
 	snapID := p.svc.SwitchSafety.CaptureSnapshotEx(PlatformID, []string{deskFile, cliFile}, nil, buildSwitchSQLiteSpecs(spec, ideDB))
 
 	if restart {
-		p.svc.SwitchSafety.EmitStage(taskID, 2, 4, label, "正在关闭 "+spec.DisplayName)
+		p.svc.SwitchSafety.EmitStage(taskID, 2, 4, label, i18n.T("qoder.stageClosingPrefix")+spec.DisplayName)
 		if stopErr := p.StopClient(ctx, ch); stopErr != nil {
-			return spi.SwitchResult{SnapshotID: snapID}, fmt.Errorf("关闭客户端失败，已取消写入: %w", stopErr)
+			return spi.SwitchResult{SnapshotID: snapID}, fmt.Errorf("%s: %w", i18n.T("qoder.closeClientFailed"), stopErr)
 		}
 	}
-	p.svc.SwitchSafety.EmitStage(taskID, 3, 4, label, "正在注入 "+spec.DisplayName+" 凭据")
+	p.svc.SwitchSafety.EmitStage(taskID, 3, 4, label, i18n.T("qoder.stageInjectingPrefix")+spec.DisplayName+i18n.T("qoder.stageInjectingSuffix"))
 	written, writeWarns := p.writeSwitchTargets(spec, acc, pl, creds, accessTok, refreshTok, deskDir, deskFile, cliDir, cliFile, ideRoot, ideDB)
 	warnParts = append(warnParts, writeWarns...)
 	if len(written) == 0 {
-		return spi.SwitchResult{SnapshotID: snapID, RollbackSafe: true}, fmt.Errorf("未能写入任何 %s 客户端存储", spec.DisplayName)
+		return spi.SwitchResult{SnapshotID: snapID, RollbackSafe: true}, errors.New(i18n.T("qoder.writeAnyStorageFailed", spec.DisplayName))
 	}
 	p.recordSwitchTimeline(ctx, acc, pl, ch)
 
@@ -71,7 +72,7 @@ func (p *Plugin) SwitchAccount(ctx context.Context, acc spi.StoredAccount, opts 
 		if err := p.svc.SwitchSafety.WaitSwitchCooldown(ctx, taskID, label); err != nil {
 			return spi.SwitchResult{SnapshotID: snapID, RollbackSafe: true}, err
 		}
-		p.svc.SwitchSafety.EmitStage(taskID, 4, 4, label, "正在启动 "+spec.DisplayName)
+		p.svc.SwitchSafety.EmitStage(taskID, 4, 4, label, i18n.T("qoder.stageStartingPrefix")+spec.DisplayName)
 		if rErr := p.launchSwitchTarget(ctx, spec, ch, opts.Target); rErr != nil {
 			warnParts = append(warnParts, rErr.Error())
 		} else {
@@ -81,7 +82,7 @@ func (p *Plugin) SwitchAccount(ctx context.Context, acc spi.StoredAccount, opts 
 	warn := strings.Join(warnParts, "；")
 	return spi.SwitchResult{
 		Platform: PlatformID, AccountID: acc.ID, AccountLabel: label, SnapshotID: snapID,
-		WrittenTarget: fmt.Sprintf("已写入 %s (%s)", spec.DisplayName, strings.Join(written, "+")),
+		WrittenTarget: i18n.T("qoder.writtenTarget", spec.DisplayName, strings.Join(written, "+")),
 		Restarted:     restarted, RestartWarn: warn,
 	}, nil
 }
@@ -108,10 +109,10 @@ func (p *Plugin) renewTokenBeforeSwitch(ctx context.Context, accID, ch, accessTo
 		return accessTok, refreshTok, nil, nil
 	}
 	if rErr != nil && strings.Contains(rErr.Error(), "QODER_REAUTH_REQUIRED") {
-		return accessTok, refreshTok, nil, errors.New("Qoder RefreshToken 已失效，请重新登录")
+		return accessTok, refreshTok, nil, errors.New(i18n.T("qoder.refreshTokenInvalid"))
 	}
 	if rErr != nil {
-		return accessTok, refreshTok, []string{"切号前续期 Qoder 令牌遇临时故障，已使用当前令牌继续切号"}, nil
+		return accessTok, refreshTok, []string{i18n.T("qoder.switchRenewTempFail")}, nil
 	}
 	return accessTok, refreshTok, nil, nil
 }
@@ -138,7 +139,7 @@ func (p *Plugin) writeSwitchTargets(spec channelSpec, acc spi.StoredAccount, pl 
 	}
 	if spec.SupportsIDE && hostenv.FileExistsRegular(ideDB) {
 		if ideErr := p.injectIDEStateDBAt(spec.Channel, ideRoot, ideDB, creds.UserInfoRaw, creds.UserPlanRaw, creds.CreditUsageRaw, accessTok, refreshTok); ideErr != nil {
-			warns = append(warns, "同步 Qoder IDE state.vscdb 失败: "+ideErr.Error())
+			warns = append(warns, i18n.T("qoder.syncIDEFailedPrefix")+ideErr.Error())
 		} else {
 			written = append(written, "IDE")
 		}
@@ -184,7 +185,7 @@ var buildIDESecretPayloads = codec.BuildIDESecretPayloads
 
 func (p *Plugin) injectIDEStateDBAt(ch, ideRoot, dbPath string, info, plan, usage map[string]any, accessTok, refreshTok string) error {
 	if !hostenv.IsElectronSafeStorageReady(ideRoot) {
-		return errors.New("Qoder IDE 安全存储目录尚未初始化")
+		return errors.New(i18n.T("qoder.ideSafeStorageUninitialized"))
 	}
 	if err := os.MkdirAll(filepath.Dir(dbPath), 0o700); err != nil {
 		return err
@@ -249,7 +250,7 @@ func (p *Plugin) injectIDEStateDBAt(ch, ideRoot, dbPath string, info, plan, usag
 	// 写后回读校验，确保 userInfo 已落库
 	var checkVal string
 	if err := db.QueryRow(`SELECT value FROM ItemTable WHERE key = ?`, qoderIDEKeyUserInfo).Scan(&checkVal); err != nil || checkVal == "" {
-		return errors.New("Qoder IDE state.vscdb 写后回读校验失败")
+		return errors.New(i18n.T("qoder.ideReadbackFailed"))
 	}
 	return nil
 }
@@ -283,12 +284,12 @@ func (p *Plugin) PreflightInstance(_ context.Context, inst spi.ManagedInstance, 
 	var checks []spi.InstancePreflightCheck
 	if acc != nil {
 		if acc.RequiresReauth {
-			checks = append(checks, spi.InstancePreflightCheck{Key: "qoder_auth", Label: "Qoder 凭据", Status: "block", Message: "账号需要重新登录"})
+			checks = append(checks, spi.InstancePreflightCheck{Key: "qoder_auth", Label: i18n.T("qoder.credLabel"), Status: "block", Message: i18n.T("qoder.reloginRequired")})
 		}
 		if !p.IsInstanceLocalStateReady(inst.ProfileDir) {
 			checks = append(checks, spi.InstancePreflightCheck{
-				Key: "qoder_local_state", Label: "独立 Local State", Status: "block",
-				Message: "首次启动前尚未生成独立 Local State 加密密钥，请先以「不绑定账号」引导启动一次并关闭",
+				Key: "qoder_local_state", Label: i18n.T("qoder.isolatedLocalState"), Status: "block",
+				Message: i18n.T("qoder.isolatedLocalStateHint"),
 			})
 		}
 	}
@@ -308,12 +309,12 @@ func (p *Plugin) PrepareInstanceLaunch(_ context.Context, req spi.InstanceLaunch
 		spec := specForChannel(ch)
 		creds := p.openCredentials(acc)
 		if err := validateChannelMarker(creds.UserInfoRaw, creds.UserPlanRaw, ch); err != nil {
-			return spi.InstanceLaunchSpec{}, fmt.Errorf("渠道隔离拦截 (%s): 禁止跨区注入多开实例", err.Error())
+			return spi.InstanceLaunchSpec{}, errors.New(i18n.T("qoder.channelBlockInstance", err.Error()))
 		}
 		accessTok := strings.TrimSpace(creds.AccessToken)
 		refreshTok := strings.TrimSpace(creds.RefreshToken)
 		if accessTok == "" {
-			return spi.InstanceLaunchSpec{}, errors.New("Qoder 账号缺少 accessToken，请重新登录")
+			return spi.InstanceLaunchSpec{}, errors.New(i18n.T("qoder.accountMissingAccessToken"))
 		}
 		cliDir := filepath.Join(req.Instance.ProfileDir, spec.CLIDir, ".auth")
 		if req.Fingerprint != nil {
@@ -326,7 +327,7 @@ func (p *Plugin) PrepareInstanceLaunch(_ context.Context, req spi.InstanceLaunch
 			}
 		}
 		if !p.IsInstanceLocalStateReady(req.Instance.ProfileDir) {
-			return spi.InstanceLaunchSpec{}, errors.New("Qoder 多开实例首次启动前尚未生成独立的 Local State 加密密钥，已阻止覆盖全局登录态；请先将绑定账号设为「不绑定」启动一次并关闭，之后即可绑定账号隔离启动")
+			return spi.InstanceLaunchSpec{}, errors.New(i18n.T("qoder.instanceLocalStateHint"))
 		}
 		deskProfile := buildClientProfile(acc, pl, creds.UserInfoRaw, accessTok, refreshTok, true)
 		rawDesk, err := json.Marshal(deskProfile)
@@ -335,10 +336,10 @@ func (p *Plugin) PrepareInstanceLaunch(_ context.Context, req spi.InstanceLaunch
 		}
 		encDesk, err := encryptQoderSafeStorage(req.Instance.ProfileDir, ch, rawDesk)
 		if err != nil {
-			return spi.InstanceLaunchSpec{}, fmt.Errorf("加密实例 Qoder Desktop 凭据失败: %w", err)
+			return spi.InstanceLaunchSpec{}, fmt.Errorf("%s: %w", i18n.T("qoder.encryptInstanceDesktopFailed"), err)
 		}
 		if err := persistence.AtomicWriteFile(filepath.Join(req.Instance.ProfileDir, qoderDesktopAuthFile), encDesk, 0o600); err != nil {
-			return spi.InstanceLaunchSpec{}, fmt.Errorf("写入实例 Qoder Desktop 凭据失败: %w", err)
+			return spi.InstanceLaunchSpec{}, fmt.Errorf("%s: %w", i18n.T("qoder.writeInstanceDesktopFailed"), err)
 		}
 		for _, ov := range qoderDesktopOverlayFiles {
 			_ = os.Remove(filepath.Join(req.Instance.ProfileDir, ov))
@@ -359,7 +360,7 @@ func (p *Plugin) PrepareInstanceLaunch(_ context.Context, req spi.InstanceLaunch
 	}
 	exe := p.resolveChannelExecutable(ch, req.CustomPaths)
 	if exe.ExePath == "" {
-		return spi.InstanceLaunchSpec{}, hostenv.MissingClientPathError(specForChannel(ch).DisplayName + " 客户端")
+		return spi.InstanceLaunchSpec{}, hostenv.MissingClientPathError(specForChannel(ch).DisplayName + i18n.T("qoder.clientSuffix"))
 	}
 	_ = fingerprint.ApplyVSCodeProxySettings(req.Instance.ProfileDir, req.EffectiveProxyURL, req.EffectiveProxy.Mode)
 	args := append([]string{"--user-data-dir=" + req.Instance.ProfileDir}, req.ProxyFlags...)

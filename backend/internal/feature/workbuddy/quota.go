@@ -14,6 +14,7 @@ import (
 
 	"motehalo/backend/internal/ai/hostenv"
 	"motehalo/backend/internal/ai/spi"
+	"motehalo/backend/internal/core/i18n"
 	"motehalo/backend/internal/core/logging"
 )
 
@@ -32,7 +33,7 @@ func (p *Plugin) RefreshAccount(ctx context.Context, acc spi.StoredAccount, _ bo
 	pl := decodePayload(acc)
 	creds := p.openCredentials(acc)
 	if strings.TrimSpace(creds.AccessToken) == "" {
-		return spi.AccountMutation{}, errors.New("WorkBuddy 账号缺少 accessToken")
+		return spi.AccountMutation{}, errors.New(i18n.T("workbuddy.missingAccessToken"))
 	}
 	st := wbRefreshState{
 		access: strings.TrimSpace(creds.AccessToken), refresh: strings.TrimSpace(creds.RefreshToken),
@@ -394,19 +395,19 @@ func (p *Plugin) postBilling(ctx context.Context, partition, path string, body a
 	}
 	resp, err := p.svc.Host.HTTPClient().Do(req)
 	if err != nil {
-		return nil, fmt.Errorf("请求 %s 失败: %w", path, err)
+		return nil, fmt.Errorf("%s: %w", i18n.T("workbuddy.reqPathFailed", path), err)
 	}
 	defer resp.Body.Close()
 	raw, _ := io.ReadAll(io.LimitReader(resp.Body, 512*1024))
 	var doc map[string]any
 	if err = json.Unmarshal(raw, &doc); err != nil {
-		return nil, fmt.Errorf("解析 %s 响应失败 (http=%d): %w", path, resp.StatusCode, err)
+		return nil, fmt.Errorf("%s: %w", i18n.T("workbuddy.parsePathRespFailed", path, resp.StatusCode), err)
 	}
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
-		return nil, fmt.Errorf("请求 %s 失败 (http=%d): %s", path, resp.StatusCode, spi.NonEmptyOr(hostenv.FirstString(doc, "message", "msg"), "unknown"))
+		return nil, errors.New(i18n.T("workbuddy.reqPathHTTP", path, resp.StatusCode, spi.NonEmptyOr(hostenv.FirstString(doc, "message", "msg"), "unknown")))
 	}
 	if code, ok := hostenv.JSONInt64Field(doc, "code"); ok && code != 0 && code != 200 {
-		return nil, fmt.Errorf("请求 %s 失败 (code=%d): %s", path, code, spi.NonEmptyOr(hostenv.FirstString(doc, "message", "msg"), "unknown"))
+		return nil, errors.New(i18n.T("workbuddy.reqPathCode", path, code, spi.NonEmptyOr(hostenv.FirstString(doc, "message", "msg"), "unknown")))
 	}
 	return doc, nil
 }

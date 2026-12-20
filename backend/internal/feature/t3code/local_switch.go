@@ -15,6 +15,7 @@ import (
 
 	"motehalo/backend/internal/ai/hostenv"
 	"motehalo/backend/internal/ai/spi"
+	"motehalo/backend/internal/core/i18n"
 	"motehalo/backend/internal/core/persistence"
 )
 
@@ -107,11 +108,11 @@ func readClerkTokenFile(stateDir string) (string, map[string]any, error) {
 	}
 	var parsed map[string]any
 	if err := json.Unmarshal(raw, &parsed); err != nil {
-		return "", nil, fmt.Errorf("解析 T3 Code clerk-tokens.json 失败: %w", err)
+		return "", nil, fmt.Errorf("%s: %w", i18n.T("t3code.parseClerkTokensFailed"), err)
 	}
 	jwt := hostenv.FirstString(parsed, clerkJWTKey)
 	if jwt == "" {
-		return "", parsed, errors.New("clerk-tokens.json 缺少 __clerk_client_jwt")
+		return "", parsed, errors.New(i18n.T("t3code.clerkTokensMissingJWT"))
 	}
 	return jwt, parsed, nil
 }
@@ -170,7 +171,7 @@ func (p *Plugin) ImportLocal(ctx context.Context, _ string) ([]spi.UpsertAccount
 	jwt, _, err := readClerkTokenFile(stateDir)
 	if err != nil {
 		if os.IsNotExist(err) {
-			return nil, fmt.Errorf("未找到本机 T3 Code 登录凭据（%s）", clerkTokensPath(stateDir))
+			return nil, fmt.Errorf("%s", i18n.T("t3code.localCredNotFound", clerkTokensPath(stateDir)))
 		}
 		return nil, err
 	}
@@ -198,8 +199,8 @@ func (p *Plugin) RefreshAccount(ctx context.Context, acc spi.StoredAccount, _ bo
 	if creds.ClerkJWT == "" {
 		return spi.AccountMutation{
 			RequiresReauth: hostenv.BoolPtr(true),
-			ReauthReason:   hostenv.StrPtr("缺少 Clerk 会话 JWT，请重新导入"),
-		}, errors.New("缺少 Clerk 会话 JWT")
+			ReauthReason:   hostenv.StrPtr(i18n.T("t3code.missingClerkJWTReimport")),
+		}, errors.New(i18n.T("t3code.missingClerkJWT"))
 	}
 	pl := decodePayload(acc)
 	cl := parseClerkJWT(creds.ClerkJWT)
@@ -244,7 +245,7 @@ func (p *Plugin) RefreshAccount(ctx context.Context, acc spi.StoredAccount, _ bo
 		TouchedRefreshed: true,
 	}
 	if expired {
-		mut.ReauthReason = hostenv.StrPtr("Clerk 会话 JWT 已过期，请在 T3 Code 重新登录后重新导入")
+		mut.ReauthReason = hostenv.StrPtr(i18n.T("t3code.clerkJWTExpired"))
 	}
 	return mut, nil
 }
@@ -252,7 +253,7 @@ func (p *Plugin) RefreshAccount(ctx context.Context, acc spi.StoredAccount, _ bo
 func (p *Plugin) SwitchAccount(ctx context.Context, acc spi.StoredAccount, opts spi.SwitchOptions) (spi.SwitchResult, error) {
 	creds := p.openCredentials(acc)
 	if strings.TrimSpace(creds.ClerkJWT) == "" {
-		return spi.SwitchResult{}, errors.New("该 T3 Code 账号缺少 Clerk 会话 JWT")
+		return spi.SwitchResult{}, errors.New(i18n.T("t3code.accountMissingClerkJWT"))
 	}
 	pl := decodePayload(acc)
 	label := spi.NonEmptyOr(acc.DisplayName, spi.NonEmptyOr(pl.Email, acc.Identity))
@@ -263,22 +264,22 @@ func (p *Plugin) SwitchAccount(ctx context.Context, acc spi.StoredAccount, opts 
 	taskID := opts.OperationID
 	var snapID string
 	if p.svc.SwitchSafety != nil {
-		p.svc.SwitchSafety.EmitStage(taskID, 1, 3, label, "保存切号前快照")
+		p.svc.SwitchSafety.EmitStage(taskID, 1, 3, label, i18n.T("t3code.stageSaveSnapshot"))
 		snapID = p.svc.SwitchSafety.CaptureSnapshot(PlatformID, []string{tokPath}, nil)
 	}
 
 	var warns []string
 	if wantRestart {
 		if err := p.StopClient(ctx, PlatformID); err != nil {
-			return spi.SwitchResult{SnapshotID: snapID}, fmt.Errorf("停止 T3 Code 失败: %w", err)
+			return spi.SwitchResult{SnapshotID: snapID}, fmt.Errorf("%s: %w", i18n.T("t3code.stopFailed"), err)
 		}
 	}
 
 	if p.svc.SwitchSafety != nil {
-		p.svc.SwitchSafety.EmitStage(taskID, 2, 3, label, "写入 Clerk 会话凭据")
+		p.svc.SwitchSafety.EmitStage(taskID, 2, 3, label, i18n.T("t3code.stageWriteClerkCred"))
 	}
 	if err := writeClerkTokenFile(stateDir, creds.ClerkJWT); err != nil {
-		return spi.SwitchResult{SnapshotID: snapID, RollbackSafe: true}, fmt.Errorf("写入 T3 Code Clerk 凭据失败: %w", err)
+		return spi.SwitchResult{SnapshotID: snapID, RollbackSafe: true}, fmt.Errorf("%s: %w", i18n.T("t3code.writeClerkCredFailed"), err)
 	}
 
 	restarted := false
@@ -287,10 +288,10 @@ func (p *Plugin) SwitchAccount(ctx context.Context, acc spi.StoredAccount, opts 
 			if err := p.svc.SwitchSafety.WaitSwitchCooldown(ctx, taskID, label); err != nil {
 				return spi.SwitchResult{SnapshotID: snapID, RollbackSafe: true}, err
 			}
-			p.svc.SwitchSafety.EmitStage(taskID, 3, 3, label, "重启 T3 Code 客户端")
+			p.svc.SwitchSafety.EmitStage(taskID, 3, 3, label, i18n.T("t3code.stageRestartClient"))
 		}
 		if err := p.LaunchClient(ctx, PlatformID); err != nil {
-			warns = append(warns, "重启 T3 Code 失败: "+err.Error())
+			warns = append(warns, i18n.T("t3code.restartFailedPrefix")+err.Error())
 		} else {
 			restarted = true
 		}
@@ -301,7 +302,7 @@ func (p *Plugin) SwitchAccount(ctx context.Context, acc spi.StoredAccount, opts 
 		AccountID:     acc.ID,
 		AccountLabel:  label,
 		SnapshotID:    snapID,
-		WrittenTarget: "已原子写入 " + filepath.Base(tokPath),
+		WrittenTarget: i18n.T("t3code.atomicWrotePrefix") + filepath.Base(tokPath),
 		Restarted:     restarted,
 		RestartWarn:   warnText,
 	}, nil
@@ -359,7 +360,7 @@ func (p *Plugin) HostExtensionsDirs() []string {
 func (p *Plugin) PrepareInstanceLaunch(_ context.Context, req spi.InstanceLaunchPrepReq) (spi.InstanceLaunchSpec, error) {
 	exe := p.ResolveExecutable(req.CustomPaths)
 	if exe.ExePath == "" {
-		return spi.InstanceLaunchSpec{}, errors.New("未检测到 T3 Code 可执行程序，请在路径设置中配置")
+		return spi.InstanceLaunchSpec{}, errors.New(i18n.T("t3code.exeNotDetected"))
 	}
 	t3Home := filepath.Join(req.Instance.ProfileDir, "t3")
 	stateDir := stateDirForInstanceRoot(req.Instance.ProfileDir)
@@ -390,14 +391,14 @@ func (p *Plugin) PreflightInstance(_ context.Context, inst spi.ManagedInstance, 
 	checks := []spi.InstancePreflightCheck{}
 	exe := p.ResolveExecutable(nil)
 	exeStatus := "pass"
-	exeMsg := "已定位 T3 Code 可执行程序"
+	exeMsg := i18n.T("t3code.exeLocated")
 	if exe.ExePath == "" {
 		exeStatus = "block"
-		exeMsg = "未检测到 T3 Code 可执行程序，请在路径设置中配置"
+		exeMsg = i18n.T("t3code.exeNotDetected")
 	}
 	checks = append(checks, spi.InstancePreflightCheck{
 		Key:     "client_exe",
-		Label:   "T3 Code 客户端",
+		Label:   i18n.T("t3code.clientLabel"),
 		Status:  exeStatus,
 		Message: exeMsg,
 		Detail:  exe.ExePath,
@@ -405,14 +406,14 @@ func (p *Plugin) PreflightInstance(_ context.Context, inst spi.ManagedInstance, 
 	if acc != nil {
 		hasJWT := strings.TrimSpace(p.openCredentials(*acc).ClerkJWT) != ""
 		st := "pass"
-		msg := "已绑定 Clerk 会话凭据"
+		msg := i18n.T("t3code.boundClerkCred")
 		if !hasJWT {
 			st = "block"
-			msg = "绑定账号缺少 Clerk 会话 JWT"
+			msg = i18n.T("t3code.boundMissingClerkJWT")
 		}
 		checks = append(checks, spi.InstancePreflightCheck{
 			Key:     "account_cred",
-			Label:   "绑定 Clerk 凭据",
+			Label:   i18n.T("t3code.stageBindClerkCred"),
 			Status:  st,
 			Message: msg,
 			Detail:  spi.NonEmptyOr(acc.Identity, acc.ID),
@@ -421,9 +422,9 @@ func (p *Plugin) PreflightInstance(_ context.Context, inst spi.ManagedInstance, 
 	if inst.ProfileDir != "" {
 		checks = append(checks, spi.InstancePreflightCheck{
 			Key:     "profile_dir",
-			Label:   "隔离目录 T3CODE_HOME",
+			Label:   i18n.T("t3code.isolatedHome"),
 			Status:  "pass",
-			Message: "独立数据目录就绪",
+			Message: i18n.T("t3code.isolatedDirReady"),
 			Detail:  filepath.Join(inst.ProfileDir, "t3"),
 		})
 	}

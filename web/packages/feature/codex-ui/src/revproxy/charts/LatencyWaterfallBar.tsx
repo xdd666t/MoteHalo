@@ -1,4 +1,6 @@
+import "../../locales/zh-CN";
 import React from "react";
+import { t, useAppLocale } from "@motehalo/core-i18n";
 import { formatCompactTokens, formatUsd } from "../types";
 
 export interface LatencyWaterfallBarProps {
@@ -10,6 +12,7 @@ export interface LatencyWaterfallBarProps {
 const fmtMs = (v?: number) => (!v || v <= 0 ? "—" : v >= 1000 ? `${(v / 1000).toFixed(2)}s` : `${v}ms`);
 
 export const LatencyWaterfallBar: React.FC<LatencyWaterfallBarProps> = ({ ttftMs = 0, latencyMs, outputTokens }) => {
+  useAppLocale();
   const total = Math.max(1, latencyMs);
   const wait = Math.min(total, Math.max(0, ttftMs));
   const gen = Math.max(0, total - wait);
@@ -24,32 +27,32 @@ export const LatencyWaterfallBar: React.FC<LatencyWaterfallBarProps> = ({ ttftMs
     >
       <div className="flex items-center justify-between text-[11px]">
         <span className="font-medium" style={{ color: "var(--motehalo-text-secondary)" }}>
-          时序瀑布
+          {t("codex:revproxy.charts.waterfallTitle")}
         </span>
         <span className="font-mono font-semibold tabular-nums" style={{ color: "var(--motehalo-text-primary)" }}>
-          总计 {fmtMs(latencyMs)} {speed > 0 ? `· ${speed.toFixed(1)} tok/s` : ""}
+          {t("codex:revproxy.charts.waterfallTotal", { total: fmtMs(latencyMs) })} {speed > 0 ? `· ${speed.toFixed(1)} tok/s` : ""}
         </span>
       </div>
       <div className="flex h-2.5 w-full overflow-hidden rounded-full" style={{ backgroundColor: "var(--motehalo-border)" }}>
         {waitPct > 0 && (
           <div
-            title={`首字等待 ${fmtMs(wait)}`}
+            title={t("codex:revproxy.charts.ttftLabel", { val: fmtMs(wait) })}
             style={{ width: `${waitPct}%`, backgroundColor: "var(--motehalo-warning)" }}
           />
         )}
         <div
-          title={`流式生成 ${fmtMs(gen)}`}
+          title={t("codex:revproxy.charts.genLabel", { val: fmtMs(gen) })}
           style={{ width: `${genPct}%`, backgroundColor: "var(--motehalo-accent)" }}
         />
       </div>
       <div className="flex items-center justify-between font-mono text-[10.5px] tabular-nums" style={{ color: "var(--motehalo-text-tertiary)" }}>
         <span className="inline-flex items-center gap-1.5">
           <span className="h-2 w-2 rounded-full" style={{ backgroundColor: "var(--motehalo-warning)" }} />
-          首字等待 {fmtMs(wait)}
+          {t("codex:revproxy.charts.ttftLabel", { val: fmtMs(wait) })}
         </span>
         <span className="inline-flex items-center gap-1.5">
           <span className="h-2 w-2 rounded-full" style={{ backgroundColor: "var(--motehalo-accent)" }} />
-          生成阶段 {fmtMs(gen)}
+          {t("codex:revproxy.charts.genStageLabel", { val: fmtMs(gen) })}
         </span>
       </div>
     </div>
@@ -69,6 +72,7 @@ export const TokenBreakdownBar: React.FC<TokenBreakdownBarProps> = ({
   outputTokens,
   savedUsd = 0,
 }) => {
+  useAppLocale();
   const uncached = Math.max(0, inputTokens - cachedTokens);
   const total = Math.max(1, uncached + cachedTokens + outputTokens);
   const hitRate = inputTokens > 0 ? ((cachedTokens * 100) / inputTokens).toFixed(1) : "0.0";
@@ -80,11 +84,11 @@ export const TokenBreakdownBar: React.FC<TokenBreakdownBarProps> = ({
     >
       <div className="flex items-center justify-between text-[11px]">
         <span className="font-medium" style={{ color: "var(--motehalo-text-secondary)" }}>
-          Token 构成
+          {t("codex:revproxy.charts.tokenTitle")}
         </span>
         <span className="font-mono tabular-nums" style={{ color: "var(--motehalo-text-tertiary)" }}>
-          缓存命中 <b style={{ color: "var(--motehalo-success)" }}>{hitRate}%</b>
-          {savedUsd > 0 ? ` · 省 ${formatUsd(savedUsd)}` : ""}
+          {t("codex:revproxy.charts.cacheHitLabel")} <b style={{ color: "var(--motehalo-success)" }}>{hitRate}%</b>
+          {savedUsd > 0 ? t("codex:revproxy.charts.savedSuffix", { amount: formatUsd(savedUsd) }) : ""}
         </span>
       </div>
       <div className="flex h-2 w-full overflow-hidden rounded-full" style={{ backgroundColor: "var(--motehalo-border)" }}>
@@ -95,15 +99,15 @@ export const TokenBreakdownBar: React.FC<TokenBreakdownBarProps> = ({
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1 font-mono text-[10.5px] tabular-nums" style={{ color: "var(--motehalo-text-tertiary)" }}>
         <span className="inline-flex items-center gap-1">
           <span className="h-2 w-2 rounded-full" style={{ backgroundColor: "var(--motehalo-accent)" }} />
-          未缓存 {formatCompactTokens(uncached)}
+          {t("codex:revproxy.charts.uncached", { val: formatCompactTokens(uncached) })}
         </span>
         <span className="inline-flex items-center gap-1">
           <span className="h-2 w-2 rounded-full" style={{ backgroundColor: "var(--motehalo-success)" }} />
-          缓存读 {formatCompactTokens(cachedTokens)}
+          {t("codex:revproxy.charts.cachedRead", { val: formatCompactTokens(cachedTokens) })}
         </span>
         <span className="inline-flex items-center gap-1">
           <span className="h-2 w-2 rounded-full" style={{ backgroundColor: "var(--motehalo-info, #7c6cf0)" }} />
-          输出 {formatCompactTokens(outputTokens)}
+          {t("codex:revproxy.charts.output", { val: formatCompactTokens(outputTokens) })}
         </span>
       </div>
     </div>

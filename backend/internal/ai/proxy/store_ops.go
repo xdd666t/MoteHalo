@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"motehalo/backend/internal/ai/spi"
+	"motehalo/backend/internal/core/i18n"
 )
 
 type ParsedAddress struct {
@@ -32,24 +33,24 @@ func NormalizeScheme(raw string) (string, error) {
 	case "socks5h":
 		return "socks5h", nil
 	default:
-		return "", fmt.Errorf("不支持的代理协议 %q（仅支持 http / https / socks5 / socks5h）", raw)
+		return "", fmt.Errorf("%s", i18n.T("ai.proxy.unsupportedScheme", i18n.Vars{"scheme": fmt.Sprintf("%q", raw)}))
 	}
 }
 
 func ParseAddress(raw string) (ParsedAddress, error) {
 	trimmed := strings.TrimSpace(raw)
 	if trimmed == "" {
-		return ParsedAddress{}, errors.New("代理地址不能为空")
+		return ParsedAddress{}, errors.New(i18n.T("ai.proxy.addrEmpty"))
 	}
 	if strings.ContainsAny(trimmed, " \t\r\n") {
-		return ParsedAddress{}, errors.New("代理地址不能包含空格或换行符")
+		return ParsedAddress{}, errors.New(i18n.T("ai.proxy.addrWhitespace"))
 	}
 	if !strings.Contains(trimmed, "://") {
 		trimmed = "http://" + trimmed
 	}
 	u, err := url.Parse(trimmed)
 	if err != nil {
-		return ParsedAddress{}, fmt.Errorf("代理地址格式非法: %w", err)
+		return ParsedAddress{}, fmt.Errorf("%s", i18n.T("ai.proxy.addrInvalid", i18n.Vars{"err": err}))
 	}
 	scheme, err := NormalizeScheme(u.Scheme)
 	if err != nil {
@@ -57,15 +58,15 @@ func ParseAddress(raw string) (ParsedAddress, error) {
 	}
 	host := strings.TrimSpace(u.Hostname())
 	if host == "" {
-		return ParsedAddress{}, errors.New("代理主机不能为空")
+		return ParsedAddress{}, errors.New(i18n.T("ai.proxy.hostEmpty"))
 	}
 	portStr := strings.TrimSpace(u.Port())
 	if portStr == "" {
-		return ParsedAddress{}, errors.New("代理端口不能为空（请填写 host:port）")
+		return ParsedAddress{}, errors.New(i18n.T("ai.proxy.portEmpty"))
 	}
 	port, err := strconv.Atoi(portStr)
 	if err != nil || port < 1 || port > 65535 {
-		return ParsedAddress{}, fmt.Errorf("代理端口超出有效范围 (1-65535): %s", portStr)
+		return ParsedAddress{}, fmt.Errorf("%s", i18n.T("ai.proxy.portRange", i18n.Vars{"port": portStr}))
 	}
 	var user, pass string
 	if u.User != nil {
@@ -129,7 +130,7 @@ func (s *Service) SanitizeAndSealBinding(in spi.ProxyBindingConfig, prev *spi.Pr
 		return out, nil
 	}
 	if raw == "" {
-		return spi.ProxyBindingConfig{}, errors.New("自定义代理地址不能为空")
+		return spi.ProxyBindingConfig{}, errors.New(i18n.T("ai.proxy.customAddrEmpty"))
 	}
 	if prev != nil && prev.CustomURLRedacted != "" && raw == prev.CustomURLRedacted {
 		out.CustomURL = prev.CustomURL
@@ -147,7 +148,7 @@ func (s *Service) SanitizeAndSealBinding(in spi.ProxyBindingConfig, prev *spi.Pr
 		authRaw, _ := json.Marshal(map[string]string{"u": parsed.Username, "p": parsed.Password})
 		sealed, sErr := s.env.SealSecret(string(authRaw))
 		if sErr != nil {
-			return spi.ProxyBindingConfig{}, fmt.Errorf("加密自定义代理凭据失败: %w", sErr)
+			return spi.ProxyBindingConfig{}, fmt.Errorf("%s", i18n.T("ai.proxy.encryptCustomAuthErr", i18n.Vars{"err": sErr}))
 		}
 		out.CustomAuthSealed = sealed
 	}
@@ -166,7 +167,7 @@ func (s *Service) ListProfiles(ctx context.Context) []spi.ProxyProfileView {
 func (s *Service) UpsertProfile(ctx context.Context, in spi.ProxyProfileInput) (spi.ProxyProfileView, error) {
 	name := strings.TrimSpace(in.Name)
 	if name == "" {
-		return spi.ProxyProfileView{}, errors.New("代理档案名称不能为空")
+		return spi.ProxyProfileView{}, errors.New(i18n.T("ai.proxy.nameEmpty"))
 	}
 	var scheme, host, username, password string
 	var port int
@@ -186,10 +187,10 @@ func (s *Service) UpsertProfile(ctx context.Context, in spi.ProxyProfileInput) (
 		}
 		scheme, host, port = sc, strings.TrimSpace(in.Host), in.Port
 		if host == "" {
-			return spi.ProxyProfileView{}, errors.New("代理主机地址不能为空")
+			return spi.ProxyProfileView{}, errors.New(i18n.T("ai.proxy.hostAddrEmpty"))
 		}
 		if port < 1 || port > 65535 {
-			return spi.ProxyProfileView{}, errors.New("代理端口必须在 1~65535 之间")
+			return spi.ProxyProfileView{}, errors.New(i18n.T("ai.proxy.portOutOfRange"))
 		}
 		username = strings.TrimSpace(in.Username)
 		if in.Password != "" {
@@ -218,7 +219,7 @@ func (s *Service) UpsertProfile(ctx context.Context, in spi.ProxyProfileInput) (
 	} else if passwordProvided {
 		sealed, err := s.env.SealSecret(password)
 		if err != nil {
-			return spi.ProxyProfileView{}, fmt.Errorf("加密保存代理密码失败: %w", err)
+			return spi.ProxyProfileView{}, fmt.Errorf("%s", i18n.T("ai.proxy.encryptPasswordErr", i18n.Vars{"err": err}))
 		}
 		pwdSealed = sealed
 	} else if existing != nil {
@@ -273,7 +274,7 @@ func (s *Service) SetAccountBinding(ctx context.Context, platformID, accountID s
 	plat := strings.ToLower(strings.TrimSpace(platformID))
 	accID := strings.TrimSpace(accountID)
 	if plat == "" || accID == "" {
-		return errors.New("缺少平台或账号 ID")
+		return errors.New(i18n.T("ai.proxy.missingPlatformOrAccount"))
 	}
 	key := "account:" + plat + ":" + accID
 	var prev *spi.ProxyBindingConfig
@@ -298,7 +299,7 @@ func (s *Service) SetAccountBinding(ctx context.Context, platformID, accountID s
 func (s *Service) SetPlatformDefault(ctx context.Context, platformID string, in spi.ProxyBindingConfig) error {
 	plat := strings.ToLower(strings.TrimSpace(platformID))
 	if plat == "" {
-		return errors.New("缺少平台 ID")
+		return errors.New(i18n.T("ai.proxy.missingPlatform"))
 	}
 	key := "platform:" + plat
 	var prev *spi.ProxyBindingConfig
@@ -323,7 +324,7 @@ func (s *Service) SetPlatformDefault(ctx context.Context, platformID string, in 
 func (s *Service) MaterializeBinding(ctx context.Context, cfg spi.ProxyBindingConfig) spi.ResolvedProxySpec {
 	base := spi.ResolvedProxySpec{
 		Mode:            spi.ProxyModeInherit,
-		Label:           "继承系统代理",
+		Label:           i18n.T("ai.proxy.inheritSystem"),
 		ExpectedCountry: NormalizeCountryCode(cfg.ExpectedCountry),
 		BypassList:      strings.TrimSpace(cfg.BypassList),
 		FailClosed:      cfg.FailClosed,
@@ -333,7 +334,7 @@ func (s *Service) MaterializeBinding(ctx context.Context, cfg spi.ProxyBindingCo
 	switch strings.ToLower(strings.TrimSpace(cfg.Mode)) {
 	case spi.ProxyModeDirect:
 		base.Mode = spi.ProxyModeDirect
-		base.Label = "强制直连"
+		base.Label = i18n.T("ai.proxy.forceDirect")
 		return base
 	case spi.ProxyModeProfile:
 		if p, ok, _ := s.repo.GetProxyProfile(ctx, strings.TrimSpace(cfg.ProfileID)); ok {
@@ -354,7 +355,7 @@ func (s *Service) MaterializeBinding(ctx context.Context, cfg spi.ProxyBindingCo
 		if cfg.FailClosed && strings.TrimSpace(cfg.ProfileID) != "" {
 			base.Mode = spi.ProxyModeProfile
 			base.ProfileID = strings.TrimSpace(cfg.ProfileID)
-			base.Label = "缺失代理档案"
+			base.Label = i18n.T("ai.proxy.missingProfileLabel")
 		}
 		return base
 	case spi.ProxyModeCustom:
@@ -441,7 +442,7 @@ func (s *Service) ResolveEffectiveForAccount(platformID, accountID string) spi.R
 	if platDef, ok := s.repo.GetProxyBinding(ctx, "platform:"+plat); ok && platDef.Mode != "" && platDef.Mode != spi.ProxyModeInherit {
 		return s.MaterializeBinding(ctx, platDef)
 	}
-	return spi.ResolvedProxySpec{Mode: spi.ProxyModeInherit, Label: "继承系统代理", WebRTCLeakGuard: true}
+	return spi.ResolvedProxySpec{Mode: spi.ProxyModeInherit, Label: i18n.T("ai.proxy.inheritSystem"), WebRTCLeakGuard: true}
 }
 
 func (s *Service) ResolveEffectiveForInstance(ctx context.Context, inst spi.ManagedInstance) spi.ResolvedProxySpec {
@@ -464,7 +465,7 @@ func (s *Service) ResolveEffectiveForInstance(ctx context.Context, inst spi.Mana
 	}
 	return spi.ResolvedProxySpec{
 		Mode:            spi.ProxyModeInherit,
-		Label:           "继承系统代理",
+		Label:           i18n.T("ai.proxy.inheritSystem"),
 		ExpectedCountry: NormalizeCountryCode(inst.Proxy.ExpectedCountry),
 		BypassList:      strings.TrimSpace(inst.Proxy.BypassList),
 		FailClosed:      inst.Proxy.FailClosed,

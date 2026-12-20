@@ -1,13 +1,13 @@
 package background
 
 import (
-	"fmt"
 	"strings"
 
 	airuntime "motehalo/backend/internal/ai/runtime"
 	"motehalo/backend/internal/ai/spi"
 	"motehalo/backend/internal/app/desktopipc"
 	"motehalo/backend/internal/core/contract"
+	"motehalo/backend/internal/core/i18n"
 	"motehalo/backend/internal/core/persistence"
 	"motehalo/backend/internal/feature/antigravity"
 	"motehalo/backend/internal/feature/codebuddy"
@@ -103,13 +103,13 @@ func ValidateFeatureContracts() []string {
 
 	for _, entry := range desktopipc.RPCSchemaCatalog {
 		if prev, dup := seenMethods[entry.Method]; dup {
-			errs = append(errs, fmt.Sprintf("RPC 方法重复声明 (%s): %s 与 core", entry.Method, prev))
+			errs = append(errs, i18n.T("background.contract.duplicateMethodCore", entry.Method, prev))
 		}
 		seenMethods[entry.Method] = "core"
 	}
 	for _, ev := range desktopipc.EventTopicCatalog {
 		if prev, dup := seenTopics[ev.Topic]; dup {
-			errs = append(errs, fmt.Sprintf("Event 主题重复声明 (%s): %s 与 core", ev.Topic, prev))
+			errs = append(errs, i18n.T("background.contract.duplicateTopicCore", ev.Topic, prev))
 		}
 		seenTopics[ev.Topic] = "core"
 	}
@@ -120,19 +120,19 @@ func ValidateFeatureContracts() []string {
 	for _, fc := range WorkshopFeatureContracts() {
 		for _, entry := range fc.RPCSchemas {
 			if !hasAnyPrefix(entry.Method, fc.RPCPrefixes) {
-				errs = append(errs, fmt.Sprintf("模块 %s 声明了越界 RPC 方法 %q（合法前缀: %v）", fc.ID, entry.Method, fc.RPCPrefixes))
+				errs = append(errs, i18n.T("background.contract.invalidMethodPrefix", fc.ID, entry.Method, fc.RPCPrefixes))
 			}
 			if prev, dup := seenMethods[entry.Method]; dup {
-				errs = append(errs, fmt.Sprintf("RPC 方法重复声明 (%s): %s 与 %s", entry.Method, prev, fc.ID))
+				errs = append(errs, i18n.T("background.contract.duplicateMethod", entry.Method, prev, fc.ID))
 			}
 			seenMethods[entry.Method] = fc.ID
 		}
 		for _, ev := range fc.EventTopics {
 			if !hasAnyPrefix(ev.Topic, fc.RPCPrefixes) {
-				errs = append(errs, fmt.Sprintf("模块 %s 声明了越界 Event 主题 %q（合法前缀: %v）", fc.ID, ev.Topic, fc.RPCPrefixes))
+				errs = append(errs, i18n.T("background.contract.invalidTopicPrefix", fc.ID, ev.Topic, fc.RPCPrefixes))
 			}
 			if prev, dup := seenTopics[ev.Topic]; dup {
-				errs = append(errs, fmt.Sprintf("Event 主题重复声明 (%s): %s 与 %s", ev.Topic, prev, fc.ID))
+				errs = append(errs, i18n.T("background.contract.duplicateTopic", ev.Topic, prev, fc.ID))
 			}
 			seenTopics[ev.Topic] = fc.ID
 		}
@@ -140,10 +140,10 @@ func ValidateFeatureContracts() []string {
 			wantPrefix := fc.Trace.Prefix + "."
 			for k := range fc.Trace.Defaults {
 				if !strings.HasPrefix(k, wantPrefix) {
-					errs = append(errs, fmt.Sprintf("模块 %s 声明了越界 OperationTrace 键 %q（合法前缀: %q）", fc.ID, k, wantPrefix))
+					errs = append(errs, i18n.T("background.contract.invalidTracePrefix", fc.ID, k, wantPrefix))
 				}
 				if prev, dup := seenTraces[k]; dup {
-					errs = append(errs, fmt.Sprintf("OperationTrace 键重复声明 (%s): %s 与 %s", k, prev, fc.ID))
+					errs = append(errs, i18n.T("background.contract.duplicateTraceKey", k, prev, fc.ID))
 				}
 				seenTraces[k] = fc.ID
 			}

@@ -13,6 +13,7 @@ import (
 
 	"motehalo/backend/internal/ai/hostenv"
 	"motehalo/backend/internal/ai/spi"
+	"motehalo/backend/internal/core/i18n"
 	"motehalo/backend/internal/core/platform"
 	"motehalo/backend/internal/feature/codebuddy/session"
 )
@@ -108,12 +109,12 @@ func (p *Plugin) maybeTransferSessionsOnSwitch(ctx context.Context, userDataDir,
 	backupRoot := filepath.Join(p.svc.Host.Paths().BackupsDir, "session_transfer", "codebuddy", fmt.Sprintf("%d", time.Now().UnixNano()))
 	rep, err := TransferLocalSessions(p.extensionDataDir(), userDataDir, p.catalogDBPath(), sourceUID, targetUID, backupRoot)
 	if err != nil {
-		return "", "会话共享失败（未影响切号）: " + err.Error()
+		return "", i18n.T("codebuddy.sessionShareFailed", err.Error())
 	}
 	if rep.AddedConversations+rep.ReplacedConversations+rep.UpdatedSessionRows+rep.UpdatedCatalogRows == 0 {
 		return "", ""
 	}
-	return fmt.Sprintf("会话共享(新增%d/索引%d/目录%d)", rep.AddedConversations, rep.UpdatedSessionRows, rep.UpdatedCatalogRows), ""
+	return i18n.T("codebuddy.sessionShareSummary", rep.AddedConversations, rep.UpdatedSessionRows, rep.UpdatedCatalogRows), ""
 }
 
 func (p *Plugin) vscodeDataRoot() string {
@@ -132,17 +133,17 @@ func (p *Plugin) vscodeDataRoot() string {
 
 func (p *Plugin) injectVSCodeExtension(acc spi.StoredAccount, pl Payload, creds Credentials) (string, error) {
 	if strings.TrimSpace(creds.AccessToken) == "" {
-		return "", errors.New("账号缺少 Access Token，无法注入 VS Code CodeBuddy 扩展")
+		return "", errors.New(i18n.T("codebuddy.missingAccessTokenVSCode"))
 	}
 	root := p.vscodeDataRoot()
 	dbPath := hostenv.VSCodeStateDBPath(root)
 	if !hostenv.FileExistsRegular(dbPath) {
-		return "", fmt.Errorf("未检测到本机 VS Code 数据库 (%s)", dbPath)
+		return "", errors.New(i18n.T("codebuddy.vscodeDBNotDetected", dbPath))
 	}
 	existing, _, _ := hostenv.ReadVSCodeSecretStorage(root, codebuddySecretExtID, codebuddyExtSecretKey)
 	payload := session.BuildExtSessionJSON(toAccountAuthInput(acc, pl, creds), existing)
 	if err := hostenv.WriteVSCodeSecretStorage(root, codebuddySecretExtID, codebuddyExtSecretKey, payload); err != nil {
-		return "", fmt.Errorf("加密写入 VS Code CodeBuddy 扩展会话失败: %w", err)
+		return "", fmt.Errorf("%s: %w", i18n.T("codebuddy.writeVSCodeExtFailed"), err)
 	}
 	return dbPath, nil
 }
@@ -164,7 +165,7 @@ func (p *Plugin) jetbrainsRoots() (configRoot string, linuxPluginRoot string) {
 
 func (p *Plugin) injectJetBrainsPlugins(acc spi.StoredAccount, pl Payload, creds Credentials) ([]string, error) {
 	if strings.TrimSpace(creds.AccessToken) == "" {
-		return nil, errors.New("账号缺少 Access Token，无法注入 JetBrains 插件")
+		return nil, errors.New(i18n.T("codebuddy.missingAccessTokenJetBrains"))
 	}
 	cfgRoot, linuxPlugRoot := p.jetbrainsRoots()
 	in := toAccountAuthInput(acc, pl, creds)
@@ -234,7 +235,7 @@ func (p *Plugin) cliAuthFilePath() string {
 func (p *Plugin) writeCLIAuthFile(acc spi.StoredAccount, pl Payload, creds Credentials) (string, error) {
 	authPath := p.cliAuthFilePath()
 	if authPath == "" {
-		return "", errors.New("无法定位 CodeBuddy CLI 登录态路径")
+		return "", errors.New(i18n.T("codebuddy.cliAuthPathNotFound"))
 	}
 	if err := session.WriteCLIAuthFileAt(authPath, toAccountAuthInput(acc, pl, creds)); err != nil {
 		return "", err
@@ -249,7 +250,7 @@ func (p *Plugin) writeCLIAuthFileWithRetry(acc spi.StoredAccount, pl Payload, cr
 		if err == nil {
 			return nil
 		}
-		if !strings.Contains(err.Error(), "注入期间被修改") && !strings.Contains(err.Error(), "注入期间被新建") {
+		if !strings.Contains(err.Error(), i18n.T("codebuddy.cliAuthModifiedDuringInject")) && !strings.Contains(err.Error(), i18n.T("codebuddy.cliAuthCreatedDuringInject")) {
 			return err
 		}
 		time.Sleep(40 * time.Millisecond)
@@ -298,7 +299,7 @@ func (p *Plugin) LaunchCLI(ctx context.Context, accountID, workDir string) (stri
 	}
 	bin := p.detectCLIBinary(custom)
 	if bin == "" {
-		return "", errors.New("未检测到本机 CodeBuddy Code CLI (codebuddy/cbc)，请先安装或在设置中指定路径")
+		return "", errors.New(i18n.T("codebuddy.cliNotDetected"))
 	}
 	authPath := p.cliAuthFilePath()
 	if strings.TrimSpace(accountID) != "" && p.svc.Store != nil {
@@ -307,7 +308,7 @@ func (p *Plugin) LaunchCLI(ctx context.Context, accountID, workDir string) (stri
 			return "", err
 		}
 		if !found {
-			return "", fmt.Errorf("未找到 CodeBuddy 账号: %s", accountID)
+			return "", errors.New(i18n.T("codebuddy.accountNotFound", accountID))
 		}
 		written, err := p.writeCLIAuthFile(acc, decodePayload(acc), p.openCredentials(acc))
 		if err != nil {
@@ -316,7 +317,7 @@ func (p *Plugin) LaunchCLI(ctx context.Context, accountID, workDir string) (stri
 		authPath = written
 	}
 	if err := p.svc.Host.Launcher().LaunchInTerminal(strings.TrimSpace(workDir), `"`+bin+`"`, nil); err != nil {
-		return authPath, fmt.Errorf("拉起 CodeBuddy CLI 终端失败: %w", err)
+		return authPath, fmt.Errorf("%s: %w", i18n.T("codebuddy.launchCLITerminalFailed"), err)
 	}
 	return authPath, nil
 }
@@ -371,24 +372,24 @@ func (p *Plugin) GetTerminalFollowStatus() TerminalFollowStatus {
 
 func (p *Plugin) InstallTerminalFollow(ctx context.Context) (TerminalFollowStatus, error) {
 	if p.svc.Host == nil {
-		return TerminalFollowStatus{}, errors.New("宿主服务未初始化")
+		return TerminalFollowStatus{}, errors.New(i18n.T("codebuddy.hostNotInitialized"))
 	}
 	block := buildTerminalProfileBlock(p.terminalPointerPath(), runtime.GOOS)
 	profiles := p.candidateShellProfiles()
 	if len(profiles) == 0 {
-		return TerminalFollowStatus{}, errors.New("未找到可配置的 Shell Profile 路径")
+		return TerminalFollowStatus{}, errors.New(i18n.T("codebuddy.noShellProfilePath"))
 	}
 	for _, prof := range profiles {
 		content, enc, err := readProfilePreserving(prof)
 		if err != nil {
-			return TerminalFollowStatus{}, fmt.Errorf("读取 Profile 失败 (%s): %w", prof, err)
+			return TerminalFollowStatus{}, fmt.Errorf("%s: %w", i18n.T("codebuddy.readProfileFailed", prof), err)
 		}
 		updated, ok := applyManagedProfileBlock(content, block)
 		if !ok {
-			return TerminalFollowStatus{}, fmt.Errorf("Profile 存在未闭合的托管标记，已安全中止覆写 (%s)", prof)
+			return TerminalFollowStatus{}, errors.New(i18n.T("codebuddy.profileUnclosedMarkerAbortOverwrite", prof))
 		}
 		if err = writeProfilePreserving(prof, updated, enc); err != nil {
-			return TerminalFollowStatus{}, fmt.Errorf("写入 Profile 失败 (%s): %w", prof, err)
+			return TerminalFollowStatus{}, fmt.Errorf("%s: %w", i18n.T("codebuddy.writeProfileFailed", prof), err)
 		}
 	}
 	if p.svc.Store != nil && !p.GetTerminalFollowStatus().PointerExists {
@@ -413,15 +414,15 @@ func (p *Plugin) UninstallTerminalFollow() (TerminalFollowStatus, error) {
 		}
 		content, enc, err := readProfilePreserving(prof)
 		if err != nil {
-			return TerminalFollowStatus{}, fmt.Errorf("读取 Profile 失败 (%s): %w", prof, err)
+			return TerminalFollowStatus{}, fmt.Errorf("%s: %w", i18n.T("codebuddy.readProfileFailed", prof), err)
 		}
 		cleaned, ok := removeManagedProfileBlock(content)
 		if !ok {
-			return TerminalFollowStatus{}, fmt.Errorf("Profile 存在未闭合的托管标记，已安全中止 (%s)", prof)
+			return TerminalFollowStatus{}, errors.New(i18n.T("codebuddy.profileUnclosedMarkerAbort", prof))
 		}
 		if cleaned != content {
 			if err = writeProfilePreserving(prof, cleaned, enc); err != nil {
-				return TerminalFollowStatus{}, fmt.Errorf("更新 Profile 失败 (%s): %w", prof, err)
+				return TerminalFollowStatus{}, fmt.Errorf("%s: %w", i18n.T("codebuddy.updateProfileFailed", prof), err)
 			}
 		}
 	}

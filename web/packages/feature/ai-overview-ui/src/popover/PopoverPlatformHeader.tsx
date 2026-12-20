@@ -2,6 +2,8 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { ChevronLeft, ChevronRight, ExternalLink, LayoutGrid, RefreshCw, X } from "lucide-react";
 import { PlatformBrandIcon, getAIPlatformPlugin, type PlatformDescriptor } from "@motehalo/ai-sdk";
 import { useRetainedPresence } from "@motehalo/core-design-system";
+import { t, useAppLocale } from "@motehalo/core-i18n";
+import "../locales/zh-CN";
 import { PopoverPlatformOverflowPanel } from "./PopoverPlatformOverflowPanel";
 
 export interface PopoverPlatformHeaderProps {
@@ -33,6 +35,7 @@ export const PopoverPlatformHeader: React.FC<PopoverPlatformHeaderProps> = ({
   onOpenMainWindow,
   onClose,
 }) => {
+  useAppLocale();
   const [menuOpen, setMenuOpen] = useState(false);
   const [scrollOverflow, setScrollOverflow] = useState<{ left: boolean; right: boolean }>({ left: false, right: false });
   const triggerRef = useRef<HTMLButtonElement | null>(null);
@@ -191,8 +194,8 @@ export const PopoverPlatformHeader: React.FC<PopoverPlatformHeaderProps> = ({
               <button
                 type="button"
                 data-testid="popover-tabs-scroll-left"
-                aria-label="向左滚动平台标签"
-                title="向左查看更多平台"
+                aria-label={t("aiOverview:popover.scrollLeftAria")}
+                title={t("aiOverview:popover.scrollLeftTitle")}
                 onClick={() => scrollTabsBy(-1)}
                 className="motehalo-focus-ring absolute left-0 top-0 bottom-0 z-10 inline-flex w-[22px] items-center justify-start rounded-l-full pl-0.5 cursor-pointer transition-opacity"
                 style={{ background: "linear-gradient(90deg, var(--motehalo-surface-subtle) 62%, transparent 100%)", color: "var(--motehalo-text-secondary)" }}
@@ -203,7 +206,7 @@ export const PopoverPlatformHeader: React.FC<PopoverPlatformHeaderProps> = ({
             <div
               ref={tablistRef}
               role="tablist"
-              aria-label="快捷切号平台切换"
+              aria-label={t("aiOverview:popover.tablistAria")}
               onScroll={updateScrollOverflow}
               className="flex w-full min-w-0 flex-nowrap items-center gap-0.5 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
             >
@@ -222,7 +225,7 @@ export const PopoverPlatformHeader: React.FC<PopoverPlatformHeaderProps> = ({
                     role="tab"
                     aria-selected={active}
                     data-testid={`popover-tab-${pid}`}
-                    title={`${resolveLabel(pid)} · ${count} 账号`}
+                    title={t("aiOverview:popover.tabTooltip", { name: resolveLabel(pid), count })}
                     onClick={() => onSelectPlatform(pid)}
                     className="motehalo-focus-ring inline-flex h-[24px] shrink-0 items-center gap-1 rounded-full px-2 text-[11px] whitespace-nowrap cursor-pointer transition-all"
                     style={{
@@ -242,8 +245,8 @@ export const PopoverPlatformHeader: React.FC<PopoverPlatformHeaderProps> = ({
               <button
                 type="button"
                 data-testid="popover-tabs-scroll-right"
-                aria-label="向右滚动平台标签"
-                title="向右查看更多平台"
+                aria-label={t("aiOverview:popover.scrollRightAria")}
+                title={t("aiOverview:popover.scrollRightTitle")}
                 onClick={() => scrollTabsBy(1)}
                 className="motehalo-focus-ring absolute right-0 top-0 bottom-0 z-10 inline-flex w-[22px] items-center justify-end rounded-r-full pr-0.5 cursor-pointer transition-opacity"
                 style={{ background: "linear-gradient(270deg, var(--motehalo-surface-subtle) 62%, transparent 100%)", color: "var(--motehalo-text-secondary)" }}
@@ -259,8 +262,12 @@ export const PopoverPlatformHeader: React.FC<PopoverPlatformHeaderProps> = ({
             data-testid="popover-platform-overflow-trigger"
             aria-expanded={menuOpen}
             aria-haspopup="dialog"
-            aria-label="切换全部平台与管理侧边栏固定"
-            title={unpinnedCount > 0 ? `切换其他平台或固定到侧边栏（${unpinnedCount} 个未固定）` : "切换平台或管理侧边栏固定"}
+            aria-label={t("aiOverview:popover.overflowAria")}
+            title={
+              unpinnedCount > 0
+                ? t("aiOverview:popover.overflowTitleUnpinned", { count: unpinnedCount })
+                : t("aiOverview:popover.overflowTitleAllPinned")
+            }
             onClick={() => setMenuOpen((v) => !v)}
             className={`motehalo-focus-ring inline-flex h-[24px] shrink-0 items-center justify-center gap-1 rounded-full text-[11px] whitespace-nowrap cursor-pointer transition-all ${activeInOverflow ? "px-2 font-semibold" : "w-[24px]"}`}
             style={{
@@ -279,8 +286,8 @@ export const PopoverPlatformHeader: React.FC<PopoverPlatformHeaderProps> = ({
         <button
           type="button"
           data-testid="popover-refresh-btn"
-          title={`刷新 ${activeLabel} 配额与用量`}
-          aria-label="刷新当前平台配额"
+          title={t("aiOverview:popover.refreshTitle", { name: activeLabel })}
+          aria-label={t("aiOverview:popover.refreshAria")}
           disabled={refreshing || initialLoading}
           onClick={onRefresh}
           className="motehalo-focus-ring inline-flex h-[26px] w-[26px] items-center justify-center rounded-[7px] cursor-pointer transition-colors hover:bg-[var(--motehalo-surface-subtle)] disabled:opacity-45"
@@ -291,8 +298,8 @@ export const PopoverPlatformHeader: React.FC<PopoverPlatformHeaderProps> = ({
         <button
           type="button"
           data-testid="popover-open-main-window"
-          title={`在主窗打开 ${activeLabel}`}
-          aria-label="打开主界面"
+          title={t("aiOverview:popover.openMainTitle", { name: activeLabel })}
+          aria-label={t("aiOverview:popover.openMainAria")}
           onClick={onOpenMainWindow}
           className="motehalo-focus-ring inline-flex h-[26px] w-[26px] items-center justify-center rounded-[7px] cursor-pointer transition-colors hover:bg-[var(--motehalo-surface-subtle)]"
           style={{ color: "var(--motehalo-text-secondary)" }}
@@ -301,8 +308,8 @@ export const PopoverPlatformHeader: React.FC<PopoverPlatformHeaderProps> = ({
         </button>
         <button
           type="button"
-          title="收起 (Esc)"
-          aria-label="收起快捷切号浮层"
+          title={t("aiOverview:popover.closeTitle")}
+          aria-label={t("aiOverview:popover.closeAria")}
           onClick={onClose}
           className="motehalo-focus-ring inline-flex h-[26px] w-[26px] items-center justify-center rounded-[7px] cursor-pointer transition-colors hover:bg-[var(--motehalo-danger-soft)] hover:text-[var(--motehalo-danger)]"
           style={{ color: "var(--motehalo-text-secondary)" }}

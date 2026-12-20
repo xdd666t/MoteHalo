@@ -14,6 +14,7 @@ import (
 
 	"motehalo/backend/internal/ai/hostenv"
 	"motehalo/backend/internal/ai/spi"
+	"motehalo/backend/internal/core/i18n"
 )
 
 // parseProfileARNRegion 从 arn:<partition>:<service>:<region>:... 提取 AWS Region。
@@ -87,7 +88,7 @@ func (p *Plugin) RefreshAccount(ctx context.Context, acc spi.StoredAccount, _ bo
 		}
 	}
 	if st.accessTok == "" {
-		return spi.AccountMutation{TouchedRefreshed: true}, errors.New("Kiro 账号缺少 accessToken")
+		return spi.AccountMutation{TouchedRefreshed: true}, errors.New(i18n.T("kiro.missingAccessToken"))
 	}
 	profileARN := spi.NonEmptyOr(
 		hostenv.FirstString(st.creds.ProfileRaw, "arn", "profileArn"),
@@ -165,14 +166,14 @@ func (p *Plugin) fetchKiroUsage(ctx context.Context, pl Payload, profileARN, tok
 
 func (p *Plugin) checkKiroUsageStatus(accID string, pl *Payload, statusCode int, raw []byte) (spi.AccountMutation, error) {
 	if statusCode == http.StatusForbidden && isKiroSuspendedBody(raw) {
-		reason := "账号已被官方封禁/暂停 (TemporarilySuspended)"
+		reason := i18n.T("kiro.accountSuspended")
 		pl.StatusReason = reason
 		return spi.AccountMutation{
 			Status: hostenv.StrPtr("banned"), Payload: hostenv.MustMarshalJSON(*pl), QuotaError: &reason, TouchedRefreshed: true,
 		}, errors.New(reason)
 	}
 	if statusCode == http.StatusUnauthorized {
-		reason := "Kiro 授权已过期 (HTTP 401)"
+		reason := i18n.T("kiro.authExpired401")
 		return spi.AccountMutation{
 			RequiresReauth: hostenv.BoolPtr(true), ReauthReason: &reason, QuotaError: &reason, TouchedRefreshed: true,
 		}, errors.New(reason)
@@ -181,7 +182,7 @@ func (p *Plugin) checkKiroUsageStatus(accID string, pl *Payload, statusCode int,
 		if statusCode == http.StatusTooManyRequests && p.svc.Host != nil {
 			p.svc.Host.RecordRateLimit(PlatformID, accID, 0, "kiro_429", true)
 		}
-		msg := fmt.Sprintf("Kiro Get-Usage-Limits 失败 (HTTP %d)", statusCode)
+		msg := i18n.T("kiro.getUsageLimitsFailed", statusCode)
 		return spi.AccountMutation{QuotaError: &msg, TouchedRefreshed: true}, errors.New(msg)
 	}
 	return spi.AccountMutation{}, nil
@@ -260,7 +261,7 @@ func (p *Plugin) refreshTokenByChannel(ctx context.Context, pl Payload, creds Cr
 	if strings.EqualFold(authMethod, "external_idp") {
 		clientID := spi.NonEmptyOr(pl.ClientID, hostenv.FirstString(creds.AuthRaw, "clientId", "client_id"))
 		if clientID == "" {
-			return "", "", 0, true, errors.New("Kiro External IdP 账号缺少 clientId，请重新登录")
+			return "", "", 0, true, errors.New(i18n.T("kiro.externalIdPMissingClientID"))
 		}
 		endpoint := hostenv.FirstString(creds.AuthRaw, "tokenEndpoint", "token_endpoint")
 		if endpoint == "" {
@@ -274,7 +275,7 @@ func (p *Plugin) refreshTokenByChannel(ctx context.Context, pl Payload, creds Cr
 			}
 		}
 		if endpoint == "" || !isAllowedExternalIDPTokenEndpoint(endpoint, p.AuthBaseURL) {
-			return "", "", 0, true, errors.New("Kiro External IdP tokenEndpoint 无效")
+			return "", "", 0, true, errors.New(i18n.T("kiro.externalIdPInvalidTokenEndpoint"))
 		}
 		form := url.Values{
 			"client_id":     {clientID},
@@ -295,13 +296,13 @@ func (p *Plugin) refreshTokenByChannel(ctx context.Context, pl Payload, creds Cr
 		req.Header.Set("Accept", "application/json")
 		resp, err := p.svc.Host.HTTPClient().Do(req)
 		if err != nil {
-			return "", "", 0, false, fmt.Errorf("Kiro External IdP Token 刷新失败: %w", err)
+			return "", "", 0, false, fmt.Errorf("%s: %w", i18n.T("kiro.externalIdPRefreshFailed"), err)
 		}
 		bodyBytes, _ := io.ReadAll(io.LimitReader(resp.Body, 1<<20))
 		_ = resp.Body.Close()
 		if resp.StatusCode < 200 || resp.StatusCode >= 300 {
 			apiErr := fmt.Errorf("HTTP %d: %s", resp.StatusCode, strings.TrimSpace(string(bodyBytes)))
-			return "", "", 0, isKiroPermanentAuthError(resp.StatusCode, apiErr), fmt.Errorf("Kiro External IdP Token 刷新失败: %w", apiErr)
+			return "", "", 0, isKiroPermanentAuthError(resp.StatusCode, apiErr), fmt.Errorf("%s: %w", i18n.T("kiro.externalIdPRefreshFailed"), apiErr)
 		}
 		var doc map[string]any
 		if err := json.Unmarshal(bodyBytes, &doc); err != nil {
@@ -321,7 +322,7 @@ func (p *Plugin) refreshTokenByChannel(ctx context.Context, pl Payload, creds Cr
 		(!strings.EqualFold(authMethod, "social") && (strings.TrimSpace(pl.ClientIDHash) != "" || strings.TrimSpace(pl.ClientID) != ""))
 	if isIDC {
 		if pl.ClientID == "" || clientSecret == "" {
-			return "", "", 0, true, errors.New("Kiro IdC 账号缺少 clientId/clientSecret，请重新登录")
+			return "", "", 0, true, errors.New(i18n.T("kiro.idCMissingCred"))
 		}
 		body, _ := json.Marshal(map[string]any{
 			"clientId": pl.ClientID, "clientSecret": clientSecret,
@@ -329,7 +330,7 @@ func (p *Plugin) refreshTokenByChannel(ctx context.Context, pl Payload, creds Cr
 		})
 		resp, status, err := hostenv.PostJSONSimple(ctx, p.svc.Host.HTTPClient(), p.oidcBase(pl.IDCRegion)+"/token", body, nil)
 		if err != nil {
-			return "", "", 0, isKiroPermanentAuthError(status, err), fmt.Errorf("Kiro IdC Token 刷新失败: %w", err)
+			return "", "", 0, isKiroPermanentAuthError(status, err), fmt.Errorf("%s: %w", i18n.T("kiro.idCRefreshFailed"), err)
 		}
 		at := hostenv.FirstString(resp, "accessToken", "access_token")
 		rt := hostenv.FirstString(resp, "refreshToken", "refresh_token")
@@ -342,7 +343,7 @@ func (p *Plugin) refreshTokenByChannel(ctx context.Context, pl Payload, creds Cr
 	body, _ := json.Marshal(map[string]any{"refreshToken": refreshTok})
 	resp, status, err := hostenv.PostJSONSimple(ctx, p.svc.Host.HTTPClient(), p.authBase()+"/refreshToken", body, nil)
 	if err != nil {
-		return "", "", 0, isKiroPermanentAuthError(status, err), fmt.Errorf("Kiro Social Token 刷新失败: %w", err)
+		return "", "", 0, isKiroPermanentAuthError(status, err), fmt.Errorf("%s: %w", i18n.T("kiro.socialRefreshFailed"), err)
 	}
 	at := hostenv.FirstString(resp, "accessToken", "access_token")
 	rt := hostenv.FirstString(resp, "refreshToken", "refresh_token")

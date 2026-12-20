@@ -12,6 +12,7 @@ import (
 	"strings"
 	"time"
 
+	"motehalo/backend/internal/core/i18n"
 	"motehalo/backend/internal/core/platform"
 	"motehalo/backend/internal/core/process"
 )
@@ -63,7 +64,7 @@ func OpenDriveInExplorer(mountPath string) error {
 		_, err := process.LaunchDetached(xdg, []string{target})
 		return err
 	}
-	return fmt.Errorf("未找到系统文件管理器命令以打开 %s", target)
+	return fmt.Errorf("%s", i18n.T("systools.fileManagerMissing", target))
 }
 
 func LaunchTaskManager() error {
@@ -75,7 +76,7 @@ func LaunchTaskManager() error {
 		_, err := process.LaunchDetached(bin, nil)
 		return err
 	}
-	return fmt.Errorf("未检测到系统监视器程序，可在终端运行 top 或 htop")
+	return fmt.Errorf("%s", i18n.T("systools.sysMonitorMissing"))
 }
 
 func parseUnixPSProcessGroups(raw string, sortBy string) ([]ProcessGroupEntry, int) {

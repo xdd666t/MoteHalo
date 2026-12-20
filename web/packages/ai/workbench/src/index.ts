@@ -1,11 +1,12 @@
+import "./locales/zh-CN";
 export * from "./components/ProgressBanner";
 export * from "./components/AIEmptyState";
 export * from "./components/AIHubLoadingSkeleton";
 export * from "./components/TagSelector";
 export * from "./components/ConfigPresetBar";
 export * from "./components/AccountFilterPopover";
-export * from "./components/PlatformToolbarControls";
-export * from "./components/PlatformToolbar";
+export * from "./components/toolbar/PlatformToolbarControls";
+export * from "./components/toolbar/PlatformToolbar";
 export * from "./components/BatchActionBar";
 export * from "./components/SortableAccountGrid";
 export * from "./cards/SortableCardShell";

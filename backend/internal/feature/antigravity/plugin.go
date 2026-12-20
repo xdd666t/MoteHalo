@@ -13,8 +13,10 @@ import (
 	"motehalo/backend/internal/ai/hostenv"
 	"motehalo/backend/internal/ai/spi"
 	"motehalo/backend/internal/core/contract"
+	"motehalo/backend/internal/core/i18n"
 	"motehalo/backend/internal/core/process"
 	"motehalo/backend/internal/feature/antigravity/agcli"
+	_ "motehalo/backend/internal/feature/antigravity/locales"
 	"motehalo/backend/internal/feature/antigravity/proto"
 	"motehalo/backend/internal/feature/antigravity/telemetry"
 )
@@ -258,7 +260,7 @@ func (p *Plugin) launchClientWithArgs(ctx context.Context, target string, extraA
 	}
 	exe := p.resolveTargetExecutable(spi.NonEmptyOr(t, "desktop"), gs.CustomClientPaths)
 	if exe.ExePath == "" {
-		return hostenv.MissingClientPathError("Antigravity 客户端")
+		return hostenv.MissingClientPathError(i18n.T("antigravity.clientLabel"))
 	}
 	_, err := p.svc.Host.Launcher().LaunchDetachedWithEnv(exe.ExePath, extraArgs, nil, "")
 	return err
@@ -267,7 +269,7 @@ func (p *Plugin) launchClientWithArgs(ctx context.Context, target string, extraA
 func (p *Plugin) launchCLI(workDir string) error {
 	bin := p.DetectBinary()
 	if bin == "" {
-		return errors.New("未检测到本机 agy CLI")
+		return errors.New(i18n.T("antigravity.cliNotDetected"))
 	}
 	return p.svc.Host.Launcher().LaunchInTerminal(workDir, `"`+bin+`"`, nil)
 }

@@ -1,6 +1,7 @@
 import React from "react";
 import { CheckCircle2, RotateCcw } from "lucide-react";
 import { MoteHaloBadge, MoteHaloButton } from "@motehalo/core-design-system";
+import { t, useAppLocale } from "@motehalo/core-i18n";
 import {
   PlatformBrandIcon,
   getAIPlatformPlugin,
@@ -22,7 +23,9 @@ export const TokenImportResultCard: React.FC<TokenImportResultCardProps> = ({
   resultTotal,
   onResetForNext,
   onClose,
-}) => (
+}) => {
+  useAppLocale();
+  return (
   <div
     data-testid="token-import-result-card"
     className="motehalo-animate-panel flex flex-col gap-3.5 rounded-[12px] p-4"
@@ -39,19 +42,19 @@ export const TokenImportResultCard: React.FC<TokenImportResultCardProps> = ({
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-1.5">
             <span className="text-[13px] font-semibold" style={{ color: "var(--motehalo-text-primary)" }}>
-              识别并导入完成
+              {t("aiWorkbench:tokenImport.doneTitle")}
             </span>
             <MoteHaloBadge tone={importResult.encrypted ? "accent" : "neutral"}>
-              {importResult.encrypted ? "MoteHalo 加密授权" : "自动识别"}
+              {importResult.encrypted ? t("aiWorkbench:tokenImport.encryptedBadge") : t("aiWorkbench:tokenImport.autoDetectBadge")}
             </MoteHaloBadge>
           </div>
           <div className="mt-0.5 font-mono text-[11px] tabular-nums" style={{ color: "var(--motehalo-text-secondary)" }}>
-            新增 {importResult.importedCount} · 更新 {importResult.updatedCount}
-            {importResult.groupCount > 0 ? ` · 同步 ${importResult.groupCount} 个分组` : ""}
+            {t("aiWorkbench:tokenImport.summaryCounts", { imported: importResult.importedCount, updated: importResult.updatedCount })}
+            {importResult.groupCount > 0 ? t("aiWorkbench:tokenImport.summaryGroups", { count: importResult.groupCount }) : ""}
           </div>
         </div>
       </div>
-      <MoteHaloBadge tone="success">共 {resultTotal} 账号</MoteHaloBadge>
+      <MoteHaloBadge tone="success">{t("aiWorkbench:tokenImport.totalAccounts", { count: resultTotal })}</MoteHaloBadge>
     </div>
 
     {resultSummaries.length > 0 && (
@@ -87,10 +90,10 @@ export const TokenImportResultCard: React.FC<TokenImportResultCardProps> = ({
                     {pPlugin?.displayName ?? p.label ?? p.platform}
                   </span>
                 </div>
-                <MoteHaloBadge tone="accent">{p.count} 账号</MoteHaloBadge>
+                <MoteHaloBadge tone="accent">{t("aiWorkbench:tokenImport.accountCountBadge", { count: p.count })}</MoteHaloBadge>
               </div>
               <div className="font-mono text-[11px] tabular-nums" style={{ color: "var(--motehalo-text-secondary)" }}>
-                新增 {p.newCount} · 更新 {p.mergeCount}
+                {t("aiWorkbench:tokenImport.summaryCounts", { imported: p.newCount, updated: p.mergeCount })}
               </div>
               {p.samples && p.samples.length > 0 && (
                 <div className="flex flex-wrap gap-1 pt-0.5">
@@ -113,7 +116,7 @@ export const TokenImportResultCard: React.FC<TokenImportResultCardProps> = ({
 
     <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5">
       <span className="text-[11px]" style={{ color: "var(--motehalo-text-tertiary)" }}>
-        后台已自动同步刷新导入账号的配额状态
+        {t("aiWorkbench:tokenImport.autoSyncHint")}
       </span>
       <div className="flex items-center gap-2">
         <MoteHaloButton
@@ -123,12 +126,13 @@ export const TokenImportResultCard: React.FC<TokenImportResultCardProps> = ({
           icon={<RotateCcw size={12} />}
           onClick={onResetForNext}
         >
-          继续导入
+          {t("aiWorkbench:tokenImport.continueImport")}
         </MoteHaloButton>
         <MoteHaloButton size="sm" variant="primary" data-testid="token-import-done-btn" onClick={onClose}>
-          完成
+          {t("aiWorkbench:tokenImport.done")}
         </MoteHaloButton>
       </div>
     </div>
   </div>
-);
+  );
+};

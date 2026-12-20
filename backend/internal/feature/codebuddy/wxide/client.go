@@ -13,6 +13,8 @@ import (
 	"strings"
 
 	"motehalo/backend/internal/ai/hostenv"
+	"motehalo/backend/internal/core/i18n"
+	_ "motehalo/backend/internal/feature/codebuddy/locales"
 )
 
 func FetchQRSession(ctx context.Context, client *http.Client, ua, qrAppID string) (string, string, error) {
@@ -23,16 +25,16 @@ func FetchQRSession(ctx context.Context, client *http.Client, ua, qrAppID string
 	pageReq.Header.Set("User-Agent", ua)
 	pageResp, err := client.Do(pageReq)
 	if err != nil {
-		return "", "", fmt.Errorf("请求微信开发者工具登录页失败: %w", err)
+		return "", "", fmt.Errorf("%s: %w", i18n.T("codebuddy.wxRequestLoginPageFailed"), err)
 	}
 	defer pageResp.Body.Close()
 	if pageResp.StatusCode < 200 || pageResp.StatusCode >= 300 {
-		return "", "", fmt.Errorf("请求微信开发者工具登录页失败 (HTTP %d)", pageResp.StatusCode)
+		return "", "", errors.New(i18n.T("codebuddy.wxRequestLoginPageHTTP", pageResp.StatusCode))
 	}
 	pageBody, _ := io.ReadAll(io.LimitReader(pageResp.Body, 512*1024))
 	uuid := ExtractLoginUUID(string(pageBody))
 	if uuid == "" {
-		return "", "", errors.New("微信开发者工具登录页缺少二维码 uuid")
+		return "", "", errors.New(i18n.T("codebuddy.wxLoginPageMissingUUID"))
 	}
 
 	imgReq, err := http.NewRequestWithContext(ctx, http.MethodGet, "https://open.weixin.qq.com/connect/qrcode/"+url.PathEscape(uuid), nil)
@@ -42,18 +44,18 @@ func FetchQRSession(ctx context.Context, client *http.Client, ua, qrAppID string
 	imgReq.Header.Set("User-Agent", ua)
 	imgResp, err := client.Do(imgReq)
 	if err != nil {
-		return "", "", fmt.Errorf("请求微信登录二维码图片失败: %w", err)
+		return "", "", fmt.Errorf("%s: %w", i18n.T("codebuddy.wxRequestQRImageFailed"), err)
 	}
 	defer imgResp.Body.Close()
 	if imgResp.StatusCode < 200 || imgResp.StatusCode >= 300 {
-		return "", "", fmt.Errorf("请求微信登录二维码图片失败 (HTTP %d)", imgResp.StatusCode)
+		return "", "", errors.New(i18n.T("codebuddy.wxRequestQRImageHTTP", imgResp.StatusCode))
 	}
 	imgBytes, err := io.ReadAll(io.LimitReader(imgResp.Body, MaxQRImageBytes+1))
 	if err != nil {
 		return "", "", err
 	}
 	if len(imgBytes) > MaxQRImageBytes {
-		return "", "", errors.New("微信登录二维码图片超过 512KB 限制")
+		return "", "", errors.New(i18n.T("codebuddy.wxQRImageTooLarge"))
 	}
 	mime, err := detectQRImageMIME(imgBytes)
 	if err != nil {
@@ -71,7 +73,7 @@ func detectQRImageMIME(imgBytes []byte) (string, error) {
 	case bytes.HasPrefix(imgBytes, []byte("GIF87a")) || bytes.HasPrefix(imgBytes, []byte("GIF89a")):
 		return "image/gif", nil
 	default:
-		return "", errors.New("微信登录二维码图片格式无效")
+		return "", errors.New(i18n.T("codebuddy.wxQRImageInvalid"))
 	}
 }
 
@@ -111,7 +113,7 @@ func ExchangeCodeForTokenData(ctx context.Context, client *http.Client, ua, wxCo
 	tmpBody := fetchDevtoolsJSON(ctx, client, ua, fmt.Sprintf("%s/wxa-dev-qbase/gitgentmpcode?codetype=6&appid=%s&pluginid=%s&projectid=&os=win&clientversion=%s&newticket=%s",
 		ServiceWechat, url.QueryEscape(appID), PluginID, DevtoolsClientVer, escTicket))
 	if tmpBody == nil {
-		return nil, errors.New("请求微信开发者工具 tmpcode 失败")
+		return nil, errors.New(i18n.T("codebuddy.wxRequestTmpCodeFailed"))
 	}
 	tmpCode, err := ExtractTmpCode(tmpBody)
 	if err != nil {
@@ -130,13 +132,13 @@ func exchangeCodeForTicket(ctx context.Context, client *http.Client, ua, wxCode 
 	req.Header.Set("Referer", "https://open.weixin.qq.com/")
 	resp, err := client.Do(req)
 	if err != nil {
-		return "", fmt.Errorf("请求微信开发者票据失败: %w", err)
+		return "", fmt.Errorf("%s: %w", i18n.T("codebuddy.wxRequestTicketFailed"), err)
 	}
 	_, _ = io.Copy(io.Discard, io.LimitReader(resp.Body, 64*1024))
 	_ = resp.Body.Close()
 	ticket := strings.TrimSpace(resp.Header.Get("debugger-newticket"))
 	if ticket == "" {
-		return "", errors.New("开发者登录响应缺少 debugger-newticket")
+		return "", errors.New(i18n.T("codebuddy.wxMissingNewTicket"))
 	}
 	return ticket, nil
 }
@@ -167,7 +169,7 @@ func exchangeTmpCodeForToken(ctx context.Context, client *http.Client, ua, tmpCo
 	exReq.Header.Set("Content-Type", "application/json")
 	exResp, err := client.Do(exReq)
 	if err != nil {
-		return nil, fmt.Errorf("兑换微信扫码 token 失败: %w", err)
+		return nil, fmt.Errorf("%s: %w", i18n.T("codebuddy.wxExchangeTokenFailed"), err)
 	}
 	defer exResp.Body.Close()
 	var exBody map[string]any

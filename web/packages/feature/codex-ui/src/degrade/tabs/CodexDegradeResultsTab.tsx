@@ -1,4 +1,6 @@
+import "../../locales/zh-CN";
 import React, { useCallback, useEffect, useMemo, useState } from "react";
+import { t, useAppLocale } from "@motehalo/core-i18n";
 import {
   AlertCircle,
   CheckCircle2,
@@ -52,45 +54,21 @@ function formatElapsed(item: CodexDegradeItem, nowMs: number): string {
 }
 
 function formatRunningStageLabel(item: CodexDegradeItem): string {
-  const roundPrefix =
-    item.totalRounds && item.totalRounds > 1
-      ? `第 ${item.roundIndex || 1}/${item.totalRounds} 轮 · `
-      : "";
-  if (item.stage === "streaming") {
-    return `${roundPrefix}生成中${item.streamChars ? ` · ${item.streamChars} 字` : "..."}`;
-  }
-  if (item.stage === "thinking") return `${roundPrefix}思考中...`;
-  if (item.stage === "connecting") return `${roundPrefix}连接官方 CLI...`;
-  return roundPrefix ? `${roundPrefix}沙盒执行中...` : "官方 CLI app-server 执行中...";
+  const rp = item.totalRounds && item.totalRounds > 1 ? t("codex:degrade.results.roundPrefix", { current: item.roundIndex || 1, total: item.totalRounds }) : "";
+  if (item.stage === "streaming") return `${rp}${t("codex:degrade.results.streaming")}${item.streamChars ? t("codex:degrade.results.streamingChars", { count: item.streamChars }) : "..."}`;
+  if (item.stage === "thinking") return `${rp}${t("codex:degrade.results.thinking")}`;
+  if (item.stage === "connecting") return `${rp}${t("codex:degrade.results.connecting")}`;
+  return rp ? `${rp}${t("codex:degrade.results.sandboxRunning")}` : t("codex:degrade.results.appServerRunning");
 }
 
-function itemStatusBadge(item: CodexDegradeItem): {
-  label: string;
-  tone: "neutral" | "accent" | "success" | "danger" | "warning";
-} {
+function itemStatusBadge(item: CodexDegradeItem): { label: string; tone: "neutral" | "accent" | "success" | "danger" | "warning" } {
   switch (item.status) {
-    case "queued":
-      return { label: "排队中", tone: "neutral" };
-    case "running":
-      return {
-        label:
-          item.stage === "streaming" && item.streamChars
-            ? `生成中 ${item.streamChars}字`
-            : item.stage === "thinking"
-              ? "思考中"
-              : item.totalRounds && item.totalRounds > 1
-                ? `第 ${item.roundIndex || 1}/${item.totalRounds} 轮`
-                : "连接中",
-        tone: "accent",
-      };
-    case "completed":
-      return { label: "已完成", tone: "success" };
-    case "failed":
-      return { label: "失败", tone: "danger" };
-    case "cancelled":
-      return { label: "已终止", tone: "warning" };
-    case "interrupted":
-      return { label: "已中断", tone: "warning" };
+    case "queued": return { label: t("codex:degrade.results.badgeQueued"), tone: "neutral" };
+    case "running": return { label: item.stage === "streaming" && item.streamChars ? t("codex:degrade.results.badgeStreamingChars", { count: item.streamChars }) : item.stage === "thinking" ? t("codex:degrade.results.badgeThinking") : item.totalRounds && item.totalRounds > 1 ? t("codex:degrade.results.badgeRound", { current: item.roundIndex || 1, total: item.totalRounds }) : t("codex:degrade.results.badgeConnecting"), tone: "accent" };
+    case "completed": return { label: t("codex:degrade.results.badgeCompleted"), tone: "success" };
+    case "failed": return { label: t("codex:degrade.results.badgeFailed"), tone: "danger" };
+    case "cancelled": return { label: t("codex:degrade.results.badgeCancelled"), tone: "warning" };
+    case "interrupted": return { label: t("codex:degrade.results.badgeInterrupted"), tone: "warning" };
   }
 }
 
@@ -121,6 +99,7 @@ const DegradeItemCard: React.FC<{
   onTraceFamilyChange,
   onOpenDetail,
 }) => {
+  useAppLocale();
   const env = useAppEnvironment();
   const cacheKey = `${batch.id}:${item.id}`;
   const artifact = useCodexDegradeStore((s) => s.artifacts[cacheKey] ?? null);
@@ -153,7 +132,7 @@ const DegradeItemCard: React.FC<{
       })
       .catch((err) => {
         if (!alive) return;
-        setTraceErr(err instanceof Error ? err.message : "指纹分析失败");
+        setTraceErr(err instanceof Error ? err.message : t("codex:degrade.results.traceFailed"));
       });
     return () => {
       alive = false;
@@ -185,7 +164,7 @@ const DegradeItemCard: React.FC<{
     try {
       await retryDegradeBatchItem(env.backend, batch.id, item.id);
     } catch (err) {
-      showMoteHaloToast(err instanceof Error ? err.message : "重测失败");
+      showMoteHaloToast(err instanceof Error ? err.message : t("codex:degrade.results.retryFailed"));
     } finally {
       setRetrying(false);
     }
@@ -241,13 +220,9 @@ const DegradeItemCard: React.FC<{
             style={{
               color: item.reroutedFrom || modelMismatch ? "var(--motehalo-warning)" : "var(--motehalo-text-secondary)",
             }}
-            title={item.reroutedFrom ? `服务端重路由：${item.reroutedFrom} → ${item.responseModel}` : undefined}
+            title={item.reroutedFrom ? t("codex:degrade.results.reroutedTitle", { from: item.reroutedFrom, to: item.responseModel }) : undefined}
           >
-            {item.reroutedFrom
-              ? `重路由 ${item.reroutedFrom}→${item.responseModel}`
-              : modelMismatch
-                ? `实际 ${item.responseModel}`
-                : item.responseModel}
+            {item.reroutedFrom ? t("codex:degrade.results.reroutedShort", { from: item.reroutedFrom, to: item.responseModel }) : modelMismatch ? t("codex:degrade.results.actualModel", { model: item.responseModel }) : item.responseModel}
           </span>
         ) : null}
         {item.quota?.consumedPercent != null && (
@@ -270,7 +245,7 @@ const DegradeItemCard: React.FC<{
             style={{ color: "var(--motehalo-accent)" }}
           />
           <span className="truncate font-medium">
-            {item.status === "queued" ? "排队等待安全间隔..." : formatRunningStageLabel(item)}
+            {item.status === "queued" ? t("codex:degrade.results.queuedWait") : formatRunningStageLabel(item)}
           </span>
           {item.status === "running" && item.replyPreview ? (
             <pre
@@ -294,7 +269,7 @@ const DegradeItemCard: React.FC<{
         >
           <div className="flex items-start gap-1.5 overflow-y-auto">
             <AlertCircle size={13} className="mt-0.5 shrink-0" />
-            <span className="break-words">{item.error || "检测未完成"}</span>
+            <span className="break-words">{item.error || t("codex:degrade.results.unfinished")}</span>
           </div>
           {canRetry && (
             <MoteHaloButton
@@ -304,7 +279,7 @@ const DegradeItemCard: React.FC<{
               icon={retrying ? <Loader2 size={11} className="animate-spin" /> : <RotateCcw size={11} />}
               onClick={() => void handleRetry()}
             >
-              重测此账号
+              {t("codex:degrade.results.retryAccount")}
             </MoteHaloButton>
           )}
         </div>
@@ -316,7 +291,7 @@ const DegradeItemCard: React.FC<{
           style={{ border: "1px solid var(--motehalo-border)" }}
         >
           <iframe
-            title={`${accountLabel} 沙盒预览`}
+            title={t("codex:degrade.results.sandboxTitle", { label: accountLabel })}
             sandbox="allow-scripts"
             srcDoc={buildDegradeSandboxDocument(artifact.html)}
             className="pointer-events-none h-[520px] w-[720px] origin-top-left border-0"
@@ -324,7 +299,7 @@ const DegradeItemCard: React.FC<{
           />
           <span className="absolute right-2 bottom-2 inline-flex items-center gap-1 rounded-[6px] bg-black/65 px-2 py-0.5 text-[10px] text-white opacity-90 transition-opacity group-hover:opacity-100">
             <Maximize2 size={10} />
-            放大预览
+            {t("codex:degrade.results.zoomPreview")}
           </span>
         </button>
       ) : batch.benchmarkId === "modeltrace" ? (
@@ -338,7 +313,7 @@ const DegradeItemCard: React.FC<{
             <>
               <div className="flex items-center justify-between gap-2">
                 <span className="truncate font-semibold" style={{ color: "var(--motehalo-text-primary)" }}>
-                  命中：{traceReport.predictionName}
+                  {t("codex:degrade.results.traceHit", { name: traceReport.predictionName })}
                 </span>
                 <MoteHaloBadge tone={traceReport.familyPrediction === "gpt" ? "success" : "warning"}>
                   {traceReport.familyPredictionName} {(traceReport.familyProbability * 100).toFixed(0)}%
@@ -369,7 +344,7 @@ const DegradeItemCard: React.FC<{
           ) : (
             <div className="flex h-full items-center justify-center gap-1.5" style={{ color: "var(--motehalo-text-tertiary)" }}>
               <Loader2 size={13} className="animate-spin" />
-              <span>正在分析 ModelTrace 指纹...</span>
+              <span>{t("codex:degrade.results.traceAnalyzing")}</span>
             </div>
           )}
         </div>
@@ -392,13 +367,7 @@ const DegradeItemCard: React.FC<{
                 }}
               >
                 {score.status === "passed" ? <CheckCircle2 size={12} /> : <XCircle size={12} />}
-                {score.status === "passed"
-                  ? "客观判题通过"
-                  : score.status === "partial"
-                    ? "部分通过"
-                    : score.status === "invalid"
-                      ? "格式不符"
-                      : "答案未通过"}
+                {score.status === "passed" ? t("codex:degrade.results.scorePassed") : score.status === "partial" ? t("codex:degrade.results.scorePartial") : score.status === "invalid" ? t("codex:degrade.results.scoreInvalid") : t("codex:degrade.results.scoreFailed")}
               </span>
               <span className="font-mono text-[10px]" style={{ color: "var(--motehalo-text-secondary)" }}>
                 {score.passed}/{score.total}
@@ -409,7 +378,7 @@ const DegradeItemCard: React.FC<{
             className="min-h-0 flex-1 overflow-hidden font-mono text-[10.5px] leading-4 whitespace-pre-wrap break-words"
             style={{ color: "var(--motehalo-text-secondary)" }}
           >
-            {rawReply || "已完成回复"}
+            {rawReply || t("codex:degrade.results.replyDone")}
           </div>
         </div>
       )}
@@ -444,11 +413,11 @@ const DegradeItemCard: React.FC<{
               ) : (
                 <ShieldAlert size={11} style={{ color: "var(--motehalo-danger)" }} />
               )}
-              <span>{isTaggedDegraded ? `清除${CODEX_DEGRADE_TAG}` : `打标${CODEX_DEGRADE_TAG}`}</span>
+              <span>{isTaggedDegraded ? t("codex:degrade.results.clearTagBtn", { tag: CODEX_DEGRADE_TAG }) : t("codex:degrade.results.addTagBtn", { tag: CODEX_DEGRADE_TAG })}</span>
             </button>
           ) : (
             <span className="text-[10px]" style={{ color: "var(--motehalo-text-tertiary)" }}>
-              {artifact?.html ? "可点击预览窗口放大" : score ? "可展开明细核对" : "账号已移除"}
+              {artifact?.html ? t("codex:degrade.results.hintZoom") : score ? t("codex:degrade.results.hintCheck") : t("codex:degrade.results.hintRemoved")}
             </span>
           )}
           {item.status === "completed" && (
@@ -458,7 +427,7 @@ const DegradeItemCard: React.FC<{
               icon={<Eye size={11} />}
               onClick={() => onOpenDetail(item, artifact, traceReport)}
             >
-              查看详情
+              {t("codex:degrade.results.viewDetail")}
             </MoteHaloButton>
           )}
         </div>
@@ -484,6 +453,7 @@ export const CodexDegradeResultsTab: React.FC<CodexDegradeResultsTabProps> = ({
   onNewTest,
   onDismissActive,
 }) => {
+  useAppLocale();
   const env = useAppEnvironment();
   const codexAccounts = useAIStore((s) => s.platforms.codex?.accounts);
   const batchUpdateTags = useAIStore((s) => s.batchUpdateTags);
@@ -626,7 +596,7 @@ export const CodexDegradeResultsTab: React.FC<CodexDegradeResultsTabProps> = ({
             <MoteHaloBadge tone="neutral">{batch.model}</MoteHaloBadge>
             <MoteHaloBadge tone="neutral">{batch.effort}</MoteHaloBadge>
             <MoteHaloBadge tone={running ? "accent" : failedCount > 0 ? "warning" : "success"}>
-              {doneCount}/{totalCount} · {running ? "检测进行中" : batch.status === "cancelled" ? "已终止" : "已完成"}
+              {doneCount}/{totalCount} · {running ? t("codex:degrade.results.statusRunning") : batch.status === "cancelled" ? t("codex:degrade.results.statusCancelled") : t("codex:degrade.results.statusCompleted")}
             </MoteHaloBadge>
           </div>
 
@@ -640,11 +610,11 @@ export const CodexDegradeResultsTab: React.FC<CodexDegradeResultsTabProps> = ({
                 data-testid="codex-degrade-cancel-btn"
                 onClick={onCancel}
               >
-                {batch.status === "cancelling" ? "终止中..." : "终止检测"}
+                {batch.status === "cancelling" ? t("codex:degrade.results.cancelling") : t("codex:degrade.results.cancelBtn")}
               </MoteHaloButton>
             ) : (
               <MoteHaloButton size="sm" variant="secondary" onClick={onNewTest}>
-                新建检测
+                {t("codex:degrade.results.newTestBtn")}
               </MoteHaloButton>
             )}
             {isActiveBatch && !running && (
@@ -654,7 +624,7 @@ export const CodexDegradeResultsTab: React.FC<CodexDegradeResultsTabProps> = ({
                 data-testid="codex-degrade-dismiss-active-btn"
                 onClick={onDismissActive}
               >
-                彻底关闭浮窗
+                {t("codex:degrade.results.dismissBtn")}
               </MoteHaloButton>
             )}
           </div>
@@ -674,8 +644,8 @@ export const CodexDegradeResultsTab: React.FC<CodexDegradeResultsTabProps> = ({
             <span className="inline-flex items-center gap-1.5 text-[11px]" style={{ color: "var(--motehalo-text-secondary)" }}>
               <Tag size={11} style={{ color: "var(--motehalo-danger)" }} />
               <span>
-                「{CODEX_DEGRADE_TAG}」标签快捷操作
-                {taggedBatchIds.length > 0 ? `（当前已标 ${taggedBatchIds.length} 个）` : ""}
+                {t("codex:degrade.results.tagQuickLabel", { tag: CODEX_DEGRADE_TAG })}
+                {taggedBatchIds.length > 0 ? t("codex:degrade.results.taggedCount", { count: taggedBatchIds.length }) : ""}
               </span>
             </span>
             <div className="flex flex-wrap items-center gap-1.5">
@@ -688,7 +658,7 @@ export const CodexDegradeResultsTab: React.FC<CodexDegradeResultsTabProps> = ({
                   icon={<ShieldAlert size={11} />}
                   onClick={() => void handleBatchTag(suspiciousUntaggedIds, "add")}
                 >
-                  异常项打「{CODEX_DEGRADE_TAG}」({suspiciousUntaggedIds.length})
+                  {t("codex:degrade.results.tagSuspicious", { tag: CODEX_DEGRADE_TAG, count: suspiciousUntaggedIds.length })}
                 </MoteHaloButton>
               )}
               {untaggedBatchIds.length > 0 && (
@@ -700,7 +670,7 @@ export const CodexDegradeResultsTab: React.FC<CodexDegradeResultsTabProps> = ({
                   icon={<Tag size={11} />}
                   onClick={() => void handleBatchTag(untaggedBatchIds, "add")}
                 >
-                  {untaggedBatchIds.length === 1 ? `一键标${CODEX_DEGRADE_TAG}` : `全标${CODEX_DEGRADE_TAG} (${untaggedBatchIds.length})`}
+                  {untaggedBatchIds.length === 1 ? t("codex:degrade.results.tagOne", { tag: CODEX_DEGRADE_TAG }) : t("codex:degrade.results.tagAll", { tag: CODEX_DEGRADE_TAG, count: untaggedBatchIds.length })}
                 </MoteHaloButton>
               )}
               {taggedBatchIds.length > 0 && (
@@ -712,7 +682,7 @@ export const CodexDegradeResultsTab: React.FC<CodexDegradeResultsTabProps> = ({
                   icon={<X size={11} />}
                   onClick={() => void handleBatchTag(taggedBatchIds, "remove")}
                 >
-                  清除{CODEX_DEGRADE_TAG} ({taggedBatchIds.length})
+                  {t("codex:degrade.results.clearTags", { tag: CODEX_DEGRADE_TAG, count: taggedBatchIds.length })}
                 </MoteHaloButton>
               )}
             </div>
@@ -782,7 +752,7 @@ export const CodexDegradeResultsTab: React.FC<CodexDegradeResultsTabProps> = ({
             : undefined
         }
         onCopyText={(text) => {
-          void env.backend.call("host.writeClipboard", { text }).then(() => showMoteHaloToast("已复制到剪贴板"));
+          void env.backend.call("host.writeClipboard", { text }).then(() => showMoteHaloToast(t("codex:degrade.results.copiedToast")));
         }}
       />
     </div>

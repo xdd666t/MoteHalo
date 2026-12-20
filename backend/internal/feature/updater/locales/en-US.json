@@ -1,0 +1,20 @@
+{
+  "upToDate": "Already on the latest version",
+  "hotInstallErrLog": "Hot update install failed (v%s): %v",
+  "hotInstallFailed": "Hot update install failed: %s",
+  "disabledReason": "Running in development or unpackaged mode; auto-update is only enabled in installed production builds",
+  "checking": "Checking for updates...",
+  "checkFailedLog": "Update check failed: %v",
+  "checkFailedPrefix": "Update check failed: ",
+  "skipped": "Skipped this update version",
+  "downloadingForce": "Critical update found; downloading and verifying package...",
+  "downloading": "New version found; downloading silently in background...",
+  "readyLog": "Version v%s passed Ed25519 verification and staged locally, waiting for restart",
+  "readyForce": "Critical update staged locally; restart now to finish upgrading",
+  "ready": "Update staged locally; restart the app to apply",
+  "relaunchUnsupported": "In-app hot restart is not supported in the current environment",
+  "restarting": "Restarting app to finish upgrade...",
+  "installFailed": "Failed to install update: %s",
+  "relaunchErrLog": "Failed to relaunch for update replacement: %v",
+  "relaunchFailed": "Failed to relaunch update: %s"
+}

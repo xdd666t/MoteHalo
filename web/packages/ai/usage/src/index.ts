@@ -1,3 +1,4 @@
+import "./locales/zh-CN";
 export * from "./openUsageWindow";
 export * from "./usagePrefs";
 export * from "./usePlatformUsage";

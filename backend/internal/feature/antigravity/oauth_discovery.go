@@ -3,7 +3,7 @@ package antigravity
 import (
 	"context"
 	"encoding/json"
-	"fmt"
+	"errors"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -11,6 +11,7 @@ import (
 
 	"motehalo/backend/internal/ai/hostenv"
 	"motehalo/backend/internal/ai/oauth"
+	"motehalo/backend/internal/core/i18n"
 	"motehalo/backend/internal/feature/antigravity/proto"
 )
 
@@ -43,7 +44,7 @@ func (p *Plugin) resolveOAuthCandidates(ctx context.Context) (oauthCandidates, e
 	}
 	allCIDs := mergePreferredCIDs(preferredCID, fallbackCIDs)
 	if len(allCIDs) == 0 || len(secrets) == 0 {
-		return oauthCandidates{}, fmt.Errorf("未自动发现本机 Antigravity 客户端 OAuth 配置，请安装官方客户端或配置 %s", oauth.ExternalOAuthClientsFileName)
+		return oauthCandidates{}, errors.New(i18n.T("antigravity.oauthConfigNotFound", oauth.ExternalOAuthClientsFileName))
 	}
 	cid := allCIDs[0]
 	verified := len(allCIDs) == 1 && len(secrets) == 1

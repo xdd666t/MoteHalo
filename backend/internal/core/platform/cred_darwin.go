@@ -12,6 +12,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"motehalo/backend/internal/core/i18n"
 )
 
 const securityBinary = "/usr/bin/security"
@@ -126,7 +128,7 @@ func ReadCredentialWithUser(spec CredentialSpec) (string, []byte, bool, error) {
 		if isKeychainNotFound(metaErr) {
 			return "", nil, false, nil
 		}
-		return "", nil, false, fmt.Errorf("读取 macOS Keychain 元数据失败 (%s): %s", service, strings.TrimSpace(metaErr))
+		return "", nil, false, fmt.Errorf("%s", i18n.T("core.platform.readKeychainMetaFailed", service, strings.TrimSpace(metaErr)))
 	}
 	userName := parseKeychainAccountAttr(metaOut + "\n" + metaErr)
 	if userName == "" {
@@ -139,7 +141,7 @@ func ReadCredentialWithUser(spec CredentialSpec) (string, []byte, bool, error) {
 		if isKeychainNotFound(passErr) {
 			return "", nil, false, nil
 		}
-		return "", nil, false, fmt.Errorf("读取 macOS Keychain 凭据失败 (%s): %s", service, strings.TrimSpace(passErr))
+		return "", nil, false, fmt.Errorf("%s", i18n.T("core.platform.readKeychainSecretFailed", service, strings.TrimSpace(passErr)))
 	}
 	return userName, decodeSecurityPassword(passOut), true, nil
 }
@@ -158,7 +160,7 @@ func deleteAllKeychainForService(spec CredentialSpec) error {
 		if isKeychainNotFound(stderr) {
 			return nil
 		}
-		return fmt.Errorf("清理 macOS Keychain 旧凭据失败 (%s): %s", service, strings.TrimSpace(stderr))
+		return fmt.Errorf("%s", i18n.T("core.platform.clearKeychainFailed", service, strings.TrimSpace(stderr)))
 	}
 	return nil
 }
@@ -166,7 +168,7 @@ func deleteAllKeychainForService(spec CredentialSpec) error {
 func WriteCredential(spec CredentialSpec, secret []byte) error {
 	service := spec.EffectiveService()
 	if service == "" {
-		return errors.New("Keychain 目标名称不能为空")
+		return errors.New(i18n.T("core.platform.emptyKeychainTarget"))
 	}
 	acct := spec.EffectiveAccount()
 	if acct == "" {
@@ -188,7 +190,7 @@ func WriteCredential(spec CredentialSpec, secret []byte) error {
 	}
 	_, stderr, err := runSecurityCmd(15*time.Second, addArgs...)
 	if err != nil {
-		return fmt.Errorf("写入 macOS Keychain 失败 (%s): %s", service, strings.TrimSpace(stderr))
+		return fmt.Errorf("%s", i18n.T("core.platform.writeKeychainFailed", service, strings.TrimSpace(stderr)))
 	}
 	return nil
 }
@@ -205,7 +207,7 @@ func DeleteCredential(spec CredentialSpec) error {
 	delCmd := keychainCommandName("delete", spec)
 	_, stderr, err := runSecurityCmd(10*time.Second, delCmd, "-s", service, "-a", account)
 	if err != nil && !isKeychainNotFound(stderr) {
-		return fmt.Errorf("删除 macOS Keychain 凭据失败 (%s): %s", service, strings.TrimSpace(stderr))
+		return fmt.Errorf("%s", i18n.T("core.platform.deleteKeychainFailed", service, strings.TrimSpace(stderr)))
 	}
 	return nil
 }
@@ -225,19 +227,19 @@ func OSKeyringMode() string {
 }
 
 func DPAPIProtect(_ []byte) ([]byte, error) {
-	return nil, errors.New("当前平台不支持 Windows DPAPI")
+	return nil, errors.New(i18n.T("core.platform.dpapiUnsupported"))
 }
 
 func DPAPIProtectWithEntropy(_, _ []byte, _ string) ([]byte, error) {
-	return nil, errors.New("当前平台不支持 Windows DPAPI")
+	return nil, errors.New(i18n.T("core.platform.dpapiUnsupported"))
 }
 
 func DPAPIUnprotect(_ []byte) ([]byte, error) {
-	return nil, errors.New("当前平台不支持 Windows DPAPI")
+	return nil, errors.New(i18n.T("core.platform.dpapiUnsupported"))
 }
 
 func DPAPIUnprotectWithEntropy(_, _ []byte) ([]byte, error) {
-	return nil, errors.New("当前平台不支持 Windows DPAPI")
+	return nil, errors.New(i18n.T("core.platform.dpapiUnsupported"))
 }
 
 func macosSafeStorageServiceCandidates(dataRoot string, appHints []string, allowGenericFallback bool) []string {
@@ -311,7 +313,7 @@ func DecryptElectronSafeStorageForApp(dataRoot string, appHints []string, encryp
 	case bytes.HasPrefix(encrypted, safeStorageV11Pref):
 		prefix = safeStorageV11Pref
 	default:
-		return nil, errors.New("不是有效的 macOS Electron v10/v11 加密数据")
+		return nil, errors.New(i18n.T("core.platform.invalidMacElectronV10V11"))
 	}
 
 	var lastErr error
@@ -345,12 +347,12 @@ func DecryptElectronSafeStorageForApp(dataRoot string, appHints []string, encryp
 		}
 	}
 	if lastErr != nil {
-		return nil, fmt.Errorf("macOS Electron SafeStorage 解密失败: %w", lastErr)
+		return nil, fmt.Errorf("%s: %w", i18n.T("core.platform.macSafeStorageDecryptFailed"), lastErr)
 	}
 	if blockedAny {
-		return nil, errors.New("macOS Keychain 访问被拒绝或已锁定（已进入冷却，请解锁钥匙串后手动重试）")
+		return nil, errors.New(i18n.T("core.platform.macKeychainLockedCooldown"))
 	}
-	return nil, errors.New("未在 macOS Keychain 中找到对应的 Electron Safe Storage 密钥")
+	return nil, errors.New(i18n.T("core.platform.macSafeStorageKeyNotFound"))
 }
 
 // EncryptElectronSafeStorage 严格使用目标应用对应的 macOS Keychain Safe Storage 密钥加密，严禁跨应用回退污染。
@@ -381,7 +383,7 @@ func EncryptElectronSafeStorageForApp(dataRoot string, appHints []string, plain 
 		}
 	}
 	if blockedAny {
-		return nil, errors.New("macOS Keychain 访问被拒绝或已锁定，无法加密写入")
+		return nil, errors.New(i18n.T("core.platform.macKeychainLockedEncrypt"))
 	}
-	return nil, errors.New("未在 macOS Keychain 中找到目标应用专属的 Safe Storage 密钥，已拒绝跨应用回退加密")
+	return nil, errors.New(i18n.T("core.platform.macSafeStorageAppKeyNotFound"))
 }

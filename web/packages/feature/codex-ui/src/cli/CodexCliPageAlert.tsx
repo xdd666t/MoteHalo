@@ -1,6 +1,8 @@
+import "../locales/zh-CN";
 import React, { useCallback, useEffect, useState } from "react";
 import { useAppEnvironment } from "@motehalo/app-desktop-ipc";
 import { showMoteHaloToast } from "@motehalo/core-design-system";
+import { t, useAppLocale } from "@motehalo/core-i18n";
 import type { CodexCLIStatus } from "../types";
 import { CodexCliBanner, isCliInstallBusy, isCliReadyAndCompatible } from "./CodexCliBanner";
 
@@ -9,6 +11,7 @@ import { CodexCliBanner, isCliInstallBusy, isCliReadyAndCompatible } from "./Cod
  * CLI 已兼容可用时返回 null，不占用页面任何空间。
  */
 export const CodexCliPageAlert: React.FC = () => {
+  useAppLocale();
   const env = useAppEnvironment();
   const [cliStatus, setCliStatus] = useState<CodexCLIStatus | null>(null);
   const [checking, setChecking] = useState(false);
@@ -42,7 +45,9 @@ export const CodexCliPageAlert: React.FC = () => {
           if (!alive || !next || typeof next.available !== "boolean") return;
           setCliStatus(next);
           if (!isCliInstallBusy(next) && isCliReadyAndCompatible(next)) {
-            showMoteHaloToast(`官方 Codex CLI 已就绪${next.version ? `（v${next.version}）` : ""}`);
+            showMoteHaloToast(
+              t("codex:cli.alertReadyToast", { version: next.version ? ` (v${next.version})` : "" }),
+            );
           }
         })
         .catch(() => {});
@@ -62,14 +67,14 @@ export const CodexCliPageAlert: React.FC = () => {
         testIdPrefix="codex-page"
         checkingCli={checking}
         cliStatus={cliStatus}
-        readyTitle="官方 Codex CLI app-server 已就绪"
+        readyTitle={t("codex:cli.pageReadyTitle")}
         readyHint=""
         onProbeCli={() => void probe()}
         onInstallCli={() => {
           void env.backend
             .call("codex.installCli", {})
             .then(setCliStatus)
-            .catch((err) => showMoteHaloToast(err instanceof Error ? err.message : "启动 Codex CLI 安装/升级失败"));
+            .catch((err) => showMoteHaloToast(err instanceof Error ? err.message : t("codex:cli.startInstallFailed")));
         }}
         onCancelInstallCli={() => {
           void env.backend

@@ -8,6 +8,7 @@ import (
 
 	"motehalo/backend/internal/ai/hostenv"
 	"motehalo/backend/internal/ai/spi"
+	"motehalo/backend/internal/core/i18n"
 	"motehalo/backend/internal/feature/antigravity/proto"
 )
 
@@ -63,7 +64,7 @@ func (p *Plugin) RefreshAccount(ctx context.Context, acc spi.StoredAccount, forc
 	}
 	pl.AgyError = ""
 	if cliOut.MissingAICodeScope {
-		pl.ScopeWarning = "旧授权缺少 aicode 权限，建议重新授权以恢复完整 Credits 与查额通道"
+		pl.ScopeWarning = i18n.T("antigravity.oldAuthMissingAICodeScope")
 	} else if strings.Contains(pl.OAuthScope, agRequiredScope) {
 		pl.ScopeWarning = ""
 	}

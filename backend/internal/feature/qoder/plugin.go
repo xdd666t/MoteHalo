@@ -13,6 +13,8 @@ import (
 	"motehalo/backend/internal/ai/spi"
 	"motehalo/backend/internal/ai/usage"
 	"motehalo/backend/internal/core/contract"
+	"motehalo/backend/internal/core/i18n"
+	_ "motehalo/backend/internal/feature/qoder/locales"
 )
 
 type Plugin struct {
@@ -259,9 +261,9 @@ func (p *Plugin) LaunchClient(ctx context.Context, target string) error {
 		return hostenv.MissingClientPathError("Qoder CN IDE")
 	}
 	var exe spi.ExecutableTarget
-	missingLabel := "Qoder 客户端"
+	missingLabel := i18n.T("qoder.clientLabel")
 	if strings.TrimSpace(target) != "" {
-		missingLabel = specForChannel(target).DisplayName + " 客户端"
+		missingLabel = specForChannel(target).DisplayName + i18n.T("qoder.clientSuffix")
 		exe = p.resolveChannelExecutable(target, gs.CustomClientPaths)
 	} else {
 		exe = p.ResolveExecutable(gs.CustomClientPaths)

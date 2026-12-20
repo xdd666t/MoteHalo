@@ -1,0 +1,13 @@
+{
+  "backupNotFound": "备份文件不存在: %s",
+  "invalidBackupJSON": "不是合法的 MoteHalo JSON 备份文件",
+  "parseEnvelopeFailed": "解析加密信封失败",
+  "decryptFailed": "主密码错误或密文已损坏，解密失败",
+  "decompressFailed": "解压加密备份失败",
+  "unsupportedFormat": "不支持的备份格式: %s",
+  "parseBundleFailed": "解析备份数据结构失败",
+  "startupHeadless": "当前为开发或无头模式，无法同步系统开机自启，请使用安装版运行",
+  "syncStartupFailed": "同步系统开机自启状态失败",
+  "startupCheckPerm": "请检查系统启动应用权限或安全软件拦截",
+  "startupVerifyFailed": "开机自启写入后校验未生效：%s"
+}

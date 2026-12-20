@@ -18,6 +18,7 @@ import (
 	"motehalo/backend/internal/ai/fingerprint"
 	"motehalo/backend/internal/ai/hostenv"
 	"motehalo/backend/internal/ai/spi"
+	"motehalo/backend/internal/core/i18n"
 	"motehalo/backend/internal/core/persistence"
 	"motehalo/backend/internal/core/platform"
 	"motehalo/backend/internal/feature/antigravity/proto"
@@ -81,7 +82,7 @@ func (p *Plugin) extractLocalRefreshToken() (string, error) {
 			return rt, nil
 		}
 	}
-	return "", errors.New("未在本机 Antigravity 客户端找到已登录凭据，请先登录或使用浏览器 OAuth 授权")
+	return "", errors.New(i18n.T("antigravity.localCredNotFound"))
 }
 
 func parseSystemRefreshToken(raw []byte) string {
@@ -100,7 +101,7 @@ func readRefreshTokenFromStateDB(dbPath string) (string, error) {
 	}
 	rt := agExtractRefreshTokenFromUnifiedOAuth(blob)
 	if rt == "" {
-		return "", errors.New("state.vscdb 未解析出 refresh_token")
+		return "", errors.New(i18n.T("antigravity.stateDBNoRefreshToken"))
 	}
 	return rt, nil
 }
@@ -136,7 +137,7 @@ func (p *Plugin) buildOAuthUpsertCmd(email, displayName string, tok tokenRespons
 	scope := strings.TrimSpace(tok.Scope)
 	scopeWarn := ""
 	if scope != "" && !strings.Contains(scope, agRequiredScope) {
-		scopeWarn = "当前授权缺少 aicode 权限，建议重新授权以恢复完整 Credits 与查额通道"
+		scopeWarn = i18n.T("antigravity.missingAICodeScope")
 	}
 	pl := Payload{TokenExpirySec: expSec, OAuthScope: scope, ScopeWarning: scopeWarn}
 	return spi.UpsertAccountCmd{
@@ -153,7 +154,7 @@ func (p *Plugin) SwitchAccount(ctx context.Context, acc spi.StoredAccount, opts 
 		return spi.SwitchResult{}, err
 	}
 	taskID := opts.OperationID
-	p.emitSwitchStage(taskID, 1, acc.Identity, "正在刷新并校验 Google Token")
+	p.emitSwitchStage(taskID, 1, acc.Identity, i18n.T("antigravity.stageRefreshToken"))
 
 	access, refresh, idTok, expSec, warns, err := p.prepareSwitchToken(ctx, acc, pl, creds)
 	if err != nil {
@@ -167,10 +168,10 @@ func (p *Plugin) SwitchAccount(ctx context.Context, acc spi.StoredAccount, opts 
 	target := strings.ToLower(strings.TrimSpace(opts.Target))
 	plan, stopWarns := p.stopTargetsForSwitch(ctx, taskID, acc.Identity, target, cfg, opts, dbPaths, restartClient)
 	if len(stopWarns) > 0 {
-		return spi.SwitchResult{SnapshotID: snapID}, fmt.Errorf("关闭客户端失败，已取消写入: %s", strings.Join(stopWarns, "；"))
+		return spi.SwitchResult{SnapshotID: snapID}, errors.New(i18n.T("antigravity.closeClientFailed", strings.Join(stopWarns, "；")))
 	}
 
-	p.emitSwitchPhase(taskID, "write_creds", acc.Identity, "正在原子同步系统凭据与本地会话")
+	p.emitSwitchPhase(taskID, "write_creds", acc.Identity, i18n.T("antigravity.stageSyncCreds"))
 	credPayload, payloadBytes, err := marshalSwitchCredPayloads(access, refresh, idTok, expSec)
 	if err != nil {
 		return spi.SwitchResult{}, err
@@ -222,9 +223,9 @@ func (p *Plugin) prepareSwitchToken(ctx context.Context, acc spi.StoredAccount, 
 		return access, refresh, idTok, expSec, nil, nil
 	}
 	if !isAntigravityPermanentAuthError(err) && strings.TrimSpace(creds.AccessToken) != "" && pl.TokenExpirySec > time.Now().Unix()+60 {
-		return creds.AccessToken, creds.RefreshToken, creds.IDToken, pl.TokenExpirySec, []string{"刷新 Token 遇临时故障，已使用当前有效凭据继续切号"}, nil
+		return creds.AccessToken, creds.RefreshToken, creds.IDToken, pl.TokenExpirySec, []string{i18n.T("antigravity.switchRefreshTempFail")}, nil
 	}
-	return "", "", "", 0, nil, fmt.Errorf("切号前刷新 Google Token 失败: %w", err)
+	return "", "", "", 0, nil, fmt.Errorf("%s: %w", i18n.T("antigravity.switchRefreshFailed"), err)
 }
 
 func (p *Plugin) resolveSwitchTargetPaths() (fbPath, cliDir, cliPath string, dbPaths []string) {
@@ -274,7 +275,7 @@ func marshalSwitchCredPayloads(access, refresh, idTok string, expSec int64) (cre
 		return nil, nil, err
 	}
 	if runtime.GOOS == "windows" && len(payloadBytes) > agWinCredMaxPayloadBytes {
-		return nil, nil, errors.New("Antigravity 凭据超过 Windows 凭据管理器 2560B 上限，已中止写入")
+		return nil, nil, errors.New(i18n.T("antigravity.winCredLimitExceeded"))
 	}
 	credPayload = payloadBytes
 	if runtime.GOOS == "darwin" {
@@ -285,10 +286,10 @@ func marshalSwitchCredPayloads(access, refresh, idTok string, expSec int64) (cre
 
 func validateSwitchPreconditions(pl Payload, refreshToken string) error {
 	if strings.TrimSpace(refreshToken) == "" {
-		return errors.New("该 Antigravity 账号缺少有效 refresh_token，请先完成 OAuth 授权")
+		return errors.New(i18n.T("antigravity.missingRefreshTokenOAuth"))
 	}
 	if strings.EqualFold(pl.ErrorReason, "INVALID_GRANT") {
-		return errors.New("该账号授权已失效 (invalid_grant)，请重新 OAuth 授权")
+		return errors.New(i18n.T("antigravity.invalidGrantReauth"))
 	}
 	return nil
 }
@@ -388,7 +389,7 @@ func (p *Plugin) PreflightInstance(_ context.Context, _ spi.ManagedInstance, acc
 	var checks []spi.InstancePreflightCheck
 	if acc != nil {
 		if err := validateSwitchPreconditions(decodePayload(*acc), p.openCredentials(*acc).RefreshToken); err != nil {
-			checks = append(checks, spi.InstancePreflightCheck{Key: "ag_auth", Label: "Google 凭据状态", Status: "block", Message: err.Error()})
+			checks = append(checks, spi.InstancePreflightCheck{Key: "ag_auth", Label: i18n.T("antigravity.googleCredStatus"), Status: "block", Message: err.Error()})
 		}
 	}
 	return checks
@@ -414,7 +415,7 @@ func (p *Plugin) PrepareInstanceLaunch(ctx context.Context, req spi.InstanceLaun
 	if req.Instance.LaunchMode == "cli" {
 		bin := p.DetectBinary()
 		if bin == "" {
-			return spi.InstanceLaunchSpec{}, errors.New("未检测到本机 agy CLI")
+			return spi.InstanceLaunchSpec{}, errors.New(i18n.T("antigravity.cliNotDetected"))
 		}
 		return spi.InstanceLaunchSpec{
 			UseTerminal: true, ExePath: bin, Args: req.ExtraArgs, WorkDir: req.Instance.WorkDir,
@@ -423,7 +424,7 @@ func (p *Plugin) PrepareInstanceLaunch(ctx context.Context, req spi.InstanceLaun
 	}
 	target := p.resolveTargetExecutable(spi.NonEmptyOr(req.Instance.TargetVariant, "desktop"), req.CustomPaths)
 	if target.ExePath == "" {
-		return spi.InstanceLaunchSpec{}, hostenv.MissingClientPathError("Antigravity 客户端")
+		return spi.InstanceLaunchSpec{}, hostenv.MissingClientPathError(i18n.T("antigravity.clientLabel"))
 	}
 	if !p.svc.Host.IsolatedHost() {
 		if err := verifyDesktopIsolationSupport(target.ExePath); err != nil {
@@ -447,7 +448,7 @@ func (p *Plugin) writeBoundInstanceCreds(ctx context.Context, prof string, acc s
 		if !isAntigravityPermanentAuthError(err) && strings.TrimSpace(creds.AccessToken) != "" && pl.TokenExpirySec > time.Now().Unix()+60 {
 			access, refresh, idTok, expSec = creds.AccessToken, creds.RefreshToken, creds.IDToken, pl.TokenExpirySec
 		} else {
-			return fmt.Errorf("刷新 Antigravity 绑定账号凭据失败: %w", err)
+			return fmt.Errorf("%s: %w", i18n.T("antigravity.refreshBoundCredFailed"), err)
 		}
 	}
 	var credPl systemCredentialPayload

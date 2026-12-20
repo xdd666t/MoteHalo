@@ -1,0 +1,33 @@
+{
+  "win": {
+    "showNet": "显示：实时网速",
+    "showCpuRam": "显示：CPU & 内存（极简）",
+    "showAiQuota": "显示：AI 额度仪表",
+    "surfaceSeamless": "材质：原生无缝融合",
+    "surfaceGlass": "材质：通透微玻璃",
+    "aiModeCompact": "额度样式：超紧凑微点",
+    "aiModeRing": "额度样式：微圆环仪表",
+    "dockLeft": "停靠：任务栏左下角",
+    "dockTrayLeft": "停靠：系统托盘左侧",
+    "dockFloating": "停靠：桌面自由悬浮",
+    "lock": "锁定位置（防误拖）",
+    "clickThrough": "鼠标穿透",
+    "openSettings": "打开「系统工具」设置...",
+    "hideOverlay": "隐藏任务栏监控条",
+    "createOverlayFailed": "创建任务栏叠加窗失败: %v",
+    "createSentinelFailed": "创建任务栏哨兵窗失败: %v"
+  },
+  "mac": {
+    "openAI": "打开 AI 快捷切号浮窗",
+    "openNet": "打开网络雷达",
+    "openPerf": "打开性能与进程",
+    "platformSubmenu": "菜单栏展示平台",
+    "settings": "监控与胶囊设置"
+  },
+  "linux": {
+    "openAI": "唤出 AI 快捷切号悬浮卡",
+    "openNet": "唤出网络雷达悬浮卡",
+    "openPerf": "唤出性能与进程悬浮卡",
+    "settings": "监控设置"
+  }
+}

@@ -1,6 +1,8 @@
+import "../locales/zh-CN";
 import React, { useMemo, useState } from "react";
 import { Zap } from "lucide-react";
 import { showMoteHaloToast } from "@motehalo/core-design-system";
+import { t, useAppLocale } from "@motehalo/core-i18n";
 import { useAIStore, type PlatformToolbarRenderContext } from "@motehalo/ai-sdk";
 import { CodexWakeupDialog, isCodexWakeupEligible } from "./CodexWakeupDialog";
 import { CodexDegradeToolbarButton } from "../degrade/CodexDegradeToolbarButton";
@@ -9,6 +11,7 @@ import type { CodexPayload, CodexQuota, CodexSettings } from "../types";
 export const CodexWakeupToolbarExtra: React.FC<{
   readonly ctx: PlatformToolbarRenderContext<CodexPayload, CodexQuota, CodexSettings>;
 }> = ({ ctx }) => {
+  useAppLocale();
   const subTab = useAIStore((s) => s.platformSubTabs.codex ?? "accounts");
   const [dialogOpen, setDialogOpen] = useState(false);
 
@@ -21,7 +24,7 @@ export const CodexWakeupToolbarExtra: React.FC<{
 
   const handleOpen = () => {
     if (eligibleCount <= 0) {
-      showMoteHaloToast("当前列表没有可唤醒的 Codex OAuth 账号");
+      showMoteHaloToast(t("codex:wakeup.noEligibleToast"));
       return;
     }
     setDialogOpen(true);
@@ -32,7 +35,7 @@ export const CodexWakeupToolbarExtra: React.FC<{
       <button
         type="button"
         data-testid="codex-wakeup-toolbar-btn"
-        title="一键唤醒 Codex 账号（首选本机官方 Codex CLI 真机唤醒，备选 API 直连；默认按 5h 额度从高到低排序）"
+        title={t("codex:wakeup.toolbarTitle")}
         onClick={handleOpen}
         className="motehalo-focus-ring inline-flex h-8 shrink-0 items-center gap-1 rounded-[9px] px-2.5 text-xs font-medium whitespace-nowrap cursor-pointer transition-colors hover:bg-[var(--motehalo-surface-subtle)]"
         style={{
@@ -42,7 +45,7 @@ export const CodexWakeupToolbarExtra: React.FC<{
         }}
       >
         <Zap size={13} />
-        <span>一键唤醒</span>
+        <span>{t("codex:wakeup.toolbarBtn")}</span>
       </button>
 
       <CodexDegradeToolbarButton ctx={ctx} />

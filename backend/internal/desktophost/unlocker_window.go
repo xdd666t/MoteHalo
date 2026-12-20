@@ -6,6 +6,8 @@ import (
 	"sync"
 
 	"github.com/egoist/mygo"
+
+	"motehalo/backend/internal/core/i18n"
 )
 
 // UnlockerWindowManager 管理独立精巧的文件解除占用弹窗（/?view=file-unlocker）。
@@ -97,7 +99,7 @@ func buildUnlockerWindowOptions(baseURL string, cleanTarget string, useEmbeddedF
 		loadURL = "/?" + query
 	}
 	return mygo.WindowOptions{
-		Title:           "MoteHalo 文件解除占用",
+		Title:           i18n.T("desktophost.window.unlocker"),
 		URL:             loadURL,
 		Width:           590,
 		Height:          480,

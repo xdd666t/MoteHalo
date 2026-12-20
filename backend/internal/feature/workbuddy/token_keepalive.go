@@ -8,6 +8,7 @@ import (
 
 	"motehalo/backend/internal/ai/hostenv"
 	"motehalo/backend/internal/ai/spi"
+	"motehalo/backend/internal/core/i18n"
 )
 
 const workbuddyKeepaliveLeadMs = 15 * 60 * 1000
@@ -42,7 +43,7 @@ func (p *Plugin) KeepaliveToken(ctx context.Context, acc spi.StoredAccount, isAc
 	}
 	newAT := hostenv.FirstString(tokData, "accessToken", "access_token")
 	if newAT == "" {
-		return spi.TokenKeepaliveResult{Status: spi.TokenKeepaliveUnchanged}, errors.New("WorkBuddy 刷新未返回有效 accessToken")
+		return spi.TokenKeepaliveResult{Status: spi.TokenKeepaliveUnchanged}, errors.New(i18n.T("workbuddy.refreshMissingAccessToken"))
 	}
 	creds.AccessToken = newAT
 	if nr := hostenv.FirstString(tokData, "refreshToken", "refresh_token"); nr != "" {

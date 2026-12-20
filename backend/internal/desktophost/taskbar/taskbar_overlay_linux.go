@@ -10,6 +10,7 @@ import (
 	"github.com/egoist/mygo"
 
 	"motehalo/backend/internal/core/contract"
+	"motehalo/backend/internal/core/i18n"
 	"motehalo/backend/internal/desktophost/taskbar/overlay"
 )
 
@@ -221,13 +222,13 @@ func (m *TaskbarOverlayManager) buildMonitorMenuItems() []*mygo.MenuItem {
 	}
 	items := []*mygo.MenuItem{
 		{Label: overlay.FormatCompactMenuBarTitle(cfg, contract.SystemMetricsSample{}, snap, plat), Disabled: true},
-		{Label: "唤出 AI 快捷切号悬浮卡", Click: func(_ *mygo.MenuItem, _ *mygo.Window) { go m.openFloatingCard("ai") }},
-		{Label: "唤出网络雷达悬浮卡", Click: func(_ *mygo.MenuItem, _ *mygo.Window) { go m.openFloatingCard("net") }},
-		{Label: "唤出性能与进程悬浮卡", Click: func(_ *mygo.MenuItem, _ *mygo.Window) { go m.openFloatingCard("perf") }},
+		{Label: i18n.T("taskbar.linux.openAI"), Click: func(_ *mygo.MenuItem, _ *mygo.Window) { go m.openFloatingCard("ai") }},
+		{Label: i18n.T("taskbar.linux.openNet"), Click: func(_ *mygo.MenuItem, _ *mygo.Window) { go m.openFloatingCard("net") }},
+		{Label: i18n.T("taskbar.linux.openPerf"), Click: func(_ *mygo.MenuItem, _ *mygo.Window) { go m.openFloatingCard("perf") }},
 	}
 	if onSettings != nil {
 		items = append(items, &mygo.MenuItem{
-			Label: "监控设置",
+			Label: i18n.T("taskbar.linux.settings"),
 			Click: func(_ *mygo.MenuItem, _ *mygo.Window) { go onSettings() },
 		})
 	}

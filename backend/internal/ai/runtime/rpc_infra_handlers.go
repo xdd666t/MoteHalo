@@ -7,6 +7,7 @@ import (
 
 	"motehalo/backend/internal/ai/spi"
 	"motehalo/backend/internal/core/contract"
+	"motehalo/backend/internal/core/i18n"
 )
 
 func (r *Runtime) registerInfraRPC(reg contract.RPCRegistrar) {
@@ -176,14 +177,14 @@ type updateQuotaStrategyReq struct {
 func (r *Runtime) handleUpdatePlatformQuotaStrategy(ctx context.Context, p updateQuotaStrategyReq) (spi.GlobalAISettings, error) {
 	plugin, ok := r.Plugin(p.Platform)
 	if !ok {
-		return spi.GlobalAISettings{}, fmt.Errorf("未知平台 %q", p.Platform)
+		return spi.GlobalAISettings{}, fmt.Errorf("%s", i18n.T("ai.runtime.unknownPlatform", i18n.Vars{"platform": p.Platform}))
 	}
 	desc := plugin.Descriptor()
 	hasPricing := p.PricingMode == "standard" || p.PricingMode == "promo"
 	normCurrency := spi.NormalizeOptionalCurrency(p.DisplayCurrency)
 	hasCurrency := normCurrency != ""
 	if p.Entry == nil && !hasPricing && !hasCurrency {
-		return spi.GlobalAISettings{}, fmt.Errorf("缺少有效的平台策略、计价口径或显示币种")
+		return spi.GlobalAISettings{}, fmt.Errorf("%s", i18n.T("ai.runtime.missingQuotaStrategyReq"))
 	}
 	gs, err := r.Repo.UpdateGlobalSettings(ctx, func(settings *spi.GlobalAISettings) {
 		if settings.PlatformStrategies == nil {

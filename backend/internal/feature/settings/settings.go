@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"motehalo/backend/internal/core/foundation"
+	"motehalo/backend/internal/core/i18n"
 	"motehalo/backend/internal/core/persistence"
 )
 
@@ -72,8 +73,26 @@ func (b *BehaviorSettings) UnmarshalJSON(data []byte) error {
 
 // AppSettings 是 MoteHalo 全局设置根结构。
 type AppSettings struct {
+	Locale     string             `json:"locale"`
 	Appearance AppearanceSettings `json:"appearance"`
 	Behavior   BehaviorSettings   `json:"behavior"`
+}
+
+// UnmarshalJSON 确保旧版本配置缺少 locale 时默认回退简体中文。
+func (a *AppSettings) UnmarshalJSON(data []byte) error {
+	type rawAppSettings struct {
+		Locale     string             `json:"locale"`
+		Appearance AppearanceSettings `json:"appearance"`
+		Behavior   BehaviorSettings   `json:"behavior"`
+	}
+	var raw rawAppSettings
+	if err := json.Unmarshal(data, &raw); err != nil {
+		return err
+	}
+	a.Locale = string(i18n.NormalizeLocale(raw.Locale))
+	a.Appearance = raw.Appearance
+	a.Behavior = raw.Behavior
+	return nil
 }
 
 // Snapshot 返回给前端的设置与运行路径状态。
@@ -90,6 +109,7 @@ type Snapshot struct {
 
 func DefaultSettings() AppSettings {
 	return AppSettings{
+		Locale: string(i18n.DefaultLocale),
 		Appearance: AppearanceSettings{
 			ThemeMode:   "system",
 			AccentColor: "#2563EB",
@@ -144,9 +164,11 @@ func (r *Runtime) load() {
 	if json.Unmarshal([]byte(raw), &loaded) == nil {
 		r.current = normalizeSettings(loaded)
 	}
+	i18n.SetLocale(i18n.NormalizeLocale(r.current.Locale))
 }
 
 func normalizeSettings(s AppSettings) AppSettings {
+	s.Locale = string(i18n.NormalizeLocale(s.Locale))
 	mode := strings.ToLower(strings.TrimSpace(s.Appearance.ThemeMode))
 	if mode != "light" && mode != "dark" && mode != "system" {
 		mode = "system"
@@ -232,6 +254,7 @@ func (r *Runtime) persistDocument(ctx context.Context, s AppSettings) error {
 		return err
 	}
 	_, _ = r.store.WriteTraceBatch(ctx, map[string]string{
+		"settings.locale":        s.Locale,
 		"settings.theme_mode":    s.Appearance.ThemeMode,
 		"settings.accent_color":  s.Appearance.AccentColor,
 		"settings.font_size":     fmt.Sprintf("%d", s.Appearance.FontSize),
@@ -258,7 +281,7 @@ func syncOpenAtLoginSetting(desired, prev, tolerantStartup bool) (bool, error) {
 		if tolerantStartup {
 			return prev, nil
 		}
-		return prev, fmt.Errorf("当前为开发或无头模式，无法同步系统开机自启，请使用安装版运行")
+		return prev, fmt.Errorf("%s", i18n.T("settings.startupHeadless"))
 	}
 	live := foundation.InspectOpenAtLogin()
 	needSync := desired != prev ||
@@ -271,7 +294,7 @@ func syncOpenAtLoginSetting(desired, prev, tolerantStartup bool) (bool, error) {
 		if tolerantStartup {
 			return live.Enabled, nil
 		}
-		return prev, fmt.Errorf("同步系统开机自启状态失败: %w", err)
+		return prev, fmt.Errorf("%s: %w", i18n.T("settings.syncStartupFailed"), err)
 	}
 	verified := foundation.InspectOpenAtLogin()
 	if verified.Enabled == desired {
@@ -282,9 +305,9 @@ func syncOpenAtLoginSetting(desired, prev, tolerantStartup bool) (bool, error) {
 	}
 	reason := strings.TrimSpace(verified.Detail)
 	if reason == "" {
-		reason = "请检查系统启动应用权限或安全软件拦截"
+		reason = i18n.T("settings.startupCheckPerm")
 	}
-	return prev, fmt.Errorf("开机自启写入后校验未生效：%s", reason)
+	return prev, fmt.Errorf("%s", i18n.T("settings.startupVerifyFailed", reason))
 }
 
 func (r *Runtime) applySettings(ctx context.Context, next AppSettings, tolerantStartup bool) (Snapshot, error) {
@@ -304,18 +327,45 @@ func (r *Runtime) applySettings(ctx context.Context, next AppSettings, tolerantS
 	}
 
 	r.mu.Lock()
+	prevLocale := r.current.Locale
 	r.current = normalized
 	dockCb := r.onHideDockChange
 	r.mu.Unlock()
 
+	i18n.SetLocale(i18n.NormalizeLocale(normalized.Locale))
 	if dockCb != nil {
 		dockCb(normalized.Behavior.HideDockIcon)
 	}
 	snap := r.Snapshot()
 	if r.onBroadcast != nil {
+		if prevLocale != normalized.Locale {
+			r.onBroadcast("trace.updated", map[string]any{"updates": map[string]string{"settings.locale": normalized.Locale}})
+		}
 		r.onBroadcast("settings.updated", snap)
 	}
 	return snap, nil
+}
+
+// SyncLocaleFromTrace 在 OperationTrace 批量写入或 WebDAV replace 变更 settings.locale 时同步全局语言与设置文档。
+func (r *Runtime) SyncLocaleFromTrace(ctx context.Context, raw string) (Snapshot, bool) {
+	nextLocale := string(i18n.NormalizeLocale(raw))
+	r.mu.Lock()
+	if r.current.Locale == nextLocale {
+		r.mu.Unlock()
+		i18n.SetLocale(i18n.NormalizeLocale(nextLocale))
+		return r.Snapshot(), false
+	}
+	r.current.Locale = nextLocale
+	cur := r.current
+	r.mu.Unlock()
+
+	_ = r.persistDocument(ctx, cur)
+	i18n.SetLocale(i18n.NormalizeLocale(nextLocale))
+	snap := r.Snapshot()
+	if r.onBroadcast != nil {
+		r.onBroadcast("settings.updated", snap)
+	}
+	return snap, true
 }
 
 // ExportBackup 导出设置与配置快照；若提供 passphrase 则使用 PBKDF2+AES-256-GCM 加密并附带单文件离线 HTML 解密器。

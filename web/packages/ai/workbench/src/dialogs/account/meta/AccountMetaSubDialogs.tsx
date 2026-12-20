@@ -1,6 +1,8 @@
 import React, { Suspense, useEffect, useState } from "react";
 import type { AppEnvironment } from "@motehalo/app-desktop-ipc";
 import { showMoteHaloToast, useRetainedPresence } from "@motehalo/core-design-system";
+import { t, useAppLocale } from "@motehalo/core-i18n";
+import "../../../locales/zh-CN";
 import {
   useAIStore,
   type AccountGroup,
@@ -58,6 +60,7 @@ export const AccountMetaWithSubDialogs: React.FC<AccountMetaWithSubDialogsProps>
   copyText,
   onClose,
 }) => {
+  useAppLocale();
   const [nestedKind, setNestedKind] = useState<NestedMetaDialogKind>(null);
   const nestedPresence = useRetainedPresence(nestedKind, "modal");
   const loadPlatform = useAIStore((s) => s.loadPlatform);
@@ -106,10 +109,10 @@ export const AccountMetaWithSubDialogs: React.FC<AccountMetaWithSubDialogsProps>
           if (!account) return false;
           try {
             await updateAccountMeta(account.platform, account.id, { notes, tags, groupId });
-            showMoteHaloToast("账号资料已保存");
+            showMoteHaloToast(t("aiWorkbench:accountBridges.metaSaved"));
             return true;
           } catch (err) {
-            showMoteHaloToast(err instanceof Error ? err.message : "保存资料失败");
+            showMoteHaloToast(err instanceof Error ? err.message : t("aiWorkbench:accountBridges.saveMetaFailed"));
             return false;
           }
         }}
@@ -118,7 +121,7 @@ export const AccountMetaWithSubDialogs: React.FC<AccountMetaWithSubDialogsProps>
             await setAccountProxy(plat, id, binding);
             return true;
           } catch (err) {
-            showMoteHaloToast(err instanceof Error ? err.message : "保存代理绑定失败");
+            showMoteHaloToast(err instanceof Error ? err.message : t("aiWorkbench:accountBridges.saveProxyFailed"));
             return false;
           }
         }}
@@ -127,7 +130,7 @@ export const AccountMetaWithSubDialogs: React.FC<AccountMetaWithSubDialogsProps>
             await setAccountFingerprint(plat, id, fpId);
             return true;
           } catch (err) {
-            showMoteHaloToast(err instanceof Error ? err.message : "保存设备指纹绑定失败");
+            showMoteHaloToast(err instanceof Error ? err.message : t("aiWorkbench:accountBridges.saveFpFailed"));
             return false;
           }
         }}
@@ -146,7 +149,7 @@ export const AccountMetaWithSubDialogs: React.FC<AccountMetaWithSubDialogsProps>
             const matched = nextSnap.groups.find((g) => g.name.trim().toLowerCase() === target);
             return matched?.id ?? null;
           } catch (err) {
-            showMoteHaloToast(err instanceof Error ? err.message : "创建分组失败");
+            showMoteHaloToast(err instanceof Error ? err.message : t("aiWorkbench:accountBridges.createGroupFailed"));
             return null;
           }
         }}
@@ -158,7 +161,7 @@ export const AccountMetaWithSubDialogs: React.FC<AccountMetaWithSubDialogsProps>
               binding,
             });
           } catch (err) {
-            showMoteHaloToast(err instanceof Error ? err.message : "测试代理出口失败");
+            showMoteHaloToast(err instanceof Error ? err.message : t("aiWorkbench:accountBridges.probeProxyFailed"));
             return null;
           }
         }}
@@ -170,10 +173,10 @@ export const AccountMetaWithSubDialogs: React.FC<AccountMetaWithSubDialogsProps>
               platformHint: account.platform,
             });
             await refreshFingerprintsAndPlatform();
-            showMoteHaloToast(`已生成并选中「${created.name}」`);
+            showMoteHaloToast(t("aiWorkbench:accountBridges.fpGeneratedToast", { name: created.name }));
             return created;
           } catch (err) {
-            showMoteHaloToast(err instanceof Error ? err.message : "生成设备指纹失败");
+            showMoteHaloToast(err instanceof Error ? err.message : t("aiWorkbench:accountBridges.generateFpFailed"));
             return null;
           }
         }}
@@ -198,16 +201,16 @@ export const AccountMetaWithSubDialogs: React.FC<AccountMetaWithSubDialogsProps>
                 await upsertGroup(plat, name, id);
                 return true;
               } catch (err) {
-                showMoteHaloToast(err instanceof Error ? err.message : "保存分组失败");
+                showMoteHaloToast(err instanceof Error ? err.message : t("aiWorkbench:accountBridges.saveGroupFailed"));
                 return false;
               }
             }}
             onDeleteGroup={async (plat, id) => {
               try {
                 await deleteGroup(plat, id);
-                showMoteHaloToast("分组已删除");
+                showMoteHaloToast(t("aiWorkbench:accountBridges.groupDeleted"));
               } catch (err) {
-                showMoteHaloToast(err instanceof Error ? err.message : "删除分组失败");
+                showMoteHaloToast(err instanceof Error ? err.message : t("aiWorkbench:accountBridges.deleteGroupFailed"));
               }
             }}
             onUpsertTag={async (plat, name, id) => {
@@ -215,16 +218,16 @@ export const AccountMetaWithSubDialogs: React.FC<AccountMetaWithSubDialogsProps>
                 await upsertTag(plat, name, id);
                 return name;
               } catch (err) {
-                showMoteHaloToast(err instanceof Error ? err.message : "保存标签失败");
+                showMoteHaloToast(err instanceof Error ? err.message : t("aiWorkbench:accountBridges.saveTagFailed"));
                 return null;
               }
             }}
             onDeleteTag={async (plat, id) => {
               try {
                 await deleteTag(plat, id);
-                showMoteHaloToast("标签已删除");
+                showMoteHaloToast(t("aiWorkbench:accountBridges.tagDeleted"));
               } catch (err) {
-                showMoteHaloToast(err instanceof Error ? err.message : "删除标签失败");
+                showMoteHaloToast(err instanceof Error ? err.message : t("aiWorkbench:accountBridges.deleteTagFailed"));
               }
             }}
           />

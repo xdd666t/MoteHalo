@@ -18,6 +18,7 @@ import (
 	"motehalo/backend/internal/ai/hostenv"
 	"motehalo/backend/internal/ai/spi"
 	netutil "motehalo/backend/internal/core/http"
+	"motehalo/backend/internal/core/i18n"
 	"motehalo/backend/internal/feature/antigravity/proto"
 )
 
@@ -289,7 +290,7 @@ func (m *Manager) executeInstallPipeline(ctx context.Context, jobID, slug, targe
 
 	tmpDir, err := os.MkdirTemp("", "motehalo-agy-inst-*")
 	if err != nil {
-		return "", "", "ANTIGRAVITY_CLI_INSTALL_IO", "创建临时下载目录失败: " + err.Error()
+		return "", "", "ANTIGRAVITY_CLI_INSTALL_IO", i18n.T("antigravity.createTempDirFailedPrefix") + err.Error()
 	}
 	defer os.RemoveAll(tmpDir)
 
@@ -322,7 +323,7 @@ func agyPayloadFileName(lowerURL string) string {
 func (m *Manager) stageAndPublishBinary(ctx context.Context, payloadPath, lowerURL, targetPath string) (string, string, string, string) {
 	targetDir := filepath.Dir(targetPath)
 	if err := os.MkdirAll(targetDir, 0o755); err != nil {
-		return "", "", "ANTIGRAVITY_CLI_PERMISSION_DENIED", "无法创建目标安装目录: " + err.Error()
+		return "", "", "ANTIGRAVITY_CLI_PERMISSION_DENIED", i18n.T("antigravity.createTargetDirFailedPrefix") + err.Error()
 	}
 	stagedExt := ""
 	if runtime.GOOS == "windows" {
@@ -344,20 +345,20 @@ func (m *Manager) stageAndPublishBinary(ctx context.Context, payloadPath, lowerU
 	}
 	verifiedVer, parsedVer, okVer := m.probeBinaryVersion(ctx, stagedPath, agyColdProbeTimeout)
 	if !okVer {
-		return "", "", "ANTIGRAVITY_CLI_PROBE_FAILED", "已下载的 agy 二进制预检 --version 失败，已回滚清理"
+		return "", "", "ANTIGRAVITY_CLI_PROBE_FAILED", i18n.T("antigravity.probeVersionFailed")
 	}
 	if !IsVersionCompatible(parsedVer) {
-		return "", "", "ANTIGRAVITY_CLI_VERIFY_OUTDATED", fmt.Sprintf("下载的 agy 版本 (%s) 低于最低要求 %s", verifiedVer, minimumVersionString())
+		return "", "", "ANTIGRAVITY_CLI_VERIFY_OUTDATED", i18n.T("antigravity.downloadedVersionOutdated", verifiedVer, minimumVersionString())
 	}
 	if ctx.Err() != nil {
-		return "", "", "ANTIGRAVITY_CLI_INSTALL_CANCELLED", "安装已取消"
+		return "", "", "ANTIGRAVITY_CLI_INSTALL_CANCELLED", i18n.T("antigravity.installCancelled")
 	}
 	if err := atomicPublishAgyBinary(stagedPath, targetPath); err != nil {
 		code := "ANTIGRAVITY_CLI_INSTALL_IO"
 		if os.IsPermission(err) {
 			code = "ANTIGRAVITY_CLI_PERMISSION_DENIED"
 		}
-		return "", "", code, "写入目标路径失败（请确认没有旧版 agy.exe 正在占用文件）: " + err.Error()
+		return "", "", code, i18n.T("antigravity.writeTargetFailedPrefix") + err.Error()
 	}
 	cleanupStaged = false
 	if m.deps.Svc.Host != nil && !m.deps.Svc.Host.IsolatedHost() {
@@ -405,20 +406,20 @@ func (m *Manager) validateDownloadURL(raw string) error {
 func (m *Manager) validateManifest(rm releaseManifest) (releaseManifest, string, string) {
 	normVer, parsed, ok := ParseVersion([]byte(rm.Version))
 	if !ok {
-		return releaseManifest{}, "ANTIGRAVITY_CLI_MANIFEST_INVALID", "官方清单版本号格式无效"
+		return releaseManifest{}, "ANTIGRAVITY_CLI_MANIFEST_INVALID", i18n.T("antigravity.manifestVersionInvalid")
 	}
 	if !IsVersionCompatible(parsed) {
-		return releaseManifest{}, "ANTIGRAVITY_CLI_MANIFEST_OUTDATED", fmt.Sprintf("清单版本 %s 低于最低要求 %s", normVer, minimumVersionString())
+		return releaseManifest{}, "ANTIGRAVITY_CLI_MANIFEST_OUTDATED", i18n.T("antigravity.manifestVersionOutdated", normVer, minimumVersionString())
 	}
 	sha := strings.ToLower(strings.TrimSpace(rm.SHA512))
 	if len(sha) != 128 {
-		return releaseManifest{}, "ANTIGRAVITY_CLI_MANIFEST_INVALID", "官方清单缺少有效 128 位 SHA-512 校验值"
+		return releaseManifest{}, "ANTIGRAVITY_CLI_MANIFEST_INVALID", i18n.T("antigravity.manifestSHA512Missing")
 	}
 	if _, err := hex.DecodeString(sha); err != nil {
-		return releaseManifest{}, "ANTIGRAVITY_CLI_MANIFEST_INVALID", "官方清单 SHA-512 格式非法"
+		return releaseManifest{}, "ANTIGRAVITY_CLI_MANIFEST_INVALID", i18n.T("antigravity.manifestSHA512Invalid")
 	}
 	if err := m.validateDownloadURL(rm.URL); err != nil {
-		return releaseManifest{}, err.Error(), "官方清单下载地址未通过 HTTPS/域名白名单校验"
+		return releaseManifest{}, err.Error(), i18n.T("antigravity.manifestURLUntrusted")
 	}
 	return releaseManifest{Version: normVer, URL: strings.TrimSpace(rm.URL), SHA512: sha}, "", ""
 }
@@ -427,7 +428,7 @@ func (m *Manager) fetchReleaseManifest(ctx context.Context, client *http.Client,
 	base := strings.TrimRight(spi.NonEmptyOr(m.AgyManifestBaseURL, agyOfficialManifestBaseURL), "/")
 	manifestURL := base + "/" + slug + ".json"
 	if err := m.validateDownloadURL(manifestURL); err != nil {
-		return releaseManifest{}, err.Error(), "官方清单地址不合法"
+		return releaseManifest{}, err.Error(), i18n.T("antigravity.manifestURLInvalid")
 	}
 	reqCtx, cancel := context.WithTimeout(ctx, 20*time.Second)
 	defer cancel()
@@ -438,21 +439,21 @@ func (m *Manager) fetchReleaseManifest(ctx context.Context, client *http.Client,
 	resp, err := client.Do(req)
 	if err != nil {
 		if errors.Is(ctx.Err(), context.Canceled) {
-			return releaseManifest{}, "ANTIGRAVITY_CLI_INSTALL_CANCELLED", "安装已取消"
+			return releaseManifest{}, "ANTIGRAVITY_CLI_INSTALL_CANCELLED", i18n.T("antigravity.installCancelled")
 		}
-		return releaseManifest{}, "ANTIGRAVITY_CLI_MANIFEST_DOWNLOAD_FAILED", "拉取官方 agy 清单失败（请检查网络或系统代理）: " + err.Error()
+		return releaseManifest{}, "ANTIGRAVITY_CLI_MANIFEST_DOWNLOAD_FAILED", i18n.T("antigravity.fetchManifestFailedPrefix") + err.Error()
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
-		return releaseManifest{}, "ANTIGRAVITY_CLI_MANIFEST_DOWNLOAD_FAILED", fmt.Sprintf("拉取官方清单返回 HTTP %d", resp.StatusCode)
+		return releaseManifest{}, "ANTIGRAVITY_CLI_MANIFEST_DOWNLOAD_FAILED", i18n.T("antigravity.fetchManifestHTTP", resp.StatusCode)
 	}
 	raw, err := io.ReadAll(io.LimitReader(resp.Body, agyManifestMaxBytes+1))
 	if err != nil || len(raw) > agyManifestMaxBytes {
-		return releaseManifest{}, "ANTIGRAVITY_CLI_MANIFEST_INVALID", "官方清单内容异常或超限"
+		return releaseManifest{}, "ANTIGRAVITY_CLI_MANIFEST_INVALID", i18n.T("antigravity.manifestContentInvalid")
 	}
 	var parsed releaseManifest
 	if json.Unmarshal(raw, &parsed) != nil {
-		return releaseManifest{}, "ANTIGRAVITY_CLI_MANIFEST_INVALID", "解析官方清单 JSON 失败"
+		return releaseManifest{}, "ANTIGRAVITY_CLI_MANIFEST_INVALID", i18n.T("antigravity.parseManifestJSONFailed")
 	}
 	return m.validateManifest(parsed)
 }

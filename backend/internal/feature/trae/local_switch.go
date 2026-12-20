@@ -12,6 +12,7 @@ import (
 	"motehalo/backend/internal/ai/fingerprint"
 	"motehalo/backend/internal/ai/hostenv"
 	"motehalo/backend/internal/ai/spi"
+	"motehalo/backend/internal/core/i18n"
 	"motehalo/backend/internal/core/persistence"
 	"motehalo/backend/internal/feature/trae/codec"
 )
@@ -110,7 +111,7 @@ func (p *Plugin) ImportLocal(_ context.Context, target string) ([]spi.UpsertAcco
 		if lastErr != nil {
 			return nil, lastErr
 		}
-		return nil, errors.New("未在本机检测到 Trae 登录态（已扫描 Trae CN / Trae / TRAE SOLO CN / TRAE SOLO）")
+		return nil, errors.New(i18n.T("trae.localAuthNotFound"))
 	}
 	return cmds, nil
 }
@@ -118,18 +119,18 @@ func (p *Plugin) ImportLocal(_ context.Context, target string) ([]spi.UpsertAcco
 func (p *Plugin) ImportTokens(ctx context.Context, text, variantHint string) (int, int, error) {
 	trimmed := strings.TrimSpace(text)
 	if trimmed == "" {
-		return 0, 0, errors.New("请输入 Trae Token 或导出 JSON")
+		return 0, 0, errors.New(i18n.T("trae.enterTokenOrJSON"))
 	}
 	if items := parseTraeJSONImportItems(trimmed); len(items) > 0 {
 		added, updated := p.importTraeJSONItems(ctx, items, variantHint)
 		if added+updated == 0 {
-			return 0, 0, errors.New("JSON 中未解析到有效的 Trae 凭据")
+			return 0, 0, errors.New(i18n.T("trae.jsonNoValidCred"))
 		}
 		return added, updated, nil
 	}
 	added, updated := p.importTraeRawTokenLines(ctx, trimmed, variantHint)
 	if added+updated == 0 {
-		return 0, 0, errors.New("未识别到有效的 Trae Token")
+		return 0, 0, errors.New(i18n.T("trae.noValidToken"))
 	}
 	return added, updated, nil
 }
@@ -205,15 +206,15 @@ func (p *Plugin) SwitchAccount(ctx context.Context, acc spi.StoredAccount, opts 
 	} else {
 		acc = refreshed
 	}
-	p.svc.SwitchSafety.EmitStage(taskID, 1, 4, label, "留存 Trae 快照")
+	p.svc.SwitchSafety.EmitStage(taskID, 1, 4, label, i18n.T("trae.stageSnapshot"))
 	snapID := p.svc.SwitchSafety.CaptureSnapshot(PlatformID, []string{storPath}, nil)
 	if restart {
-		p.svc.SwitchSafety.EmitStage(taskID, 2, 4, label, "正在关闭 "+spec.DisplayName)
+		p.svc.SwitchSafety.EmitStage(taskID, 2, 4, label, i18n.T("trae.stageClosingPrefix")+spec.DisplayName)
 		if stopErr := p.StopClient(ctx, pl.Variant); stopErr != nil {
-			return spi.SwitchResult{SnapshotID: snapID}, fmt.Errorf("关闭客户端失败，已取消写入: %w", stopErr)
+			return spi.SwitchResult{SnapshotID: snapID}, fmt.Errorf("%s: %w", i18n.T("trae.closeClientFailed"), stopErr)
 		}
 	}
-	p.svc.SwitchSafety.EmitStage(taskID, 3, 4, label, "正在加密注入 "+spec.DisplayName+" storage.json")
+	p.svc.SwitchSafety.EmitStage(taskID, 3, 4, label, i18n.T("trae.stageInjectingPrefix")+spec.DisplayName+" storage.json")
 	prevUID := p.capturePrevTraeUID(storPath, pl.Variant)
 	if err := p.injectToStoragePath(storPath, acc); err != nil {
 		return spi.SwitchResult{SnapshotID: snapID, RollbackSafe: true}, err
@@ -232,7 +233,7 @@ func (p *Plugin) SwitchAccount(ctx context.Context, acc spi.StoredAccount, opts 
 		if err := p.svc.SwitchSafety.WaitSwitchCooldown(ctx, taskID, label); err != nil {
 			return spi.SwitchResult{SnapshotID: snapID, RollbackSafe: true}, err
 		}
-		p.svc.SwitchSafety.EmitStage(taskID, 4, 4, label, "正在启动 "+spec.DisplayName)
+		p.svc.SwitchSafety.EmitStage(taskID, 4, 4, label, i18n.T("trae.stageStartingPrefix")+spec.DisplayName)
 		if err := p.LaunchClient(ctx, pl.Variant); err != nil {
 			warns = append(warns, err.Error())
 		} else {
@@ -284,7 +285,7 @@ func (p *Plugin) injectToStoragePath(storagePath string, acc spi.StoredAccount) 
 	creds := p.openCredentials(acc)
 	accessTok := strings.TrimSpace(creds.AccessToken)
 	if accessTok == "" {
-		return errors.New("Trae 账号缺少 accessToken，无法切号")
+		return errors.New(i18n.T("trae.missingAccessTokenSwitch"))
 	}
 	refreshTok := strings.TrimSpace(creds.RefreshToken)
 	pl := decodePayload(acc)
@@ -351,7 +352,7 @@ func (p *Plugin) IsInstanceLocalStateReady(profileDir string) bool {
 
 func (p *Plugin) PreflightInstance(_ context.Context, _ spi.ManagedInstance, acc *spi.StoredAccount) []spi.InstancePreflightCheck {
 	if acc != nil && acc.RequiresReauth {
-		return []spi.InstancePreflightCheck{{Key: "trae_auth", Label: "Trae 凭据", Status: "block", Message: "账号需要重新授权"}}
+		return []spi.InstancePreflightCheck{{Key: "trae_auth", Label: i18n.T("trae.credLabel"), Status: "block", Message: i18n.T("trae.reauthRequired")}}
 	}
 	return nil
 }
@@ -370,7 +371,7 @@ func (p *Plugin) PrepareInstanceLaunch(_ context.Context, req spi.InstanceLaunch
 	}
 	exe := p.resolveVariantExecutable(variant, req.CustomPaths)
 	if exe.ExePath == "" {
-		return spi.InstanceLaunchSpec{}, hostenv.MissingClientPathError(specForVariant(variant).DisplayName + " 客户端")
+		return spi.InstanceLaunchSpec{}, hostenv.MissingClientPathError(specForVariant(variant).DisplayName + i18n.T("trae.clientSuffix"))
 	}
 	_ = fingerprint.ApplyVSCodeProxySettings(req.Instance.ProfileDir, req.EffectiveProxyURL, req.EffectiveProxy.Mode)
 	args := append([]string{"--user-data-dir=" + req.Instance.ProfileDir}, req.ProxyFlags...)

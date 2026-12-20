@@ -15,6 +15,7 @@ import (
 	"motehalo/backend/internal/core/contract"
 	"motehalo/backend/internal/core/foundation"
 	netutil "motehalo/backend/internal/core/http"
+	"motehalo/backend/internal/core/i18n"
 	"motehalo/backend/internal/core/logging"
 	"motehalo/backend/internal/core/persistence"
 	"motehalo/backend/internal/core/platform"
@@ -75,6 +76,7 @@ type RuntimeGraph struct {
 	UsageWindowHost    contract.PlatformUsageWindowHost
 	trayContributors   []contract.TrayContributor
 	onTrayUpdated      func(contract.TrayContribution)
+	unsubLocale        func()
 
 	uiSyncMu       sync.Mutex
 	uiSyncClosed   bool
@@ -131,7 +133,7 @@ func NewRuntimeGraph(cfg Config) (*RuntimeGraph, error) {
 	}
 	g.AIRuntime.StartBackground()
 	g.FreebiesRuntime.StartBackground()
-	g.Logger.Info("runtime", "MoteHalo 本地全能运行时就绪 (v%s, %s)", foundation.AppVersion(), g.RPCServer.BaseURL())
+	g.Logger.Info("runtime", "%s", i18n.T("background.runtime.readyLog", foundation.AppVersion(), g.RPCServer.BaseURL()))
 	return g, nil
 }
 
@@ -149,7 +151,7 @@ func (g *RuntimeGraph) initRPCServerAndContracts(cfg Config) error {
 	for _, fc := range WorkshopFeatureContracts() {
 		if fc.Trace != nil {
 			if err := g.Store.RegisterTraceNamespace(*fc.Trace); err != nil {
-				return fmt.Errorf("注册模块 %s OperationTrace 命名空间失败: %w", fc.ID, err)
+				return fmt.Errorf(i18n.T("background.runtime.registerTraceFailed"), fc.ID, err)
 			}
 		}
 		if len(fc.CORSHeaders) > 0 {
@@ -169,13 +171,19 @@ func (g *RuntimeGraph) initFeatureRuntimes(cfg Config) error {
 		}
 	}
 	g.SettingsRuntime = settings.NewRuntime(g.Store, g.Paths, broadcast)
+	if g.unsubLocale != nil {
+		g.unsubLocale()
+	}
+	g.unsubLocale = i18n.OnLocaleChanged(func(i18n.Locale) {
+		g.scheduleNativeUISync(g.SysToolsRuntime != nil && g.AIRuntime != nil, g.onTrayUpdated != nil)
+	})
 	g.UpdaterRuntime = updater.NewRuntime(foundation.AppVersion(), g.Store, g.Logger, broadcast)
 	if cfg.DesktopUpdateProvider != nil {
 		g.UpdaterRuntime.SetDesktopUpdateProvider(cfg.DesktopUpdateProvider)
 	}
 	aiRT, err := airuntime.NewRuntime(g.Paths, g.Store, g.Vault, g.Logger, broadcast, defaultAIPlugins()...)
 	if err != nil {
-		return fmt.Errorf("初始化 AI 微内核运行时失败: %w", err)
+		return fmt.Errorf(i18n.T("background.runtime.initAIFailed"), err)
 	}
 	g.AIRuntime = aiRT
 	if cfg.OAuthWebViewHost != nil {
@@ -189,7 +197,7 @@ func (g *RuntimeGraph) initFeatureRuntimes(cfg Config) error {
 		NavigateMain: func(route string, subTab string) error { return g.NavigateMainWindow(route, subTab) },
 	})
 	if err != nil {
-		return fmt.Errorf("初始化羊毛雷达运行时失败: %w", err)
+		return fmt.Errorf(i18n.T("background.runtime.initFreebiesFailed"), err)
 	}
 	g.FreebiesRuntime = freebiesRT
 	g.trayContributors = []contract.TrayContributor{g.AIRuntime, g.SysToolsRuntime, g.FreebiesRuntime}
@@ -309,6 +317,9 @@ func (g *RuntimeGraph) applyTraceSideEffects(updates map[string]string) {
 	g.refreshTrayIfTraceAffected(updates)
 	if _, touched := updates["ai.taskbar_active_platform"]; touched {
 		g.syncTaskbarActivePlatformFromTrace()
+	}
+	if rawLocale, touched := updates["settings.locale"]; touched && g.SettingsRuntime != nil {
+		g.SettingsRuntime.SyncLocaleFromTrace(context.Background(), rawLocale)
 	}
 }
 
@@ -542,6 +553,10 @@ func (g *RuntimeGraph) stopNativeUISync() {
 	if g == nil {
 		return
 	}
+	if g.unsubLocale != nil {
+		g.unsubLocale()
+		g.unsubLocale = nil
+	}
 	g.uiSyncMu.Lock()
 	g.uiSyncClosed = true
 	if g.uiSyncTimer != nil {
@@ -555,7 +570,7 @@ func (g *RuntimeGraph) stopNativeUISync() {
 
 func (g *RuntimeGraph) VerifyCatalogAlignment() error {
 	if contractErrs := ValidateFeatureContracts(); len(contractErrs) > 0 {
-		return fmt.Errorf("模块契约校验失败: %s", strings.Join(contractErrs, "; "))
+		return fmt.Errorf(i18n.T("background.runtime.contractFailed"), strings.Join(contractErrs, "; "))
 	}
 	registered := make(map[string]struct{})
 	for _, m := range g.RPCServer.RegisteredMethods() {
@@ -566,12 +581,12 @@ func (g *RuntimeGraph) VerifyCatalogAlignment() error {
 	for _, entry := range allSchemas {
 		catalogSet[entry.Method] = struct{}{}
 		if _, ok := registered[entry.Method]; !ok {
-			return fmt.Errorf("RPC 目录中声明了 %s，但后台未注册", entry.Method)
+			return fmt.Errorf(i18n.T("background.runtime.unregisteredMethod"), entry.Method)
 		}
 	}
 	for m := range registered {
 		if _, ok := catalogSet[m]; !ok {
-			return fmt.Errorf("后台注册了未声明的 RPC 方法: %s", m)
+			return fmt.Errorf(i18n.T("background.runtime.undeclaredMethod"), m)
 		}
 	}
 	return nil

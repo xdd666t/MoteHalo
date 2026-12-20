@@ -1,5 +1,7 @@
+import "./locales/zh-CN";
 import React from "react";
 import { MoteHaloBadge, MoteHaloProgressBar } from "@motehalo/core-design-system";
+import { t, useAppLocale } from "@motehalo/core-i18n";
 import {
   formatShortDateTime,
   maskIdentity,
@@ -11,6 +13,7 @@ import { formatZCodeProviderLabel, type ZCodePayload, type ZCodeQuota } from "./
 export const ZCodeDetailBody: React.FC<{
   readonly ctx: PlatformDetailRenderContext<ZCodePayload, ZCodeQuota>;
 }> = ({ ctx }) => {
+  useAppLocale();
   const { account, privacyMode } = ctx;
   const p = account.payload ?? { provider: account.partitionKey || "bigmodel" };
   const q = account.quota;
@@ -25,19 +28,19 @@ export const ZCodeDetailBody: React.FC<{
       >
         <div>
           <div className="text-[10px]" style={{ color: "var(--motehalo-text-tertiary)" }}>
-            服务分区
+            {t("zcode:detail.provider")}
           </div>
           <div className="mt-0.5 font-semibold">{provLabel}</div>
         </div>
         <div>
           <div className="text-[10px]" style={{ color: "var(--motehalo-text-tertiary)" }}>
-            认证模式
+            {t("zcode:detail.authMode")}
           </div>
-          <div className="mt-0.5 font-semibold">{isApiKey ? "API Key" : "OAuth 会话"}</div>
+          <div className="mt-0.5 font-semibold">{isApiKey ? "API Key" : t("zcode:detail.oauthSession")}</div>
         </div>
         <div>
           <div className="text-[10px]" style={{ color: "var(--motehalo-text-tertiary)" }}>
-            账号标识
+            {t("zcode:detail.identity")}
           </div>
           <div className="mt-0.5 truncate font-mono">
             {maskIdentity(p.email || p.displayName || account.identity, privacyMode)}
@@ -45,14 +48,14 @@ export const ZCodeDetailBody: React.FC<{
         </div>
         <div>
           <div className="text-[10px]" style={{ color: "var(--motehalo-text-tertiary)" }}>
-            套餐计划
+            {t("zcode:detail.plan")}
           </div>
           <div className="mt-0.5 font-semibold">{q?.plan || p.planType || "Free"}</div>
         </div>
         {p.teamPlan && (
           <div className="col-span-2">
             <div className="text-[10px]" style={{ color: "var(--motehalo-text-tertiary)" }}>
-              Team 组织 / 项目
+              {t("zcode:detail.teamOrgProject")}
             </div>
             <div className="mt-0.5 font-mono text-[11px]">
               {p.teamPlan.organizationId} / {p.teamPlan.projectId}
@@ -64,7 +67,7 @@ export const ZCodeDetailBody: React.FC<{
       {!isApiKey && q?.items && q.items.length > 0 && (
         <div className="flex flex-col gap-2">
           <div className="font-semibold" style={{ color: "var(--motehalo-text-secondary)" }}>
-            配额明细
+            {t("zcode:detail.quotaDetails")}
           </div>
           {q.items.map((item, idx) => (
             <div
@@ -82,9 +85,9 @@ export const ZCodeDetailBody: React.FC<{
                 style={{ color: "var(--motehalo-text-tertiary)" }}
               >
                 <span>
-                  剩余 {Math.round(item.remaining)} / 总量 {Math.round(item.total)}
+                  {t("zcode:detail.itemStats", { remaining: Math.round(item.remaining), total: Math.round(item.total) })}
                 </span>
-                {item.resetAt ? <span>重置：{formatShortDateTime(item.resetAt * 1000)}</span> : null}
+                {item.resetAt ? <span>{t("zcode:detail.itemReset", { time: formatShortDateTime(item.resetAt * 1000) })}</span> : null}
               </div>
             </div>
           ))}

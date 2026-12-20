@@ -1,5 +1,7 @@
+import "../locales/zh-CN";
 import React from "react";
 import { CheckCircle2, Play, RefreshCw, Square } from "lucide-react";
+import { t, useAppLocale } from "@motehalo/core-i18n";
 import {
   MoteHaloBadge,
   MoteHaloButton,
@@ -14,6 +16,7 @@ export interface OverviewStudioProps {
 }
 
 export const OverviewStudio: React.FC<OverviewStudioProps> = ({ onJumpTool }) => {
+  useAppLocale();
   const snapshot = FreebiesStoreContext.useSelector((s) => s.snapshot);
   const loading = FreebiesStoreContext.useSelector((s) => s.loading);
   const runningBatch = FreebiesStoreContext.useSelector((s) => s.runningBatch);
@@ -49,14 +52,14 @@ export const OverviewStudio: React.FC<OverviewStudioProps> = ({ onJumpTool }) =>
           <div className="min-w-0">
             <div className="flex items-center gap-2">
               <h2 className="text-[15px] font-semibold" style={{ color: "var(--motehalo-text-primary)" }}>
-                AI 平台今日签到战报
+                {t("freebies:overview.reportTitle")}
               </h2>
               <MoteHaloBadge tone={donePct === 100 && totalAccounts > 0 ? "success" : "accent"}>
-                {ov?.date || "--"} · {doneToday} / {totalAccounts} 已完成
+                {t("freebies:overview.reportProgress", { date: ov?.date || "--", done: doneToday, total: totalAccounts })}
               </MoteHaloBadge>
             </div>
             <p className="mt-1 text-xs" style={{ color: "var(--motehalo-text-secondary)" }}>
-              仅聚合 MoteHalo 已内置且协议明确的 AI 平台每日签到（如 WorkBuddy、Trae CN、Qoder CN），稳定直连、零网页模拟风险
+              {t("freebies:overview.reportDesc")}
             </p>
           </div>
           <div className="flex items-center gap-2">
@@ -68,7 +71,7 @@ export const OverviewStudio: React.FC<OverviewStudioProps> = ({ onJumpTool }) =>
               data-testid="freebies-checkin-batch-btn"
               onClick={() => (runningBatch ? void cancelTask("run_all_due_checkins") : void runAllDueCheckins())}
             >
-              {runningBatch ? "终止补签" : `一键补签待签 (${pendingToday})`}
+              {runningBatch ? t("freebies:overview.stopBatch") : t("freebies:overview.runBatch", { count: pendingToday })}
             </MoteHaloButton>
           </div>
         </div>
@@ -89,15 +92,15 @@ export const OverviewStudio: React.FC<OverviewStudioProps> = ({ onJumpTool }) =>
           onClick={() => onJumpTool("radar")}
         >
           <div className="text-[11px]" style={{ color: "var(--motehalo-text-tertiary)" }}>
-            全网羊毛情报池
+            {t("freebies:overview.radarCardTitle")}
           </div>
           <div className="mt-1.5 flex items-baseline justify-between">
             <span className="font-mono text-xl font-bold tabular-nums">
               ≈¥{ov?.totalCnyValue ?? 0}
             </span>
             <MoteHaloBadge tone={(ov?.newOffersCount ?? 0) > 0 ? "accent" : "neutral"}>
-              {ov?.activeOffersCount ?? 0} 项
-              {(ov?.newOffersCount ?? 0) > 0 ? ` · +${ov?.newOffersCount} 新` : ""}
+              {t("freebies:overview.offersCount", { count: ov?.activeOffersCount ?? 0 })}
+              {(ov?.newOffersCount ?? 0) > 0 ? t("freebies:overview.newOffersBadge", { count: ov?.newOffersCount ?? 0 }) : ""}
             </MoteHaloBadge>
           </div>
         </MoteHaloCard>
@@ -108,14 +111,16 @@ export const OverviewStudio: React.FC<OverviewStudioProps> = ({ onJumpTool }) =>
           onClick={() => onJumpTool("vault")}
         >
           <div className="text-[11px]" style={{ color: "var(--motehalo-text-tertiary)" }}>
-            免费 API Key 保险箱
+            {t("freebies:overview.vaultCardTitle")}
           </div>
           <div className="mt-1.5 flex items-baseline justify-between">
             <span className="font-mono text-xl font-bold tabular-nums">
               {ov?.vaultHealthyCount ?? 0}/{ov?.vaultKeysCount ?? 0}
             </span>
             <MoteHaloBadge tone={(ov?.vaultExpiringCount ?? 0) > 0 ? "warning" : "success"}>
-              {(ov?.vaultExpiringCount ?? 0) > 0 ? `临期 ${ov?.vaultExpiringCount}` : "系统密钥加密"}
+              {(ov?.vaultExpiringCount ?? 0) > 0
+                ? t("freebies:overview.expiringCount", { count: ov?.vaultExpiringCount ?? 0 })
+                : t("freebies:overview.encryptedBadge")}
             </MoteHaloBadge>
           </div>
         </MoteHaloCard>
@@ -126,14 +131,14 @@ export const OverviewStudio: React.FC<OverviewStudioProps> = ({ onJumpTool }) =>
           onClick={() => onJumpTool("policy")}
         >
           <div className="text-[11px]" style={{ color: "var(--motehalo-text-tertiary)" }}>
-            情报自动同步与代理池
+            {t("freebies:overview.policyCardTitle")}
           </div>
           <div className="mt-1.5 flex items-baseline justify-between">
             <span className="font-mono text-base font-bold tabular-nums">
-              每 {snapshot?.policy?.autoRefreshFeedHours ?? 6} 小时
+              {t("freebies:overview.syncEveryHours", { hours: snapshot?.policy?.autoRefreshFeedHours ?? 6 })}
             </span>
             <MoteHaloBadge tone="neutral">
-              代理 {snapshot?.proxies?.length ?? 0} 个
+              {t("freebies:overview.proxyCount", { count: snapshot?.proxies?.length ?? 0 })}
             </MoteHaloBadge>
           </div>
         </MoteHaloCard>
@@ -142,14 +147,14 @@ export const OverviewStudio: React.FC<OverviewStudioProps> = ({ onJumpTool }) =>
       {/* MoteHalo AI 平台每日签到聚合列表 */}
       <MoteHaloCard className="p-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <span className="text-xs font-semibold">MoteHalo AI 平台每日签到</span>
+          <span className="text-xs font-semibold">{t("freebies:overview.platformsTitle")}</span>
           <span className="text-[11px]" style={{ color: "var(--motehalo-text-tertiary)" }}>
-            基于各平台官方客户端同源协议执行，与对应平台工作台实时同步
+            {t("freebies:overview.platformsDesc")}
           </span>
         </div>
         {aiPlatforms.length === 0 ? (
           <div className="py-10 text-center text-xs" style={{ color: "var(--motehalo-text-tertiary)" }}>
-            暂无已接入的支持每日签到的 AI 平台账号，在对应 AI 平台页面添加账号后会自动出现在此处
+            {t("freebies:overview.noPlatforms")}
           </div>
         ) : (
           <div className="mt-3 grid grid-cols-1 gap-2.5 md:grid-cols-2">
@@ -171,15 +176,15 @@ export const OverviewStudio: React.FC<OverviewStudioProps> = ({ onJumpTool }) =>
                       )}
                       <span className="text-[13px] font-semibold">{plat.displayName}</span>
                       <MoteHaloBadge tone={allDone ? "success" : "neutral"}>
-                        {plat.checkedInTodayCount}/{plat.totalAccounts} 已签
+                        {t("freebies:overview.checkedInRatio", { done: plat.checkedInTodayCount, total: plat.totalAccounts })}
                       </MoteHaloBadge>
                       {plat.pendingCount > 0 && (
-                        <MoteHaloBadge tone="accent">待签 {plat.pendingCount}</MoteHaloBadge>
+                        <MoteHaloBadge tone="accent">{t("freebies:overview.pendingBadge", { count: plat.pendingCount })}</MoteHaloBadge>
                       )}
                     </div>
                     <div className="mt-1 flex flex-wrap items-center gap-2 text-[11px]" style={{ color: "var(--motehalo-text-tertiary)" }}>
                       {plat.lastCheckinAt ? (
-                        <span>最近执行：{formatShortTime(plat.lastCheckinAt)}</span>
+                        <span>{t("freebies:overview.lastRun", { time: formatShortTime(plat.lastCheckinAt) })}</span>
                       ) : null}
                       {plat.lastMessage ? (
                         <span className="truncate">{plat.lastMessage}</span>
@@ -193,7 +198,7 @@ export const OverviewStudio: React.FC<OverviewStudioProps> = ({ onJumpTool }) =>
                     icon={<RefreshCw size={12} />}
                     onClick={() => void triggerAICheckinAll(plat.platformId)}
                   >
-                    全部签到
+                    {t("freebies:overview.checkinAll")}
                   </MoteHaloButton>
                 </div>
               );

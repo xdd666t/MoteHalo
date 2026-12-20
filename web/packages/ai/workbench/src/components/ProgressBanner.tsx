@@ -1,16 +1,21 @@
 import React from "react";
 import { AlertCircle, Ban, Check, CheckCircle2, Clock, Eye, EyeOff, Loader2, RefreshCw, Square, X } from "lucide-react";
+import { t, useAppLocale } from "@motehalo/core-i18n";
 import { maskIdentity, type ProgressEvent, type ProgressTrack } from "@motehalo/ai-sdk";
 
-const KindLabel: Record<string, string> = {
-  import_refresh: "导入后后台配额同步",
-  refresh_all: "批量配额刷新",
-  batch_refresh: "批量配额刷新",
-  batch_checkin: "批量签到",
-  switch_account: "安全切号与客户端重启",
-  switch: "安全切号与客户端重启",
-  install_cli: "安装官方 CLI",
+const KindLabelKey: Record<string, string> = {
+  import_refresh: "aiWorkbench:banner.kindImportRefresh",
+  refresh_all: "aiWorkbench:banner.kindRefreshAll",
+  batch_refresh: "aiWorkbench:banner.kindRefreshAll",
+  batch_checkin: "aiWorkbench:banner.kindBatchCheckin",
+  switch_account: "aiWorkbench:banner.kindSwitch",
+  switch: "aiWorkbench:banner.kindSwitch",
+  install_cli: "aiWorkbench:banner.kindInstallCli",
 };
+
+function resolveKindLabel(kind: string): string {
+  return t(KindLabelKey[kind] ?? "aiWorkbench:banner.kindBackground");
+}
 
 const CancellableKinds = new Set(["refresh_all", "batch_refresh", "batch_checkin"]);
 
@@ -34,6 +39,7 @@ const ProgressTrackRow: React.FC<{
   readonly isActive: boolean;
   readonly privacyMode: boolean;
 }> = ({ track, isActive, privacyMode }) => {
+  useAppLocale();
   const trackKey = track.key ?? track.platform ?? "track";
   const isVisible = trackKey === "visible";
   const isRunning = track.status === "running";
@@ -80,7 +86,7 @@ const ProgressTrackRow: React.FC<{
             className="truncate text-[11.5px] font-medium"
             style={{ color: isSkipped || isPending ? "var(--motehalo-text-secondary)" : "var(--motehalo-text-primary)" }}
           >
-            {track.label || (isVisible ? "当前筛选可见" : "已筛选隐藏")}
+            {track.label || (isVisible ? t("aiWorkbench:banner.trackVisible") : t("aiWorkbench:banner.trackHidden"))}
           </span>
 
           {isRunning && (
@@ -92,7 +98,7 @@ const ProgressTrackRow: React.FC<{
               }}
             >
               <span className="h-1.5 w-1.5 rounded-full animate-pulse" style={{ backgroundColor: "var(--motehalo-accent)" }} />
-              按序刷新
+              {t("aiWorkbench:banner.trackRunning")}
             </span>
           )}
           {isPending && (
@@ -104,7 +110,7 @@ const ProgressTrackRow: React.FC<{
               }}
             >
               <Clock size={9} strokeWidth={2} />
-              排队等待
+              {t("aiWorkbench:banner.trackPending")}
             </span>
           )}
           {isCancelled && (
@@ -115,7 +121,7 @@ const ProgressTrackRow: React.FC<{
                 color: "var(--motehalo-text-tertiary)",
               }}
             >
-              已终止
+              {t("aiWorkbench:banner.trackCancelled")}
             </span>
           )}
           {isDone && (
@@ -127,7 +133,7 @@ const ProgressTrackRow: React.FC<{
               }}
             >
               <Check size={9} strokeWidth={2.4} />
-              {track.failed > 0 ? `${track.failed} 失败` : "已完成"}
+              {track.failed > 0 ? t("aiWorkbench:banner.trackFailedCount", { count: track.failed }) : t("aiWorkbench:banner.trackCompleted")}
             </span>
           )}
           {isSkipped && (
@@ -138,7 +144,7 @@ const ProgressTrackRow: React.FC<{
                 color: "var(--motehalo-text-tertiary)",
               }}
             >
-              {isVisible ? "无匹配项" : "无隐藏项"}
+              {isVisible ? t("aiWorkbench:banner.trackNoMatch") : t("aiWorkbench:banner.trackNoHidden")}
             </span>
           )}
         </div>
@@ -160,7 +166,7 @@ const ProgressTrackRow: React.FC<{
 
       <div
         role="progressbar"
-        aria-label={track.label || (isVisible ? "当前筛选可见" : "已筛选隐藏")}
+        aria-label={track.label || (isVisible ? t("aiWorkbench:banner.trackVisible") : t("aiWorkbench:banner.trackHidden"))}
         aria-valuemin={0}
         aria-valuemax={100}
         aria-valuenow={pct}
@@ -199,11 +205,12 @@ export const ProgressBanner: React.FC<{
   readonly onDismiss: () => void;
   readonly onCancel?: (taskId: string) => void;
 }> = ({ progress, privacyMode = false, onDismiss, onCancel }) => {
+  useAppLocale();
   if (!progress || progress.kind.startsWith("install_") || progress.kind === "usage_recovery") return null;
 
   const cancelled = progress.status === "cancelled";
   const done = progress.status === "completed" || progress.status === "failed" || cancelled;
-  const cancelLabel = progress.kind === "batch_checkin" ? "终止签到" : "终止刷新";
+  const cancelLabel = progress.kind === "batch_checkin" ? t("aiWorkbench:banner.cancelCheckin") : t("aiWorkbench:banner.cancelRefresh");
   const cancellable = !done && Boolean(onCancel) && CancellableKinds.has(progress.kind);
   const completed = progress.completed ?? progress.done ?? 0;
   const pct = done && progress.status === "completed" ? 100 : computePercent(completed, progress.total);
@@ -281,7 +288,7 @@ export const ProgressBanner: React.FC<{
           )}
           <div className="flex min-w-0 items-center gap-1.5">
             <span className="truncate text-[12.5px] font-semibold tracking-[-0.01em]" style={{ color: "var(--motehalo-text-primary)" }}>
-              {KindLabel[progress.kind] ?? "后台任务"}
+              {resolveKindLabel(progress.kind)}
             </span>
             <span
               className="shrink-0 rounded-full px-1.5 py-[1px] font-mono text-[10.5px] font-medium tabular-nums"
@@ -296,20 +303,20 @@ export const ProgressBanner: React.FC<{
         </div>
 
         <div className="flex shrink-0 items-center gap-1.5 font-mono text-[10.5px] tabular-nums">
-          {cancelled && <span style={{ color: "var(--motehalo-text-tertiary)" }}>已终止</span>}
+          {cancelled && <span style={{ color: "var(--motehalo-text-tertiary)" }}>{t("aiWorkbench:banner.cancelledBadge")}</span>}
           {(progress.succeeded > 0 || (done && !cancelled && !progress.already)) && (
             <span style={{ color: "var(--motehalo-success)" }}>
               {progress.succeeded}
-              {progress.kind === "batch_checkin" ? "新签" : "成功"}
+              {progress.kind === "batch_checkin" ? t("aiWorkbench:banner.suffixNewCheckin") : t("aiWorkbench:banner.suffixSuccess")}
             </span>
           )}
           {(progress.already ?? 0) > 0 && (
-            <span style={{ color: "var(--motehalo-accent)" }}>{progress.already}已签</span>
+            <span style={{ color: "var(--motehalo-accent)" }}>{progress.already}{t("aiWorkbench:banner.suffixAlready")}</span>
           )}
-          {progress.failed > 0 && <span style={{ color: "var(--motehalo-danger)" }}>{progress.failed}失败</span>}
+          {progress.failed > 0 && <span style={{ color: "var(--motehalo-danger)" }}>{progress.failed}{t("aiWorkbench:banner.suffixFailed")}</span>}
           <button
             type="button"
-            aria-label="关闭进度提示"
+            aria-label={t("aiWorkbench:banner.closeProgressAria")}
             onClick={onDismiss}
             className="inline-flex h-6 w-6 cursor-pointer items-center justify-center rounded-[7px] transition-colors hover:bg-[var(--motehalo-surface-subtle)]"
             style={{ color: "var(--motehalo-text-tertiary)" }}
@@ -344,7 +351,7 @@ export const ProgressBanner: React.FC<{
           )}
           <div
             role="progressbar"
-            aria-label={KindLabel[progress.kind] ?? "后台任务"}
+            aria-label={resolveKindLabel(progress.kind)}
             aria-valuemin={0}
             aria-valuemax={100}
             aria-valuenow={pct}

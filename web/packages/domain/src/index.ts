@@ -1,6 +1,7 @@
 // 纯无头共享领域契约与快照模型（严禁导入 react / react-dom / fe-smart-dialog，严禁堆放单模块私有 DTO）。
 
 export type ThemeMode = "system" | "light" | "dark";
+export type AppLocale = "zh-CN" | "en-US";
 
 export interface AppearanceSettings {
   readonly themeMode: ThemeMode;
@@ -33,6 +34,7 @@ export interface StartupStatus {
 }
 
 export interface AppSettings {
+  readonly locale?: AppLocale;
   readonly appearance: AppearanceSettings;
   readonly behavior: BehaviorSettings;
 }
@@ -75,6 +77,7 @@ export interface LogEntry {
 }
 
 export const DefaultAppSettings: AppSettings = {
+  locale: "zh-CN",
   appearance: {
     themeMode: "system",
     accentColor: "#2563EB",
@@ -132,6 +135,7 @@ export function normalizeSettingsSnapshot(raw: unknown): SettingsSnapshot {
   const openAtLogin = typeof beh.openAtLogin === "boolean" ? beh.openAtLogin : false;
   return {
     settings: {
+      locale: s.locale === "en-US" ? "en-US" : "zh-CN",
       appearance: {
         themeMode: app.themeMode === "light" || app.themeMode === "dark" ? app.themeMode : "system",
         accentColor: typeof app.accentColor === "string" && app.accentColor.startsWith("#") ? app.accentColor : "#2563EB",

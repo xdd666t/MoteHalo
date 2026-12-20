@@ -14,6 +14,7 @@ import (
 
 	"motehalo/backend/internal/ai/hostenv"
 	"motehalo/backend/internal/ai/spi"
+	"motehalo/backend/internal/core/i18n"
 	"motehalo/backend/internal/core/logging"
 )
 
@@ -134,12 +135,12 @@ func (p *Plugin) StartOAuth(ctx context.Context, req spi.StartOAuthReq) (spi.OAu
 	}
 	resp, err := p.svc.Host.HTTPClient().Do(httpReq)
 	if err != nil {
-		return spi.OAuthSessionView{}, fmt.Errorf("请求 %s auth/state 失败: %w", spec.DisplayName, err)
+		return spi.OAuthSessionView{}, fmt.Errorf("%s: %w", i18n.T("workbuddy.authStateReqFailed", spec.DisplayName), err)
 	}
 	defer resp.Body.Close()
 	raw, _ := io.ReadAll(io.LimitReader(resp.Body, 64*1024))
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
-		return spi.OAuthSessionView{}, fmt.Errorf("%s auth/state 返回 HTTP %d", spec.DisplayName, resp.StatusCode)
+		return spi.OAuthSessionView{}, errors.New(i18n.T("workbuddy.authStateHTTP", spec.DisplayName, resp.StatusCode))
 	}
 	var doc map[string]any
 	if err = json.Unmarshal(raw, &doc); err != nil {
@@ -148,7 +149,7 @@ func (p *Plugin) StartOAuth(ctx context.Context, req spi.StartOAuthReq) (spi.OAu
 	data, _ := doc["data"].(map[string]any)
 	state := hostenv.FirstString(data, "state")
 	if state == "" {
-		return spi.OAuthSessionView{}, fmt.Errorf("%s auth/state 响应缺少 state", spec.DisplayName)
+		return spi.OAuthSessionView{}, errors.New(i18n.T("workbuddy.authStateMissingState", spec.DisplayName))
 	}
 	authURL := hostenv.FirstString(data, "authUrl", "auth_url", "url")
 	if authURL == "" {
@@ -166,7 +167,7 @@ func (p *Plugin) StartOAuth(ctx context.Context, req spi.StartOAuthReq) (spi.OAu
 	loginID := "wb_oauth_" + spi.RandomHex(6)
 	view := spi.OAuthSessionView{
 		Platform: PlatformID, Mode: "browser", LoginID: loginID, AuthURL: authURL,
-		CallbackHint:    fmt.Sprintf("请在浏览器中完成 %s 扫码或登录，MoteHalo 将自动轮询并同步账号积分。", spec.DisplayName),
+		CallbackHint:    i18n.T("workbuddy.oauthBrowserHint", spec.DisplayName),
 		ReauthAccountID: strings.TrimSpace(req.ReauthAccountID), Status: "pending",
 		ExpiresAt: time.Now().Add(wbOAuthTimeout).UnixMilli(),
 	}
@@ -180,7 +181,7 @@ func (p *Plugin) StartOAuth(ctx context.Context, req spi.StartOAuthReq) (spi.OAu
 }
 
 func (p *Plugin) SubmitOAuthCallback(_ context.Context, _, _ string) error {
-	return errors.New("WorkBuddy 采用自动轮询登录，无需手动提交回调链接")
+	return errors.New(i18n.T("workbuddy.pollingOAuthNoCallback"))
 }
 
 func (p *Plugin) ClearPendingOAuth() {}
@@ -203,7 +204,7 @@ func (p *Plugin) pollOAuthToken(ctx context.Context, partition, loginID, state, 
 	deadline := time.Now().Add(wbOAuthTimeout)
 	for {
 		if time.Now().After(deadline) {
-			p.svc.OAuth.Finish(loginID, "failed", "WorkBuddy 登录超时，请重新发起")
+			p.svc.OAuth.Finish(loginID, "failed", i18n.T("workbuddy.oauthTimeout"))
 			return
 		}
 		select {
@@ -290,7 +291,7 @@ func (p *Plugin) fetchAccountsByToken(ctx context.Context, partition, accessToke
 	defer resp.Body.Close()
 	raw, _ := io.ReadAll(io.LimitReader(resp.Body, 256*1024))
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
-		return wbUpsertInput{}, fmt.Errorf("查询 WorkBuddy 账号列表失败 (HTTP %d)", resp.StatusCode)
+		return wbUpsertInput{}, errors.New(i18n.T("workbuddy.listAccountsHTTP", resp.StatusCode))
 	}
 	var doc map[string]any
 	if err = json.Unmarshal(raw, &doc); err != nil {
@@ -311,7 +312,7 @@ func (p *Plugin) fetchAccountsByToken(ctx context.Context, partition, accessToke
 		}
 	}
 	if picked == nil {
-		return wbUpsertInput{}, errors.New("未在 /accounts 中返回有效 WorkBuddy 账号")
+		return wbUpsertInput{}, errors.New(i18n.T("workbuddy.noValidAccountReturned"))
 	}
 	return parseWBProfileMap(picked), nil
 }
@@ -319,7 +320,7 @@ func (p *Plugin) fetchAccountsByToken(ctx context.Context, partition, accessToke
 func (p *Plugin) fetchProfileStrict(ctx context.Context, pl Payload, accessToken, domain string) (wbUpsertInput, error) {
 	uid := strings.TrimSpace(pl.UID)
 	if uid == "" {
-		return wbUpsertInput{}, errors.New("缺少 UID")
+		return wbUpsertInput{}, errors.New(i18n.T("workbuddy.missingUID"))
 	}
 	entID := strings.TrimSpace(pl.EnterpriseID)
 	req, err := p.newRequestFor(ctx, pl.Partition, http.MethodGet, wbAPIPrefix+"/accounts", nil, accessToken, "", "", domain, false)
@@ -351,7 +352,7 @@ func (p *Plugin) fetchProfileStrict(ctx context.Context, pl Payload, accessToken
 			return parseWBProfileMap(m), nil
 		}
 	}
-	return wbUpsertInput{}, errors.New("未匹配 UID/企业身份")
+	return wbUpsertInput{}, errors.New(i18n.T("workbuddy.uidEnterpriseMismatch"))
 }
 
 func (p *Plugin) refreshToken(ctx context.Context, partition, accessToken, refreshToken, domain string) (map[string]any, error) {
@@ -364,7 +365,7 @@ func (p *Plugin) refreshToken(ctx context.Context, partition, accessToken, refre
 	req.Header.Set("X-Auth-Refresh-Source", "plugin")
 	resp, err := p.svc.Host.HTTPClient().Do(req)
 	if err != nil {
-		return nil, fmt.Errorf("刷新 WorkBuddy Token 失败: %w", err)
+		return nil, fmt.Errorf("%s: %w", i18n.T("workbuddy.refreshTokenReqFailed"), err)
 	}
 	defer resp.Body.Close()
 	raw, _ := io.ReadAll(io.LimitReader(resp.Body, 128*1024))
@@ -374,11 +375,11 @@ func (p *Plugin) refreshToken(ctx context.Context, partition, accessToken, refre
 	}
 	code, ok := hostenv.JSONInt64Field(doc, "code")
 	if !ok || (code != 0 && code != 200) {
-		return nil, fmt.Errorf("刷新 WorkBuddy Token 失败 (code=%d): %s", code, spi.NonEmptyOr(hostenv.FirstString(doc, "message", "msg"), "unknown"))
+		return nil, errors.New(i18n.T("workbuddy.refreshTokenCodeFailed", code, spi.NonEmptyOr(hostenv.FirstString(doc, "message", "msg"), "unknown")))
 	}
 	data, _ := doc["data"].(map[string]any)
 	if data == nil {
-		return nil, errors.New("刷新 WorkBuddy Token 响应缺少 data")
+		return nil, errors.New(i18n.T("workbuddy.refreshTokenMissingData"))
 	}
 	return data, nil
 }

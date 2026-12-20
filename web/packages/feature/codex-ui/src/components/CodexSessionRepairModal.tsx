@@ -1,7 +1,9 @@
+import "../locales/zh-CN";
 import React, { useCallback, useEffect, useState } from "react";
 import { AlertTriangle, CheckCircle2, Loader2, RefreshCw, Wrench } from "lucide-react";
 import { useAppEnvironment, type RpcMethodMap } from "@motehalo/app-desktop-ipc";
 import { MoteHaloBadge, MoteHaloButton, MoteHaloDialogFrame, showMoteHaloToast } from "@motehalo/core-design-system";
+import { t, useAppLocale } from "@motehalo/core-i18n";
 
 type SessionRepairResult = RpcMethodMap["codex.repairSessionProviders"]["resp"];
 
@@ -14,9 +16,9 @@ export function dispatchOpenCodexSessionRepair(): void {
 
 function formatProviderLabel(provider: string): string {
   const trimmed = provider.trim();
-  if (!trimmed) return "（空）";
-  if (trimmed === "openai") return "openai（官方直连）";
-  if (trimmed === "motehalo_custom") return "motehalo_custom（反代 / 自定义 API）";
+  if (!trimmed) return t("codex:repair.providerEmpty");
+  if (trimmed === "openai") return t("codex:repair.providerOpenai");
+  if (trimmed === "motehalo_custom") return t("codex:repair.providerCustom");
   return trimmed;
 }
 
@@ -24,6 +26,7 @@ export const CodexSessionRepairModal: React.FC<{
   readonly open: boolean;
   readonly onClose: () => void;
 }> = ({ open, onClose }) => {
+  useAppLocale();
   const { backend } = useAppEnvironment();
   // @ephemeral-state: 历史对话修复弹窗的扫描预览、执行进度与当次修复结果，禁止持久化
   const [loading, setLoading] = useState(false);
@@ -74,8 +77,12 @@ export const CodexSessionRepairModal: React.FC<{
       const changed = res.updatedThreads > 0 || res.updatedCatalog > 0 || res.updatedRollouts > 0;
       showMoteHaloToast(
         changed
-          ? `已对齐 ${res.updatedThreads} 条会话记录、${res.updatedRollouts} 个会话文件${res.clientRestarted ? "并重启 Codex" : ""}`
-          : "历史对话提供商已一致，无需修复",
+          ? t("codex:repair.alignedToast", {
+              threads: res.updatedThreads,
+              rollouts: res.updatedRollouts,
+              restarted: res.clientRestarted ? t("codex:repair.restartedSuffix") : "",
+            })
+          : t("codex:repair.noChangeToast"),
       );
       await loadPreview();
     } catch (err) {
@@ -93,8 +100,8 @@ export const CodexSessionRepairModal: React.FC<{
       size="sm"
       maxWidth="480px"
       testId="codex-session-repair-modal"
-      title="修复 Codex 历史对话提供商"
-      subtitle="解决反代 / 中转站与正常账号互切后提示「模型提供商不可用」的问题"
+      title={t("codex:repair.title")}
+      subtitle={t("codex:repair.subtitle")}
       icon={
         <span
           className="flex h-8 w-8 items-center justify-center rounded-[10px]"
@@ -112,11 +119,11 @@ export const CodexSessionRepairModal: React.FC<{
             icon={<RefreshCw size={12} className={loading ? "animate-spin" : undefined} />}
             onClick={() => void loadPreview()}
           >
-            重新扫描
+            {t("codex:repair.rescan")}
           </MoteHaloButton>
           <div className="flex items-center gap-2">
             <MoteHaloButton size="sm" variant="secondary" disabled={busy} onClick={onClose}>
-              关闭
+              {t("codex:repair.close")}
             </MoteHaloButton>
             <MoteHaloButton
               size="sm"
@@ -127,10 +134,10 @@ export const CodexSessionRepairModal: React.FC<{
               onClick={() => void handleApply()}
             >
               {applying
-                ? "修复中..."
+                ? t("codex:repair.repairing")
                 : preview?.clientRunning
-                  ? "关闭 Codex 并修复"
-                  : "立即修复"}
+                  ? t("codex:repair.closeAndRepair")
+                  : t("codex:repair.repairNow")}
             </MoteHaloButton>
           </div>
         </div>
@@ -140,7 +147,7 @@ export const CodexSessionRepairModal: React.FC<{
         {loading && !preview ? (
           <div className="flex items-center gap-2 py-4 justify-center" style={{ color: "var(--motehalo-text-tertiary)" }}>
             <Loader2 size={14} className="animate-spin" />
-            <span>正在扫描本地 Codex 会话数据库...</span>
+            <span>{t("codex:repair.scanning")}</span>
           </div>
         ) : preview ? (
           <>
@@ -149,19 +156,23 @@ export const CodexSessionRepairModal: React.FC<{
               style={{ backgroundColor: "var(--motehalo-surface-subtle)", border: "1px solid var(--motehalo-border)" }}
             >
               <div className="flex items-center justify-between gap-2">
-                <span>当前目标提供商</span>
+                <span>{t("codex:repair.targetProvider")}</span>
                 <MoteHaloBadge tone="accent">{formatProviderLabel(preview.targetProvider)}</MoteHaloBadge>
               </div>
               <div className="flex items-center justify-between gap-2">
-                <span>待对齐会话记录</span>
+                <span>{t("codex:repair.mismatchLabel")}</span>
                 <span
                   data-testid="codex-session-repair-mismatch"
                   className="font-mono font-semibold"
                   style={{ color: needsRepair ? "var(--motehalo-warning)" : "var(--motehalo-success)" }}
                 >
                   {needsRepair
-                    ? `${preview.mismatchedThreads} 主库 / ${preview.mismatchedCatalog} 目录 / ${preview.mismatchedRollouts} 会话文件`
-                    : "全部一致（0 条）"}
+                    ? t("codex:repair.mismatchCount", {
+                        threads: preview.mismatchedThreads,
+                        catalog: preview.mismatchedCatalog,
+                        rollouts: preview.mismatchedRollouts,
+                      })
+                    : t("codex:repair.allAligned")}
                 </span>
               </div>
               {preview.providerCounts.length > 0 && (
@@ -171,7 +182,7 @@ export const CodexSessionRepairModal: React.FC<{
                       key={item.provider || "__empty__"}
                       tone={item.provider === preview.targetProvider ? "success" : "warning"}
                     >
-                      {`${item.provider || "空"} · ${item.count}`}
+                      {`${item.provider || t("codex:repair.emptyTag")} · ${item.count}`}
                     </MoteHaloBadge>
                   ))}
                 </div>
@@ -188,7 +199,7 @@ export const CodexSessionRepairModal: React.FC<{
                 }}
               >
                 <AlertTriangle size={14} className="mt-0.5 shrink-0" />
-                <span>检测到 Codex 客户端正在运行，点击修复将先自动关闭 Codex，完成数据库对齐后重新拉起。</span>
+                <span>{t("codex:repair.clientRunningWarn")}</span>
               </div>
             )}
 
@@ -223,13 +234,18 @@ export const CodexSessionRepairModal: React.FC<{
                 <CheckCircle2 size={14} className="mt-0.5 shrink-0" />
                 <div className="flex flex-col gap-0.5">
                   <span>
-                    已完成对齐：更新 {lastResult.updatedThreads} 条主库、{lastResult.updatedCatalog} 条目录、
-                    {lastResult.updatedRollouts} 个会话文件
-                    {lastResult.clientRestarted ? "，并已重启 Codex。" : "。"}
+                    {t("codex:repair.resultSummary", {
+                      threads: lastResult.updatedThreads,
+                      catalog: lastResult.updatedCatalog,
+                      rollouts: lastResult.updatedRollouts,
+                      restarted: lastResult.clientRestarted
+                        ? t("codex:repair.resultRestarted")
+                        : t("codex:repair.resultPeriod"),
+                    })}
                   </span>
                   {lastResult.backupDir && (
                     <span className="font-mono text-[10px] opacity-80 break-all">
-                      已自动备份至：{lastResult.backupDir}
+                      {t("codex:repair.backupPrefix", { dir: lastResult.backupDir })}
                     </span>
                   )}
                   {lastResult.warning && <span style={{ color: "var(--motehalo-warning)" }}>{lastResult.warning}</span>}
@@ -253,8 +269,7 @@ export const CodexSessionRepairModal: React.FC<{
         )}
 
         <p className="text-[11px]" style={{ color: "var(--motehalo-text-tertiary)" }}>
-          安全说明：修复前自动对全部待改 SQLite 数据库执行一致性备份（失败自动回滚）；同步 rollout-*.jsonl
-          元数据时采用等长原位零偏移修补，不改变文件字节长度、行偏移与 ordinal 序列，避免破坏撤回与分叉索引。
+          {t("codex:repair.safetyNote")}
         </p>
       </div>
     </MoteHaloDialogFrame>

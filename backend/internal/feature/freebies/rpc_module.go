@@ -3,10 +3,11 @@ package freebies
 import (
 	"context"
 	"encoding/json"
-	"fmt"
+	"errors"
 	"strings"
 
 	"motehalo/backend/internal/core/contract"
+	"motehalo/backend/internal/core/i18n"
 )
 
 // Contract 返回「羊毛雷达」独立业务模块的权威契约清单。
@@ -76,7 +77,7 @@ func (rt *Runtime) registerOverviewAndFeedRPC(reg contract.RPCRegistrar) {
 			return nil, err
 		}
 		if rt.aiCheckins == nil {
-			return nil, fmt.Errorf("AI 签到聚合接口未挂载")
+			return nil, errors.New(i18n.T("freebies.checkinBridgeMissing"))
 		}
 		runtimeCtx, done := rt.tasks.Register(ctx, TaskRunAllDueCheckins)
 		defer done()
@@ -199,7 +200,7 @@ func (rt *Runtime) registerVaultRPC(reg contract.RPCRegistrar) {
 			return nil, err
 		}
 		if strings.TrimSpace(snippet) == "" {
-			return nil, fmt.Errorf("该条目尚未保存 API Key")
+			return nil, errors.New(i18n.T("freebies.apiKeyNotSaved"))
 		}
 		return map[string]any{"snippet": snippet}, nil
 	})

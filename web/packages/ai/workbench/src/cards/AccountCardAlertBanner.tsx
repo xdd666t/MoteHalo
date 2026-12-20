@@ -1,6 +1,8 @@
 import React from "react";
 import { AlertTriangle, Ban } from "lucide-react";
 import { MoteHaloTooltip } from "@motehalo/core-design-system";
+import { t, useAppLocale } from "@motehalo/core-i18n";
+import "../locales/zh-CN";
 import { CardSelectionContext } from "./CardSelectionSupport";
 
 export interface AccountCardAlertBannerProps {
@@ -23,6 +25,7 @@ export const AccountCardAlertBanner: React.FC<AccountCardAlertBannerProps> = ({
   testId,
   onOpenRiskTimeline,
 }) => {
+  useAppLocale();
   const cardCtx = React.useContext(CardSelectionContext);
   const handleOpen = onOpenRiskTimeline ?? cardCtx.onOpenRiskTimeline;
   const Icon = variant === "banned" ? Ban : AlertTriangle;
@@ -38,7 +41,7 @@ export const AccountCardAlertBanner: React.FC<AccountCardAlertBannerProps> = ({
           className="h-1.5 w-1.5 shrink-0 rounded-full"
           style={{ backgroundColor: "var(--motehalo-danger)" }}
         />
-        <span>{variant === "banned" ? "封禁 / 停用详情" : "风控 / 异常详情"}</span>
+        <span>{variant === "banned" ? t("aiWorkbench:cards.bannedDetailTitle") : t("aiWorkbench:cards.riskDetailTitle")}</span>
       </div>
       <div
         className="text-[11.5px] leading-[1.45] break-words whitespace-pre-wrap"
@@ -48,7 +51,7 @@ export const AccountCardAlertBanner: React.FC<AccountCardAlertBannerProps> = ({
       </div>
       {handleOpen && (
         <div className="pt-0.5 text-[10.5px]" style={{ color: "var(--motehalo-text-tertiary)" }}>
-          点击查看完整风控时间线
+          {t("aiWorkbench:cards.openRiskTimelineHint")}
         </div>
       )}
     </div>

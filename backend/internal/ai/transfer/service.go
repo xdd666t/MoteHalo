@@ -16,6 +16,7 @@ import (
 	"motehalo/backend/internal/ai/store"
 	"motehalo/backend/internal/core/contract"
 	"motehalo/backend/internal/core/foundation"
+	"motehalo/backend/internal/core/i18n"
 	"motehalo/backend/internal/core/persistence"
 )
 
@@ -193,10 +194,10 @@ func (s *Service) ExportData(ctx context.Context, req spi.ExportRequest) (spi.Ex
 		return s.exportCockpitJSON(ctx, req)
 	}
 	if mode == "sanitized" {
-		return spi.ExportResult{}, errors.New("零凭据脱敏清单导出已移除，请改用 MoteHalo 加密压缩备份或 Cockpit 通用迁移")
+		return spi.ExportResult{}, errors.New(i18n.T("ai.transfer.sanitizedRemoved"))
 	}
 	if mode == "motehalo_json" && strings.TrimSpace(req.Passphrase) == "" {
-		return spi.ExportResult{}, errors.New("含凭据导出必须通过主密码加密，请使用 encrypted 模式并提供主密码")
+		return spi.ExportResult{}, errors.New(i18n.T("ai.transfer.plainExportForbidden"))
 	}
 	bundle, err := s.BuildPortableBundle(ctx, req.Platform, req.AccountIDs, mode, req.StripPersonalMeta)
 	if err != nil {
@@ -218,7 +219,7 @@ func (s *Service) ExportData(ctx context.Context, req spi.ExportRequest) (spi.Ex
 	}
 	if savePath := strings.TrimSpace(req.SavePath); savePath != "" {
 		if err = persistence.AtomicWriteFile(savePath, output, 0o600); err != nil {
-			return spi.ExportResult{}, fmt.Errorf("写入导出文件失败: %w", err)
+			return spi.ExportResult{}, fmt.Errorf("%s", i18n.T("ai.transfer.writeExportErr", i18n.Vars{"err": err}))
 		}
 		res.SavedPath = savePath
 		decPath := filepath.Join(filepath.Dir(savePath), "motehalo-offline-decryptor.html")
@@ -239,7 +240,7 @@ func (s *Service) ExportRecycled(ctx context.Context, recycleIDs []string, passp
 		return "", false, err
 	}
 	if len(entries) == 0 {
-		return "", false, errors.New("回收站中无可导出账号")
+		return "", false, errors.New(i18n.T("ai.transfer.recycleEmpty"))
 	}
 	accs := make([]spi.PortableAccount, 0, len(entries))
 	for _, e := range entries {
@@ -322,13 +323,13 @@ func (s *Service) DiffSyncModules(ctx context.Context, incoming spi.PortableBund
 		}
 	}
 	locGroups, _ := s.repo.ListGroups(ctx, "all")
-	diffIDs("账号分组", idSetFromSlice(locGroups, func(g spi.AccountGroup) string { return g.Platform + "|" + g.ID }), idSetFromSlice(incoming.Groups, func(g spi.AccountGroup) string { return g.Platform + "|" + g.ID }))
+	diffIDs(i18n.T("ai.transfer.diffGroups"), idSetFromSlice(locGroups, func(g spi.AccountGroup) string { return g.Platform + "|" + g.ID }), idSetFromSlice(incoming.Groups, func(g spi.AccountGroup) string { return g.Platform + "|" + g.ID }))
 
 	locTags, _ := s.repo.ListTags(ctx, "all")
-	diffIDs("账号标签", idSetFromSlice(locTags, func(t spi.AccountTag) string { return t.Platform + "|" + t.ID }), idSetFromSlice(incoming.Tags, func(t spi.AccountTag) string { return t.Platform + "|" + t.ID }))
+	diffIDs(i18n.T("ai.transfer.diffTags"), idSetFromSlice(locTags, func(t spi.AccountTag) string { return t.Platform + "|" + t.ID }), idSetFromSlice(incoming.Tags, func(t spi.AccountTag) string { return t.Platform + "|" + t.ID }))
 
 	locWks, _ := s.repo.ListWakeupTasks(ctx, "all")
-	diffIDs("定时唤醒任务", idSetFromSlice(locWks, func(w spi.WakeupTask) string { return w.ID }), idSetFromSlice(incoming.WakeupTasks, func(w spi.WakeupTask) string { return w.ID }))
+	diffIDs(i18n.T("ai.transfer.diffWakeups"), idSetFromSlice(locWks, func(w spi.WakeupTask) string { return w.ID }), idSetFromSlice(incoming.WakeupTasks, func(w spi.WakeupTask) string { return w.ID }))
 
 	s.diffInfraSyncModules(ctx, incoming, mode, diffIDs)
 	return modules
@@ -381,7 +382,7 @@ func (s *Service) diffSyncedAccounts(ctx context.Context, incomingAccounts []spi
 		}
 		added, updated, kept, removed := diffPlatformAccountSet(loc, inc, mode)
 		modules = append(modules, contract.SyncModuleDiffEntry{
-			Label: d.DisplayName + " 账号", Added: added, Updated: updated, KeptLocal: kept, Removed: removed,
+			Label: i18n.T("ai.transfer.diffPlatformAccounts", i18n.Vars{"name": d.DisplayName}), Added: added, Updated: updated, KeptLocal: kept, Removed: removed,
 		})
 	}
 	return modules
@@ -538,7 +539,7 @@ func (s *Service) applySyncedAccounts(ctx context.Context, incomingAccounts []sp
 		if len(pa.Credentials) > 0 && string(pa.Credentials) != "null" {
 			sealed, err := s.env.SealSecret(string(pa.Credentials))
 			if err != nil {
-				return fmt.Errorf("恢复账号凭据失败: %w", err)
+				return fmt.Errorf("%s", i18n.T("ai.transfer.restoreCredsErr", i18n.Vars{"err": err}))
 			}
 			cmd.CredentialsSealed = sealed
 		}
@@ -568,7 +569,7 @@ func (s *Service) applySyncedAccounts(ctx context.Context, incomingAccounts []sp
 			err = s.repo.MergeSyncedAccount(ctx, cmd)
 		}
 		if err != nil {
-			return fmt.Errorf("恢复账号失败: %w", err)
+			return fmt.Errorf("%s", i18n.T("ai.transfer.restoreAccountErr", i18n.Vars{"err": err}))
 		}
 		if i < len(incomingAccounts) {
 			_ = s.repo.MergeSyncedAccountRiskEvents(ctx, cmd.Platform, cmd.ID, incomingAccounts[i].RiskEvents, mode == "replace")

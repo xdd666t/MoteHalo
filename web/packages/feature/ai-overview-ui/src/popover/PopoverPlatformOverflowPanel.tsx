@@ -1,6 +1,7 @@
 import React from "react";
 import { Check, Pin, PinOff } from "lucide-react";
 import { PlatformBrandIcon, type PlatformDescriptor } from "@motehalo/ai-sdk";
+import { t, useAppLocale } from "@motehalo/core-i18n";
 
 export interface PopoverPlatformOverflowPanelProps {
   readonly open: boolean;
@@ -34,11 +35,13 @@ export const PopoverPlatformOverflowPanel: React.FC<PopoverPlatformOverflowPanel
   onSelectPlatform,
   onTogglePlatformPinned,
   onPinAllPlatforms,
-}) => (
+}) => {
+  useAppLocale();
+  return (
   <div
     ref={panelRef}
     role="dialog"
-    aria-label="切换平台与侧边栏固定管理"
+    aria-label={t("aiOverview:popover.overflowPanelAria")}
     data-testid="popover-platform-overflow-panel"
     data-state={open ? "open" : "closed"}
     data-side="bottom"
@@ -51,7 +54,9 @@ export const PopoverPlatformOverflowPanel: React.FC<PopoverPlatformOverflowPanel
     }}
   >
     <div className="flex items-center justify-between gap-2 px-1">
-      <span className="text-[11px] font-semibold" style={{ color: "var(--motehalo-text-secondary)" }}>侧栏与浮窗固定平台</span>
+      <span className="text-[11px] font-semibold" style={{ color: "var(--motehalo-text-secondary)" }}>
+        {t("aiOverview:popover.overflowHeading")}
+      </span>
       <span data-testid="popover-platform-count-label" className="font-mono text-[10px] font-semibold tabular-nums" style={{ color: "var(--motehalo-text-tertiary)" }}>
         {pinnedSet.size}/{allPlatformIds.length}
       </span>
@@ -93,7 +98,7 @@ export const PopoverPlatformOverflowPanel: React.FC<PopoverPlatformOverflowPanel
                   className="shrink-0 rounded px-1 py-0.5 text-[9px] leading-none font-medium"
                   style={{ backgroundColor: "var(--motehalo-surface-subtle)", color: "var(--motehalo-text-tertiary)", border: "1px solid var(--motehalo-border)" }}
                 >
-                  未固定
+                  {t("aiOverview:popover.unpinnedBadge")}
                 </span>
               )}
               {active && <Check size={12} className="ml-auto shrink-0" />}
@@ -102,8 +107,16 @@ export const PopoverPlatformOverflowPanel: React.FC<PopoverPlatformOverflowPanel
             <button
               type="button"
               data-testid={`popover-platform-pin-${pid}`}
-              title={pinned ? `从侧边栏与浮窗移除 ${label}` : `固定 ${label} 到侧边栏与浮窗`}
-              aria-label={pinned ? `从侧边栏移除 ${label}` : `固定 ${label} 到侧边栏`}
+              title={
+                pinned
+                  ? t("aiOverview:popover.unpinTitle", { name: label })
+                  : t("aiOverview:popover.pinTitle", { name: label })
+              }
+              aria-label={
+                pinned
+                  ? t("aiOverview:popover.unpinAria", { name: label })
+                  : t("aiOverview:popover.pinAria", { name: label })
+              }
               onClick={() => onTogglePlatformPinned(pid)}
               className="motehalo-focus-ring inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-[6px] cursor-pointer transition-colors hover:bg-black/5"
               style={{ color: pinned ? "var(--motehalo-accent)" : "var(--motehalo-text-tertiary)" }}
@@ -119,12 +132,13 @@ export const PopoverPlatformOverflowPanel: React.FC<PopoverPlatformOverflowPanel
       className="flex items-center justify-between gap-2 pt-1.5 text-[10px]"
       style={{ borderTop: "1px solid var(--motehalo-border)", color: "var(--motehalo-text-tertiary)" }}
     >
-      <span>点击切换 · 图钉同步主窗侧边栏</span>
+      <span>{t("aiOverview:popover.overflowFooterHint")}</span>
       {unpinnedCount > 0 && (
         <button type="button" data-testid="popover-platform-show-all" onClick={onPinAllPlatforms} className="shrink-0 font-medium cursor-pointer hover:underline" style={{ color: "var(--motehalo-accent)" }}>
-          全部固定
+          {t("aiOverview:popover.pinAll")}
         </button>
       )}
     </div>
   </div>
-);
+  );
+};

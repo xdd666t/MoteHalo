@@ -11,6 +11,8 @@ import (
 	"unsafe"
 
 	"motehalo/backend/internal/core/contract"
+	"motehalo/backend/internal/core/i18n"
+	_ "motehalo/backend/internal/feature/systools/locales"
 )
 
 var (
@@ -363,7 +365,7 @@ func readNetworkTotalsWithLUIDs(filter string) (inOctets, outOctets uint64, labe
 		} else if len(activeNames) > 1 {
 			label = strings.Join(activeNames[:min(2, len(activeNames))], " + ")
 		} else {
-			label = "自动聚合"
+			label = i18n.T("systools.autoAggregate")
 		}
 	} else if label == "" {
 		label = filter

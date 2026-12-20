@@ -1,6 +1,8 @@
+import "./locales/zh-CN";
 import React from "react";
 import { Ban } from "lucide-react";
 import { MoteHaloProgressBar } from "@motehalo/core-design-system";
+import { t, useAppLocale } from "@motehalo/core-i18n";
 import {
   formatCredits,
   formatRemainingDuration,
@@ -14,6 +16,7 @@ import type { KiroPayload, KiroQuota } from "./types";
 export const KiroDetailBody: React.FC<{
   readonly ctx: PlatformDetailRenderContext<KiroPayload, KiroQuota>;
 }> = ({ ctx }) => {
+  useAppLocale();
   const { account, nowMs } = ctx;
   const p = account.payload ?? {};
   const q = account.quota;
@@ -28,8 +31,7 @@ export const KiroDetailBody: React.FC<{
         >
           <Ban size={14} className="shrink-0" />
           <span>
-            {p.statusReason ||
-              "账号已被暂停 (TemporarilySuspended)，批量刷新与自动切号已自动跳过"}
+            {p.statusReason || t("kiro:detail.bannedBanner")}
           </span>
         </div>
       )}
@@ -41,16 +43,16 @@ export const KiroDetailBody: React.FC<{
         }}
       >
         <DetailMetaRow
-          label="登录方式"
+          label={t("kiro:detail.authMethod")}
           value={`${p.loginProvider || "--"} (${p.authMethod || "--"})`}
         />
-        <DetailMetaRow label="套餐" value={q?.planName || q?.planTier || "--"} />
+        <DetailMetaRow label={t("kiro:detail.plan")} value={q?.planName || q?.planTier || "--"} />
         <DetailMetaRow label="AWS Region" value={p.idcRegion} />
         <DetailMetaRow label="Issuer / Start URL" value={p.issuerUrl} />
         <DetailMetaRow label="Client ID" value={p.clientId} />
         <DetailMetaRow label="User ID" value={p.userId} />
-        <DetailMetaRow label="最近刷新" value={formatShortDateTime(account.lastRefreshedAt)} />
-        <DetailMetaRow label="最近切号" value={formatShortDateTime(account.lastSwitchedAt)} />
+        <DetailMetaRow label={t("kiro:detail.lastRefresh")} value={formatShortDateTime(account.lastRefreshedAt)} />
+        <DetailMetaRow label={t("kiro:detail.lastSwitch")} value={formatShortDateTime(account.lastSwitchedAt)} />
       </div>
 
       {q && q.hasCredits && (
@@ -76,12 +78,12 @@ export const KiroDetailBody: React.FC<{
           {q.hasBonus && (
             <DetailMetaRow
               label="Bonus / Trial"
-              value={`剩 ${formatCredits(q.bonusRemaining)} / ${formatCredits(q.bonusTotal)}${q.bonusExpireDays ? ` (${q.bonusExpireDays}天)` : ""}`}
+              value={`${t("kiro:detail.bonusValue", { rem: formatCredits(q.bonusRemaining), total: formatCredits(q.bonusTotal) })}${q.bonusExpireDays ? t("kiro:detail.bonusDays", { days: q.bonusExpireDays }) : ""}`}
             />
           )}
           {q.usageResetAt && q.usageResetAt > nowMs ? (
             <DetailMetaRow
-              label="下次重置"
+              label={t("kiro:detail.nextReset")}
               value={`${formatShortDateTime(q.usageResetAt)} (${formatRemainingDuration(q.usageResetAt, nowMs)})`}
             />
           ) : null}
@@ -91,7 +93,7 @@ export const KiroDetailBody: React.FC<{
               style={{ borderColor: "var(--motehalo-border)" }}
             >
               <div className="text-[11px] font-semibold" style={{ color: "var(--motehalo-text-secondary)" }}>
-                资源分项明细 ({q.breakdowns.length})
+                {t("kiro:detail.breakdownsTitle", { count: q.breakdowns.length })}
               </div>
               {q.breakdowns.map((item, idx) => (
                 <div key={`${item.key}-${idx}`} className="flex flex-col gap-1">

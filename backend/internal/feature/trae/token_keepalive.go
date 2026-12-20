@@ -8,6 +8,7 @@ import (
 
 	"motehalo/backend/internal/ai/hostenv"
 	"motehalo/backend/internal/ai/spi"
+	"motehalo/backend/internal/core/i18n"
 	"motehalo/backend/internal/feature/trae/codec"
 )
 
@@ -64,7 +65,7 @@ func (p *Plugin) KeepaliveToken(ctx context.Context, acc spi.StoredAccount, isAc
 		}
 		return spi.TokenKeepaliveResult{
 			Status: spi.TokenKeepaliveDeferred,
-			Detail: "运行中的 Trae 客户端正在使用此账号，已让权跳过 ExchangeToken 保活",
+			Detail: i18n.T("trae.keepaliveDeferred"),
 		}, nil
 	}
 
@@ -89,7 +90,7 @@ func (p *Plugin) KeepaliveToken(ctx context.Context, acc spi.StoredAccount, isAc
 		}, err
 	}
 	if strings.TrimSpace(newAT) == "" {
-		return spi.TokenKeepaliveResult{Status: spi.TokenKeepaliveUnchanged}, errors.New("Trae 刷新未返回有效 accessToken")
+		return spi.TokenKeepaliveResult{Status: spi.TokenKeepaliveUnchanged}, errors.New(i18n.T("trae.refreshMissingAccessToken"))
 	}
 	creds.AccessToken = strings.TrimSpace(newAT)
 	if strings.TrimSpace(newRT) != "" {
@@ -125,9 +126,13 @@ func (p *Plugin) KeepaliveToken(ctx context.Context, acc spi.StoredAccount, isAc
 }
 
 func traeKeepaliveFailureBackoff(errMsg string) time.Duration {
+	// @i18n-ignore: legacy Chinese error keyword matcher
 	if strings.Contains(errMsg, "会话已过期") ||
+		// @i18n-ignore: legacy Chinese error keyword matcher
 		strings.Contains(errMsg, "未认证") ||
+		// @i18n-ignore: legacy Chinese error keyword matcher
 		strings.Contains(errMsg, "设备密钥") ||
+		// @i18n-ignore: legacy Chinese error keyword matcher
 		strings.Contains(errMsg, "互刷") ||
 		strings.Contains(errMsg, "ExchangeToken") {
 		return traeSessionExpiredBackoff

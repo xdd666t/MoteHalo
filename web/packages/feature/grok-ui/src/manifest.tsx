@@ -1,4 +1,6 @@
+import "./locales/zh-CN";
 import { defineStandardPlatformFeature } from "@motehalo/ai-workbench";
+import { t } from "@motehalo/core-i18n";
 import { GrokIcon } from "./GrokIcon";
 
 const feature = defineStandardPlatformFeature({
@@ -7,7 +9,9 @@ const feature = defineStandardPlatformFeature({
   defaultPinned: false,
   label: "Grok CLI",
   shortLabel: "Grok",
-  description: "Grok CLI xAI OIDC 设备码登录、API Key / 第三方模型配置、账单额度与 GROK_HOME 多开",
+  get description() {
+    return t("grok:manifest.description");
+  },
   keywords: ["grok", "xai", "cli", "supergrok", "api key"],
   icon: ({ size }) => <GrokIcon size={size} />,
 });

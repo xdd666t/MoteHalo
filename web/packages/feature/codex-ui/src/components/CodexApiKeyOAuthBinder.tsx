@@ -1,6 +1,8 @@
+import "../locales/zh-CN";
 import React, { useMemo, useState } from "react";
 import { useAppEnvironment } from "@motehalo/app-desktop-ipc";
 import { showMoteHaloToast } from "@motehalo/core-design-system";
+import { t, useAppLocale } from "@motehalo/core-i18n";
 import {
   useOptionalAIStoreApi,
   type SwitchProgressStep,
@@ -44,12 +46,12 @@ function useCodexOAuthCandidatesFromStore(ensureLoaded = false) {
 function buildHotApplySteps(expectRestart: boolean): SwitchProgressStep[] {
   const rest: SwitchProgressStep["status"] = expectRestart ? "pending" : "skipped";
   return [
-    { key: "prepare", title: "校验 OAuth 绑定配置", status: "running", detail: "正在校验目标账号并留存切前快照" },
-    { key: "stop_client", title: "优雅退出 Codex 客户端", status: rest },
-    { key: "write_creds", title: "热写入双轨登录凭据", status: "pending" },
-    { key: "cooldown", title: "自然冷却等待", status: rest },
-    { key: "launch_client", title: "模拟桌面启动", status: rest },
-    { key: "verify", title: "核验状态就绪", status: "pending" },
+    { key: "prepare", title: t("codex:binder.stepPrepare"), status: "running", detail: t("codex:binder.stepPrepareDetail") },
+    { key: "stop_client", title: t("codex:binder.stepStop"), status: rest },
+    { key: "write_creds", title: t("codex:binder.stepWrite"), status: "pending" },
+    { key: "cooldown", title: t("codex:binder.stepCooldown"), status: rest },
+    { key: "launch_client", title: t("codex:binder.stepLaunch"), status: rest },
+    { key: "verify", title: t("codex:binder.stepVerify"), status: "pending" },
   ];
 }
 
@@ -60,6 +62,7 @@ export const CodexApiKeyCardOAuthBinder: React.FC<{
   readonly isActive: boolean;
   readonly privacyMode: boolean;
 }> = ({ accountId, accountLabel, boundOAuthAccountId, isActive, privacyMode }) => {
+  useAppLocale();
   const env = useAppEnvironment();
   // @ephemeral-state: 中转站 API Key 卡片上的 OAuth 绑定弹窗开关与提交中状态
   const [pickerOpen, setPickerOpen] = useState(false);
@@ -93,13 +96,13 @@ export const CodexApiKeyCardOAuthBinder: React.FC<{
         accountLabel,
         steps: buildHotApplySteps(restartAppOnSwitch),
         customTitles: {
-          running: "正在热更新中转站 OAuth 绑定",
-          completed: "OAuth 绑定已热生效",
-          completedWarning: "OAuth 绑定已更新（有提示）",
-          failed: "热更新 OAuth 绑定未完成",
-          minimizedRunning: "正在更新 OAuth 绑定",
-          minimizedCompleted: "OAuth 绑定已生效",
-          minimizedFailed: "更新 OAuth 绑定失败",
+          running: t("codex:binder.titleRunning"),
+          completed: t("codex:binder.titleCompleted"),
+          completedWarning: t("codex:binder.titleCompletedWarn"),
+          failed: t("codex:binder.titleFailed"),
+          minimizedRunning: t("codex:binder.titleMinRunning"),
+          minimizedCompleted: t("codex:binder.titleMinCompleted"),
+          minimizedFailed: t("codex:binder.titleMinFailed"),
         },
         customRetry: () => {
           void applyBinding(nextOAuthId);
@@ -115,17 +118,17 @@ export const CodexApiKeyCardOAuthBinder: React.FC<{
       setPickerOpen(false);
       if (hotTrack && storeApi) {
         storeApi.getState().completeCustomSwitchSession(
-          nextOAuthId ? "已热更新双轨 OAuth 登录身份" : "已解除 OAuth 绑定并切回纯 API Key 模式",
+          nextOAuthId ? t("codex:binder.doneBound") : t("codex:binder.doneUnbound"),
           res.warning || undefined,
         );
       } else {
-        showMoteHaloToast(nextOAuthId ? "已为该中转站绑定 OAuth 账号" : "已解除该中转站的 OAuth 绑定");
+        showMoteHaloToast(nextOAuthId ? t("codex:binder.toastBound") : t("codex:binder.toastUnbound"));
       }
       if (storeApi) {
         void Promise.all([storeApi.getState().loadPlatform("codex", true), storeApi.getState().loadOverview()]);
       }
     } catch (err) {
-      const msg = err instanceof Error ? err.message : "更新 OAuth 绑定失败";
+      const msg = err instanceof Error ? err.message : t("codex:binder.updateFailed");
       if (hotTrack && storeApi) {
         storeApi.getState().failCustomSwitchSession(msg);
       } else {
@@ -140,11 +143,11 @@ export const CodexApiKeyCardOAuthBinder: React.FC<{
     <>
       <CodexOAuthBindingRow
         compact
-        boundEmail={boundCandidate?.email ?? (boundOAuthAccountId ? "已删除账号" : undefined)}
+        boundEmail={boundCandidate?.email ?? (boundOAuthAccountId ? t("codex:binder.deletedAccount") : undefined)}
         status={status}
         statusDetail={
           !boundCandidate && boundOAuthAccountId
-            ? "原绑定 OAuth 账号已删除，请重新绑定"
+            ? t("codex:binder.deletedDetail")
             : boundCandidate?.ineligibleReason
         }
         privacyMode={privacyMode}
@@ -158,8 +161,8 @@ export const CodexApiKeyCardOAuthBinder: React.FC<{
       />
       <CodexOAuthBindingPicker
         open={pickerOpen}
-        title="中转站 API Key 绑定 OAuth 账号"
-        subtitle="绑定后切到此中转站时将保留该 OAuth 官方登录态，并用内联 Bearer Token 访问中转端点"
+        title={t("codex:binder.pickerTitle")}
+        subtitle={t("codex:binder.pickerSubtitle")}
         candidates={candidates}
         currentBoundId={boundOAuthAccountId}
         privacyMode={privacyMode}
@@ -167,7 +170,7 @@ export const CodexApiKeyCardOAuthBinder: React.FC<{
         allowUnbind={Boolean(boundOAuthAccountId)}
         hotApplyNotice={
           isActive
-            ? "当前正在使用此中转站账号，确认修改绑定后会立即热写入配置并按自动重启设置重启 Codex。"
+            ? t("codex:binder.hotApplyNotice")
             : undefined
         }
         onCancel={() => setPickerOpen(false)}
@@ -183,6 +186,7 @@ export const CodexApiKeyFormOAuthField: React.FC<{
   readonly onChange: (nextId: string) => void;
   readonly privacyMode?: boolean;
 }> = ({ value, onChange, privacyMode = false }) => {
+  useAppLocale();
   // @ephemeral-state: 表单内 OAuth 绑定选择器弹窗开关
   const [pickerOpen, setPickerOpen] = useState(false);
   const { candidates } = useCodexOAuthCandidatesFromStore(pickerOpen);
@@ -202,10 +206,10 @@ export const CodexApiKeyFormOAuthField: React.FC<{
   return (
     <div className="flex flex-col gap-1">
       <span className="text-[11px] font-medium" style={{ color: "var(--motehalo-text-secondary)" }}>
-        OAuth 绑定（可选，双轨保持 Codex 官方登录态）
+        {t("codex:binder.formLabel")}
       </span>
       <CodexOAuthBindingRow
-        boundEmail={boundCandidate?.email ?? (value ? "已删除账号" : undefined)}
+        boundEmail={boundCandidate?.email ?? (value ? t("codex:binder.deletedAccount") : undefined)}
         status={status}
         statusDetail={boundCandidate?.ineligibleReason}
         privacyMode={privacyMode}
@@ -213,7 +217,7 @@ export const CodexApiKeyFormOAuthField: React.FC<{
       />
       <CodexOAuthBindingPicker
         open={pickerOpen}
-        title="选择要绑定的 Codex OAuth 账号"
+        title={t("codex:binder.formPickerTitle")}
         candidates={candidates}
         currentBoundId={value || undefined}
         privacyMode={privacyMode}

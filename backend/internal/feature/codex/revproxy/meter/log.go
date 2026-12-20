@@ -11,6 +11,7 @@ import (
 	"sync"
 	"time"
 
+	"motehalo/backend/internal/core/i18n"
 	_ "modernc.org/sqlite"
 )
 
@@ -100,7 +101,7 @@ func (l *Log) migrate(db *sql.DB) error {
 		err = json.Unmarshal(raw, &rows)
 	}
 	if err != nil && !errors.Is(err, os.ErrNotExist) {
-		return fmt.Errorf("旧请求记录读取失败，已保留原文件: %w", err)
+		return fmt.Errorf("%s: %w", i18n.T("codex.meterLegacyReadFailed"), err)
 	}
 	tx, err := db.Begin()
 	if err != nil {
@@ -123,7 +124,7 @@ func (l *Log) migrate(db *sql.DB) error {
 		return err
 	}
 	if n != len(rows) || tokens != total {
-		return errors.New("反代历史对账失败，保留原文件")
+		return errors.New(i18n.T("codex.meterReconcileFailed"))
 	}
 	if _, err = tx.Exec("INSERT INTO meta VALUES('migrated',?)", n); err != nil {
 		return err

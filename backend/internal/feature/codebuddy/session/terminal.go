@@ -12,6 +12,7 @@ import (
 	"unicode/utf16"
 	"unicode/utf8"
 
+	"motehalo/backend/internal/core/i18n"
 	"motehalo/backend/internal/core/persistence"
 )
 
@@ -114,7 +115,7 @@ func NormalizePartition(raw string) string {
 // PublishTerminalPointer 写入或清除无敏感凭据的终端跟随指针文件。
 func PublishTerminalPointer(dataDir, partition, accountID, executable string) error {
 	if strings.TrimSpace(dataDir) == "" {
-		return errors.New("数据目录为空")
+		return errors.New(i18n.T("codebuddy.dataDirEmpty"))
 	}
 	ptrPath := filepath.Join(dataDir, TerminalPointerFileName)
 	accountID = strings.TrimSpace(accountID)
@@ -126,7 +127,7 @@ func PublishTerminalPointer(dataDir, partition, accountID, executable string) er
 		return err
 	}
 	if strings.ContainsAny(accountID, `/\`) || strings.Contains(accountID, "..") {
-		return errors.New("账号 ID 包含非法路径字符")
+		return errors.New(i18n.T("codebuddy.accountIDInvalidChars"))
 	}
 	ptr := TerminalFollowPointer{
 		Version:    1,
@@ -245,7 +246,7 @@ func ReadProfilePreserving(path string) (string, ProfileEncoding, error) {
 		return s, EncUTF16BE, err
 	}
 	if !utf8.Valid(raw) {
-		return "", EncUTF8, errors.New("不支持的非 UTF-8 Profile 文件编码")
+		return "", EncUTF8, errors.New(i18n.T("codebuddy.unsupportedProfileEncoding"))
 	}
 	return string(raw), EncUTF8, nil
 }
@@ -275,7 +276,7 @@ func WriteProfilePreserving(path, content string, enc ProfileEncoding) error {
 
 func decodeUTF16Bytes(data []byte, le bool) (string, error) {
 	if len(data)%2 != 0 {
-		return "", errors.New("UTF-16 字节长度异常，已拒绝覆写")
+		return "", errors.New(i18n.T("codebuddy.invalidUTF16Length"))
 	}
 	u16 := make([]uint16, len(data)/2)
 	for i := range u16 {

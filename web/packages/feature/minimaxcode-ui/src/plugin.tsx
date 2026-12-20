@@ -1,5 +1,7 @@
+import "./locales/zh-CN";
 import type { AIPlatformClientPlugin } from "@motehalo/ai-sdk";
 import { maskIdentity } from "@motehalo/ai-sdk";
+import { t } from "@motehalo/core-i18n";
 import { MinimaxCodeAccountCard } from "./MinimaxCodeAccountCard";
 import { MinimaxCodeDetailBody } from "./MinimaxCodeDetailBody";
 import { MinimaxCodeIcon } from "./MinimaxCodeIcon";
@@ -36,20 +38,41 @@ export const minimaxcodeAIPlugin: AIPlatformClientPlugin<
     { value: "PLUS", label: "Plus" },
     { value: "FREE", label: "Free" },
   ],
-  shortHint: "CN / EN 双区 + 签到",
-  localImportDesc:
-    "扫描本机 ~/.minimax/auth/**/auth.json 凭据并自动拉取用户信息、套餐积分与每日签到状态。",
-  tokenImportPlaceholder: "粘贴 MiniMax Code Access Token（按行分隔）或 Cockpit 导出 JSON",
-  oauthButtonLabel: "MiniMax Code PKCE 设备码登录",
-  isolationHint:
-    "每个多开实例使用独立 MINIMAX_DATA_DIR 与 --data-dir 目录，自动重算 auth.json 记录键并同步写入 auth-state.json。",
-  refreshProfileTags: ["PKCE S256 令牌续期", "CN / EN 套餐积分", "每日签到联动"],
-  refreshTransportDesc:
-    "令牌到期前自动经 /oauth2/token 续期，按所属区域拉取工作区套餐、积分包明细与签到状态。",
-  refreshSkipRuleDesc: "自动跳过需重新授权或已停用的账号。",
+  get shortHint() {
+    return t("minimaxcode:plugin.shortHint");
+  },
+  get localImportDesc() {
+    return t("minimaxcode:plugin.localImportDesc");
+  },
+  get tokenImportPlaceholder() {
+    return t("minimaxcode:plugin.tokenImportPlaceholder");
+  },
+  get oauthButtonLabel() {
+    return t("minimaxcode:plugin.oauthButtonLabel");
+  },
+  get isolationHint() {
+    return t("minimaxcode:plugin.isolationHint");
+  },
+  get refreshProfileTags() {
+    return [
+      t("minimaxcode:plugin.refreshTagPkce"),
+      t("minimaxcode:plugin.refreshTagCredits"),
+      t("minimaxcode:plugin.refreshTagCheckin"),
+    ];
+  },
+  get refreshTransportDesc() {
+    return t("minimaxcode:plugin.refreshTransportDesc");
+  },
+  get refreshSkipRuleDesc() {
+    return t("minimaxcode:plugin.refreshSkipRuleDesc");
+  },
   checkinTabLabel: "MiniMax Code",
-  autoGuardSwitchDesc: "按同区域（CN / EN）挑选套餐积分剩余比例最高的账号接管",
-  clientPathEntries: [{ key: "minimaxcode", label: "MiniMax Code 客户端" }],
+  get autoGuardSwitchDesc() {
+    return t("minimaxcode:plugin.autoGuardSwitchDesc");
+  },
+  get clientPathEntries() {
+    return [{ key: "minimaxcode", label: t("minimaxcode:plugin.clientPathLabel") }];
+  },
   order: 110,
   defaultPinned: false,
   renderIcon: (props) => <MinimaxCodeIcon {...props} />,
@@ -68,8 +91,8 @@ export const minimaxcodeAIPlugin: AIPlatformClientPlugin<
       planLabel: (acc.projection?.planLabel || q?.plan || p.planType || "FREE").toUpperCase(),
       isActive: ctx.isActive,
       chips,
-      creditsText: q?.hasUsage ? `${regLabel} · 剩余 ${q.remainingPercent}%` : `${regLabel} · 待刷新`,
-      warning: acc.requiresReauth ? acc.reauthReason || "需重登" : acc.quotaError,
+      creditsText: q?.hasUsage ? `${regLabel} · ${t("minimaxcode:common.remainingPct", { pct: q.remainingPercent })}` : `${regLabel} · ${t("minimaxcode:common.pendingRefresh")}`,
+      warning: acc.requiresReauth ? acc.reauthReason || t("minimaxcode:common.reauthNeeded") : acc.quotaError,
       canRefresh: true,
       canCheckin: true,
       checkedInToday: p.checkin?.checkedInToday,
@@ -80,7 +103,7 @@ export const minimaxcodeAIPlugin: AIPlatformClientPlugin<
     const q = acc.quota;
     const regLabel = formatMinimaxRegionLabel(p.region || acc.partitionKey);
     const rawIdentity = p.nickname || p.email || acc.displayName || acc.identity || acc.id;
-    const summary = q?.hasUsage ? `${regLabel} · 剩余 ${q.remainingPercent}%` : `${regLabel} · 待刷新`;
+    const summary = q?.hasUsage ? `${regLabel} · ${t("minimaxcode:common.remainingPct", { pct: q.remainingPercent })}` : `${regLabel} · ${t("minimaxcode:common.pendingRefresh")}`;
     return {
       platform: "minimaxcode",
       id: acc.id,
@@ -91,7 +114,7 @@ export const minimaxcodeAIPlugin: AIPlatformClientPlugin<
       planLabel: (acc.projection?.planLabel || q?.plan || p.planType || "FREE").toUpperCase(),
       quotaSummary: summary,
       quotaPercent: q?.hasUsage ? q.remainingPercent : undefined,
-      statusWarn: acc.requiresReauth ? acc.reauthReason || "需重登" : acc.quotaError,
+      statusWarn: acc.requiresReauth ? acc.reauthReason || t("minimaxcode:common.reauthNeeded") : acc.quotaError,
       isActive: ctx.isActive,
       canRefresh: true,
       canCheckin: true,

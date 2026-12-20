@@ -15,6 +15,7 @@ import (
 	"motehalo/backend/internal/ai/hostenv"
 	"motehalo/backend/internal/ai/oauth"
 	"motehalo/backend/internal/ai/spi"
+	"motehalo/backend/internal/core/i18n"
 	"motehalo/backend/internal/core/logging"
 )
 
@@ -77,7 +78,7 @@ func (p *Plugin) StartOAuth(ctx context.Context, req spi.StartOAuthReq) (spi.OAu
 	}
 	listener, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
-		return spi.OAuthSessionView{}, fmt.Errorf("无法创建 Antigravity OAuth 本地回调端口: %w", err)
+		return spi.OAuthSessionView{}, fmt.Errorf("%s: %w", i18n.T("antigravity.listenOAuthPortFailed"), err)
 	}
 	addr := listener.Addr().(*net.TCPAddr)
 	redirectURI := fmt.Sprintf("http://127.0.0.1:%d/oauth/callback", addr.Port)
@@ -106,7 +107,7 @@ func (p *Plugin) StartOAuth(ctx context.Context, req spi.StartOAuthReq) (spi.OAu
 	expiresAt := time.Now().Add(5 * time.Minute).UnixMilli()
 	view := spi.OAuthSessionView{
 		Platform: PlatformID, Mode: "browser", LoginID: loginID, AuthURL: googleAuthURL + "?" + q.Encode(),
-		CallbackHint:    "请在浏览器完成 Google 授权，完成后将自动同步并刷新配额；也可粘贴回调链接。",
+		CallbackHint:    i18n.T("antigravity.oauthBrowserHint"),
 		ReauthAccountID: strings.TrimSpace(req.ReauthAccountID), Status: "pending", ExpiresAt: expiresAt,
 	}
 	sessCtx := p.svc.OAuth.Begin(p.svc.Events.BackgroundContext(), view)
@@ -122,7 +123,7 @@ func (p *Plugin) StartOAuth(ctx context.Context, req spi.StartOAuthReq) (spi.OAu
 func (p *Plugin) SubmitOAuthCallback(ctx context.Context, loginID, callbackURL string) error {
 	parsed, err := url.Parse(strings.TrimSpace(callbackURL))
 	if err != nil {
-		return fmt.Errorf("回调链接格式无效: %w", err)
+		return fmt.Errorf("%s: %w", i18n.T("antigravity.invalidCallbackURL"), err)
 	}
 	_, err = p.handleCallbackQuery(ctx, loginID, parsed.Query())
 	return err
@@ -136,19 +137,19 @@ func (p *Plugin) ClearPendingOAuth() {
 
 func (p *Plugin) handleCallbackQuery(ctx context.Context, loginID string, q url.Values) (string, error) {
 	if errParam := strings.TrimSpace(q.Get("error")); errParam != "" {
-		msg := "Google 授权被取消或拒绝: " + errParam
+		msg := i18n.T("antigravity.oauthCancelledOrDeniedPrefix") + errParam
 		p.svc.OAuth.Finish(loginID, "failed", msg)
 		return "", errors.New(msg)
 	}
 	code, gotState := strings.TrimSpace(q.Get("code")), strings.TrimSpace(q.Get("state"))
 	if code == "" || gotState == "" {
-		return "", errors.New("回调缺少 code 或 state")
+		return "", errors.New(i18n.T("antigravity.callbackMissingCodeState"))
 	}
 	p.oauthMu.Lock()
 	pending := p.pending
 	p.oauthMu.Unlock()
 	if pending == nil || pending.LoginID != loginID || gotState != pending.State {
-		return "", errors.New("Antigravity OAuth 会话无效或 state 校验失败")
+		return "", errors.New(i18n.T("antigravity.invalidOAuthState"))
 	}
 	tok, err := p.exchangeCode(ctx, code, pending.RedirectURI)
 	if err != nil {
@@ -170,11 +171,11 @@ func (p *Plugin) handleCallbackQuery(ctx context.Context, loginID string, q url.
 	afterPl := decodePayload(after)
 	warn := ""
 	if afterPl.ErrorReason == "VALIDATION_REQUIRED" {
-		warn = "OAuth 令牌已同步，但账号受 Google 验证限制 (VALIDATION_REQUIRED)，请点击验证链接完成核验。"
+		warn = i18n.T("antigravity.oauthValidationRequired")
 	} else if refErr != nil {
-		warn = "OAuth 令牌已同步，但立即刷新配额未成功：" + logging.RedactSecrets(refErr.Error())
+		warn = i18n.T("antigravity.oauthRefreshWarnPrefix") + logging.RedactSecrets(refErr.Error())
 	}
-	p.svc.OAuth.FinishWithNotice(loginID, "completed", "", warn, afterPl.ValidationURL, fmt.Sprintf("账号 %s 已完成同步。", acc.Identity))
+	p.svc.OAuth.FinishWithNotice(loginID, "completed", "", warn, afterPl.ValidationURL, i18n.T("antigravity.oauthCompletedNotice", acc.Identity))
 	return acc.Identity, nil
 }
 
@@ -223,7 +224,7 @@ func (p *Plugin) exchangeCodeOnce(ctx context.Context, cid, sec, code, redirectU
 	}
 	errCode := strings.ToLower(oauth.ExtractJSONErrorCode(body))
 	retryable := errCode == "" || errCode == "invalid_client" || errCode == "unauthorized_client"
-	return tokenResponse{}, retryable, fmt.Errorf("Google Token 交换失败 (HTTP %d)", resp.StatusCode)
+	return tokenResponse{}, retryable, errors.New(i18n.T("antigravity.googleTokenExchangeHTTP", resp.StatusCode))
 }
 
 func (p *Plugin) refreshToken(ctx context.Context, refreshTok string) (tokenResponse, string, error) {
@@ -274,7 +275,7 @@ func (p *Plugin) refreshTokenOnce(ctx context.Context, cid, sec, refreshTok stri
 	}
 	code := strings.ToLower(oauth.ExtractJSONErrorCode(body))
 	retryable := code == "invalid_client" || code == "unauthorized_client"
-	return tokenResponse{}, code, retryable, fmt.Errorf("Google Token 刷新失败 (HTTP %d, code=%s)", resp.StatusCode, code)
+	return tokenResponse{}, code, retryable, errors.New(i18n.T("antigravity.googleTokenRefreshHTTP", resp.StatusCode, code))
 }
 
 func (p *Plugin) ensureFreshToken(ctx context.Context, acc spi.StoredAccount, pl Payload, creds Credentials) (string, string, string, int64, error) {
@@ -282,7 +283,7 @@ func (p *Plugin) ensureFreshToken(ctx context.Context, acc spi.StoredAccount, pl
 		return creds.AccessToken, creds.RefreshToken, creds.IDToken, pl.TokenExpirySec, nil
 	}
 	if creds.RefreshToken == "" {
-		return "", "", "", 0, errors.New("缺少有效 refresh_token")
+		return "", "", "", 0, errors.New(i18n.T("antigravity.missingValidRefreshToken"))
 	}
 	tok, _, err := p.refreshToken(ctx, creds.RefreshToken)
 	if err != nil {
@@ -316,11 +317,11 @@ func (p *Plugin) fetchUserInfo(ctx context.Context, accessToken string) (userInf
 	defer resp.Body.Close()
 	body, _ := io.ReadAll(io.LimitReader(resp.Body, 64*1024))
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
-		return userInfo{}, fmt.Errorf("获取 Google 用户资料失败 (HTTP %d)", resp.StatusCode)
+		return userInfo{}, errors.New(i18n.T("antigravity.fetchUserInfoHTTP", resp.StatusCode))
 	}
 	var ui userInfo
 	if err = json.Unmarshal(body, &ui); err != nil || strings.TrimSpace(ui.Email) == "" {
-		return userInfo{}, errors.New("Google 用户资料缺少 email")
+		return userInfo{}, errors.New(i18n.T("antigravity.userInfoMissingEmail"))
 	}
 	return ui, nil
 }

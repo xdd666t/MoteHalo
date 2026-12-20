@@ -6,6 +6,8 @@ import (
 	"fmt"
 	"syscall"
 	"unsafe"
+
+	"motehalo/backend/internal/core/i18n"
 )
 
 func (m *TaskbarOverlayManager) ensureOverlayWindowOnUIThread() error {
@@ -48,7 +50,7 @@ func (m *TaskbarOverlayManager) ensureOverlayWindowOnUIThread() error {
 		)
 	}
 	if hwnd == 0 {
-		return fmt.Errorf("创建任务栏叠加窗失败: %v", err)
+		return fmt.Errorf("%s", i18n.T("taskbar.win.createOverlayFailed", err))
 	}
 
 	actualOwner, _, _ := procGetWindow.Call(hwnd, ovGW_OWNER)

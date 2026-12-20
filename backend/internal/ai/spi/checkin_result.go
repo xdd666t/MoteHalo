@@ -1,6 +1,6 @@
 package spi
 
-import "fmt"
+import "motehalo/backend/internal/core/i18n"
 
 // 统一的单账号签到结果口径：
 //   - ok      本次新签成功
@@ -21,13 +21,13 @@ func (r *CheckinLogRecord) AppendResult(accountID, label string, st CheckinState
 		ent.Status, ent.Message = CheckinStatusFailed, err.Error()
 		r.FailedCount++
 	case st.Already:
-		ent.Status, ent.Message = CheckinStatusAlready, NonEmptyOr(st.LastMessage, "今日已签到")
+		ent.Status, ent.Message = CheckinStatusAlready, NonEmptyOr(st.LastMessage, i18n.T("ai.spi.checkinAlready"))
 		r.AlreadyCheckedCount++
 	case st.CheckedInToday:
-		ent.Status, ent.Message = CheckinStatusOK, NonEmptyOr(st.LastMessage, "签到成功")
+		ent.Status, ent.Message = CheckinStatusOK, NonEmptyOr(st.LastMessage, i18n.T("ai.spi.checkinOK"))
 		r.SuccessCount++
 	default:
-		ent.Status, ent.Message = CheckinStatusFailed, NonEmptyOr(st.LastMessage, "签到未完成")
+		ent.Status, ent.Message = CheckinStatusFailed, NonEmptyOr(st.LastMessage, i18n.T("ai.spi.checkinIncomplete"))
 		r.FailedCount++
 	}
 	r.Entries = append(r.Entries, ent)
@@ -42,7 +42,7 @@ func CheckinProgress(taskID, platform, status string, done, total int, rec Check
 		Succeeded: rec.SuccessCount, Already: rec.AlreadyCheckedCount, Failed: rec.FailedCount, Label: label,
 	}
 	if status == "cancelled" {
-		ev.Message = fmt.Sprintf("已终止签到（完成 %d/%d）", done, total)
+		ev.Message = i18n.T("ai.spi.checkinCancelled", i18n.Vars{"done": done, "total": total})
 	}
 	return ev
 }

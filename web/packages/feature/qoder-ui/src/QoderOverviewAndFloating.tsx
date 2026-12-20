@@ -1,6 +1,8 @@
+import "./locales/zh-CN";
 import React from "react";
 import { Clock, Loader2 } from "lucide-react";
 import { MoteHaloBadge, MoteHaloProgressBar, showMoteHaloToast } from "@motehalo/core-design-system";
+import { t, useAppLocale } from "@motehalo/core-i18n";
 import {
   formatRemainingDuration,
   maskIdentity,
@@ -68,6 +70,7 @@ const MiniCell: React.FC<{
 export const ActiveQoderSummary: React.FC<{
   readonly ctx: PlatformOverviewBodyContext<QoderPayload, QoderQuota>;
 }> = ({ ctx }) => {
+  useAppLocale();
   const { account, privacyMode, nowMs } = ctx;
   const p = account.payload ?? { channel: "qoder_cn" };
   const q = account.quota;
@@ -91,19 +94,19 @@ export const ActiveQoderSummary: React.FC<{
       </div>
       {q?.hasUsage ? (
         <MiniCell
-          label={q.isEnterpriseManaged ? "企业配额" : "综合配额"}
+          label={q.isEnterpriseManaged ? t("qoder:overview.enterpriseQuota") : t("qoder:overview.totalQuota")}
           pct={q.remainingPercent}
           hint={
             q.expiresAt && q.expiresAt > nowMs
-              ? `${formatRemainingDuration(q.expiresAt, nowMs)}后到期`
+              ? t("qoder:overview.expiresIn", { duration: formatRemainingDuration(q.expiresAt, nowMs) })
               : p.checkin?.checkedInToday
-                ? "今日已签"
-                : "正常"
+                ? t("qoder:overview.checkedInToday")
+                : t("qoder:overview.normal")
           }
         />
       ) : (
         <div className="text-[11px]" style={{ color: "var(--motehalo-text-tertiary)" }}>
-          尚未拉取配额，点击右上角刷新
+          {t("qoder:overview.noQuotaHint")}
         </div>
       )}
     </div>
@@ -113,6 +116,7 @@ export const ActiveQoderSummary: React.FC<{
 export const FloatingQoderBody: React.FC<{
   readonly ctx: PlatformOverviewBodyContext<QoderPayload, QoderQuota>;
 }> = ({ ctx }) => {
+  useAppLocale();
   const { account, privacyMode, nowMs, refreshing } = ctx;
   const p = account.payload ?? { channel: "qoder_cn" };
   const q = account.quota;
@@ -129,8 +133,8 @@ export const FloatingQoderBody: React.FC<{
           {refreshing && (
             <span
               role="status"
-              title="正在刷新配额"
-              aria-label="正在刷新配额"
+              title={t("qoder:overview.refreshingQuota")}
+              aria-label={t("qoder:overview.refreshingQuota")}
               data-testid="popover-active-refresh-spinner"
               className="inline-flex shrink-0 items-center"
             >
@@ -146,14 +150,14 @@ export const FloatingQoderBody: React.FC<{
           pct={q.remainingPercent}
           hint={
             q.expiresAt && q.expiresAt > nowMs
-              ? `${formatRemainingDuration(q.expiresAt, nowMs)}后到期`
-              : "正常"
+              ? t("qoder:overview.expiresIn", { duration: formatRemainingDuration(q.expiresAt, nowMs) })
+              : t("qoder:overview.normal")
           }
           compact
         />
       ) : (
         <div className="text-[11px]" style={{ color: "var(--motehalo-text-tertiary)" }}>
-          待刷新配额
+          {t("qoder:overview.pendingQuota")}
         </div>
       )}
     </>
@@ -188,6 +192,7 @@ export const QoderRegionFilterExtra: React.FC<{
 export const QoderCheckinToolbarExtra: React.FC<{
   readonly ctx: PlatformToolbarRenderContext<QoderPayload, QoderQuota, QoderSettings>;
 }> = ({ ctx }) => {
+  useAppLocale();
   const batchBusy = useAIStore((s) => s.batchBusy);
   const performCheckinAll = useAIStore((s) => s.performCheckinAll);
   const cnCount = ctx.snapshot.accounts.filter((a) =>
@@ -199,16 +204,20 @@ export const QoderCheckinToolbarExtra: React.FC<{
     <PlatformCheckinAllButton
       context={{
         busy: batchBusy,
-        label: "CN 全签",
+        label: t("qoder:overview.checkinAllLabel"),
         testId: "ai-checkin-all-qoder",
         onCheckinAll: () =>
           void performCheckinAll("qoder", "manual")
             .then((log) =>
               showMoteHaloToast(
-                `Qoder CN 批量签到完成：新签 ${log.successCount} · 已签 ${log.alreadyCheckedCount} · 失败 ${log.failedCount}`,
+                t("qoder:overview.checkinAllDone", {
+                  success: log.successCount,
+                  already: log.alreadyCheckedCount,
+                  failed: log.failedCount,
+                }),
               ),
             )
-            .catch((e) => showMoteHaloToast(e instanceof Error ? e.message : "批量签到失败")),
+            .catch((e) => showMoteHaloToast(e instanceof Error ? e.message : t("qoder:overview.checkinAllFailed"))),
       }}
     />
   );
@@ -217,11 +226,12 @@ export const QoderCheckinToolbarExtra: React.FC<{
 export const QoderChannelPickerExtra: React.FC<{
   readonly ctx: PlatformImportTabExtraContext;
 }> = ({ ctx }) => {
+  useAppLocale();
   const cur = ctx.partitionKey === "qoder" ? "qoder" : "qoder_cn";
   return (
     <div className="flex flex-wrap items-center gap-1.5">
       <span className="text-[11px] font-medium" style={{ color: "var(--motehalo-text-secondary)" }}>
-        Qoder 渠道（严格隔离）：
+        {t("qoder:overview.channelPickerLabel")}
       </span>
       {QoderChannelOptions.map((opt) => {
         const active = cur === opt.id;

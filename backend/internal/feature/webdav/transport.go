@@ -14,6 +14,7 @@ import (
 	"time"
 
 	netutil "motehalo/backend/internal/core/http"
+	"motehalo/backend/internal/core/i18n"
 )
 
 const (
@@ -126,15 +127,15 @@ func isRedirectStatus(status int) bool {
 func resolveSameOriginRedirect(currentURL, location string) (string, error) {
 	prevU, err := url.Parse(currentURL)
 	if err != nil {
-		return "", &WebdavRequestError{Message: "当前 WebDAV 请求地址无效"}
+		return "", &WebdavRequestError{Message: i18n.T("webdav.invalidRequestURL")}
 	}
 	locU, err := url.Parse(location)
 	if err != nil {
-		return "", &WebdavRequestError{Message: "WebDAV 服务端返回了无效的重定向地址"}
+		return "", &WebdavRequestError{Message: i18n.T("webdav.invalidRedirectURL")}
 	}
 	nextU := prevU.ResolveReference(locU)
 	if !strings.EqualFold(nextU.Scheme, prevU.Scheme) || !strings.EqualFold(nextU.Host, prevU.Host) {
-		return "", &WebdavRequestError{Message: "出于安全策略限制，WebDAV 同步不允许跨源重定向"}
+		return "", &WebdavRequestError{Message: i18n.T("webdav.crossOriginRedirect")}
 	}
 	return nextU.String(), nil
 }
@@ -189,7 +190,7 @@ func (c *transportClient) send(ctx context.Context, username, password string, s
 			return httpResponseData{}, &WebdavRequestError{Message: FormatWebdavError(readErr)}
 		}
 		if int64(len(rawBody)) > maxBytes {
-			return httpResponseData{}, &WebdavRequestError{Message: "WebDAV 响应体积超出安全上限"}
+			return httpResponseData{}, &WebdavRequestError{Message: i18n.T("webdav.responseTooLarge")}
 		}
 
 		out := httpResponseData{
@@ -204,7 +205,7 @@ func (c *transportClient) send(ctx context.Context, username, password string, s
 		}
 		if hop >= maxWebdavRedirects {
 			return httpResponseData{}, &WebdavRequestError{
-				Message: fmt.Sprintf("WebDAV 重定向次数过多（超过 %d 次）", maxWebdavRedirects),
+				Message: i18n.T("webdav.tooManyRedirectsMax", maxWebdavRedirects),
 			}
 		}
 		nextURL, redirErr := resolveSameOriginRedirect(curURL, loc)
@@ -220,5 +221,5 @@ func (c *transportClient) send(ctx context.Context, username, password string, s
 		curURL = nextURL
 	}
 
-	return httpResponseData{}, &WebdavRequestError{Message: "WebDAV 重定向次数过多"}
+	return httpResponseData{}, &WebdavRequestError{Message: i18n.T("webdav.tooManyRedirects")}
 }

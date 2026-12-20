@@ -2,6 +2,8 @@
 
 import React, { useEffect, useRef, useState } from "react";
 import type { MainRouteId } from "@motehalo/core-navigation";
+import { t, useAppLocale } from "@motehalo/core-i18n";
+import "../locales/zh-CN";
 import { FixedToolboxNavItem, ShellTestTags, type MoteHaloSideNavItem } from "../ShellContracts";
 import { SideNavPixelSpec, sideNavItemTranslationY } from "../ShellSpecs";
 import { SideNavItemButton } from "./SideNavItemButton";
@@ -188,6 +190,7 @@ export const SideNav: React.FC<SideNavProps> = ({
   onMoveItem,
   onMoveBottomItem,
 }) => {
+  useAppLocale();
   const stepPx =
     (iconOnly ? SideNavPixelSpec.railItemHeight : SideNavPixelSpec.itemHeight) +
     SideNavPixelSpec.customItemSpacing;
@@ -199,7 +202,7 @@ export const SideNav: React.FC<SideNavProps> = ({
 
   return (
     <nav
-      aria-label="主功能导航"
+      aria-label={t("shell:sidebar.mainNavAria")}
       style={{
         flex: 1,
         minHeight: 0,
@@ -222,7 +225,7 @@ export const SideNav: React.FC<SideNavProps> = ({
               color: "var(--motehalo-text-tertiary)",
             }}
           >
-            未固定功能
+            {t("shell:sidebar.emptyPinned")}
           </div>
         )
       ) : (

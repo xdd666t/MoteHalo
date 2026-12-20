@@ -1,0 +1,59 @@
+{
+  "common": {
+    "repoRootNotFound": "未找到 MoteHalo 仓库根目录 (起始: %s)"
+  },
+  "main": {
+    "missingSubcommand": "[motehalo-cli] 缺少子命令，当前参数: %v\n",
+    "unknownCommand": "[motehalo-cli] 未知命令: %s %s\n",
+    "archGenRPCFailed": "[arch gen-rpc] 失败: %v\n",
+    "archGenRPCDone": "[arch gen-rpc] 已同步生成 %d 份 RPC 契约文件\n",
+    "archGenTraceFailed": "[arch gen-trace] 失败: %v\n",
+    "archGenTraceDone": "[arch gen-trace] 已同步生成 %d 份 OperationTrace 契约文件\n",
+    "archGenOpenAPIFailed": "[arch gen-openapi] 失败: %v\n",
+    "archGenOpenAPIDone": "[arch gen-openapi] 已同步生成 %d 份 OpenAPI 3.1 契约文件\n",
+    "archGenContractsRPCFailed": "[arch gen-contracts] RPC 生成失败: %v\n",
+    "archGenContractsTraceFailed": "[arch gen-contracts] Trace 生成失败: %v\n",
+    "archGenContractsOpenAPIFailed": "[arch gen-contracts] OpenAPI 生成失败: %v\n",
+    "archGenContractsDone": "[arch gen-contracts] 已同步生成 %d 份 RPC、%d 份 OperationTrace 与 %d 份 OpenAPI 3.1 契约\n",
+    "usage": "MoteHalo Unified Go CLI\n\n用法:\n  go -C backend run ./cmd/motehalo-cli [--lang zh-CN|en-US] <group> <command> [options]\n\n支持的领域与命令:\n  doctor      [--data-dir <dir>] [--json]                                         检查本机 MoteHalo 后台连通性与账号概览\n  account     platforms | list <platform> | quota <platform> <id> [--refresh] | switch <platform> <id> [--target <v>]\n  mcp         serve [--data-dir <dir>]                                            启动本机 stdio MCP Server（零外部依赖）\n  arch        gen-rpc [--feature <id>] | gen-trace [--feature <id>] | gen-contracts [--feature <id>] | check [--scope <id>] [--base <ref>] [--json] | audit [--days <n>] [--top <n>] [--json] | test-feature <id>\n  changelog   next-version | add <entry>... | bump [--notes <text>] | check | normalize\n  windows     generate-icon | stop-processes [--root <dir>] | build-exe [--skip-tests] [--skip-web] [--skip-build] | build-installer [--skip-web] [--skip-build] [--compression fast|normal|max] | build-portable [--skip-build] | package-all [--skip-web] [--skip-build]\n  macos       build-app [--arch arm64|amd64] [--skip-web] [--skip-build] | build-dmg [--arch arm64|amd64] [--skip-web] [--skip-build] | package-all [--archs arm64,amd64] [--skip-web] [--skip-build]\n  linux       build-bin [--arch amd64|arm64] [--skip-web] [--skip-build] | build-deb | build-rpm | build-appimage | package-all [--archs arm64,amd64] [--skip-web] [--skip-build]\n  release     keygen [--force] | ship [--bump] [--watch] [--dry-run] [--draft] [--prerelease] [--force-update] [--allow-dirty] [--dispatch] | cross-compile [--targets ...] | prepare | upload-assets | atomic-publish | build-and-package | publish-release"
+  },
+  "account": {
+    "missingPlatform": "缺少 platform 参数",
+    "missingPlatformOrID": "缺少 platform 或 account_id 参数",
+    "accountNotFound": "未在平台 %s 下找到账号: %s",
+    "refreshQuotaFailed": "刷新账号配额失败",
+    "doctorDisconnected": "MoteHalo 后台未连接: %s\n",
+    "doctorConnected": "MoteHalo 后台已连接 (v%s, PID=%d, %s)\n",
+    "doctorDataDir": "数据目录: %s\n",
+    "doctorSummary": "已注册平台: %d | 账号总数: %d (健康 %d / 异常 %d) | 已探测客户端: %d\n",
+    "usage": "用法:\n  motehalo-cli account platforms [--data-dir <dir>] [--json]\n  motehalo-cli account list <platform> [--data-dir <dir>] [--json]\n  motehalo-cli account quota <platform> <account-id> [--refresh] [--data-dir <dir>] [--json]\n  motehalo-cli account switch <platform> <account-id> [--target <variant>] [--data-dir <dir>] [--json]",
+    "unknownSubcmd": "[motehalo-cli account] 未知子命令: %s\n",
+    "platformRow": "%-14s %-16s 账号:%-3d 健康:%-3d 当前:%s\n",
+    "listMissingPlatform": "[motehalo-cli account list] 缺少 <platform> 参数",
+    "listHeader": "%s (%s) — 共 %d 个账号:\n",
+    "quotaUsage": "[motehalo-cli account quota] 用法: motehalo-cli account quota <platform> <account-id> [--refresh] [--json]",
+    "quotaRow": "[%s] %s (%s) | 套餐: %s | 健康: %s | 主指标: %s\n",
+    "switchUsage": "[motehalo-cli account switch] 用法: motehalo-cli account switch <platform> <account-id> [--target <variant>] [--json]"
+  },
+  "mcp": {
+    "propPlatformList": "平台 ID（可先通过 list_platforms 获取）",
+    "propPlatform": "平台 ID",
+    "propAccountID": "账号 ID 或唯一邮箱/标识",
+    "propSwitchAccountID": "目标账号 ID 或唯一邮箱/标识",
+    "propRefresh": "是否在返回前强制刷新一次远端配额（默认 false）",
+    "propTarget": "可选目标变体（如 cli / desktop / wsl / 渠道变体）",
+    "toolCheckConnection": "检查本机 MoteHalo 后台守护进程连通性、版本及托管 AI 平台账号总览。",
+    "toolListPlatforms": "列出本机 MoteHalo 已注册的所有 AI 平台、当前生效账号摘要与客户端探测状态（零凭据）。",
+    "toolListAccounts": "列出指定 AI 平台下的全部账号脱敏摘要、健康态与剩余配额指标（严禁暴露任何 Token 或密钥）。",
+    "toolGetQuota": "查询指定平台单个账号的详细配额窗口与重置提示，可选触发一次实时刷新。",
+    "toolSwitchAccount": "通过本机 MoteHalo 守护进程安全切换指定平台的生效账号（自动执行磁盘快照备份与并发锁保护）。",
+    "invalidContentLength": "无效的 Content-Length 帧头",
+    "frameTooLarge": "MCP 请求帧超过 4MB 上限",
+    "unknownTool": "未知的 MCP 工具: %s",
+    "missingToolName": "tools/call 参数无效，缺少 name",
+    "unsupportedMethod": "不支持的 MCP 方法: %s",
+    "jsonParseFailed": "JSON 解析失败",
+    "usage": "用法: motehalo-cli mcp serve [--data-dir <dir>]",
+    "unknownSubcmd": "[motehalo-cli mcp] 未知子命令: %s（支持: serve）\n"
+  }
+}

@@ -9,6 +9,7 @@ import (
 	"motehalo/backend/internal/app/background"
 	"motehalo/backend/internal/app/desktopipc"
 	"motehalo/backend/internal/core/contract"
+	"motehalo/backend/internal/core/i18n"
 )
 
 func openAPISchemaPath(repoRoot, featureID string) string {
@@ -125,7 +126,7 @@ func GenerateOpenAPISchemas(repoRoot, featureID string) ([]string, error) {
 		written = append(written, target)
 	}
 	if featureID != "" && !matched {
-		return nil, fmt.Errorf("未找到名为 %q 的业务模块契约", featureID)
+		return nil, fmt.Errorf("%s", i18n.T("cliArch.openapi.contractNotFound", featureID))
 	}
 	return written, nil
 }
@@ -136,7 +137,7 @@ func checkOpenAPISchemaDrift(repoRoot string) []string {
 		errs = append(errs, checkGeneratedFileDrift(
 			openAPISchemaPath(repoRoot, "core"),
 			doc,
-			"OpenAPI 3.1 核心契约已漂移，请运行 `go -C backend run ./cmd/motehalo-cli arch gen-contracts`",
+			i18n.T("cliArch.openapi.coreDrift"),
 		)...)
 	}
 	for _, fc := range background.WorkshopFeatureContracts() {
@@ -147,7 +148,7 @@ func checkOpenAPISchemaDrift(repoRoot string) []string {
 			errs = append(errs, checkGeneratedFileDrift(
 				openAPISchemaPath(repoRoot, fc.ID),
 				doc,
-				fmt.Sprintf("模块 %s 的 OpenAPI 3.1 契约已漂移，请运行 `go -C backend run ./cmd/motehalo-cli arch gen-contracts --feature %s`", fc.ID, fc.ID),
+				i18n.T("cliArch.openapi.featureDrift", fc.ID, fc.ID),
 			)...)
 		}
 	}

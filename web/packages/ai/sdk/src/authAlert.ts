@@ -1,3 +1,6 @@
+import { t } from "@motehalo/core-i18n";
+import "./locales/zh-CN";
+
 export type AccountAuthAlertKind = "revoked" | "expired" | "reauth";
 
 export interface AccountAuthAlertInput {
@@ -21,9 +24,13 @@ const REVOKED_TOKENS = [
   "token_revoked",
   "token_invalidated",
   "authentication token has been invalidated",
+  // @i18n-ignore: backend auth error match token
   "已被服务端撤销",
+  // @i18n-ignore: backend auth error match token
   "令牌已撤销",
+  // @i18n-ignore: backend auth error match token
   "授权已被撤销",
+  // @i18n-ignore: backend auth error match token
   "已撤销",
 ] as const;
 
@@ -38,12 +45,19 @@ const EXPIRED_TOKENS = [
   "jwt expired",
   "please try signing in again",
   "log out and sign in again",
+  // @i18n-ignore: backend auth error match token
   "登录态已过期",
+  // @i18n-ignore: backend auth error match token
   "授权已过期",
+  // @i18n-ignore: backend auth error match token
   "令牌已过期",
+  // @i18n-ignore: backend auth error match token
   "会话已过期",
+  // @i18n-ignore: backend auth error match token
   "会话过期",
+  // @i18n-ignore: backend auth error match token
   "token 已过期",
+  // @i18n-ignore: backend auth error match token
   "登录已过期",
 ] as const;
 
@@ -55,13 +69,21 @@ const REAUTH_TOKENS = [
   "auth_required",
   "reauth_required",
   "login_required",
+  // @i18n-ignore: backend auth error match token
   "重新授权",
+  // @i18n-ignore: backend auth error match token
   "重新登录",
+  // @i18n-ignore: backend auth error match token
   "登录已失效",
+  // @i18n-ignore: backend auth error match token
   "授权已失效",
+  // @i18n-ignore: backend auth error match token
   "凭据已失效",
+  // @i18n-ignore: backend auth error match token
   "授权失效",
+  // @i18n-ignore: backend auth error match token
   "登录态已失效",
+  // @i18n-ignore: backend auth error match token
   "请重新 oauth 登录",
 ] as const;
 
@@ -133,20 +155,20 @@ function formatFallbackSummary(
   errorCode?: string,
 ): string {
   const prefix = platformLabel ? `${platformLabel} ` : "";
-  const codeSuffix = errorCode ? `（${errorCode}）` : "";
+  const codeSuffix = errorCode ? t("aiSdk:authAlert.codeSuffix", { code: errorCode }) : "";
   if (kind === "revoked") {
-    return `${prefix}授权已被服务端撤销或失效${codeSuffix}，请重新授权`;
+    return t("aiSdk:authAlert.revokedSummary", { prefix, codeSuffix });
   }
   if (kind === "expired") {
-    return `${prefix}授权已过期${codeSuffix}，请重新授权`;
+    return t("aiSdk:authAlert.expiredSummary", { prefix, codeSuffix });
   }
-  return `${prefix}授权已失效${codeSuffix}，请重新授权`;
+  return t("aiSdk:authAlert.reauthSummary", { prefix, codeSuffix });
 }
 
 function badgeForKind(kind: AccountAuthAlertKind): string {
-  if (kind === "revoked") return "已撤销";
-  if (kind === "expired") return "已过期";
-  return "需重登";
+  if (kind === "revoked") return t("aiSdk:authAlert.badgeRevoked");
+  if (kind === "expired") return t("aiSdk:authAlert.badgeExpired");
+  return t("aiSdk:authAlert.badgeReauth");
 }
 
 /**

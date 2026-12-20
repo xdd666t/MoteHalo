@@ -12,12 +12,19 @@ import (
 	"sync"
 	"sync/atomic"
 	"time"
+
+	"motehalo/backend/internal/core/i18n"
+	_ "motehalo/backend/internal/core/locales"
 )
 
 const defaultMaxCaptureBytes = 256 * 1024
 
+type localizedError string
+
+func (e localizedError) Error() string { return i18n.T(string(e)) }
+
 // ErrIdleTimeout 表示受管子进程在 IdleTimeout 窗口内完全没有任何 stdout/stderr 输出。
-var ErrIdleTimeout = errors.New("子进程长时间无输出超时")
+var ErrIdleTimeout error = localizedError("core.process.idleTimeout")
 
 // CaptureOptions 描述短时 CLI 子进程的隔离运行与输出捕获参数。
 type CaptureOptions struct {
@@ -88,7 +95,7 @@ func startCapturedCommand(opts CaptureOptions) (*capturedProcSession, error) {
 	}
 	if err = cmd.Start(); err != nil {
 		closeStdin()
-		return nil, fmt.Errorf("启动子进程 %s 失败: %w", opts.Name, err)
+		return nil, fmt.Errorf("%s: %w", i18n.T("core.process.startSubprocessFailed", opts.Name), err)
 	}
 	if opts.KeepStdinOpen && len(opts.Stdin) > 0 {
 		go func() { _, _ = stdinPipe.Write(opts.Stdin) }()
@@ -169,7 +176,7 @@ func (b *boundedPipeReader) appendChunk(dst *bytes.Buffer, chunk []byte, total i
 func (b *boundedPipeReader) recordOverflow() {
 	b.readErrMu.Lock()
 	if *b.overflowErr == nil {
-		*b.overflowErr = fmt.Errorf("子进程 %s 输出超过上限 %d 字节", b.name, b.limit)
+		*b.overflowErr = fmt.Errorf("%s", i18n.T("core.process.subprocessOutputExceeded", b.name, b.limit))
 	}
 	b.readErrMu.Unlock()
 }
@@ -229,7 +236,7 @@ func waitCapturedLoop(
 			_ = terminateProcessTree(sess.cmd.Process, sess.jobHandle)
 			<-waitCh //nolint:errcheck // process already terminated; drain exit waiter
 			res := CaptureResult{Stdout: stdoutBuf.Bytes(), Stderr: stderrBuf.Bytes(), ExitCode: -1}
-			return nil, &res, fmt.Errorf("%w (%s 超过 %s 无输出)", ErrIdleTimeout, opts.Name, opts.IdleTimeout)
+			return nil, &res, fmt.Errorf("%w (%s)", ErrIdleTimeout, i18n.T("core.process.idleTimeoutDetail", opts.Name, opts.IdleTimeout))
 		case <-ctx.Done():
 			_ = terminateProcessTree(sess.cmd.Process, sess.jobHandle)
 			<-waitCh //nolint:errcheck // process already terminated; drain exit waiter
@@ -242,7 +249,7 @@ func waitCapturedLoop(
 // RunCaptured 以隐藏窗口 + 进程树隔离（JobObject/PGID）运行一次性 CLI，独立捕获有界 stdout/stderr。
 func RunCaptured(ctx context.Context, opts CaptureOptions) (CaptureResult, error) {
 	if strings.TrimSpace(opts.Executable) == "" {
-		return CaptureResult{}, fmt.Errorf("子进程可执行文件路径为空 (%s)", opts.Name)
+		return CaptureResult{}, fmt.Errorf("%s", i18n.T("core.process.emptySubprocessExe", opts.Name))
 	}
 	limit := opts.MaxOutputBytes
 	if limit <= 0 {

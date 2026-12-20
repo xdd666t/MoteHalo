@@ -15,6 +15,8 @@ import (
 	"unsafe"
 
 	"golang.org/x/sys/windows"
+
+	"motehalo/backend/internal/core/i18n"
 )
 
 var (
@@ -122,11 +124,11 @@ func ScanFileLocks(ctx context.Context, rawTarget string) (UnlockerScanResult, e
 	started := time.Now()
 	clean := filepath.Clean(strings.TrimSpace(rawTarget))
 	if clean == "" || clean == "." {
-		return UnlockerScanResult{}, fmt.Errorf("请先选择或拖入目标文件或文件夹")
+		return UnlockerScanResult{}, fmt.Errorf("%s", i18n.T("systools.unlocker.selectTargetFirst"))
 	}
 	absPath, err := filepath.Abs(clean)
 	if err != nil {
-		return UnlockerScanResult{}, fmt.Errorf("解析目标路径失败: %w", err)
+		return UnlockerScanResult{}, fmt.Errorf("%s: %w", i18n.T("systools.unlocker.resolveTargetFailed"), err)
 	}
 
 	elevated := IsCurrentProcessElevated()
@@ -145,14 +147,14 @@ func ScanFileLocks(ctx context.Context, rawTarget string) (UnlockerScanResult, e
 		if os.IsNotExist(statErr) {
 			res.Exists = false
 			res.ScanDurationMs = time.Since(started).Milliseconds()
-			res.Notice = "目标文件或文件夹已不存在（可能已被删除或移动）"
+			res.Notice = i18n.T("systools.unlocker.targetMissing")
 			return res, nil
 		}
 		res.Exists = true
 		if !elevated {
 			res.HasProtectedLocks = true
 		}
-		res.Notice = fmt.Sprintf("读取目标属性受限: %v", statErr)
+		res.Notice = i18n.T("systools.unlocker.readAttrRestricted", statErr)
 	} else {
 		res.Exists = true
 		res.IsDir = info.IsDir()
@@ -409,7 +411,7 @@ func queryExtendedSystemHandles() ([]systemHandleTableEntryEx, error) {
 		copy(out, raw)
 		return out, nil
 	}
-	return nil, fmt.Errorf("系统句柄表超出安全上限")
+	return nil, fmt.Errorf("%s", i18n.T("systools.unlocker.handleTableLimit"))
 }
 
 func getFinalPathByHandle(h windows.Handle) string {

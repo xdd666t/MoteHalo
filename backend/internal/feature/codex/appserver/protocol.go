@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"motehalo/backend/internal/ai/spi"
+	"motehalo/backend/internal/core/i18n"
 	"motehalo/backend/internal/core/process/stdio"
 	"motehalo/backend/internal/feature/codex/proto"
 )
@@ -71,10 +72,10 @@ func (s *stdioSession) sendRequest(method string, params any) (int64, error) {
 	}
 	raw, err := json.Marshal(req)
 	if err != nil {
-		return 0, fmt.Errorf("序列化 %s 请求失败: %w", method, err)
+		return 0, fmt.Errorf("%s: %w", i18n.T("codex.protoMarshalReqFailed", method), err)
 	}
 	if err := s.proc.WriteLine(raw); err != nil {
-		return 0, fmt.Errorf("发送 %s 请求失败: %w", method, err)
+		return 0, fmt.Errorf("%s: %w", i18n.T("codex.protoSendReqFailed", method), err)
 	}
 	return id, nil
 }
@@ -157,7 +158,7 @@ func (s *stdioSession) call(ctx context.Context, method string, params any, idle
 		case <-ctx.Done():
 			return nil, ctx.Err()
 		case <-timer.C:
-			return nil, &RPCError{Method: method, Message: fmt.Sprintf("等待 Codex app-server 响应超时 (%s)", method), IsIdleTimeout: true}
+			return nil, &RPCError{Method: method, Message: i18n.T("codex.protoRespTimeout", method), IsIdleTimeout: true}
 		case line, ok := <-s.proc.Stdout():
 			if !ok {
 				return nil, s.eofError(method)
@@ -192,9 +193,9 @@ func (s *stdioSession) eofError(method string) error {
 	stderr := strings.TrimSpace(s.proc.StderrRecent())
 	code, _ := s.proc.ExitStatus()
 	detail := lastNonNoiseLine(stderr)
-	msg := fmt.Sprintf("Codex app-server 提前退出 (exit=%d, method=%s)", code, method)
+	msg := i18n.T("codex.protoExitedEarly", code, method)
 	if detail != "" {
-		msg = fmt.Sprintf("Codex app-server 异常退出 (%s): %s", method, proto.TruncateRunes(detail, 260))
+		msg = i18n.T("codex.protoExitedAbnormal", method, proto.TruncateRunes(detail, 260))
 	}
 	return classifyErrorMessage(method, 0, msg, "", stderr)
 }
@@ -226,7 +227,7 @@ func (s *stdioSession) ReadAccount(ctx context.Context, refreshToken bool) (Acco
 		RequiresOpenAIAuth bool   `json:"requiresOpenaiAuth"`
 	}
 	if err := json.Unmarshal(raw, &resp); err != nil {
-		return AccountReadResult{}, fmt.Errorf("解析 account/read 响应失败: %w", err)
+		return AccountReadResult{}, fmt.Errorf("%s: %w", i18n.T("codex.protoParseAccountReadFailed"), err)
 	}
 	out := AccountReadResult{UserID: strings.TrimSpace(resp.UserID), RequiresOpenAI: resp.RequiresOpenAIAuth}
 	if resp.Account != nil {
@@ -275,7 +276,7 @@ func (s *stdioSession) ListModels(ctx context.Context) ([]proto.CodexModelOption
 			NextCursor *string `json:"nextCursor"`
 		}
 		if err := json.Unmarshal(raw, &resp); err != nil {
-			return nil, fmt.Errorf("解析 model/list 响应失败: %w", err)
+			return nil, fmt.Errorf("%s: %w", i18n.T("codex.protoParseModelListFailed"), err)
 		}
 		for _, item := range resp.Data {
 			if item.Hidden {
@@ -328,7 +329,7 @@ func (s *stdioSession) ConsumeResetCredit(ctx context.Context, creditID, idempot
 		Outcome string `json:"outcome"`
 	}
 	if err := json.Unmarshal(raw, &resp); err != nil {
-		return ConsumeResetResult{}, fmt.Errorf("解析重置响应失败: %w", err)
+		return ConsumeResetResult{}, fmt.Errorf("%s: %w", i18n.T("codex.protoParseResetRespFailed"), err)
 	}
 	return ConsumeResetResult{Outcome: strings.TrimSpace(resp.Outcome)}, nil
 }

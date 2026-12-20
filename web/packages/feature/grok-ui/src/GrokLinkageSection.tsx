@@ -1,11 +1,14 @@
+import "./locales/zh-CN";
 import React from "react";
 import { MoteHaloSwitch } from "@motehalo/core-design-system";
+import { t, useAppLocale } from "@motehalo/core-i18n";
 import type { PlatformSettingsRenderContext } from "@motehalo/ai-sdk";
 import type { GrokSettings } from "./types";
 
 export const GrokLinkageSection: React.FC<{
   readonly ctx: PlatformSettingsRenderContext<GrokSettings>;
 }> = ({ ctx }) => {
+  useAppLocale();
   const s = ctx.settings;
   return (
     <div
@@ -16,21 +19,21 @@ export const GrokLinkageSection: React.FC<{
       }}
     >
       <div className="text-xs font-semibold" style={{ color: "var(--motehalo-text-primary)" }}>
-        Grok CLI 外部工具联动
+        {t("grok:linkage.title")}
       </div>
       <div className="flex items-center justify-between gap-3">
         <div>
           <div className="text-xs font-medium" style={{ color: "var(--motehalo-text-primary)" }}>
-            切号同步写入 OpenCode (xai)
+            {t("grok:linkage.syncOpenCodeTitle")}
           </div>
           <div className="text-[11px]" style={{ color: "var(--motehalo-text-tertiary)" }}>
-            同步官方 xAI OIDC / API Key 至 OpenCode auth.json（第三方自定义端点自动跳过）
+            {t("grok:linkage.syncOpenCodeDesc")}
           </div>
         </div>
         <MoteHaloSwitch
           checked={Boolean(s.syncOpenCodeOnSwitch)}
           onChange={(v) => ctx.onChange({ ...s, syncOpenCodeOnSwitch: v })}
-          ariaLabel="切号同步写入 OpenCode xai"
+          ariaLabel={t("grok:linkage.syncOpenCodeAria")}
         />
       </div>
     </div>

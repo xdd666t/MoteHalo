@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { t } from "@motehalo/core-i18n";
 import { showMoteHaloToast } from "@motehalo/core-design-system";
 import type { PlatformQuotaStrategyEntry } from "@motehalo/ai-sdk";
 
@@ -53,7 +54,7 @@ export function useQuotaStrategyAutosave(
           latest.current.delete(platform);
           setStatus(platform, undefined);
         }
-        showMoteHaloToast("保存刷新与本地计算策略失败", { tone: "error" });
+        showMoteHaloToast(t("aiWorkbench:refreshStrategy.saveFailedToast"), { tone: "error" });
       }
     });
   }, [setStatus]);

@@ -1,5 +1,7 @@
+import "../locales/zh-CN";
 import React, { useEffect, useState } from "react";
 import { Activity, Plus, Save, Trash2 } from "lucide-react";
+import { t, useAppLocale } from "@motehalo/core-i18n";
 import {
   MoteHaloBadge,
   MoteHaloButton,
@@ -12,6 +14,7 @@ import { FreebiesStoreContext } from "../store/freebiesStore";
 import { formatShortTime, type PolicyConfig, type ProxyView } from "../types";
 
 export const PolicyProxyStudio: React.FC = () => {
+  useAppLocale();
   const snapshot = FreebiesStoreContext.useSelector((s) => s.snapshot);
   const busyProxyIds = FreebiesStoreContext.useSelector((s) => s.busyProxyIds);
   const updatePolicy = FreebiesStoreContext.useSelector((s) => s.updatePolicy);
@@ -76,20 +79,20 @@ export const PolicyProxyStudio: React.FC = () => {
         <MoteHaloCard className="p-4">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
-              <h3 className="text-[14px] font-semibold">全网羊毛情报自动同步</h3>
+              <h3 className="text-[14px] font-semibold">{t("freebies:policy.autoSyncTitle")}</h3>
               <p className="mt-0.5 text-xs" style={{ color: "var(--motehalo-text-secondary)" }}>
-                后台遵守 gzip 与 ETag 304 增量校验低占用拉取最新免费大模型额度，不会重复消耗流量
+                {t("freebies:policy.autoSyncDesc")}
               </p>
             </div>
             <div className="flex items-center gap-2">
               <span className="text-xs" style={{ color: "var(--motehalo-text-secondary)" }}>
-                同步周期（小时）
+                {t("freebies:policy.intervalLabel")}
               </span>
               <MoteHaloInput
                 type="number"
                 min={1}
                 max={72}
-                aria-label="同步周期（小时）"
+                aria-label={t("freebies:policy.intervalLabel")}
                 value={hoursDraft}
                 onChange={(e) => setHoursDraft(e.target.value)}
                 onBlur={() => {
@@ -111,7 +114,7 @@ export const PolicyProxyStudio: React.FC = () => {
                   void updatePolicy(nextPolicy);
                 }}
               >
-                保存
+                {t("freebies:policy.save")}
               </MoteHaloButton>
             </div>
           </div>
@@ -122,13 +125,13 @@ export const PolicyProxyStudio: React.FC = () => {
       <MoteHaloCard className="p-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
-            <h3 className="text-[14px] font-semibold">独立代理池（支持免费 API Key 探活独立绑定）</h3>
+            <h3 className="text-[14px] font-semibold">{t("freebies:policy.proxyPoolTitle")}</h3>
             <p className="mt-0.5 text-xs" style={{ color: "var(--motehalo-text-secondary)" }}>
-              支持 HTTP / HTTPS / SOCKS5 / SOCKS5H（远端 DNS），代理认证密码经系统密钥库加密落盘
+              {t("freebies:policy.proxyPoolDesc")}
             </p>
           </div>
           <MoteHaloButton size="sm" variant="primary" icon={<Plus size={13} />} onClick={openCreateProxy}>
-            新增代理节点
+            {t("freebies:policy.addProxy")}
           </MoteHaloButton>
         </div>
 
@@ -137,7 +140,7 @@ export const PolicyProxyStudio: React.FC = () => {
             className="mt-3 rounded-[10px] py-6 text-center text-xs"
             style={{ backgroundColor: "var(--motehalo-surface-subtle)", color: "var(--motehalo-text-tertiary)" }}
           >
-            尚未配置独立代理节点，当前所有免费 Key 探活默认跟随系统代理或直连
+            {t("freebies:policy.noProxies")}
           </div>
         ) : (
           <div className="mt-3 flex flex-col gap-2">
@@ -156,14 +159,14 @@ export const PolicyProxyStudio: React.FC = () => {
                       <span className="font-mono text-[11px]" style={{ color: "var(--motehalo-text-secondary)" }}>
                         {p.host}:{p.port}
                       </span>
-                      {p.hasPassword && <MoteHaloBadge tone="accent">已加密鉴权</MoteHaloBadge>}
+                      {p.hasPassword && <MoteHaloBadge tone="accent">{t("freebies:policy.authEncrypted")}</MoteHaloBadge>}
                       {(p.lastLatencyMs ?? 0) > 0 && !p.lastError && (
                         <MoteHaloBadge tone="success">{p.lastLatencyMs}ms</MoteHaloBadge>
                       )}
                       {p.lastError && <MoteHaloBadge tone="danger">{p.lastError}</MoteHaloBadge>}
                     </div>
                     <div className="mt-0.5 text-[11px]" style={{ color: "var(--motehalo-text-tertiary)" }}>
-                      上次测速：{formatShortTime(p.lastTestAt)}
+                      {t("freebies:policy.lastTested", { time: formatShortTime(p.lastTestAt) })}
                     </div>
                   </div>
                   <div className="flex items-center gap-1.5">
@@ -174,7 +177,7 @@ export const PolicyProxyStudio: React.FC = () => {
                       icon={<Activity size={12} />}
                       onClick={() => void testProxy(p.id)}
                     >
-                      {busy ? "测速中..." : "测速"}
+                      {busy ? t("freebies:policy.testing") : t("freebies:policy.test")}
                     </MoteHaloButton>
                     <MoteHaloButton
                       size="sm"
@@ -195,21 +198,21 @@ export const PolicyProxyStudio: React.FC = () => {
       <MoteHaloDialogFrame
         open={proxyDialogOpen}
         onClose={() => setProxyDialogOpen(false)}
-        title="新增独立代理节点"
+        title={t("freebies:policy.dialogTitle")}
         size="sm"
         footer={
           <>
             <MoteHaloButton size="sm" variant="secondary" onClick={() => setProxyDialogOpen(false)}>
-              取消
+              {t("freebies:policy.cancel")}
             </MoteHaloButton>
             <MoteHaloButton size="sm" variant="primary" disabled={!pName.trim() || !pHost.trim()} onClick={() => void handleSaveProxy()}>
-              保存代理
+              {t("freebies:policy.saveProxy")}
             </MoteHaloButton>
           </>
         }
       >
         <div className="flex flex-col gap-2.5 text-xs">
-          <MoteHaloInput value={pName} onChange={(e) => setPName(e.target.value)} placeholder="代理名称（如 本地 Clash / 日本住宅节点）" />
+          <MoteHaloInput value={pName} onChange={(e) => setPName(e.target.value)} placeholder={t("freebies:policy.namePlaceholder")} />
           <div className="grid grid-cols-3 gap-2">
             <MoteHaloSelect
               value={pScheme}
@@ -225,8 +228,8 @@ export const PolicyProxyStudio: React.FC = () => {
             <MoteHaloInput type="number" value={pPort} onChange={(e) => setPPort(e.target.value)} placeholder="7890" />
           </div>
           <div className="grid grid-cols-2 gap-2">
-            <MoteHaloInput value={pUser} onChange={(e) => setPUser(e.target.value)} placeholder="可选用户名" />
-            <MoteHaloInput type="password" value={pPass} onChange={(e) => setPPass(e.target.value)} placeholder="可选密码（系统密钥加密）" />
+            <MoteHaloInput value={pUser} onChange={(e) => setPUser(e.target.value)} placeholder={t("freebies:policy.userPlaceholder")} />
+            <MoteHaloInput type="password" value={pPass} onChange={(e) => setPPass(e.target.value)} placeholder={t("freebies:policy.passPlaceholder")} />
           </div>
         </div>
       </MoteHaloDialogFrame>

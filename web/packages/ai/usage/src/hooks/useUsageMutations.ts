@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import type { AppEnvironment } from "@motehalo/app-desktop-ipc";
 import { showMoteHaloToast } from "@motehalo/core-design-system";
+import { t } from "@motehalo/core-i18n";
 import type { PricingState } from "@motehalo/ai-sdk";
 import type { LoadUsageEventsOptions } from "./useUsageDataLoader";
 
@@ -102,14 +103,14 @@ export function useUsageMutations({
     try {
       const res = await env.backend.call("ai.runUsageRecoveryScan", { scope: cleanPlatform, forceReparse: true });
       if (res?.cancelled) {
-        showMoteHaloToast("已终止重建归属");
+        showMoteHaloToast(t("aiUsage:mutations.recoveryCancelled"));
         return;
       }
       await loadDashboard(true);
       onAfterManualScan?.(cleanPlatform);
-      showMoteHaloToast("已完成本地记录归属重建与周额校准");
+      showMoteHaloToast(t("aiUsage:mutations.recoveryDone"));
     } catch (e) {
-      showMoteHaloToast(`重建失败：${e instanceof Error ? e.message : String(e)}`);
+      showMoteHaloToast(t("aiUsage:mutations.recoveryFailed", { error: e instanceof Error ? e.message : String(e) }));
     } finally {
       setRecoveryScanning(false);
     }
@@ -133,9 +134,9 @@ export function useUsageMutations({
       await env.backend.call("ai.resetUsageCalibration", { platform: cleanPlatform, accountKey: resetTargetAccount });
       await loadDashboard(false);
       onAfterManualScan?.(cleanPlatform);
-      showMoteHaloToast("已重置该账号校准记忆并基于本地记录重新评估");
+      showMoteHaloToast(t("aiUsage:mutations.resetDone"));
     } catch (e) {
-      showMoteHaloToast(`重置失败：${e instanceof Error ? e.message : String(e)}`);
+      showMoteHaloToast(t("aiUsage:mutations.resetFailed", { error: e instanceof Error ? e.message : String(e) }));
     } finally {
       setResettingCalibration(false);
     }
@@ -146,9 +147,9 @@ export function useUsageMutations({
     try {
       const res = await env.backend.call("ai.refreshUsagePricing", { platform: cleanPlatform });
       if (res) setPricing(res);
-      showMoteHaloToast("已同步最新模型参考价与汇率");
+      showMoteHaloToast(t("aiUsage:mutations.pricingUpdated"));
     } catch (e) {
-      showMoteHaloToast(`同步失败，已保持内置基准：${e instanceof Error ? e.message : String(e)}`);
+      showMoteHaloToast(t("aiUsage:mutations.pricingFailed", { error: e instanceof Error ? e.message : String(e) }));
     } finally {
       setRefreshingPricing(false);
     }

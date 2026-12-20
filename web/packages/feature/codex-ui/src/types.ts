@@ -1,3 +1,5 @@
+import "./locales/zh-CN";
+import { t } from "@motehalo/core-i18n";
 import type { AutoSwitchGuardTunables, LiveQuotaWindowMeta } from "@motehalo/ai-sdk";
 
 export interface CodexPayload {
@@ -233,12 +235,15 @@ export interface CodexDegradeBatchSummary {
   readonly failed: number;
 }
 
-export const CODEX_DEGRADE_CONCURRENCY_OPTIONS = [
-  { value: 1, label: "每次检测 1 个账号（推荐）" },
-  { value: 2, label: "最多同时检测 2 个账号" },
-  { value: 3, label: "最多同时检测 3 个账号" },
-  { value: 5, label: "最多同时检测 5 个账号" },
-] as const;
+export const CODEX_DEGRADE_CONCURRENCY_OPTIONS: readonly {
+  readonly value: 1 | 2 | 3 | 5;
+  readonly label: string;
+}[] = [
+  { value: 1, get label() { return t("codex:degrade.concurrency.c1"); } },
+  { value: 2, get label() { return t("codex:degrade.concurrency.c2"); } },
+  { value: 3, get label() { return t("codex:degrade.concurrency.c3"); } },
+  { value: 5, get label() { return t("codex:degrade.concurrency.c5"); } },
+];
 
 export function normalizeCodexDegradeConcurrency(raw: string): number {
   const n = Number(raw);

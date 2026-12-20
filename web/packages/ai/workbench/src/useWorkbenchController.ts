@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { useAppEnvironment, type AppEnvironment } from "@motehalo/app-desktop-ipc";
 import { showMoteHaloToast } from "@motehalo/core-design-system";
+import { t } from "@motehalo/core-i18n";
 import { useOptionalMoteHaloNavigation } from "@motehalo/core-navigation";
 import {
   DefaultGlobalAISettings,
@@ -201,15 +202,15 @@ function buildWorkbenchActions(args: {
 }) {
   const { env, cleanPlatform, snapshot, accounts, activeAccountId, currentFirst, setCurrentFirst, platformUsage, store } = args;
 
-  const copyText = (text: string, label = "内容") => {
+  const copyText = (text: string, label = t("aiWorkbench:common.content")) => {
     void env.backend
       .call("host.writeClipboard", { text })
-      .then(() => showMoteHaloToast(`已复制${label}`))
-      .catch(() => showMoteHaloToast("复制失败"));
+      .then(() => showMoteHaloToast(t("aiWorkbench:common.copiedLabel", { label })))
+      .catch(() => showMoteHaloToast(t("aiWorkbench:common.copyFailed")));
   };
   const openExternal = (url: string) => {
     void env.backend.call("host.openExternal", { url }).catch(() => {
-      showMoteHaloToast("无法打开外部链接");
+      showMoteHaloToast(t("aiWorkbench:common.openExternalFailed"));
     });
   };
   const handleToggleCurrentFirst = (next: boolean) => {
@@ -224,7 +225,7 @@ function buildWorkbenchActions(args: {
         extra: { useBuiltinWindow: false },
       })
       .catch((err) => {
-        showMoteHaloToast(err instanceof Error ? err.message : "启动重新授权失败");
+        showMoteHaloToast(err instanceof Error ? err.message : t("aiWorkbench:common.reauthFailed"));
       });
   };
   const handleSwitch = async (id: string) => {
@@ -232,13 +233,15 @@ function buildWorkbenchActions(args: {
       const res = await store.switchAccount({ platform: cleanPlatform, id });
       // 若切号弹窗已转入后台，则在完成时补一条轻量 Toast 回执；弹窗展开时由弹窗自身清晰呈现结果。
       if (store.switchSessionMinimized()) {
-        const baseMsg = res.message || `已切换至 ${res.accountLabel}`;
-        const text = res.restartWarn ? `${baseMsg}（${res.restartWarn}）` : baseMsg;
+        const baseMsg = res.message || t("aiWorkbench:common.switchedTo", { label: res.accountLabel });
+        const text = res.restartWarn
+          ? `${baseMsg}${t("aiWorkbench:common.detailParen", { text: res.restartWarn })}`
+          : baseMsg;
         showMoteHaloToast(text);
       }
     } catch (err) {
       if (store.switchSessionMinimized()) {
-        showMoteHaloToast(err instanceof Error ? err.message : "切号失败");
+        showMoteHaloToast(err instanceof Error ? err.message : t("aiWorkbench:common.switchFailed"));
       }
     }
   };
@@ -248,34 +251,34 @@ function buildWorkbenchActions(args: {
       if (snapshot?.descriptor.supportsUsage) {
         void platformUsage.refreshPlatform(cleanPlatform, true);
       }
-      showMoteHaloToast("配额已刷新");
+      showMoteHaloToast(t("aiWorkbench:common.quotaRefreshed"));
     } catch (err) {
-      showMoteHaloToast(err instanceof Error ? err.message : "刷新配额失败");
+      showMoteHaloToast(err instanceof Error ? err.message : t("aiWorkbench:common.refreshQuotaFailed"));
     }
   };
   const handleImportLocal = async () => {
     try {
       await store.importLocal(cleanPlatform);
-      showMoteHaloToast("已从本机客户端导入账号");
+      showMoteHaloToast(t("aiWorkbench:common.importedLocal"));
     } catch (err) {
-      showMoteHaloToast(err instanceof Error ? err.message : "本机导入失败");
+      showMoteHaloToast(err instanceof Error ? err.message : t("aiWorkbench:common.importLocalFailed"));
     }
   };
   const handleReconcile = async () => {
     try {
       await store.reconcileAll();
       await store.loadPlatform(cleanPlatform);
-      showMoteHaloToast("已完成本机登录态校准");
+      showMoteHaloToast(t("aiWorkbench:common.reconcileDone"));
     } catch (err) {
-      showMoteHaloToast(err instanceof Error ? err.message : "校准失败");
+      showMoteHaloToast(err instanceof Error ? err.message : t("aiWorkbench:common.reconcileFailed"));
     }
   };
   const handleCheckinOne = async (id: string) => {
     try {
       const res = await store.performCheckin(cleanPlatform, id);
-      showMoteHaloToast(res.lastMessage || (res.checkedInToday ? "今日签到已完成" : "签到已提交"));
+      showMoteHaloToast(res.lastMessage || (res.checkedInToday ? t("aiWorkbench:common.checkinDone") : t("aiWorkbench:common.checkinSubmitted")));
     } catch (err) {
-      showMoteHaloToast(err instanceof Error ? err.message : "签到失败");
+      showMoteHaloToast(err instanceof Error ? err.message : t("aiWorkbench:common.checkinFailed"));
     }
   };
   const handleReorder = (reorderedVisibleIds: string[]) => {
@@ -291,7 +294,7 @@ function buildWorkbenchActions(args: {
       reorderedVisibleIds[0] !== activeAccountId
     ) {
       handleToggleCurrentFirst(false);
-      showMoteHaloToast("已取消当前号置顶以应用手动排序");
+      showMoteHaloToast(t("aiWorkbench:common.disabledCurrentFirstForSort"));
     }
     void store.reorderAccounts(cleanPlatform, mergeVisibleReorder(allSortedIds, reorderedVisibleIds));
   };

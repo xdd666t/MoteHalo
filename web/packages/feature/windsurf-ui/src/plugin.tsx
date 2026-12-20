@@ -1,5 +1,7 @@
+import "./locales/zh-CN";
 import type { AIPlatformClientPlugin } from "@motehalo/ai-sdk";
 import { maskIdentity } from "@motehalo/ai-sdk";
+import { t } from "@motehalo/core-i18n";
 import { WindsurfAccountCard } from "./WindsurfAccountCard";
 import { WindsurfDetailBody } from "./WindsurfDetailBody";
 import { WindsurfIcon } from "./WindsurfIcon";
@@ -27,18 +29,35 @@ export const windsurfAIPlugin: AIPlatformClientPlugin<WindsurfPayload, WindsurfQ
     { value: "FREE", label: "Free" },
   ],
   shortHint: "Devin / Firebase",
-  localImportDesc:
-    "自动扫描本机 Devin 与 Windsurf 目录的 state.vscdb（windsurfAuthStatus），导入后即时拉取 Prompt / Add-on Credits。",
-  tokenImportPlaceholder: "粘贴 auth1_ / devin-session-token$ / sk-ws- 令牌或 Cockpit 导出 JSON",
-  oauthButtonLabel: "Windsurf / Devin 授权登录",
-  isolationHint:
-    "独立 --user-data-dir + state.vscdb 事务切号 + 粘性设备指纹 + 代理回环桥；切号时自动刷新 Devin ide_token。",
+  get localImportDesc() {
+    return t("windsurf:plugin.localImportDesc");
+  },
+  get tokenImportPlaceholder() {
+    return t("windsurf:plugin.tokenImportPlaceholder");
+  },
+  get oauthButtonLabel() {
+    return t("windsurf:plugin.oauthButtonLabel");
+  },
+  get isolationHint() {
+    return t("windsurf:plugin.isolationHint");
+  },
   supportsExtensionsIsolation: true,
-  refreshProfileTags: ["Devin Auth 全链刷新", "Prompt / Add-on 积分", "兼容旧版 Firebase"],
-  refreshTransportDesc:
-    "Devin 账号经 auth1_ 自动续期 ide_token 并调用 GetUserStatus；旧版 Firebase 账号调用 GetPlanStatus。",
-  refreshSkipRuleDesc: "自动跳过需重新授权或已停用的账号。",
-  autoGuardSwitchDesc: "自动跳过需重登账号，挑选剩余 Prompt 积分比例最高账号接管",
+  get refreshProfileTags() {
+    return [
+      t("windsurf:plugin.refreshTagDevin"),
+      t("windsurf:plugin.refreshTagCredits"),
+      t("windsurf:plugin.refreshTagFirebase"),
+    ];
+  },
+  get refreshTransportDesc() {
+    return t("windsurf:plugin.refreshTransportDesc");
+  },
+  get refreshSkipRuleDesc() {
+    return t("windsurf:plugin.refreshSkipRuleDesc");
+  },
+  get autoGuardSwitchDesc() {
+    return t("windsurf:plugin.autoGuardSwitchDesc");
+  },
   clientPathEntries: [{ key: "windsurf", label: "Windsurf" }],
   order: 85,
   defaultPinned: false,
@@ -57,8 +76,8 @@ export const windsurfAIPlugin: AIPlatformClientPlugin<WindsurfPayload, WindsurfQ
       planLabel: (acc.projection?.planLabel || q?.planName || p.planName || "FREE").toUpperCase(),
       isActive: ctx.isActive,
       chips,
-      creditsText: q?.isUnlimited ? "无限制" : q?.hasUsage ? `剩余 ${q.remainingPercent}%` : "待刷新",
-      warning: acc.requiresReauth ? acc.reauthReason || "需重登" : acc.quotaError,
+      creditsText: q?.isUnlimited ? t("windsurf:common.unlimited") : q?.hasUsage ? t("windsurf:common.remainingPct", { pct: q.remainingPercent }) : t("windsurf:common.pendingRefresh"),
+      warning: acc.requiresReauth ? acc.reauthReason || t("windsurf:common.reauthNeeded") : acc.quotaError,
       canRefresh: true,
     };
   },
@@ -66,7 +85,7 @@ export const windsurfAIPlugin: AIPlatformClientPlugin<WindsurfPayload, WindsurfQ
     const p = acc.payload ?? {};
     const q = acc.quota;
     const rawIdentity = acc.identity || p.email || p.name || acc.id;
-    const summary = q?.isUnlimited ? "无限制" : q?.hasUsage ? `剩余 ${q.remainingPercent}%` : "待刷新";
+    const summary = q?.isUnlimited ? t("windsurf:common.unlimited") : q?.hasUsage ? t("windsurf:common.remainingPct", { pct: q.remainingPercent }) : t("windsurf:common.pendingRefresh");
     return {
       platform: "windsurf",
       id: acc.id,
@@ -77,7 +96,7 @@ export const windsurfAIPlugin: AIPlatformClientPlugin<WindsurfPayload, WindsurfQ
       planLabel: (acc.projection?.planLabel || q?.planName || p.planName || "FREE").toUpperCase(),
       quotaSummary: summary,
       quotaPercent: q?.hasUsage ? (q.isUnlimited ? 100 : q.remainingPercent) : undefined,
-      statusWarn: acc.requiresReauth ? acc.reauthReason || "需重登" : acc.quotaError,
+      statusWarn: acc.requiresReauth ? acc.reauthReason || t("windsurf:common.reauthNeeded") : acc.quotaError,
       isActive: ctx.isActive,
       canRefresh: true,
     };

@@ -8,6 +8,8 @@ import (
 	"slices"
 	"strings"
 	"time"
+
+	"motehalo/backend/internal/core/i18n"
 )
 
 const (
@@ -178,10 +180,10 @@ func ValidateEngineKeys(apiKey, mgmtKey string) (string, string, error) {
 	apiKey = strings.TrimSpace(apiKey)
 	mgmtKey = strings.TrimSpace(mgmtKey)
 	if apiKey == "" || IsSealedCiphertext(apiKey) {
-		return "", "", errors.New("本地反代 API Key 无法解密或无效，请重新生成后重试")
+		return "", "", errors.New(i18n.T("codex.gwInvalidAPIKey"))
 	}
 	if mgmtKey == "" || IsSealedCiphertext(mgmtKey) || len(mgmtKey) > MaxMgmtKeyBytes {
-		return "", "", errors.New("本地反代管理密钥无效或超出长度限制")
+		return "", "", errors.New(i18n.T("codex.gwInvalidMgmtKey"))
 	}
 	return apiKey, mgmtKey, nil
 }

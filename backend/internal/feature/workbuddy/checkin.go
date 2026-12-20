@@ -13,6 +13,7 @@ import (
 
 	"motehalo/backend/internal/ai/hostenv"
 	"motehalo/backend/internal/ai/spi"
+	"motehalo/backend/internal/core/i18n"
 )
 
 type wbCheckinSchedule struct {
@@ -69,7 +70,7 @@ func (p *Plugin) fetchCheckinStatus(ctx context.Context, access, uid, entID, dom
 		return st, nil
 	}
 	if lastErr == nil {
-		lastErr = errors.New("查询签到状态失败")
+		lastErr = errors.New(i18n.T("workbuddy.queryCheckinStatusFailed"))
 	}
 	return CheckinInfo{}, lastErr
 }
@@ -80,7 +81,7 @@ func (p *Plugin) GetCheckinStatus(ctx context.Context, acc spi.StoredAccount) (s
 	}
 	pl := decodePayload(acc)
 	if !specForPartition(pl.Partition).IsCN {
-		return spi.CheckinState{Active: false, LastMessage: "WorkBuddy AI 国际版不支持每日签到"}, nil
+		return spi.CheckinState{Active: false, LastMessage: i18n.T("workbuddy.intlCheckinUnsupported")}, nil
 	}
 	creds := p.openCredentials(acc)
 	st, err := p.fetchCheckinStatus(ctx, creds.AccessToken, pl.UID, strings.TrimSpace(pl.EnterpriseID), pl.Domain)
@@ -101,7 +102,7 @@ func (p *Plugin) confirmCheckedToday(ctx context.Context, acc spi.StoredAccount,
 		return spi.CheckinState{}, false
 	}
 	info.LastCheckinAt = time.Now().UnixMilli()
-	info.LastMessage = "今日已签到"
+	info.LastMessage = i18n.T("workbuddy.checkedInToday")
 	pl.Checkin = &info
 	_, _ = p.svc.Store.ApplyAccountMutation(ctx, acc.ID, spi.AccountMutation{Payload: hostenv.MustMarshalJSON(pl)})
 	p.svc.Events.NotifyPlatformChanged(PlatformID)
@@ -116,7 +117,7 @@ func (p *Plugin) PerformCheckin(ctx context.Context, acc spi.StoredAccount) (spi
 	}
 	pl := decodePayload(acc)
 	if !specForPartition(pl.Partition).IsCN {
-		return spi.CheckinState{}, errors.New("仅 WorkBuddy 国内版支持每日签到")
+		return spi.CheckinState{}, errors.New(i18n.T("workbuddy.cnCheckinOnly"))
 	}
 	creds := p.openCredentials(acc)
 	req, err := p.newRequestFor(ctx, PartitionCN, http.MethodPost, "/v2/billing/meter/daily-checkin", map[string]any{}, creds.AccessToken, pl.UID, strings.TrimSpace(pl.EnterpriseID), pl.Domain, false)
@@ -125,7 +126,7 @@ func (p *Plugin) PerformCheckin(ctx context.Context, acc spi.StoredAccount) (spi
 	}
 	resp, err := p.svc.Host.HTTPClient().Do(req)
 	if err != nil {
-		return spi.CheckinState{}, fmt.Errorf("请求 daily-checkin 失败: %w", err)
+		return spi.CheckinState{}, fmt.Errorf("%s: %w", i18n.T("workbuddy.dailyCheckinReqFailed"), err)
 	}
 	defer resp.Body.Close()
 	raw, _ := io.ReadAll(io.LimitReader(resp.Body, 128*1024))
@@ -139,7 +140,7 @@ func (p *Plugin) PerformCheckin(ctx context.Context, acc spi.StoredAccount) (spi
 			return confirmed, nil
 		}
 		if !httpOK {
-			return spi.CheckinState{}, fmt.Errorf("签到请求失败: %s", spi.NonEmptyOr(apiMsg, fmt.Sprintf("HTTP %d", resp.StatusCode)))
+			return spi.CheckinState{}, errors.New(i18n.T("workbuddy.checkinReqFailed", spi.NonEmptyOr(apiMsg, fmt.Sprintf("HTTP %d", resp.StatusCode))))
 		}
 	}
 	st := CheckinInfo{Active: true, LastCheckinAt: time.Now().UnixMilli()}
@@ -151,7 +152,8 @@ func (p *Plugin) PerformCheckin(ctx context.Context, acc spi.StoredAccount) (spi
 	if code != 0 {
 		// 状态接口未确认已签：以本次请求为准，不沿用旧的已签标记。
 		st.CheckedInToday = false
-		st.LastMessage = spi.NonEmptyOr(apiMsg, fmt.Sprintf("签到未完成 (code=%d)", code))
+		st.LastMessage = spi.NonEmptyOr(apiMsg, i18n.T("workbuddy.checkinIncomplete", code))
+		// @i18n-ignore: upstream Chinese check-in message matcher
 		if strings.Contains(st.LastMessage, "已签到") || strings.Contains(strings.ToLower(st.LastMessage), "already") {
 			st.CheckedInToday, alreadyDone = true, true
 		}
@@ -166,7 +168,7 @@ func (p *Plugin) PerformCheckin(ctx context.Context, acc spi.StoredAccount) (spi
 		if credit, ok := hostenv.JSONInt64Field(data, "credit", "today_credit", "todayCredit"); ok {
 			st.TodayCredit = credit
 		}
-		st.LastMessage = spi.NonEmptyOr(hostenv.FirstString(data, "message"), "今日签到成功")
+		st.LastMessage = spi.NonEmptyOr(hostenv.FirstString(data, "message"), i18n.T("workbuddy.checkinSuccessToday"))
 	}
 	pl.Checkin = &st
 	_, _ = p.svc.Store.ApplyAccountMutation(ctx, acc.ID, spi.AccountMutation{Payload: hostenv.MustMarshalJSON(pl)})
@@ -213,7 +215,7 @@ func (p *Plugin) PerformCheckinAll(ctx context.Context, trigger string) (spi.Che
 		pl := decodePayload(acc)
 		label := spi.NonEmptyOr(pl.Nickname, spi.NonEmptyOr(acc.DisplayName, spi.NonEmptyOr(acc.Identity, pl.UID)))
 		if pl.Checkin != nil && pl.Checkin.CheckedInToday && pl.Checkin.LastCheckinAt > 0 && time.UnixMilli(pl.Checkin.LastCheckinAt).Format("2006-01-02") == today {
-			rec.AppendAlready(acc.ID, label, "今日已签到")
+			rec.AppendAlready(acc.ID, label, i18n.T("workbuddy.checkedInToday"))
 		} else {
 			if idx > 0 && !p.svc.Host.SleepWithJitter(ctx, 1200, 2800) {
 				break
@@ -224,7 +226,7 @@ func (p *Plugin) PerformCheckinAll(ctx context.Context, trigger string) (spi.Che
 			}
 			// 先以服务端状态为准：已签则不再请求签到接口，避免把“已签”误判为失败。
 			if cur, sErr := p.GetCheckinStatus(accCtx, acc); sErr == nil && cur.CheckedInToday {
-				rec.AppendAlready(acc.ID, label, "今日已签到")
+				rec.AppendAlready(acc.ID, label, i18n.T("workbuddy.checkedInToday"))
 			} else {
 				st, cErr := p.PerformCheckin(accCtx, acc)
 				if cErr != nil && ctx.Err() != nil {

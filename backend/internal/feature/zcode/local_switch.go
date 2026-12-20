@@ -13,6 +13,7 @@ import (
 
 	"motehalo/backend/internal/ai/hostenv"
 	"motehalo/backend/internal/ai/spi"
+	"motehalo/backend/internal/core/i18n"
 	"motehalo/backend/internal/core/persistence"
 )
 
@@ -138,7 +139,7 @@ func (p *Plugin) readAccountFromCredentialsMap(rawMap map[string]any, credsPath,
 		return Payload{}, Credentials{}, err
 	}
 	if !okAccess || !okJWT || accessTok == "" || zcodeJWT == "" {
-		return Payload{}, Credentials{}, errors.New("未在 ZCode credentials.json 中找到有效的 OAuth 凭据")
+		return Payload{}, Credentials{}, errors.New(i18n.T("zcode.localCredMissingOAuth"))
 	}
 	refreshTok, _, _ := getVal("oauth:" + provider + ":refresh_token")
 	userInfoRawStr, _, _ := getVal("oauth:" + provider + ":user_info")
@@ -402,22 +403,22 @@ func (p *Plugin) injectAccountIntoDirs(v2Dir, settingsPath string, acc spi.Store
 	var target string
 	if pl.AuthMode == AuthModeAPIKey {
 		if creds.APIKey == "" {
-			return "", errors.New("该 ZCode API Key 账号缺少有效 API Key")
+			return "", errors.New(i18n.T("zcode.apiKeyMissing"))
 		}
 		cfgPath := filepath.Join(v2Dir, configFileName)
 		if err := writeAPIKeyToConfig(cfgPath, pl.Provider, creds.APIKey); err != nil {
 			return "", err
 		}
-		target = "已写入 ZCode config.json 与 setting.json (" + providerDisplayName(pl.Provider) + " API Key)"
+		target = i18n.T("zcode.wroteConfigAndSettingPrefix") + providerDisplayName(pl.Provider) + " API Key)"
 	} else {
 		if creds.AccessToken == "" || creds.ZCodeJWTToken == "" {
-			return "", errors.New("该 ZCode 账号缺少 OAuth 令牌，请重新授权")
+			return "", errors.New(i18n.T("zcode.missingOAuthReauth"))
 		}
 		credsPath := filepath.Join(v2Dir, credentialsFileName)
 		if err := p.writeOAuthToCredentials(credsPath, pl, creds); err != nil {
 			return "", err
 		}
-		target = "已 AES-256-GCM 加密写入 ZCode credentials.json (" + providerDisplayName(pl.Provider) + ")"
+		target = i18n.T("zcode.wroteEncryptedCredPrefix") + providerDisplayName(pl.Provider) + ")"
 	}
 	if err := writeSettingsForAccount(settingsPath, pl); err != nil {
 		return "", err
@@ -434,17 +435,17 @@ func (p *Plugin) SwitchAccount(ctx context.Context, acc spi.StoredAccount, opts 
 	credsPath := filepath.Join(v2Dir, credentialsFileName)
 	cfgPath := filepath.Join(v2Dir, configFileName)
 
-	p.svc.SwitchSafety.EmitStage(taskID, 1, 3, label, "留存 ZCode 凭据快照")
+	p.svc.SwitchSafety.EmitStage(taskID, 1, 3, label, i18n.T("zcode.stageSnapshot"))
 	snapID := p.svc.SwitchSafety.CaptureSnapshot(PlatformID, []string{credsPath, cfgPath, settingsPath}, nil)
 
 	shouldRestart := opts.ShouldRestartClient()
 	if shouldRestart {
-		p.svc.SwitchSafety.EmitStage(taskID, 2, 3, label, "正在关闭运行中的 ZCode")
+		p.svc.SwitchSafety.EmitStage(taskID, 2, 3, label, i18n.T("zcode.stageClosing"))
 		if stopErr := p.StopClient(ctx, ""); stopErr != nil {
-			return spi.SwitchResult{SnapshotID: snapID}, fmt.Errorf("关闭客户端失败，已取消写入: %w", stopErr)
+			return spi.SwitchResult{SnapshotID: snapID}, fmt.Errorf("%s: %w", i18n.T("zcode.closeClientFailed"), stopErr)
 		}
 	}
-	p.svc.SwitchSafety.EmitStage(taskID, 3, 3, label, "正在加密写入 ZCode 账号配置")
+	p.svc.SwitchSafety.EmitStage(taskID, 3, 3, label, i18n.T("zcode.stageWriting"))
 	target, err := p.injectAccountIntoDirs(v2Dir, settingsPath, acc)
 	if err != nil {
 		return spi.SwitchResult{SnapshotID: snapID, RollbackSafe: true}, err
@@ -455,7 +456,7 @@ func (p *Plugin) SwitchAccount(ctx context.Context, acc spi.StoredAccount, opts 
 		if err := p.svc.SwitchSafety.WaitSwitchCooldown(ctx, taskID, label); err != nil {
 			return spi.SwitchResult{SnapshotID: snapID, RollbackSafe: true}, err
 		}
-		p.svc.SwitchSafety.EmitPhase(taskID, "launch_client", label, "正在启动 ZCode")
+		p.svc.SwitchSafety.EmitPhase(taskID, "launch_client", label, i18n.T("zcode.stageStarting"))
 		if lErr := p.LaunchClient(ctx, ""); lErr != nil {
 			restartWarn = lErr.Error()
 		} else {
@@ -531,7 +532,7 @@ func (p *Plugin) ImportLocal(ctx context.Context, _ string) ([]spi.UpsertAccount
 		if oauthErr != nil {
 			return nil, oauthErr
 		}
-		return nil, fmt.Errorf("未在 %s 中找到可导入的 ZCode OAuth 凭据或 API Key", v2Dir)
+		return nil, errors.New(i18n.T("zcode.localCredNotFound", v2Dir))
 	}
 	return out, nil
 }

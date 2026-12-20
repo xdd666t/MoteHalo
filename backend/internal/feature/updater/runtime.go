@@ -2,7 +2,6 @@ package updater
 
 import (
 	"context"
-	"fmt"
 	"runtime"
 	"strings"
 	"sync"
@@ -11,8 +10,10 @@ import (
 
 	"motehalo/backend/internal/core/contract"
 	"motehalo/backend/internal/core/foundation"
+	"motehalo/backend/internal/core/i18n"
 	"motehalo/backend/internal/core/logging"
 	"motehalo/backend/internal/core/persistence"
+	_ "motehalo/backend/internal/feature/updater/locales"
 )
 
 const skippedVersionTraceKey = "updater.skipped_version"
@@ -67,7 +68,7 @@ func NewRuntime(
 			LatestVersion:   normVer,
 			SkippedVersion:  skipped,
 			Phase:           "Idle",
-			Message:         "当前已是最新版本",
+			Message:         i18n.T("updater.upToDate"),
 			UnsignedDesktop: true,
 		},
 	}
@@ -149,16 +150,16 @@ func (r *Runtime) CheckAndPrepareUpdate(ctx context.Context, manual bool) (Statu
 				return r.StatusSnapshot(), installErr
 			}
 			if r.logger != nil {
-				r.logger.Error("updater", "热更新安装失败 (v%s): %v", latest, installErr)
+				r.logger.Error("updater", "%s", i18n.T("updater.hotInstallErrLog", latest, installErr))
 			}
-			return r.failWith(fmt.Sprintf("热更新安装失败: %s", strings.TrimSpace(installErr.Error()))), installErr
+			return r.failWith(i18n.T("updater.hotInstallFailed", strings.TrimSpace(installErr.Error()))), installErr
 		}
 	}
 	return r.markReadyToInstall(latest), nil
 }
 
 func (r *Runtime) handleDisabledProvider(manual bool) Status {
-	reason := "当前为开发或未打包模式，自更新仅在已安装生产版本中启用"
+	reason := i18n.T("updater.disabledReason")
 	r.mu.Lock()
 	if rp, ok := r.desktopProvider.(contract.DesktopUpdateReasonProvider); ok {
 		if msg := strings.TrimSpace(rp.DisabledReason()); msg != "" {
@@ -185,7 +186,7 @@ func (r *Runtime) beginCheckingStatus() (string, Status) {
 	prevStatus := r.status
 	if !prevStatus.ReadyToInstall {
 		r.status.Phase = "Checking"
-		r.status.Message = "正在检查更新..."
+		r.status.Message = i18n.T("updater.checking")
 	}
 	checkingSt := r.status
 	r.mu.Unlock()
@@ -208,9 +209,9 @@ func (r *Runtime) handleCheckError(manual bool, prevStatus Status, err error) (S
 		return st, nil
 	}
 	if r.logger != nil {
-		r.logger.Warn("updater", "检查更新失败: %v", err)
+		r.logger.Warn("updater", "%s", i18n.T("updater.checkFailedLog", err))
 	}
-	return r.failWith("检查更新失败: " + strings.TrimSpace(err.Error())), err
+	return r.failWith(i18n.T("updater.checkFailedPrefix") + strings.TrimSpace(err.Error())), err
 }
 
 func (r *Runtime) markUpToDate() Status {
@@ -226,7 +227,7 @@ func (r *Runtime) markUpToDate() Status {
 	r.status.TotalBytes = 0
 	r.status.ReleaseNotes = ""
 	r.status.Phase = "Idle"
-	r.status.Message = "当前已是最新版本"
+	r.status.Message = i18n.T("updater.upToDate")
 	st := r.status
 	r.mu.Unlock()
 	r.emit(st)
@@ -245,7 +246,7 @@ func (r *Runtime) prepareDownloadOrReuse(up *contract.DesktopReleaseInfo, latest
 		r.status.HasUpdate = false
 		r.status.ReadyToInstall = false
 		r.status.Phase = "Idle"
-		r.status.Message = "已跳过该版本更新"
+		r.status.Message = i18n.T("updater.skipped")
 		st := r.status
 		r.mu.Unlock()
 		return st, true
@@ -275,9 +276,9 @@ func (r *Runtime) prepareDownloadOrReuse(up *contract.DesktopReleaseInfo, latest
 	r.status.DownloadedBytes = 0
 	r.status.TotalBytes = 0
 	if up.ForceUpdate {
-		r.status.Message = "发现重要更新，正在下载并校验更新包..."
+		r.status.Message = i18n.T("updater.downloadingForce")
 	} else {
-		r.status.Message = "发现新版本，正在后台静默下载并完成热更新..."
+		r.status.Message = i18n.T("updater.downloading")
 	}
 	st := r.status
 	r.mu.Unlock()
@@ -324,7 +325,7 @@ func (r *Runtime) markReadyToInstall(latest string) Status {
 	finalSt := r.status
 	r.mu.Unlock()
 	if r.logger != nil {
-		r.logger.Info("updater", "新版本 v%s 已通过 Ed25519 验签并完成本地热替换，等待重启生效", latest)
+		r.logger.Info("updater", "%s", i18n.T("updater.readyLog", latest))
 	}
 	r.emit(finalSt)
 	return finalSt
@@ -332,9 +333,9 @@ func (r *Runtime) markReadyToInstall(latest string) Status {
 
 func readyInstallMessage(force bool) string {
 	if force {
-		return "发现重要更新，已完成本地热更新准备，请立即重启应用以完成升级"
+		return i18n.T("updater.readyForce")
 	}
-	return "已完成本地热更新，重启应用即可生效"
+	return i18n.T("updater.ready")
 }
 
 // SkipVersion 记录用户跳过的新版本号，使自动检查不再重复弹出该非强制版本；强制更新不可跳过。
@@ -373,7 +374,7 @@ func (r *Runtime) SkipVersion(ctx context.Context, version string) Status {
 func (r *Runtime) InstallAndRestart() Status {
 	provider := r.activeProvider()
 	if provider == nil {
-		return r.failWith("当前运行环境不支持应用内热更新重启")
+		return r.failWith(i18n.T("updater.relaunchUnsupported"))
 	}
 
 	r.mu.Lock()
@@ -383,7 +384,7 @@ func (r *Runtime) InstallAndRestart() Status {
 		return st
 	}
 	r.status.Phase = "Installing"
-	r.status.Message = "正在重启应用以完成升级..."
+	r.status.Message = i18n.T("updater.restarting")
 	pending := r.pending
 	delay := r.relaunchDelay
 	st := r.status
@@ -430,7 +431,7 @@ func (r *Runtime) finishInstallAndRelaunch(provider contract.DesktopUpdateProvid
 		}
 		if err != nil {
 			if !r.isClosing() {
-				r.failWith(fmt.Sprintf("安装更新失败: %s", strings.TrimSpace(err.Error())))
+				r.failWith(i18n.T("updater.installFailed", strings.TrimSpace(err.Error())))
 			}
 			return
 		}
@@ -443,9 +444,9 @@ func (r *Runtime) finishInstallAndRelaunch(provider contract.DesktopUpdateProvid
 		if rl, ok := provider.(contract.DesktopUpdateRelauncher); ok {
 			if err := rl.RelaunchWithError(); err != nil && !r.isClosing() {
 				if r.logger != nil {
-					r.logger.Error("updater", "启动更新重启替换失败: %v", err)
+					r.logger.Error("updater", "%s", i18n.T("updater.relaunchErrLog", err))
 				}
-				r.failWith(fmt.Sprintf("启动更新替换失败: %s", strings.TrimSpace(err.Error())))
+				r.failWith(i18n.T("updater.relaunchFailed", strings.TrimSpace(err.Error())))
 			}
 			return
 		}

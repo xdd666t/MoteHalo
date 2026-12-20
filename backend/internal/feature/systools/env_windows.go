@@ -10,6 +10,7 @@ import (
 
 	"golang.org/x/sys/windows/registry"
 
+	"motehalo/backend/internal/core/i18n"
 	"motehalo/backend/internal/core/platform"
 )
 
@@ -57,13 +58,13 @@ func readWindowsRegistryEnv(root registry.Key, subPath string) (pathRaw string, 
 func writePlatformUserPath(entries []string) error {
 	key, err := registry.OpenKey(registry.CURRENT_USER, winUserEnvKeyPath, registry.SET_VALUE)
 	if err != nil {
-		return fmt.Errorf("打开用户环境变量注册表失败: %w", err)
+		return fmt.Errorf("%s: %w", i18n.T("systools.openEnvRegFailed"), err)
 	}
 	defer key.Close()
 
 	joined := strings.Join(entries, string(os.PathListSeparator))
 	if err = key.SetExpandStringValue("Path", joined); err != nil {
-		return fmt.Errorf("写入 HKCU\\Environment\\Path 失败: %w", err)
+		return fmt.Errorf("%s: %w", i18n.T("systools.writeUserPathFailed"), err)
 	}
 	platform.BroadcastEnvironmentChange()
 	return nil
@@ -72,7 +73,7 @@ func writePlatformUserPath(entries []string) error {
 func writePlatformUserEnvVar(name, value string) error {
 	key, err := registry.OpenKey(registry.CURRENT_USER, winUserEnvKeyPath, registry.SET_VALUE)
 	if err != nil {
-		return fmt.Errorf("打开用户环境变量注册表失败: %w", err)
+		return fmt.Errorf("%s: %w", i18n.T("systools.openEnvRegFailed"), err)
 	}
 	defer key.Close()
 
@@ -82,7 +83,7 @@ func writePlatformUserEnvVar(name, value string) error {
 		err = key.SetStringValue(name, value)
 	}
 	if err != nil {
-		return fmt.Errorf("写入用户环境变量 %s 失败: %w", name, err)
+		return fmt.Errorf("%s: %w", i18n.T("systools.writeUserEnvFailed", name), err)
 	}
 	platform.BroadcastEnvironmentChange()
 	return nil
@@ -91,12 +92,12 @@ func writePlatformUserEnvVar(name, value string) error {
 func deletePlatformUserEnvVar(name string) error {
 	key, err := registry.OpenKey(registry.CURRENT_USER, winUserEnvKeyPath, registry.SET_VALUE)
 	if err != nil {
-		return fmt.Errorf("打开用户环境变量注册表失败: %w", err)
+		return fmt.Errorf("%s: %w", i18n.T("systools.openEnvRegFailed"), err)
 	}
 	defer key.Close()
 
 	if err = key.DeleteValue(name); err != nil && err != registry.ErrNotExist {
-		return fmt.Errorf("删除用户环境变量 %s 失败: %w", name, err)
+		return fmt.Errorf("%s: %w", i18n.T("systools.deleteUserEnvFailed", name), err)
 	}
 	platform.BroadcastEnvironmentChange()
 	return nil

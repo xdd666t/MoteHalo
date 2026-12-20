@@ -14,6 +14,7 @@ import {
   Trash2,
 } from "lucide-react";
 import { MoteHaloIconButton, MoteHaloPopover } from "@motehalo/core-design-system";
+import { t, useAppLocale } from "@motehalo/core-i18n";
 
 export interface OverflowCheckinAction {
   readonly checkedInToday: boolean;
@@ -44,9 +45,9 @@ export const AccountOverflowMenu: React.FC<AccountOverflowMenuProps> = ({
   menuTestId,
   checkin,
   exportTestId,
-  exportTitle = "导出此账号（安全加密 / 脱敏配置）",
+  exportTitle,
   onExport,
-  detailLabel = "查看详情",
+  detailLabel,
   detailTestId,
   onOpenDetail,
   selected = false,
@@ -55,6 +56,9 @@ export const AccountOverflowMenu: React.FC<AccountOverflowMenuProps> = ({
   deleteTestId,
   onDelete,
 }) => {
+  useAppLocale();
+  const resolvedExportTitle = exportTitle ?? t("aiWorkbench:cards.exportTitleDefault");
+  const resolvedDetailLabel = detailLabel ?? t("aiWorkbench:cards.detailLabelDefault");
   const [open, setOpen] = useState(false);
 
   const runAction = (fn: () => void) => {
@@ -73,7 +77,7 @@ export const AccountOverflowMenu: React.FC<AccountOverflowMenuProps> = ({
         align="end"
         sideOffset={6}
         role="menu"
-        ariaLabel="更多操作"
+        ariaLabel={t("aiWorkbench:cards.moreActions")}
         testId={menuTestId}
         contentClassName="flex w-[176px] flex-col gap-0.5 rounded-[12px] p-1.5"
         contentStyle={{
@@ -85,8 +89,8 @@ export const AccountOverflowMenu: React.FC<AccountOverflowMenuProps> = ({
           <MoteHaloIconButton
             size="sm"
             variant="ghost"
-            title="更多操作"
-            aria-label="更多操作"
+            title={t("aiWorkbench:cards.moreActions")}
+            aria-label={t("aiWorkbench:cards.moreActions")}
             aria-haspopup="menu"
             aria-expanded={open}
             active={open}
@@ -99,8 +103,8 @@ export const AccountOverflowMenu: React.FC<AccountOverflowMenuProps> = ({
         {checkin && (
           <OverflowMenuItem
             icon={checkin.busy ? <Loader2 size={13} className="animate-spin" /> : <CalendarCheck2 size={13} />}
-            label="每日签到"
-            badge={checkin.checkedInToday ? "已签" : undefined}
+            label={t("aiWorkbench:cards.dailyCheckin")}
+            badge={checkin.checkedInToday ? t("aiWorkbench:cards.checkedInBadge") : undefined}
             badgeTone="success"
             disabled={checkin.busy}
             testId={checkin.testId}
@@ -110,7 +114,7 @@ export const AccountOverflowMenu: React.FC<AccountOverflowMenuProps> = ({
         {onOpenDetail && (
           <OverflowMenuItem
             icon={<Info size={13} />}
-            label={detailLabel}
+            label={resolvedDetailLabel}
             testId={detailTestId}
             onClick={() => runAction(onOpenDetail)}
           />
@@ -118,8 +122,8 @@ export const AccountOverflowMenu: React.FC<AccountOverflowMenuProps> = ({
         {onExport && (
           <OverflowMenuItem
             icon={<Download size={13} />}
-            label="导出账号"
-            title={exportTitle}
+            label={t("aiWorkbench:cards.exportAccount")}
+            title={resolvedExportTitle}
             testId={exportTestId}
             onClick={() => runAction(onExport)}
           />
@@ -127,8 +131,8 @@ export const AccountOverflowMenu: React.FC<AccountOverflowMenuProps> = ({
         {onToggleSelect && (
           <OverflowMenuItem
             icon={<CheckSquare size={13} />}
-            label="多选"
-            badge={selected ? "已选" : undefined}
+            label={t("aiWorkbench:cards.multiSelect")}
+            badge={selected ? t("aiWorkbench:cards.selectedBadge") : undefined}
             badgeTone="accent"
             testId={selectTestId}
             onClick={() => runAction(onToggleSelect)}
@@ -141,7 +145,7 @@ export const AccountOverflowMenu: React.FC<AccountOverflowMenuProps> = ({
             )}
             <OverflowMenuItem
               icon={<Trash2 size={13} />}
-              label="移入回收站"
+              label={t("aiWorkbench:cards.moveToRecycle")}
               danger
               testId={deleteTestId}
               onClick={() => runAction(onDelete)}
@@ -225,21 +229,29 @@ export const AccountCardFooter: React.FC<AccountCardFooterProps> = ({
   switchTitle,
   switchDisabled = false,
   onSwitch,
-  launchOptionsTitle = "切号与重启选项",
-  launchOptionsAriaLabel = "切号与重启选项",
+  launchOptionsTitle,
+  launchOptionsAriaLabel,
   launchOptionsDisabled,
   onOpenLaunchOptions,
-  refreshTitle = "刷新配额",
-  refreshAriaLabel = "刷新配额",
+  refreshTitle,
+  refreshAriaLabel,
   onRefresh,
-  editLabel = "编辑备注与标签",
+  editLabel,
   editTestId,
   onEdit,
-  detailLabel = "查看详情",
+  detailLabel,
   detailTestId,
   onOpenDetail,
   ...overflowProps
-}) => (
+}) => {
+  useAppLocale();
+  const resolvedLaunchTitle = launchOptionsTitle ?? t("aiWorkbench:cards.launchOptionsDefault");
+  const resolvedLaunchAria = launchOptionsAriaLabel ?? t("aiWorkbench:cards.launchOptionsDefault");
+  const resolvedRefreshTitle = refreshTitle ?? t("aiWorkbench:cards.refreshQuotaDefault");
+  const resolvedRefreshAria = refreshAriaLabel ?? t("aiWorkbench:cards.refreshQuotaDefault");
+  const resolvedEditLabel = editLabel ?? t("aiWorkbench:cards.editMetaDefault");
+  const resolvedDetailLabel = detailLabel ?? t("aiWorkbench:cards.detailLabelDefault");
+  return (
   <div
     className="flex items-center justify-between gap-2 pt-2.5"
     style={{ borderTop: "1px solid color-mix(in srgb, var(--motehalo-border) 68%, transparent)" }}
@@ -269,13 +281,13 @@ export const AccountCardFooter: React.FC<AccountCardFooterProps> = ({
             <Play size={11} />
           )}
         </span>
-        切号
+        {t("aiWorkbench:cards.switchBtn")}
       </button>
       {onOpenLaunchOptions && (
         <button
           type="button"
-          title={launchOptionsTitle}
-          aria-label={launchOptionsAriaLabel}
+          title={resolvedLaunchTitle}
+          aria-label={resolvedLaunchAria}
           disabled={launchOptionsDisabled ?? switchDisabled}
           onClick={onOpenLaunchOptions}
           className={`motehalo-focus-ring motehalo-card-switch-trigger inline-flex h-7 w-6 items-center justify-center ${
@@ -291,8 +303,8 @@ export const AccountCardFooter: React.FC<AccountCardFooterProps> = ({
         size="sm"
         variant="ghost"
         data-testid={detailTestId}
-        title={detailLabel}
-        aria-label={detailLabel}
+        title={resolvedDetailLabel}
+        aria-label={resolvedDetailLabel}
         onClick={onOpenDetail}
       >
         <Info size={13} />
@@ -301,8 +313,8 @@ export const AccountCardFooter: React.FC<AccountCardFooterProps> = ({
         <MoteHaloIconButton
           size="sm"
           variant="ghost"
-          title={refreshTitle}
-          aria-label={refreshAriaLabel}
+          title={resolvedRefreshTitle}
+          aria-label={resolvedRefreshAria}
           disabled={isRefreshing}
           onClick={onRefresh}
         >
@@ -314,8 +326,8 @@ export const AccountCardFooter: React.FC<AccountCardFooterProps> = ({
           size="sm"
           variant="ghost"
           data-testid={editTestId}
-          title={editLabel}
-          aria-label={editLabel}
+          title={resolvedEditLabel}
+          aria-label={resolvedEditLabel}
           onClick={onEdit}
         >
           <Edit3 size={13} />
@@ -324,4 +336,5 @@ export const AccountCardFooter: React.FC<AccountCardFooterProps> = ({
       <AccountOverflowMenu {...overflowProps} />
     </div>
   </div>
-);
+  );
+};

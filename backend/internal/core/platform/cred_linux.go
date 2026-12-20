@@ -11,6 +11,8 @@ import (
 	"os/exec"
 	"strings"
 	"time"
+
+	"motehalo/backend/internal/core/i18n"
 )
 
 func runSecretTool(timeout time.Duration, stdin []byte, args ...string) (string, string, error) {
@@ -112,10 +114,10 @@ func ReadCredentialWithUser(spec CredentialSpec) (string, []byte, bool, error) {
 func WriteCredential(spec CredentialSpec, secret []byte) error {
 	service := spec.EffectiveService()
 	if service == "" {
-		return errors.New("Secret Service 目标名称不能为空")
+		return errors.New(i18n.T("core.platform.emptySecretServiceTarget"))
 	}
 	if !SupportsOSKeyring() {
-		return errors.New("当前 Linux 环境未检测到 secret-tool 或桌面会话 D-Bus")
+		return errors.New(i18n.T("core.platform.linuxSecretToolMissing"))
 	}
 	acct := spec.EffectiveAccount()
 	if acct == "" {
@@ -130,7 +132,7 @@ func WriteCredential(spec CredentialSpec, secret []byte) error {
 	}
 	_, stderr, err := runSecretTool(12*time.Second, secret, args...)
 	if err != nil {
-		return fmt.Errorf("写入 Linux Secret Service 失败 (%s): %s", service, strings.TrimSpace(stderr))
+		return fmt.Errorf("%s", i18n.T("core.platform.writeLinuxSecretServiceFailed", service, strings.TrimSpace(stderr)))
 	}
 	return nil
 }
@@ -150,19 +152,19 @@ func DeleteCredential(spec CredentialSpec) error {
 }
 
 func DPAPIProtect(_ []byte) ([]byte, error) {
-	return nil, errors.New("当前平台不支持 Windows DPAPI")
+	return nil, errors.New(i18n.T("core.platform.dpapiUnsupported"))
 }
 
 func DPAPIProtectWithEntropy(_, _ []byte, _ string) ([]byte, error) {
-	return nil, errors.New("当前平台不支持 Windows DPAPI")
+	return nil, errors.New(i18n.T("core.platform.dpapiUnsupported"))
 }
 
 func DPAPIUnprotect(_ []byte) ([]byte, error) {
-	return nil, errors.New("当前平台不支持 Windows DPAPI")
+	return nil, errors.New(i18n.T("core.platform.dpapiUnsupported"))
 }
 
 func DPAPIUnprotectWithEntropy(_, _ []byte) ([]byte, error) {
-	return nil, errors.New("当前平台不支持 Windows DPAPI")
+	return nil, errors.New(i18n.T("core.platform.dpapiUnsupported"))
 }
 
 func lookupLinuxKWalletPassword(app string) (string, bool) {
@@ -261,7 +263,7 @@ func DecryptElectronSafeStorageForApp(dataRoot string, appHints []string, encryp
 				return plain, nil
 			}
 		}
-		return nil, errors.New("无法从 Linux Secret Service / KWallet 解密 Electron v11 SafeStorage 密文")
+		return nil, errors.New(i18n.T("core.platform.linuxV11DecryptFailed"))
 
 	case bytes.HasPrefix(encrypted, safeStorageV10Pref):
 		for _, fallbackPass := range []string{"peanuts", ""} {
@@ -273,10 +275,10 @@ func DecryptElectronSafeStorageForApp(dataRoot string, appHints []string, encryp
 				}
 			}
 		}
-		return nil, errors.New("Linux Electron v10 SafeStorage 解密失败")
+		return nil, errors.New(i18n.T("core.platform.linuxV10DecryptFailed"))
 
 	default:
-		return nil, errors.New("不是有效的 Linux Electron v10/v11 加密数据")
+		return nil, errors.New(i18n.T("core.platform.invalidLinuxElectronV10V11"))
 	}
 }
 

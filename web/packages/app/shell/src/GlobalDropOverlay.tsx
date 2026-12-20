@@ -1,7 +1,9 @@
 import React from "react";
 import { ArrowRight, FileUp, Loader2, ShieldCheck } from "lucide-react";
 import { formatBytes, type LocalFileRef } from "@motehalo/core-foundation";
+import { t, useAppLocale } from "@motehalo/core-i18n";
 import { analyzeDroppedFiles, useFeatureRegistryRevision, type DropActionSuggestion } from "@motehalo/core-navigation";
+import "./locales/zh-CN";
 import {
   MoteHaloBadge,
   MoteHaloButton,
@@ -17,6 +19,7 @@ export const GlobalDropOverlay: React.FC<{
   readonly onClear: () => void;
   readonly onPickAction: (action: DropActionSuggestion, files: readonly LocalFileRef[]) => void;
 }> = ({ dragActive, staging, droppedFiles, onClear, onPickAction }) => {
+  useAppLocale();
   useFeatureRegistryRevision();
   const dragPresence = useRetainedPresence(
     dragActive || staging ? (staging ? "staging" : "drag") : null,
@@ -33,7 +36,7 @@ export const GlobalDropOverlay: React.FC<{
   const totalBytes = files.reduce((acc, f) => acc + f.sizeBytes, 0);
   const filePreviewText =
     files.length > 0
-      ? `${files.slice(0, 3).map((f) => f.name).join("、")}${files.length > 3 ? ` 等 ${files.length} 项` : ""}`
+      ? `${files.slice(0, 3).map((f) => f.name).join(", ")}${files.length > 3 ? t("shell:dropOverlay.moreFiles", { count: files.length }) : ""}`
       : "";
 
   return (
@@ -41,7 +44,7 @@ export const GlobalDropOverlay: React.FC<{
       <MoteHaloOverlayPortal
         open={dragPresence.open}
         onClose={() => {}}
-        ariaLabel={isStaging ? "正在安全暂存到本地文件总线" : "拖拽投递文件"}
+        ariaLabel={isStaging ? t("shell:dropOverlay.stagingAria") : t("shell:dropOverlay.dragAria")}
         tier="modal"
         motion="modal"
         passive
@@ -64,11 +67,11 @@ export const GlobalDropOverlay: React.FC<{
             {isStaging ? <Loader2 size={28} className="animate-spin" /> : <FileUp size={28} strokeWidth={1.8} />}
           </div>
           <div className="text-[16px] font-semibold" style={{ color: "var(--motehalo-text-primary)" }}>
-            {isStaging ? "正在安全暂存到本地文件总线..." : "松手即投入 MoteHalo 万能本地处理台"}
+            {isStaging ? t("shell:dropOverlay.stagingTitle") : t("shell:dropOverlay.dragTitle")}
           </div>
           <div className="flex items-center gap-1.5 text-xs" style={{ color: "var(--motehalo-text-secondary)" }}>
             <ShieldCheck size={14} />
-            100% 本机磁盘流式暂存并直接送入目标功能，绝不上传云端
+            {t("shell:dropOverlay.subtitle")}
           </div>
         </div>
       </MoteHaloOverlayPortal>
@@ -78,13 +81,13 @@ export const GlobalDropOverlay: React.FC<{
         onClose={onClear}
         size="md"
         maxWidth="560px"
-        title={analysis ? `已装载 ${analysis.summary}` : "万能文件投递路由"}
+        title={analysis ? t("shell:dropOverlay.dialogTitleWithSummary", { summary: analysis.summary }) : t("shell:dropOverlay.dialogTitleDefault")}
         subtitle={analysis ? `${formatBytes(totalBytes)} · ${filePreviewText}` : undefined}
         footer={
           <div className="flex w-full items-center justify-between text-xs" style={{ color: "var(--motehalo-text-tertiary)" }}>
-            <span>文件仅在本地流式处理，绝不上传云端</span>
+            <span>{t("shell:dropOverlay.footerHint")}</span>
             <MoteHaloButton size="sm" variant="ghost" onClick={onClear}>
-              取消
+              {t("shell:dropOverlay.cancel")}
             </MoteHaloButton>
           </div>
         }

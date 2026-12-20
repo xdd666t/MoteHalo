@@ -1,3 +1,4 @@
+import { t } from "@motehalo/core-i18n";
 import {
   DefaultGlobalAISettings,
   resolvePlatformRefreshStrategy,
@@ -10,11 +11,11 @@ export type QuotaRefreshMode = QuotaRefreshStrategySettings["mode"];
 export type QuotaRefreshStrategyTab = "schedule" | "local";
 
 export const QuotaRefreshModeBadges: Readonly<Record<QuotaRefreshMode, string>> = {
-  hybrid: "混合",
-  local_first: "本地",
-  remote_first: "远端",
-  manual_only: "手动",
-  custom: "自定义",
+  get hybrid() { return t("aiWorkbench:refreshStrategy.badgeHybrid"); },
+  get local_first() { return t("aiWorkbench:refreshStrategy.badgeLocalFirst"); },
+  get remote_first() { return t("aiWorkbench:refreshStrategy.badgeRemoteFirst"); },
+  get manual_only() { return t("aiWorkbench:refreshStrategy.badgeManualOnly"); },
+  get custom() { return t("aiWorkbench:refreshStrategy.badgeCustom"); },
 };
 
 export const ModeMeta: readonly {
@@ -25,33 +26,33 @@ export const ModeMeta: readonly {
 }[] = [
   {
     id: "hybrid",
-    label: "智能混合",
-    shortLabel: "混合",
-    hint: "智能混合（推荐）：按平台默认设置启用本地推算与消费驱动自校准，关闭定时巡检。",
+    get label() { return t("aiWorkbench:refreshStrategy.modeHybridLabel"); },
+    get shortLabel() { return t("aiWorkbench:refreshStrategy.badgeHybrid"); },
+    get hint() { return t("aiWorkbench:refreshStrategy.modeHybridHint"); },
   },
   {
     id: "local_first",
-    label: "极致本地",
-    shortLabel: "本地",
-    hint: "极致本地（零后台查额）：关闭全部自动远端刷新与定时轮询，仅每 10 秒扫描本地会话消费实时推算余量。",
+    get label() { return t("aiWorkbench:refreshStrategy.modeLocalFirstLabel"); },
+    get shortLabel() { return t("aiWorkbench:refreshStrategy.badgeLocalFirst"); },
+    get hint() { return t("aiWorkbench:refreshStrategy.modeLocalFirstHint"); },
   },
   {
     id: "remote_first",
-    label: "远端优先",
-    shortLabel: "远端",
-    hint: "远端优先（高频对齐）：开启前台刷新、15m 活跃刷新、30m 全量巡检与消费驱动触发（存在限流与风控风险）。",
+    get label() { return t("aiWorkbench:refreshStrategy.modeRemoteFirstLabel"); },
+    get shortLabel() { return t("aiWorkbench:refreshStrategy.badgeRemoteFirst"); },
+    get hint() { return t("aiWorkbench:refreshStrategy.modeRemoteFirstHint"); },
   },
   {
     id: "manual_only",
-    label: "纯手动",
-    shortLabel: "手动",
-    hint: "纯手动（零后台请求）：关闭后台自动拉取与本地推算，此平台的额度仅在手动刷新时更新。",
+    get label() { return t("aiWorkbench:refreshStrategy.modeManualOnlyLabel"); },
+    get shortLabel() { return t("aiWorkbench:refreshStrategy.badgeManualOnly"); },
+    get hint() { return t("aiWorkbench:refreshStrategy.modeManualOnlyHint"); },
   },
   {
     id: "custom",
-    label: "自定义",
-    shortLabel: "自定义",
-    hint: "自定义组合：独立可编辑并持久化保存此平台的远端调度、本地推算与调试日志配置。",
+    get label() { return t("aiWorkbench:refreshStrategy.modeCustomLabel"); },
+    get shortLabel() { return t("aiWorkbench:refreshStrategy.badgeCustom"); },
+    get hint() { return t("aiWorkbench:refreshStrategy.modeCustomHint"); },
   },
 ];
 
@@ -112,7 +113,7 @@ export function buildPresetStrategy(
 
 export function resolveOverviewRefreshBadge(settings: GlobalAISettings, catalog: readonly PlatformDescriptor[]): string {
   const modes = new Set(catalog.map((desc) => resolvePlatformRefreshStrategy(settings, desc).strategy.mode));
-  if (modes.size > 1) return "多策略";
+  if (modes.size > 1) return t("aiWorkbench:refreshStrategy.badgeMulti");
   return QuotaRefreshModeBadges[modes.values().next().value ?? "hybrid"];
 }
 
@@ -127,26 +128,25 @@ export function describePollingRisk(pending: PendingPollingRiskConfirm | null): 
   readonly confirmLabel: string;
 } {
   if (!pending) {
-    return { title: "", description: "", confirmLabel: "已知晓风险，确认开启" };
+    return { title: "", description: "", confirmLabel: t("aiWorkbench:refreshStrategy.riskConfirmEnable") };
   }
   if (pending.kind === "active_refresh") {
     return {
-      title: "风险警告：开启活跃账号定时刷新",
-      description: `开启「当前活跃账号定时刷新（每 ${pending.minutes} 分钟）」后，MoteHalo 会在后台按固定周期向此平台的上游服务端发起配额查询请求。高频或固定周期自动轮询可能触发官方速率限制、风控核验甚至封号风险。建议优先保持关闭，改用切回前台刷新与本地消费推算；如确需开启请自行承担相关风险。`,
-      confirmLabel: "已知晓风险，确认开启",
+      title: t("aiWorkbench:refreshStrategy.riskActiveTitle"),
+      description: t("aiWorkbench:refreshStrategy.riskActiveDesc", { minutes: pending.minutes }),
+      confirmLabel: t("aiWorkbench:refreshStrategy.riskConfirmEnable"),
     };
   }
   if (pending.kind === "auto_refresh") {
     return {
-      title: "风险警告：开启全量账号池后台巡检",
-      description: `开启「全量账号池后台串行巡检（每 ${pending.minutes} 分钟）」后，MoteHalo 会在后台周期性遍历并请求此平台下的全部账号配额接口。多账号持续后台轮询极易触发上游风控、IP 限流或账号封禁风险。建议保持关闭并按需手动刷新；如确需开启请自行承担相关风险。`,
-      confirmLabel: "已知晓风险，确认开启",
+      title: t("aiWorkbench:refreshStrategy.riskAutoTitle"),
+      description: t("aiWorkbench:refreshStrategy.riskAutoDesc", { minutes: pending.minutes }),
+      confirmLabel: t("aiWorkbench:refreshStrategy.riskConfirmEnable"),
     };
   }
   return {
-    title: "风险警告：切换至「远端优先」模式",
-    description:
-      "「远端优先」模式会同时开启「当前活跃账号定时刷新（15m）」、「全量账号池后台串行巡检（30m）」以及此平台的后台自动刷新，显著提高后台请求频率并可能触发上游限流、风控核验或封号风险。是否确认切换？",
-    confirmLabel: "已知晓风险，确认切换",
+    title: t("aiWorkbench:refreshStrategy.riskRemoteFirstTitle"),
+    description: t("aiWorkbench:refreshStrategy.riskRemoteFirstDesc"),
+    confirmLabel: t("aiWorkbench:refreshStrategy.riskConfirmSwitch"),
   };
 }

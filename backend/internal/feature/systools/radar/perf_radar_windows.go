@@ -15,6 +15,7 @@ import (
 
 	"golang.org/x/sys/windows"
 
+	"motehalo/backend/internal/core/i18n"
 	"motehalo/backend/internal/core/process"
 	"motehalo/backend/internal/feature/systools/metrics"
 )
@@ -406,7 +407,7 @@ func listFixedDisks() []DiskSpaceEntry {
 func OpenDriveInExplorer(drive string) error {
 	clean := strings.TrimSpace(drive)
 	if len(clean) < 2 || clean[1] != ':' {
-		return fmt.Errorf("无效盘符: %q", drive)
+		return fmt.Errorf("%s", i18n.T("systools.invalidDrive", drive))
 	}
 	target := strings.ToUpper(clean[:2]) + `\`
 	filePtr, err := syscall.UTF16PtrFromString("explorer.exe")
@@ -425,7 +426,7 @@ func OpenDriveInExplorer(drive string) error {
 	}
 	ok, _, callErr := procShellExecuteExW.Call(uintptr(unsafe.Pointer(&sei)))
 	if ok == 0 {
-		return fmt.Errorf("打开磁盘 %s 失败: %w", target, callErr)
+		return fmt.Errorf("%s: %w", i18n.T("systools.openDriveFailed", target), callErr)
 	}
 	return nil
 }
@@ -443,7 +444,7 @@ func LaunchTaskManager() error {
 	}
 	ok, _, callErr := procShellExecuteExW.Call(uintptr(unsafe.Pointer(&sei)))
 	if ok == 0 {
-		return fmt.Errorf("启动任务管理器失败: %w", callErr)
+		return fmt.Errorf("%s: %w", i18n.T("systools.launchTaskMgrFailed"), callErr)
 	}
 	return nil
 }

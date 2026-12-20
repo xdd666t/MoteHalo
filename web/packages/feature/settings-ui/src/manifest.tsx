@@ -1,6 +1,8 @@
 import React, { Suspense } from "react";
 import { Settings } from "lucide-react";
+import { t } from "@motehalo/core-i18n";
 import { MainRouteIds, type FeatureManifest } from "@motehalo/core-navigation";
+import "./locales/zh-CN";
 
 const LazySettingsPage = React.lazy(() =>
   import("./SettingsPage").then((m) => ({ default: m.SettingsPage })),
@@ -12,11 +14,12 @@ export const settingsFeatureManifest: FeatureManifest = {
   defaultPinned: false,
   route: {
     id: MainRouteIds.settings,
-    label: "设置",
-    shortLabel: "设置",
-    description: "常规启动与更新、外观主题、云端与本地加密备份及运行诊断",
+    get label() { return t("settings:route.label"); },
+    get shortLabel() { return t("settings:route.shortLabel"); },
+    get description() { return t("settings:route.description"); },
     phaseStatus: "live",
-    keywords: ["settings", "general", "startup", "theme", "backup", "appearance", "diagnostics", "设置", "常规", "自启", "外观", "备份", "诊断"],
+    // @i18n-ignore: bilingual search keywords for command palette
+    keywords: ["settings", "general", "startup", "theme", "backup", "appearance", "diagnostics", "language", "locale", "设置", "常规", "自启", "外观", "备份", "诊断", "语言"],
     pinEligible: false,
     fixedSelectable: true,
     visibleInToolbox: false,

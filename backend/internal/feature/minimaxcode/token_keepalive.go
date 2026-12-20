@@ -8,6 +8,7 @@ import (
 
 	"motehalo/backend/internal/ai/hostenv"
 	"motehalo/backend/internal/ai/spi"
+	"motehalo/backend/internal/core/i18n"
 )
 
 const minimaxKeepaliveLeadMs = 15 * 60 * 1000
@@ -53,7 +54,7 @@ func (p *Plugin) KeepaliveToken(ctx context.Context, acc spi.StoredAccount, _ bo
 	if p.isOwnedByRunningClient(pl, creds) {
 		return spi.TokenKeepaliveResult{
 			Status: spi.TokenKeepaliveDeferred,
-			Detail: "运行中的 MiniMax Code 正在持有该账号会话，已让权跳过保活",
+			Detail: i18n.T("minimaxcode.clientHoldingSessionSkipKeepalive"),
 		}, nil
 	}
 	if strings.TrimSpace(creds.RefreshToken) == "" {
@@ -68,7 +69,7 @@ func (p *Plugin) KeepaliveToken(ctx context.Context, acc spi.StoredAccount, _ bo
 		return spi.TokenKeepaliveResult{Status: spi.TokenKeepaliveUnchanged}, err
 	}
 	if strings.TrimSpace(at) == "" {
-		return spi.TokenKeepaliveResult{Status: spi.TokenKeepaliveUnchanged}, errors.New("MiniMax Code 刷新未返回有效 accessToken")
+		return spi.TokenKeepaliveResult{Status: spi.TokenKeepaliveUnchanged}, errors.New(i18n.T("minimaxcode.refreshNoAccessToken"))
 	}
 	creds.AccessToken = strings.TrimSpace(at)
 	if strings.TrimSpace(rt) != "" {

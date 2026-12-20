@@ -16,6 +16,7 @@ import (
 
 	"golang.org/x/sys/windows"
 
+	"motehalo/backend/internal/core/i18n"
 	"motehalo/backend/internal/core/persistence"
 	"motehalo/backend/internal/core/platform"
 )
@@ -65,7 +66,7 @@ func ExecuteUnlockerAction(ctx context.Context, req UnlockerActionRequest) (Unlo
 
 	target := filepath.Clean(strings.TrimSpace(req.TargetPath))
 	if target == "" || target == "." {
-		return UnlockerActionResult{}, fmt.Errorf("目标路径不能为空")
+		return UnlockerActionResult{}, fmt.Errorf("%s", i18n.T("systools.unlocker.emptyTarget"))
 	}
 	absTarget, err := filepath.Abs(target)
 	if err != nil {
@@ -86,7 +87,7 @@ func ExecuteUnlockerAction(ctx context.Context, req UnlockerActionRequest) (Unlo
 	case "delete":
 		return executeDeleteTarget(ctx, absTarget, req.DeleteMode, req.TerminateIfLocked, elevated)
 	default:
-		return res, fmt.Errorf("不支持的操作类型: %s", req.Action)
+		return res, fmt.Errorf("%s", i18n.T("systools.unlocker.unsupportedAction", req.Action))
 	}
 }
 
@@ -112,7 +113,7 @@ func executeUnlockOnly(ctx context.Context, target string, pidFilter []int, term
 		}
 		if proc.IsCriticalSystem {
 			res.RemainingLockedPIDs = append(res.RemainingLockedPIDs, proc.PID)
-			res.Warnings = append(res.Warnings, fmt.Sprintf("出于系统保护已跳过核心进程 %s (PID %d)", proc.Name, proc.PID))
+			res.Warnings = append(res.Warnings, i18n.T("systools.unlocker.skippedCoreProc", proc.Name, proc.PID))
 			continue
 		}
 
@@ -163,15 +164,15 @@ func executeUnlockOnly(ctx context.Context, target string, pidFilter []int, term
 	res.Success = len(res.RemainingLockedPIDs) == 0
 	switch {
 	case res.Success && res.ClosedHandles > 0:
-		res.Message = fmt.Sprintf("已温和释放 %d 个占用句柄，目标已解除锁定（宿主程序保持运行）", res.ClosedHandles)
+		res.Message = i18n.T("systools.unlocker.releasedHandles", res.ClosedHandles)
 	case res.Success && len(res.TerminatedPIDs) > 0:
-		res.Message = fmt.Sprintf("已结束 %d 个锁定进程并解除占用", len(res.TerminatedPIDs))
+		res.Message = i18n.T("systools.unlocker.killedProcs", len(res.TerminatedPIDs))
 	case res.Success:
-		res.Message = "当前目标未被进程占用"
+		res.Message = i18n.T("systools.unlocker.notLocked")
 	case res.NeedsAdminForResidual:
-		res.Message = fmt.Sprintf("已释放 %d 个普通权限句柄，但仍有 %d 个受更高权限保护的进程占用（可按需单次提权处理）", res.ClosedHandles, len(res.RemainingLockedPIDs))
+		res.Message = i18n.T("systools.unlocker.releasedPartialElevated", res.ClosedHandles, len(res.RemainingLockedPIDs))
 	default:
-		res.Message = fmt.Sprintf("已尝试释放 %d 个句柄，仍有 %d 个进程持有占用（可能是内存映射或工作目录占用，可尝试结束对应进程）", res.ClosedHandles, len(res.RemainingLockedPIDs))
+		res.Message = i18n.T("systools.unlocker.releasedPartialMapped", res.ClosedHandles, len(res.RemainingLockedPIDs))
 	}
 	return res, nil
 }
@@ -210,7 +211,7 @@ func executeTerminatePIDs(_ context.Context, pids []int, elevated bool) (Unlocke
 			if !elevated {
 				res.NeedsAdminForResidual = true
 			}
-			res.Warnings = append(res.Warnings, fmt.Sprintf("终止 PID %d 失败: %v", pid, err))
+			res.Warnings = append(res.Warnings, i18n.T("systools.unlocker.killPidErr", pid, err))
 		} else {
 			res.TerminatedPIDs = append(res.TerminatedPIDs, pid)
 		}
@@ -218,13 +219,13 @@ func executeTerminatePIDs(_ context.Context, pids []int, elevated bool) (Unlocke
 	res.Success = len(res.RemainingLockedPIDs) == 0 && len(res.TerminatedPIDs) > 0
 	switch {
 	case res.Success:
-		res.Message = fmt.Sprintf("已成功结束 %d 个占用进程", len(res.TerminatedPIDs))
+		res.Message = i18n.T("systools.unlocker.killedCount", len(res.TerminatedPIDs))
 	case len(res.TerminatedPIDs) == 0 && !res.NeedsAdminForResidual && len(res.Warnings) > 0:
 		res.Message = res.Warnings[0]
 	case res.NeedsAdminForResidual:
-		res.Message = "部分高权限进程无法在普通用户态结束，可按需单次提权处理"
+		res.Message = i18n.T("systools.unlocker.partialHighPriv")
 	default:
-		res.Message = "结束进程未完全完成，请查看详情"
+		res.Message = i18n.T("systools.unlocker.killIncomplete")
 	}
 	return res, nil
 }
@@ -290,7 +291,7 @@ func executeDeleteTarget(ctx context.Context, target, deleteMode string, termina
 				Success:               false,
 				UsedElevation:         elevated,
 				NeedsAdminForResidual: !elevated,
-				Message:               fmt.Sprintf("注册重启时删除需要管理员权限: %v", callErr),
+				Message:               i18n.T("systools.unlocker.pendingDeleteAdmin", callErr),
 			}
 			return res, nil
 		}
@@ -298,7 +299,7 @@ func executeDeleteTarget(ctx context.Context, target, deleteMode string, termina
 			Success:               true,
 			UsedElevation:         elevated,
 			ScheduledRebootDelete: true,
-			Message:               "已登记为下次重启 Windows 时自动删除",
+			Message:               i18n.T("systools.unlocker.pendingDeleteRegistered"),
 		}, nil
 	}
 
@@ -319,9 +320,9 @@ func executeDeleteTarget(ctx context.Context, target, deleteMode string, termina
 		unlockRes.Success = true
 		unlockRes.Deleted = true
 		if mode == "permanent" {
-			unlockRes.Message = "已解除占用并彻底删除目标"
+			unlockRes.Message = i18n.T("systools.unlocker.unlockedDeleted")
 		} else {
-			unlockRes.Message = "已解除占用并将目标安全移入系统回收站"
+			unlockRes.Message = i18n.T("systools.unlocker.unlockedTrashed")
 		}
 		return unlockRes, nil
 	}
@@ -331,7 +332,7 @@ func executeDeleteTarget(ctx context.Context, target, deleteMode string, termina
 	if !elevated {
 		unlockRes.NeedsAdminForResidual = true
 	}
-	unlockRes.Message = fmt.Sprintf("删除未完成: %v", delErr)
+	unlockRes.Message = i18n.T("systools.unlocker.deleteIncomplete", delErr)
 	unlockRes.Warnings = append(unlockRes.Warnings, delErr.Error())
 	return unlockRes, nil
 }
@@ -339,7 +340,7 @@ func executeDeleteTarget(ctx context.Context, target, deleteMode string, termina
 func executeRenameTarget(ctx context.Context, target, newName string, elevated bool) (UnlockerActionResult, error) {
 	cleanName := strings.TrimSpace(newName)
 	if cleanName == "" || cleanName == "." || cleanName == ".." || strings.ContainsAny(cleanName, `\/:*?"<>|`) {
-		return UnlockerActionResult{}, fmt.Errorf("新名称无效或包含非法字符")
+		return UnlockerActionResult{}, fmt.Errorf("%s", i18n.T("systools.unlocker.invalidNewName"))
 	}
 	unlockRes, _ := executeUnlockOnly(ctx, target, nil, false, elevated)
 	clearReadOnlyAttributes(target)
@@ -349,12 +350,12 @@ func executeRenameTarget(ctx context.Context, target, newName string, elevated b
 		if !elevated {
 			unlockRes.NeedsAdminForResidual = true
 		}
-		unlockRes.Message = fmt.Sprintf("重命名失败: %v", err)
+		unlockRes.Message = i18n.T("systools.unlocker.renameFailed", err)
 		return unlockRes, nil
 	}
 	unlockRes.Success = true
 	unlockRes.NewPath = dst
-	unlockRes.Message = fmt.Sprintf("已解除占用并重命名为「%s」", cleanName)
+	unlockRes.Message = i18n.T("systools.unlocker.unlockedRenamed", cleanName)
 	return unlockRes, nil
 }
 
@@ -416,7 +417,7 @@ func RunElevatedUnlockerAction(ctx context.Context, tempDir string, req Unlocker
 	}
 	exePath := resolveCurrentDesktopExePath()
 	if exePath == "" {
-		return UnlockerActionResult{}, fmt.Errorf("无法定位当前可执行文件")
+		return UnlockerActionResult{}, fmt.Errorf("%s", i18n.T("systools.unlocker.cannotLocateExe"))
 	}
 
 	stamp := time.Now().UnixNano()
@@ -452,7 +453,7 @@ func RunElevatedUnlockerAction(ctx context.Context, tempDir string, req Unlocker
 		return UnlockerActionResult{
 			Success:               false,
 			NeedsAdminForResidual: true,
-			Message:               fmt.Sprintf("已取消 UAC 提权或当前账户无管理员权限 (%v)", callErr),
+			Message:               i18n.T("systools.unlocker.uacCanceled", callErr),
 		}, nil
 	}
 	if sei.HProcess != 0 {
@@ -464,7 +465,7 @@ func RunElevatedUnlockerAction(ctx context.Context, tempDir string, req Unlocker
 	if readErr != nil {
 		return UnlockerActionResult{
 			Success: false,
-			Message: "提权助手未返回执行结果",
+			Message: i18n.T("systools.unlocker.elevatedNoResult"),
 		}, nil
 	}
 	var out UnlockerActionResult
@@ -504,11 +505,11 @@ func ExecuteElevatedUnlockerJobFile(jobPath string) error {
 func RevealPathInExplorer(ctx context.Context, targetPath string) error {
 	trimmed := strings.TrimSpace(targetPath)
 	if trimmed == "" {
-		return fmt.Errorf("目标路径为空")
+		return fmt.Errorf("%s", i18n.T("systools.unlocker.targetEmpty"))
 	}
 	clean := filepath.Clean(trimmed)
 	if clean == "." {
-		return fmt.Errorf("目标路径无效")
+		return fmt.Errorf("%s", i18n.T("systools.unlocker.targetInvalid"))
 	}
 	filePtr, err := syscall.UTF16PtrFromString("explorer.exe")
 	if err != nil {
@@ -527,7 +528,7 @@ func RevealPathInExplorer(ctx context.Context, targetPath string) error {
 	}
 	ok, _, callErr := procShellExecuteExW.Call(uintptr(unsafe.Pointer(&sei)))
 	if ok == 0 {
-		return fmt.Errorf("打开资源管理器失败: %w", callErr)
+		return fmt.Errorf("%s: %w", i18n.T("systools.unlocker.openExplorerFailed"), callErr)
 	}
 	return nil
 }

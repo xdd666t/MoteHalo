@@ -19,6 +19,7 @@ import (
 	"path/filepath"
 	"strings"
 
+	"motehalo/backend/internal/core/i18n"
 	"motehalo/backend/internal/core/platform"
 )
 
@@ -76,7 +77,7 @@ func newSecretVault(key []byte, protectionMode string) (*SecretVault, error) {
 
 func (v *SecretVault) getAEAD() (cipher.AEAD, error) {
 	if v == nil {
-		return nil, errors.New("SecretVault 未初始化")
+		return nil, errors.New(i18n.T("core.persistence.vaultNotInitialized"))
 	}
 	if v.aead != nil {
 		return v.aead, nil
@@ -202,17 +203,17 @@ func OpenSecretVault(dataDir string) (*SecretVault, error) {
 		return loadOrMigrateVaultKey(keyPath, raw)
 	}
 	if !errors.Is(err, os.ErrNotExist) {
-		return nil, fmt.Errorf("读取本机密钥文件失败: %w", err)
+		return nil, fmt.Errorf("%s: %w", i18n.T("core.persistence.readMasterKeyFailed"), err)
 	}
 
 	key := make([]byte, vaultKeyLen)
 	if _, randErr := io.ReadFull(rand.Reader, key); randErr != nil {
-		return nil, fmt.Errorf("生成本机随机主密钥失败: %w", randErr)
+		return nil, fmt.Errorf("%s: %w", i18n.T("core.persistence.generateMasterKeyFailed"), randErr)
 	}
 	if platform.SupportsDPAPI() {
 		if writeErr := writeVaultKeyDPAPI(keyPath, key); writeErr != nil {
 			clear(key)
-			return nil, fmt.Errorf("使用 Windows DPAPI 持久化主密钥失败: %w", writeErr)
+			return nil, fmt.Errorf("%s: %w", i18n.T("core.persistence.persistMasterKeyDPAPIFailed"), writeErr)
 		}
 		return newSecretVault(key, vaultProtectionDPAPI)
 	}
@@ -222,7 +223,7 @@ func OpenSecretVault(dataDir string) (*SecretVault, error) {
 	encoded := base64.StdEncoding.EncodeToString(key) + "\n"
 	if writeErr := AtomicWriteFile(keyPath, []byte(encoded), 0o600); writeErr != nil {
 		clear(key)
-		return nil, fmt.Errorf("持久化本机主密钥失败: %w", writeErr)
+		return nil, fmt.Errorf("%s: %w", i18n.T("core.persistence.persistMasterKeyFailed"), writeErr)
 	}
 	return newSecretVault(key, vaultProtectionFileOnly)
 }
@@ -230,10 +231,10 @@ func OpenSecretVault(dataDir string) (*SecretVault, error) {
 func loadVaultKeyFromOSKeyring(prefix, mode, slotID string) (*SecretVault, error) {
 	cleanSlot := strings.TrimSpace(slotID)
 	if cleanSlot == "" {
-		return nil, errors.New("vault.key 缺少系统密钥环槽位标识（已拒绝覆盖以防既有凭据永久丢失）")
+		return nil, errors.New(i18n.T("core.persistence.vaultKeyMissingSlot"))
 	}
 	if !platform.SupportsOSKeyring() || platform.OSKeyringMode() != mode {
-		return nil, fmt.Errorf("vault.key 使用 %s 保护，当前环境无法访问对应系统密钥环（已拒绝覆盖以防凭据丢失）", mode)
+		return nil, errors.New(i18n.T("core.persistence.vaultKeyKeyringInaccessible", mode))
 	}
 	target := vaultKeyringTarget(prefix, cleanSlot)
 	secret, found, err := platform.ReadCredential(platform.CredentialSpec{
@@ -253,14 +254,14 @@ func loadVaultKeyFromOSKeyring(prefix, mode, slotID string) (*SecretVault, error
 		}
 	}
 	if err != nil {
-		return nil, fmt.Errorf("读取 %s vault.key 失败（已拒绝覆盖以防凭据丢失）: %w", mode, err)
+		return nil, fmt.Errorf("%s: %w", i18n.T("core.persistence.readKeyringVaultKeyFailed", mode), err)
 	}
 	if !found || len(secret) == 0 {
-		return nil, fmt.Errorf("未在 %s 中找到 vault.key 主密钥（槽位 %s，已拒绝覆盖以防凭据丢失）", mode, cleanSlot)
+		return nil, errors.New(i18n.T("core.persistence.keyringVaultKeyNotFound", mode, cleanSlot))
 	}
 	key, decErr := base64.StdEncoding.DecodeString(strings.TrimSpace(string(secret)))
 	if decErr != nil || len(key) != vaultKeyLen {
-		return nil, fmt.Errorf("%s 返回的主密钥格式无效或长度异常", mode)
+		return nil, errors.New(i18n.T("core.persistence.keyringMasterKeyInvalid", mode))
 	}
 	return newSecretVault(key, mode)
 }
@@ -269,24 +270,24 @@ func loadOrMigrateVaultKey(keyPath string, raw []byte) (*SecretVault, error) {
 	text := strings.TrimSpace(string(raw))
 	if strings.HasPrefix(text, vaultDPAPIKeyPrefix) {
 		if !platform.SupportsDPAPI() {
-			return nil, errors.New("vault.key 使用 Windows DPAPI 保护，当前非 Windows 平台无法解密")
+			return nil, errors.New(i18n.T("core.persistence.vaultKeyDPAPIUnsupported"))
 		}
 		blob, decErr := base64.StdEncoding.DecodeString(strings.TrimPrefix(text, vaultDPAPIKeyPrefix))
 		if decErr != nil || len(blob) == 0 {
-			return nil, errors.New("解析 DPAPI vault.key 失败（已拒绝覆盖以防既有凭据永久丢失）")
+			return nil, errors.New(i18n.T("core.persistence.parseDPAPIVaultKeyFailed"))
 		}
 		key, unprotErr := platform.DPAPIUnprotectWithEntropy(blob, vaultDPAPIEntropy)
 		if unprotErr != nil {
 			legacyKey, legacyErr := platform.DPAPIUnprotectWithEntropy(blob, legacyVaultDPAPIEntropy)
 			if legacyErr != nil {
-				return nil, fmt.Errorf("Windows DPAPI 解密 vault.key 失败（可能属于其他 Windows 用户或机器，已拒绝覆盖以防凭据丢失）: %w", unprotErr)
+				return nil, fmt.Errorf("%s: %w", i18n.T("core.persistence.decryptDPAPIVaultKeyFailed"), unprotErr)
 			}
 			key = legacyKey
 			_ = writeVaultKeyDPAPI(keyPath, key)
 		}
 		if len(key) != vaultKeyLen {
 			clear(key)
-			return nil, fmt.Errorf("vault.key 解密后的主密钥长度异常: %d", len(key))
+			return nil, errors.New(i18n.T("core.persistence.decryptedMasterKeyBadLen", len(key)))
 		}
 		return newSecretVault(key, vaultProtectionDPAPI)
 	}
@@ -299,12 +300,12 @@ func loadOrMigrateVaultKey(keyPath string, raw []byte) (*SecretVault, error) {
 
 	decoded, decErr := base64.StdEncoding.DecodeString(text)
 	if decErr != nil || len(decoded) != vaultKeyLen {
-		return nil, errors.New("vault.key 格式无效或已损坏（已拒绝自动覆盖以防既有凭据永久无法解密）")
+		return nil, errors.New(i18n.T("core.persistence.vaultKeyCorrupted"))
 	}
 	if platform.SupportsDPAPI() {
 		if migErr := writeVaultKeyDPAPI(keyPath, decoded); migErr != nil {
 			clear(decoded)
-			return nil, fmt.Errorf("升级旧版 vault.key 至 Windows DPAPI 失败: %w", migErr)
+			return nil, fmt.Errorf("%s: %w", i18n.T("core.persistence.upgradeVaultKeyDPAPIFailed"), migErr)
 		}
 		return newSecretVault(decoded, vaultProtectionDPAPI)
 	}
@@ -353,20 +354,20 @@ func (v *SecretVault) Open(ciphertext string) (string, error) {
 	}
 	raw, err := base64.StdEncoding.DecodeString(strings.TrimPrefix(ciphertext, vaultPrefix))
 	if err != nil {
-		return "", fmt.Errorf("解析凭据密文失败: %w", err)
+		return "", fmt.Errorf("%s: %w", i18n.T("core.persistence.parseCiphertextFailed"), err)
 	}
 	gcm, err := v.getAEAD()
 	if err != nil {
 		return "", err
 	}
 	if len(raw) < gcm.NonceSize() {
-		return "", errors.New("凭据密文长度无效")
+		return "", errors.New(i18n.T("core.persistence.invalidCiphertextLen"))
 	}
 	nonce := raw[:gcm.NonceSize()]
 	body := raw[gcm.NonceSize():]
 	plain, err := gcm.Open(nil, nonce, body, nil)
 	if err != nil {
-		return "", fmt.Errorf("解密凭据失败: %w", err)
+		return "", fmt.Errorf("%s: %w", i18n.T("core.persistence.decryptCredentialFailed"), err)
 	}
 	return string(plain), nil
 }
@@ -403,7 +404,7 @@ func GzipDecompress(data []byte, maxBytes int64) ([]byte, error) {
 		return nil, err
 	}
 	if int64(len(out)) > maxBytes {
-		return nil, errors.New("解压内容超出安全大小上限")
+		return nil, errors.New(i18n.T("core.persistence.decompressedSizeExceeded"))
 	}
 	return out, nil
 }
@@ -411,7 +412,7 @@ func GzipDecompress(data []byte, maxBytes int64) ([]byte, error) {
 // EncryptBytesWithPassphrase 使用 PBKDF2-SHA256 + AES-256-GCM 加密原始字节，返回原始二进制 salt/nonce/ciphertext（零 Base64 膨胀）。
 func EncryptBytesWithPassphrase(passphrase string, plaintext []byte) (salt, nonce, ciphertext []byte, iterations int, err error) {
 	if strings.TrimSpace(passphrase) == "" {
-		return nil, nil, nil, 0, errors.New("加密主密码不能为空")
+		return nil, nil, nil, 0, errors.New(i18n.T("core.persistence.emptyEncryptionPassphrase"))
 	}
 	salt = make([]byte, vaultSaltLen)
 	if _, err = io.ReadFull(rand.Reader, salt); err != nil {
@@ -455,7 +456,7 @@ func DecryptBytesWithPassphrase(passphrase string, salt, nonce, ciphertext []byt
 		return nil, err
 	}
 	if len(nonce) != gcm.NonceSize() {
-		return nil, errors.New("密文 Nonce 长度无效")
+		return nil, errors.New(i18n.T("core.persistence.invalidNonceLen"))
 	}
 	return gcm.Open(nil, nonce, ciphertext, nil)
 }

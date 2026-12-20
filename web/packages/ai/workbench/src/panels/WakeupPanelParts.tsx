@@ -7,6 +7,7 @@ import {
   MoteHaloInput,
   MoteHaloSwitch,
 } from "@motehalo/core-design-system";
+import { t, useAppLocale } from "@motehalo/core-i18n";
 import { formatShortDateTime, type WakeupHistoryEntry } from "@motehalo/ai-sdk";
 
 export interface WakeupHistoryListProps {
@@ -19,18 +20,20 @@ export const WakeupHistoryList: React.FC<WakeupHistoryListProps> = ({
   isLoading,
   isError,
   history,
-}) => (
+}) => {
+  useAppLocale();
+  return (
   <div className="flex flex-col gap-1.5 pt-2" style={{ borderTop: "1px solid var(--motehalo-border)" }}>
     <div className="text-[11px] font-semibold" style={{ color: "var(--motehalo-text-secondary)" }}>
-      最近唤醒历史 ({history.length}/50)
+      {t("aiWorkbench:wakeup.historyTitle", { count: history.length })}
     </div>
     {isLoading ? (
-      <Loader2 className="animate-spin" size={14} aria-label="读取唤醒记录" />
+      <Loader2 className="animate-spin" size={14} aria-label={t("aiWorkbench:wakeup.historyLoadingAria")} />
     ) : isError ? (
-      <p role="alert">唤醒记录读取失败，请收起后重试。</p>
+      <p role="alert">{t("aiWorkbench:wakeup.historyError")}</p>
     ) : history.length === 0 ? (
       <div className="py-4 text-center text-[11px]" style={{ color: "var(--motehalo-text-tertiary)" }}>
-        暂无执行记录
+        {t("aiWorkbench:wakeup.historyEmpty")}
       </div>
     ) : (
       <div className="flex max-h-[200px] flex-col gap-1 overflow-y-auto pr-1">
@@ -56,7 +59,8 @@ export const WakeupHistoryList: React.FC<WakeupHistoryListProps> = ({
       </div>
     )}
   </div>
-);
+  );
+};
 
 export interface WakeupTaskEditorDialogProps {
   readonly open: boolean;
@@ -96,28 +100,30 @@ export const WakeupTaskEditorDialog: React.FC<WakeupTaskEditorDialogProps> = ({
   onChangeEnabled,
   onToggleAccountId,
   onSubmit,
-}) => (
+}) => {
+  useAppLocale();
+  return (
   <MoteHaloDialogFrame
     open={open}
     onClose={onClose}
-    title={editingTaskId ? "编辑唤醒任务" : "新建唤醒任务"}
-    subtitle="按计划时间或窗口重置到达后触发后台轻量配额探针"
+    title={editingTaskId ? t("aiWorkbench:wakeup.editorEditTitle") : t("aiWorkbench:wakeup.editorCreateTitle")}
+    subtitle={t("aiWorkbench:wakeup.editorSubtitle")}
     size="sm"
     fixedHeight="450px"
     footer={
       <div className="flex w-full items-center justify-between gap-3">
         <MoteHaloInlineFeedback
-          message={invalidTimes ? "请输入有效的 24 小时时间" : ""}
+          message={invalidTimes ? t("aiWorkbench:wakeup.invalidTimeShort") : ""}
           tone="danger"
           testId="wakeup-task-times-error"
-          title="请输入有效的 24 小时时间，例如 08:00, 13:30"
+          title={t("aiWorkbench:wakeup.invalidTimeTitle")}
         />
         <div className="flex shrink-0 items-center gap-2">
           <MoteHaloButton variant="secondary" onClick={onClose}>
-            取消
+            {t("aiWorkbench:wakeup.cancel")}
           </MoteHaloButton>
           <MoteHaloButton variant="primary" disabled={savingTask || !taskName.trim() || invalidTimes} onClick={onSubmit}>
-            {savingTask ? "保存中..." : "保存任务"}
+            {savingTask ? t("aiWorkbench:wakeup.saving") : t("aiWorkbench:wakeup.saveTask")}
           </MoteHaloButton>
         </div>
       </div>
@@ -125,17 +131,17 @@ export const WakeupTaskEditorDialog: React.FC<WakeupTaskEditorDialogProps> = ({
   >
     <div className="flex flex-col gap-3 text-xs">
       <label className="flex flex-col gap-1">
-        <span className="font-medium" style={{ color: "var(--motehalo-text-secondary)" }}>任务名称</span>
-        <MoteHaloInput value={taskName} onChange={(e) => onChangeName(e.target.value)} placeholder="如：早间 08:00 预热" />
+        <span className="font-medium" style={{ color: "var(--motehalo-text-secondary)" }}>{t("aiWorkbench:wakeup.nameLabel")}</span>
+        <MoteHaloInput value={taskName} onChange={(e) => onChangeName(e.target.value)} placeholder={t("aiWorkbench:wakeup.namePlaceholder")} />
       </label>
 
       <div className="flex flex-col gap-1">
-        <span className="font-medium" style={{ color: "var(--motehalo-text-secondary)" }}>触发模式</span>
+        <span className="font-medium" style={{ color: "var(--motehalo-text-secondary)" }}>{t("aiWorkbench:wakeup.modeLabel")}</span>
         <div className="flex items-center gap-2">
           {(
             [
-              { id: "schedule", label: "每日定时 (HH:MM)" },
-              { id: "on_reset", label: "窗口重置后自动触发" },
+              { id: "schedule", label: t("aiWorkbench:wakeup.modeScheduleLabel") },
+              { id: "on_reset", label: t("aiWorkbench:wakeup.modeOnResetLabel") },
             ] as const
           ).map((opt) => (
             <button
@@ -158,7 +164,7 @@ export const WakeupTaskEditorDialog: React.FC<WakeupTaskEditorDialogProps> = ({
       {taskMode === "schedule" && (
         <label className="flex flex-col gap-1">
           <span className="font-medium" style={{ color: "var(--motehalo-text-secondary)" }}>
-            触发时间点（逗号分隔 24 小时制 HH:MM）
+            {t("aiWorkbench:wakeup.timesLabel")}
           </span>
           <MoteHaloInput
             aria-invalid={invalidTimes}
@@ -171,14 +177,14 @@ export const WakeupTaskEditorDialog: React.FC<WakeupTaskEditorDialogProps> = ({
 
       <div className="flex flex-col gap-1">
         <span className="font-medium" style={{ color: "var(--motehalo-text-secondary)" }}>
-          作用账号（留空表示该平台全部可用账号）
+          {t("aiWorkbench:wakeup.accountsLabel")}
         </span>
         <div
           className="flex max-h-[120px] flex-col gap-1 overflow-y-auto rounded-[9px] p-2"
           style={{ backgroundColor: "var(--motehalo-surface-subtle)", border: "1px solid var(--motehalo-border)" }}
         >
           {accountOptions.length === 0 ? (
-            <span style={{ color: "var(--motehalo-text-tertiary)" }}>暂无可选账号</span>
+            <span style={{ color: "var(--motehalo-text-tertiary)" }}>{t("aiWorkbench:wakeup.noAccountsHint")}</span>
           ) : (
             accountOptions.map((o) => {
               const checked = taskAccountIds.includes(o.id);
@@ -199,9 +205,10 @@ export const WakeupTaskEditorDialog: React.FC<WakeupTaskEditorDialogProps> = ({
       </div>
 
       <div className="flex items-center justify-between pt-1">
-        <span className="font-medium" style={{ color: "var(--motehalo-text-secondary)" }}>保存后立即启用</span>
-        <MoteHaloSwitch checked={taskEnabled} onChange={onChangeEnabled} ariaLabel="保存后立即启用" />
+        <span className="font-medium" style={{ color: "var(--motehalo-text-secondary)" }}>{t("aiWorkbench:wakeup.enableAfterSave")}</span>
+        <MoteHaloSwitch checked={taskEnabled} onChange={onChangeEnabled} ariaLabel={t("aiWorkbench:wakeup.enableAfterSave")} />
       </div>
     </div>
   </MoteHaloDialogFrame>
-);
+  );
+};

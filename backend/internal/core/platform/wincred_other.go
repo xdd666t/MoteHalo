@@ -2,7 +2,11 @@
 
 package platform
 
-import "errors"
+import (
+	"errors"
+
+	"motehalo/backend/internal/core/i18n"
+)
 
 func ReadCredential(_ CredentialSpec) ([]byte, bool, error) {
 	return nil, false, nil
@@ -13,7 +17,7 @@ func ReadCredentialWithUser(_ CredentialSpec) (string, []byte, bool, error) {
 }
 
 func WriteCredential(_ CredentialSpec, _ []byte) error {
-	return errors.New("当前平台不支持系统凭据库")
+	return errors.New(i18n.T("core.platform.credStoreUnsupported"))
 }
 
 func DeleteCredential(_ CredentialSpec) error {
@@ -33,33 +37,33 @@ func OSKeyringMode() string {
 }
 
 func DPAPIProtect(_ []byte) ([]byte, error) {
-	return nil, errors.New("当前平台不支持 Windows DPAPI")
+	return nil, errors.New(i18n.T("core.platform.dpapiUnsupported"))
 }
 
 func DPAPIProtectWithEntropy(_, _ []byte, _ string) ([]byte, error) {
-	return nil, errors.New("当前平台不支持 Windows DPAPI")
+	return nil, errors.New(i18n.T("core.platform.dpapiUnsupported"))
 }
 
 func DPAPIUnprotect(_ []byte) ([]byte, error) {
-	return nil, errors.New("当前平台不支持 Windows DPAPI")
+	return nil, errors.New(i18n.T("core.platform.dpapiUnsupported"))
 }
 
 func DPAPIUnprotectWithEntropy(_, _ []byte) ([]byte, error) {
-	return nil, errors.New("当前平台不支持 Windows DPAPI")
+	return nil, errors.New(i18n.T("core.platform.dpapiUnsupported"))
 }
 
 func DecryptElectronSafeStorage(_ string, _ []byte) ([]byte, error) {
-	return nil, errors.New("当前平台不支持 Electron SafeStorage 解密")
+	return nil, errors.New(i18n.T("core.platform.safeStorageDecryptUnsupported"))
 }
 
 func DecryptElectronSafeStorageForApp(_ string, _ []string, _ []byte) ([]byte, error) {
-	return nil, errors.New("当前平台不支持 Electron SafeStorage 解密")
+	return nil, errors.New(i18n.T("core.platform.safeStorageDecryptUnsupported"))
 }
 
 func EncryptElectronSafeStorage(_ string, _ []byte) ([]byte, error) {
-	return nil, errors.New("当前平台不支持 Electron SafeStorage 加密")
+	return nil, errors.New(i18n.T("core.platform.safeStorageEncryptUnsupported"))
 }
 
 func EncryptElectronSafeStorageForApp(_ string, _ []string, _ []byte) ([]byte, error) {
-	return nil, errors.New("当前平台不支持 Electron SafeStorage 加密")
+	return nil, errors.New(i18n.T("core.platform.safeStorageEncryptUnsupported"))
 }

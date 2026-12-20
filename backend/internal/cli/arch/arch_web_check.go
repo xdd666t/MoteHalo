@@ -11,6 +11,7 @@ import (
 	"motehalo/backend/internal/cli/arch/quality"
 	"motehalo/backend/internal/cli/arch/report"
 	"motehalo/backend/internal/cli/cliutil"
+	"motehalo/backend/internal/core/i18n"
 )
 
 var (
@@ -109,7 +110,7 @@ func checkWebZeroPlatformLeak(slashRel, stripped string) []string {
 			return
 		}
 		reported[key] = true
-		errs = append(errs, fmt.Sprintf("零平台泄露门禁拦截 [%s]: %s 禁止硬编码具体 AI 平台 (%s)", kind, slashRel, detail))
+		errs = append(errs, i18n.T("cliArch.web.zeroPlatformLeak", kind, slashRel, detail))
 	}
 
 	// 1. 字符串字面量检查（精确拦截平台 ID 及其 RPC/路由前缀，放行 Tailwind cursor-pointer 等 CSS 类）
@@ -195,11 +196,11 @@ func (st *webBoundaryCheckState) checkFile(p string) []string {
 	if !strings.Contains(slashRel, "/src/generated/") && !strings.HasSuffix(slashRel, "/RpcContractMap.ts") && !strings.HasSuffix(slashRel, "/OperationTraceKeys.ts") {
 		lines := report.CountPhysicalLines(raw)
 		if lines > quality.DefaultMaxWebLines {
-			errs = append(errs, fmt.Sprintf("Web 单文件超行数上限 (%d > %d): %s", lines, quality.DefaultMaxWebLines, repoSlashRel))
+			errs = append(errs, i18n.T("cliArch.web.fileLinesExceeded", lines, quality.DefaultMaxWebLines, repoSlashRel))
 		}
 	}
 	if strings.HasPrefix(slashRel, "domain/") && strings.HasSuffix(slashRel, ".tsx") {
-		errs = append(errs, fmt.Sprintf("domain 包禁止包含 .tsx 文件: %s", slashRel))
+		errs = append(errs, i18n.T("cliArch.web.domainNoTsx", slashRel))
 	}
 
 	pkgRoot, layer, pkgName := classifyWebPackage(st.packagesRoot, slashRel)
@@ -212,7 +213,7 @@ func (st *webBoundaryCheckState) checkFile(p string) []string {
 			}
 			if !st.missingTailwindPkg[pkgKey] {
 				st.missingTailwindPkg[pkgKey] = true
-				errs = append(errs, fmt.Sprintf("web/tailwind.config.ts 的 content 未覆盖组件包 %s（例如 %s），生产构建会丢失 Tailwind 样式", pkgKey, webRel))
+				errs = append(errs, i18n.T("cliArch.web.tailwindMissing", pkgKey, webRel))
 			}
 		}
 	}
@@ -222,7 +223,7 @@ func (st *webBoundaryCheckState) checkFile(p string) []string {
 		errs = append(errs, validateWebSpecifier(p, pkgRoot, slashRel, layer, pkgName, spec)...)
 		if enforceDeps {
 			if depPkg := specifierToPackageName(spec); depPkg != "" && !declaredDeps[depPkg] {
-				errs = append(errs, fmt.Sprintf("禁止幽灵依赖：包 %s/%s 的 package.json 未声明 %s（引用自 %s）", layer, pkgName, depPkg, slashRel))
+				errs = append(errs, i18n.T("cliArch.web.ghostDep", layer, pkgName, depPkg, slashRel))
 			}
 		}
 	}
@@ -251,7 +252,7 @@ func checkWebAntigravityNoRevProxy(slashRel, pkgName, stripped string) []string 
 	var errs []string
 	for _, tok := range forbiddenWebAntigravityRevProxyTokens {
 		if strings.Contains(lower, tok) {
-			errs = append(errs, fmt.Sprintf("Antigravity 反代红线门禁拦截: %s 严禁接入或引用任何反代能力 (%s)", slashRel, tok))
+			errs = append(errs, i18n.T("cliArch.web.antigravityRevProxyForbidden", slashRel, tok))
 		}
 	}
 	return errs
@@ -263,14 +264,14 @@ func checkWebRPCCallIsolation(repoRoot, slashRel, layer, pkgName, stripped strin
 		if allowedPrefixes, isWorkshop := activePlatformManifest(repoRoot).autonomousWorkshopRPCPrefx[pkgName]; isWorkshop {
 			for _, m := range tsBackendCallRe.FindAllStringSubmatch(stripped, -1) {
 				if !isAllowedWorkshopRPCPrefix(allowedPrefixes, m[1]) && !sharedPlatformRPCPrefixes[m[1]] {
-					errs = append(errs, fmt.Sprintf("禁止模块 %s 跨模块调用 %s.* RPC/事件 (%s)", pkgName, m[1], slashRel))
+					errs = append(errs, i18n.T("cliArch.web.featureCrossRpc", pkgName, m[1], slashRel))
 				}
 			}
 		}
 	} else if layer == "ai" {
 		for _, m := range tsBackendCallRe.FindAllStringSubmatch(stripped, -1) {
 			if m[1] != "ai" && !sharedPlatformRPCPrefixes[m[1]] {
-				errs = append(errs, fmt.Sprintf("禁止 ai/%s 跨模块调用 %s.* RPC/事件 (%s)", pkgName, m[1], slashRel))
+				errs = append(errs, i18n.T("cliArch.web.aiCrossRpc", pkgName, m[1], slashRel))
 			}
 		}
 	}
@@ -394,14 +395,14 @@ func validateWebSpecifier(filePath, pkgRoot, slashRel, layer, pkgName, spec stri
 		resolved := filepath.Clean(filepath.Join(filepath.Dir(filePath), filepath.FromSlash(spec)))
 		relToPkg, err := filepath.Rel(pkgRoot, resolved)
 		if err != nil || relToPkg == ".." || strings.HasPrefix(relToPkg, ".."+string(os.PathSeparator)) {
-			errs = append(errs, fmt.Sprintf("禁止相对路径越狱跨包导入 (%s -> %s)", slashRel, spec))
+			errs = append(errs, i18n.T("cliArch.web.noRelativeEscape", slashRel, spec))
 		}
 		return errs
 	}
 
 	// A1. 渲染层生产代码严禁导入 node:* 原生模块
 	if strings.HasPrefix(spec, "node:") {
-		errs = append(errs, fmt.Sprintf("禁止渲染层导入 node:* 原生模块 (%s -> %s)", slashRel, spec))
+		errs = append(errs, i18n.T("cliArch.web.noNodeBuiltin", slashRel, spec))
 		return errs
 	}
 
@@ -409,29 +410,36 @@ func validateWebSpecifier(filePath, pkgRoot, slashRel, layer, pkgName, spec stri
 	if strings.HasPrefix(spec, "@motehalo/") {
 		rest := strings.TrimPrefix(spec, "@motehalo/")
 		if strings.Contains(rest, "/") {
-			errs = append(errs, fmt.Sprintf("禁止绕过 index.ts 深层穿透导入内部路径 (%s -> %s)", slashRel, spec))
+			errs = append(errs, i18n.T("cliArch.web.noDeepImport", slashRel, spec))
 			return errs
 		}
 	}
 
 	// B1. 全仓禁止回流已清退的 @motehalo/aihub-* 包
 	if strings.HasPrefix(spec, "@motehalo/aihub-") {
-		errs = append(errs, fmt.Sprintf("禁止引入已清退的 @motehalo/aihub-*，请使用 @motehalo/ai-{sdk,usage,workbench} (%s -> %s)", slashRel, spec))
+		errs = append(errs, i18n.T("cliArch.web.legacyAihub", slashRel, spec))
 		return errs
 	}
 
 	// B2. 全仓禁止回流已清退的 fe-smart-dialog 依赖
 	if spec == "fe-smart-dialog" || strings.HasPrefix(spec, "fe-smart-dialog/") {
-		errs = append(errs, fmt.Sprintf("禁止引入已清退的 fe-smart-dialog，请统一使用 @motehalo/core-design-system (%s -> %s)", slashRel, spec))
+		errs = append(errs, i18n.T("cliArch.web.legacySmartDialog", slashRel, spec))
 		return errs
 	}
 
 	// B3. 仅 @motehalo/core-design-system 允许直连 @radix-ui/* 与 sonner，上层须经设计系统消费
 	if !(layer == "core" && pkgName == "design-system") && (strings.HasPrefix(spec, "@radix-ui/") || spec == "sonner" || strings.HasPrefix(spec, "sonner/")) {
 		if layer != "domain" {
-			errs = append(errs, fmt.Sprintf("禁止绕过 @motehalo/core-design-system 直连底层 UI 基元 (%s -> %s)", slashRel, spec))
+			errs = append(errs, i18n.T("cliArch.web.designSystemBoundary", slashRel, spec))
 			return errs
 		}
+	}
+
+	// B5. 仅 @motehalo/core-i18n 允许直连 i18next / react-i18next，上层须经 @motehalo/core-i18n 消费
+	if !(layer == "core" && pkgName == "i18n") &&
+		(spec == "i18next" || strings.HasPrefix(spec, "i18next/") || spec == "react-i18next" || strings.HasPrefix(spec, "react-i18next/")) {
+		errs = append(errs, i18n.T("cliArch.web.i18nBoundary", slashRel, spec))
+		return errs
 	}
 
 	// B4. 严禁非 AI 体系层直接导入 @motehalo/ai-*（desktop-app 组合根仅允许导入 @motehalo/ai-sdk 完成插件注册）
@@ -439,7 +447,7 @@ func validateWebSpecifier(filePath, pkgRoot, slashRel, layer, pkgName, spec stri
 		layer != "ai" &&
 		!(layer == "feature" && activePlatformManifest("").aiSidebarFeaturePackages[pkgName]) &&
 		!(layer == "desktop-app" && spec == "@motehalo/ai-sdk") {
-		errs = append(errs, fmt.Sprintf("禁止越界导入 AI 共享内核包 (%s -> %s)", slashRel, spec))
+		errs = append(errs, i18n.T("cliArch.web.aiKernelBoundary", slashRel, spec))
 		return errs
 	}
 
@@ -455,17 +463,17 @@ func validateWebLayerMatrix(slashRel, layer, pkgName, spec string) []string {
 			spec == "@motehalo/domain" ||
 			strings.HasPrefix(spec, "@motehalo/feature-") ||
 			spec == "@motehalo/desktop-app" {
-			errs = append(errs, fmt.Sprintf("core/* 禁止向上依赖 (%s -> %s)", slashRel, spec))
+			errs = append(errs, i18n.T("cliArch.web.coreNoUpward", slashRel, spec))
 		}
 
 	case "app":
 		if pkgName == "desktop-ipc" {
 			if spec == "@motehalo/app-shell" || spec == "@motehalo/domain" || strings.HasPrefix(spec, "@motehalo/feature-") || spec == "@motehalo/desktop-app" {
-				errs = append(errs, fmt.Sprintf("app/desktop-ipc 禁止向上依赖 (%s -> %s)", slashRel, spec))
+				errs = append(errs, i18n.T("cliArch.web.desktopIpcNoUpward", slashRel, spec))
 			}
 		} else if pkgName == "shell" {
 			if strings.HasPrefix(spec, "@motehalo/feature-") || spec == "@motehalo/desktop-app" {
-				errs = append(errs, fmt.Sprintf("app/shell 禁止直接依赖 feature/* 或 desktop-app (%s -> %s)", slashRel, spec))
+				errs = append(errs, i18n.T("cliArch.web.shellBoundary", slashRel, spec))
 			}
 		}
 
@@ -481,15 +489,15 @@ func validateWebLayerMatrix(slashRel, layer, pkgName, spec string) []string {
 			strings.HasPrefix(spec, "@radix-ui/") ||
 			spec == "@tanstack/react-query" ||
 			strings.HasPrefix(spec, "@tanstack/react-query/") {
-			errs = append(errs, fmt.Sprintf("domain 包禁止导入 UI/React 框架依赖 (%s -> %s)", slashRel, spec))
+			errs = append(errs, i18n.T("cliArch.web.domainNoUI", slashRel, spec))
 		}
 		if spec == "@motehalo/app-shell" || strings.HasPrefix(spec, "@motehalo/feature-") || spec == "@motehalo/desktop-app" {
-			errs = append(errs, fmt.Sprintf("domain 包禁止向上依赖 (%s -> %s)", slashRel, spec))
+			errs = append(errs, i18n.T("cliArch.web.domainNoUpward", slashRel, spec))
 		}
 
 	case "ai":
 		if spec == "@motehalo/app-shell" || spec == "@motehalo/desktop-app" || strings.HasPrefix(spec, "@motehalo/feature-") {
-			errs = append(errs, fmt.Sprintf("ai/* 禁止反向依赖壳层或 feature/* (%s -> %s)", slashRel, spec))
+			errs = append(errs, i18n.T("cliArch.web.aiNoUpward", slashRel, spec))
 		}
 		if strings.HasPrefix(spec, "@motehalo/ai-") {
 			targetSub := strings.TrimPrefix(spec, "@motehalo/ai-")
@@ -500,19 +508,19 @@ func validateWebLayerMatrix(slashRel, layer, pkgName, spec string) []string {
 					"workbench": {"sdk": true, "usage": true},
 				}
 				if allowSet, known := allowed[pkgName]; known && !allowSet[targetSub] {
-					errs = append(errs, fmt.Sprintf("违反前端 ai/* 子包单向 DAG (%s -> %s)", slashRel, spec))
+					errs = append(errs, i18n.T("cliArch.web.aiDagViolation", slashRel, spec))
 				}
 			}
 		}
 
 	case "feature":
 		if spec == "@motehalo/app-shell" || spec == "@motehalo/desktop-app" {
-			errs = append(errs, fmt.Sprintf("feature/* 禁止反向依赖壳层 (%s -> %s)", slashRel, spec))
+			errs = append(errs, i18n.T("cliArch.web.featureNoShell", slashRel, spec))
 		}
 		if strings.HasPrefix(spec, "@motehalo/feature-") {
 			targetPkg := strings.TrimPrefix(spec, "@motehalo/feature-")
 			if targetPkg != pkgName {
-				errs = append(errs, fmt.Sprintf("禁止前端 feature 跨包直连 (%s -> %s)", slashRel, spec))
+				errs = append(errs, i18n.T("cliArch.web.featureNoCross", slashRel, spec))
 			}
 		}
 	}

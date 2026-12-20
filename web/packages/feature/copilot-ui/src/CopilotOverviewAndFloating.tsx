@@ -1,6 +1,8 @@
+import "./locales/zh-CN";
 import React from "react";
 import { Clock, Loader2 } from "lucide-react";
 import { MoteHaloBadge, MoteHaloProgressBar } from "@motehalo/core-design-system";
+import { t, useAppLocale } from "@motehalo/core-i18n";
 import {
   formatRemainingDuration,
   maskIdentity,
@@ -51,12 +53,15 @@ const MiniMetricCell: React.FC<{
 export const ActiveCopilotSummary: React.FC<{
   readonly ctx: PlatformOverviewBodyContext<CopilotPayload, CopilotQuota>;
 }> = ({ ctx }) => {
+  useAppLocale();
   const { account, privacyMode, nowMs } = ctx;
   const p = account.payload ?? {};
   const q = account.quota;
   const plan = (account.projection?.planLabel || q?.plan || p.copilotPlan || "FREE").toUpperCase();
   const resetHint =
-    q?.resetAtMs && q.resetAtMs > nowMs ? `${formatRemainingDuration(q.resetAtMs, nowMs)}后重置` : "正常";
+    q?.resetAtMs && q.resetAtMs > nowMs
+      ? t("copilot:common.resetIn", { wait: formatRemainingDuration(q.resetAtMs, nowMs) })
+      : t("copilot:common.normal");
 
   return (
     <div className="flex flex-col gap-2">
@@ -68,13 +73,13 @@ export const ActiveCopilotSummary: React.FC<{
       </div>
       {q?.hasUsage || q?.isUnlimited ? (
         <MiniMetricCell
-          label={q.premium?.hasData ? "高级模型" : "Copilot 配额"}
+          label={q.premium?.hasData ? t("copilot:overview.premiumModels") : t("copilot:overview.copilotQuota")}
           pct={q.isUnlimited ? 100 : q.premium?.hasData ? q.premium.percentage : q.remainingPercent}
           hint={resetHint}
         />
       ) : (
         <div className="text-[11px]" style={{ color: "var(--motehalo-text-tertiary)" }}>
-          尚未拉取配额，点击右上角刷新
+          {t("copilot:overview.noQuotaHint")}
         </div>
       )}
     </div>
@@ -84,12 +89,15 @@ export const ActiveCopilotSummary: React.FC<{
 export const FloatingCopilotBody: React.FC<{
   readonly ctx: PlatformOverviewBodyContext<CopilotPayload, CopilotQuota>;
 }> = ({ ctx }) => {
+  useAppLocale();
   const { account, privacyMode, nowMs, refreshing } = ctx;
   const p = account.payload ?? {};
   const q = account.quota;
   const plan = (account.projection?.planLabel || q?.plan || p.copilotPlan || "FREE").toUpperCase();
   const resetHint =
-    q?.resetAtMs && q.resetAtMs > nowMs ? `${formatRemainingDuration(q.resetAtMs, nowMs)}后重置` : "正常";
+    q?.resetAtMs && q.resetAtMs > nowMs
+      ? t("copilot:common.resetIn", { wait: formatRemainingDuration(q.resetAtMs, nowMs) })
+      : t("copilot:common.normal");
 
   return (
     <>
@@ -101,8 +109,8 @@ export const FloatingCopilotBody: React.FC<{
           {refreshing && (
             <span
               role="status"
-              title="正在刷新配额"
-              aria-label="正在刷新配额"
+              title={t("copilot:common.refreshingQuota")}
+              aria-label={t("copilot:common.refreshingQuota")}
               data-testid="popover-active-refresh-spinner"
               className="inline-flex shrink-0 items-center"
             >
@@ -114,14 +122,14 @@ export const FloatingCopilotBody: React.FC<{
       </div>
       {q?.hasUsage || q?.isUnlimited ? (
         <MiniMetricCell
-          label={q.premium?.hasData ? "高级模型" : "Copilot"}
+          label={q.premium?.hasData ? t("copilot:overview.premiumModels") : "Copilot"}
           pct={q.isUnlimited ? 100 : q.premium?.hasData ? q.premium.percentage : q.remainingPercent}
           hint={resetHint}
           compact
         />
       ) : (
         <div className="text-[11px]" style={{ color: "var(--motehalo-text-tertiary)" }}>
-          待刷新配额
+          {t("copilot:common.pendingRefreshQuota")}
         </div>
       )}
     </>

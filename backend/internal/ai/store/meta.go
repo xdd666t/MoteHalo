@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"motehalo/backend/internal/ai/spi"
+	"motehalo/backend/internal/core/i18n"
 )
 
 func (r *Repository) ListGroups(ctx context.Context, platform string) ([]spi.AccountGroup, error) {
@@ -20,7 +21,7 @@ func (r *Repository) UpsertGroup(ctx context.Context, platform, id, name string)
 	plat := normPlatform(platform)
 	cleanName := strings.TrimSpace(name)
 	if plat == "" || cleanName == "" {
-		return spi.AccountGroup{}, errors.New("分组平台与名称不能为空")
+		return spi.AccountGroup{}, errors.New(i18n.T("ai.store.groupRequired"))
 	}
 	now := time.Now().UnixMilli()
 	r.mu.Lock()
@@ -109,7 +110,7 @@ func (r *Repository) DeleteGroup(ctx context.Context, id string) error {
 	defer r.mu.Unlock()
 	var plat string
 	if err := r.db.QueryRowContext(ctx, `SELECT platform FROM ai_groups WHERE id = ?`, gid).Scan(&plat); err == sql.ErrNoRows {
-		return fmt.Errorf("未找到分组: %s", gid)
+		return fmt.Errorf("%s", i18n.T("ai.store.groupNotFound", i18n.Vars{"id": gid}))
 	} else if err != nil {
 		return err
 	}
@@ -165,7 +166,7 @@ func (r *Repository) UpsertTag(ctx context.Context, platform, id, name string) (
 	plat := normPlatform(platform)
 	cleanName := strings.TrimSpace(name)
 	if plat == "" || cleanName == "" {
-		return spi.AccountTag{}, errors.New("标签平台与名称不能为空")
+		return spi.AccountTag{}, errors.New(i18n.T("ai.store.tagRequired"))
 	}
 	now := time.Now().UnixMilli()
 	r.mu.Lock()
@@ -244,7 +245,7 @@ func (r *Repository) DeleteTag(ctx context.Context, id string) error {
 	defer r.mu.Unlock()
 	var plat, name string
 	if err := r.db.QueryRowContext(ctx, `SELECT platform, name FROM ai_tags WHERE id = ?`, tid).Scan(&plat, &name); err == sql.ErrNoRows {
-		return fmt.Errorf("未找到标签: %s", tid)
+		return fmt.Errorf("%s", i18n.T("ai.store.tagNotFound", i18n.Vars{"id": tid}))
 	} else if err != nil {
 		return err
 	}

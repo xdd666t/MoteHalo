@@ -1,4 +1,6 @@
+import "../locales/zh-CN";
 import React, { useState } from "react";
+import { t, useAppLocale } from "@motehalo/core-i18n";
 import {
   Activity,
   Check,
@@ -46,7 +48,7 @@ const ProxyWindowTile: React.FC<{
   return (
     <div
       className="flex min-w-0 flex-col gap-1.5 rounded-[10px] px-3 py-2"
-      title={hasValue ? `健康及冷却账号的已知余量相加，满额 ${samples * 100}%。不同套餐的实际容量可能不同` : "暂无已知额度"}
+      title={hasValue ? t("codex:revproxy.card.tileTooltip", { max: samples * 100 }) : t("codex:revproxy.card.noKnownQuota")}
       style={{
         backgroundColor: "var(--motehalo-surface-subtle)",
         border: "1px solid color-mix(in srgb, var(--motehalo-border) 55%, transparent)",
@@ -72,28 +74,21 @@ const ProxyWindowTile: React.FC<{
 };
 
 function quotaHint(samples = 0, available = 0, total = 0) {
-  if (!total) return "点此选择账号";
-  if (!samples) return "暂无已知额度";
-  return `可用 ${available}% · ${samples < total ? total - samples + " 未计" : "满额 " + samples * 100 + "%"}`;
+  if (!total) return t("codex:revproxy.card.hintSelect");
+  if (!samples) return t("codex:revproxy.card.noKnownQuota");
+  const rest = samples < total ? t("codex:revproxy.card.hintUnaccounted", { count: total - samples }) : t("codex:revproxy.card.hintMax", { max: samples * 100 });
+  return t("codex:revproxy.card.hintAvail", { avail: available, rest });
 }
 
-function statusLabelForCard(snap: CodexRevProxySnapshot | null): {
-  readonly text: string;
-  readonly tone: "success" | "warning" | "neutral";
-} {
-  if (!snap || !snap.engine || !snap.poolQuota) return { text: "读取中", tone: "neutral" };
-  if (snap.lastError || (snap.activeMode && !snap.running)) return { text: "需要处理", tone: "warning" };
-  if (snap.running && snap.activeMode) return { text: "反代运行中", tone: "success" };
-  if (snap.running) return { text: "服务运行中", tone: "success" };
-  if (snap.engine.downloading) {
-    return {
-      text: snap.engine.downloadPercent > 0 ? `安装中 ${snap.engine.downloadPercent}%` : "安装中...",
-      tone: "warning",
-    };
-  }
-  if (!snap.engine.installed) return { text: "需安装引擎", tone: "warning" };
-  if (snap.poolQuota.healthyCount === 0) return { text: "待选白名单", tone: "neutral" };
-  return { text: "待机就绪", tone: "neutral" };
+function statusLabelForCard(snap: CodexRevProxySnapshot | null): { readonly text: string; readonly tone: "success" | "warning" | "neutral" } {
+  if (!snap || !snap.engine || !snap.poolQuota) return { text: t("codex:revproxy.card.stLoading"), tone: "neutral" };
+  if (snap.lastError || (snap.activeMode && !snap.running)) return { text: t("codex:revproxy.card.stActionNeeded"), tone: "warning" };
+  if (snap.running && snap.activeMode) return { text: t("codex:revproxy.card.stProxyRunning"), tone: "success" };
+  if (snap.running) return { text: t("codex:revproxy.card.stServiceRunning"), tone: "success" };
+  if (snap.engine.downloading) return { text: snap.engine.downloadPercent > 0 ? t("codex:revproxy.card.stInstallingPct", { pct: snap.engine.downloadPercent }) : t("codex:revproxy.card.stInstalling"), tone: "warning" };
+  if (!snap.engine.installed) return { text: t("codex:revproxy.card.stNeedEngine"), tone: "warning" };
+  if (snap.poolQuota.healthyCount === 0) return { text: t("codex:revproxy.card.stNeedWhitelist"), tone: "neutral" };
+  return { text: t("codex:revproxy.card.stReady"), tone: "neutral" };
 }
 
 const EngineQuickInstallPill: React.FC<{
@@ -107,7 +102,7 @@ const EngineQuickInstallPill: React.FC<{
     type="button"
     data-testid="codex-revproxy-quick-install"
     disabled={downloading}
-    title={downloading ? stage || "正在下载并安装 CLIProxyAPI 引擎..." : "未安装 CLIProxyAPI 引擎，点击一键下载安装"}
+    title={downloading ? stage || t("codex:revproxy.card.installTitleBusy") : t("codex:revproxy.card.installTitleIdle")}
     onClick={onInstall}
     onPointerDown={(e) => e.stopPropagation()}
     className="motehalo-focus-ring inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-full px-2 py-0.5 text-[10.5px] font-semibold transition-all hover:brightness-95 active:scale-[0.98] disabled:cursor-wait disabled:opacity-80"
@@ -127,7 +122,7 @@ const EngineQuickInstallPill: React.FC<{
   >
     {downloading ? <Loader2 size={10} className="animate-spin" /> : <Download size={10} />}
     <span className="whitespace-nowrap">
-      {downloading ? (percent > 0 ? `安装中 ${percent}%` : "安装中...") : compact ? "安装引擎" : "一键安装引擎"}
+      {downloading ? (percent > 0 ? t("codex:revproxy.card.stInstallingPct", { pct: percent }) : t("codex:revproxy.card.stInstalling")) : compact ? t("codex:revproxy.card.installCompact") : t("codex:revproxy.card.installFull")}
     </span>
   </button>
 );
@@ -161,7 +156,7 @@ const PoolQuotaRefresh: React.FC<{
   const [busy, setBusy] = useState(false);
   const times = new Map(accounts.map((a) => [a.id, a.quota?.updatedAt ?? 0]));
   const oldest = ids.reduce((at, id) => Math.min(at, times.get(id) ?? 0), Infinity);
-  const label = oldest > 0 ? `最早查额 ${formatShortDateTime(oldest)}` : "部分账号尚无查额记录";
+  const label = oldest > 0 ? t("codex:revproxy.card.oldestQuota", { time: formatShortDateTime(oldest) }) : t("codex:revproxy.card.missingQuotaLog");
   const refreshPool = async () => {
     setBusy(true);
     let failures = 0;
@@ -174,7 +169,7 @@ const PoolQuotaRefresh: React.FC<{
         }
       }
       await refresh();
-      showMoteHaloToast(failures ? `号池中有 ${failures} 个账号查额失败` : "号池额度已刷新");
+      showMoteHaloToast(failures ? t("codex:revproxy.card.poolQuotaFailed", { count: failures }) : t("codex:revproxy.card.poolQuotaRefreshed"));
     } finally {
       setBusy(false);
     }
@@ -183,8 +178,8 @@ const PoolQuotaRefresh: React.FC<{
     <MoteHaloIconButton
       size="sm"
       variant="ghost"
-      title={ids.length > 0 ? `刷新号池额度（${label}）` : "刷新号池额度"}
-      aria-label="刷新号池额度"
+      title={ids.length > 0 ? t("codex:revproxy.card.refreshPoolWithLabel", { label }) : t("codex:revproxy.card.refreshPoolTitle")}
+      aria-label={t("codex:revproxy.card.refreshPoolTitle")}
       disabled={busy || ids.length === 0}
       onClick={(e) => {
         e.stopPropagation();
@@ -227,7 +222,7 @@ const ProxyCardFooter: React.FC<{
         <button
           type="button"
           data-testid="codex-revproxy-card-primary"
-          title={isActive ? "反代已接管本机 Codex，点击直接打开 Codex" : "启动本地反代并切换 Codex 接入"}
+          title={isActive ? t("codex:revproxy.card.primaryActiveTitle") : t("codex:revproxy.card.primaryIdleTitle")}
           disabled={isBusy}
           onClick={onPrimary}
           className="motehalo-focus-ring motehalo-card-switch-main inline-flex h-7 cursor-pointer items-center gap-1.5 px-2.5 text-xs font-medium whitespace-nowrap disabled:opacity-50"
@@ -235,7 +230,7 @@ const ProxyCardFooter: React.FC<{
           <span className="inline-flex shrink-0">
             {isBusy ? <Loader2 size={12} className="animate-spin" /> : isActive ? <Check size={12} /> : <Play size={11} />}
           </span>
-          {isActive ? "已启动" : "启动"}
+          {isActive ? t("codex:revproxy.card.started") : t("codex:revproxy.card.start")}
         </button>
 
         <MoteHaloPopover
@@ -245,7 +240,7 @@ const ProxyCardFooter: React.FC<{
           align="start"
           sideOffset={6}
           role="menu"
-          ariaLabel="反代启动与快捷操作"
+          ariaLabel={t("codex:revproxy.card.menuAria")}
           contentClassName="flex w-[184px] flex-col gap-0.5 rounded-[12px] p-1.5"
           contentStyle={{
             backgroundColor: "var(--motehalo-surface)",
@@ -255,8 +250,8 @@ const ProxyCardFooter: React.FC<{
           trigger={
             <button
               type="button"
-              title="反代启动与快捷选项"
-              aria-label="反代启动与快捷选项"
+              title={t("codex:revproxy.card.menuTitle")}
+              aria-label={t("codex:revproxy.card.menuTitle")}
               data-testid="codex-revproxy-card-dropdown"
               className="motehalo-focus-ring motehalo-card-switch-trigger inline-flex h-7 w-6 cursor-pointer items-center justify-center"
             >
@@ -268,23 +263,23 @@ const ProxyCardFooter: React.FC<{
             <>
               <ProxyMenuRow
                 icon={<ExternalLink size={13} />}
-                label="打开 Codex 客户端"
+                label={t("codex:revproxy.card.openCodex")}
                 onClick={() => runMenu(() => void rev.openCodex())}
               />
               <ProxyMenuRow
                 icon={<Copy size={13} />}
-                label="复制反代端点 URL"
+                label={t("codex:revproxy.card.copyEndpointUrl")}
                 onClick={() => runMenu(() => void rev.copyEndpoint())}
               />
               <ProxyMenuRow
                 icon={<KeyRound size={13} />}
-                label="复制本地 API Key"
+                label={t("codex:revproxy.card.copyLocalKey")}
                 onClick={() => runMenu(() => void rev.copyApiKey())}
               />
               <div className="my-0.5" style={{ borderTop: "1px solid var(--motehalo-border)" }} />
               <ProxyMenuRow
                 icon={<Square size={12} />}
-                label="停止并恢复官方直连"
+                label={t("codex:revproxy.card.stopAndRestore")}
                 danger
                 onClick={() => runMenu(() => void rev.stopProxy(true))}
               />
@@ -293,23 +288,23 @@ const ProxyCardFooter: React.FC<{
             <>
               <ProxyMenuRow
                 icon={<Play size={12} />}
-                label="启动并打开 Codex"
+                label={t("codex:revproxy.card.startAndOpen")}
                 onClick={() => runMenu(() => dispatchRequestCodexRevProxyStart(true))}
               />
               <ProxyMenuRow
                 icon={<Network size={13} />}
-                label="仅切换配置不拉起窗口"
+                label={t("codex:revproxy.card.switchOnly")}
                 onClick={() => runMenu(() => dispatchRequestCodexRevProxyStart(false))}
               />
               <div className="my-0.5" style={{ borderTop: "1px solid var(--motehalo-border)" }} />
               <ProxyMenuRow
                 icon={<Layers size={13} />}
-                label="配置白名单号池"
+                label={t("codex:revproxy.card.configPool")}
                 onClick={() => runMenu(() => onOpenTab("pool"))}
               />
               <ProxyMenuRow
                 icon={<ScrollText size={13} />}
-                label="查看实时请求日志"
+                label={t("codex:revproxy.card.viewLogs")}
                 onClick={() => runMenu(() => onOpenTab("logs"))}
               />
             </>
@@ -322,8 +317,8 @@ const ProxyCardFooter: React.FC<{
         <MoteHaloIconButton
           size="sm"
           variant="ghost"
-          title="复制本地反代端点"
-          aria-label="复制本地反代端点"
+          title={t("codex:revproxy.card.copyEndpoint")}
+          aria-label={t("codex:revproxy.card.copyEndpoint")}
           onClick={() => void rev.copyEndpoint()}
         >
           <Copy size={13} />
@@ -331,8 +326,8 @@ const ProxyCardFooter: React.FC<{
         <MoteHaloIconButton
           size="sm"
           variant="ghost"
-          title="反代控制台"
-          aria-label="反代控制台"
+          title={t("codex:revproxy.card.console")}
+          aria-label={t("codex:revproxy.card.console")}
           data-testid="codex-revproxy-card-console"
           onClick={() => onOpenTab()}
         >
@@ -346,6 +341,7 @@ const ProxyCardFooter: React.FC<{
 export const CodexRevProxyCard: React.FC<{
   readonly ctx: PlatformLeadingCardContext<CodexPayload, CodexQuota, CodexSettings>;
 }> = ({ ctx }) => {
+  useAppLocale();
   const rev = useCodexRevProxy();
   if (rev.cardHidden) {
     return null;
@@ -364,7 +360,7 @@ export const CodexRevProxyCard: React.FC<{
   const pq = snap?.poolQuota;
   const stats = snap?.stats;
   const quotaRefresh = <PoolQuotaRefresh ids={snap?.config.whitelistAccountIds ?? []} accounts={ctx.snapshot.accounts} refresh={rev.refresh} />;
-  const poolBadgeText = pq ? `${pq.healthyCount}/${pq.totalCount} 号` : "0 号";
+  const poolBadgeText = pq ? t("codex:revproxy.card.poolBadge", { healthy: pq.healthyCount, total: pq.totalCount }) : t("codex:revproxy.card.poolBadgeZero");
 
   const handleQuickInstall = (e: React.MouseEvent) => {
     e.stopPropagation();
@@ -428,7 +424,7 @@ export const CodexRevProxyCard: React.FC<{
                 <Network size={14} />
               </span>
               <span className="text-xs font-semibold" style={{ color: "var(--motehalo-text-primary)" }}>
-                Codex 本地反代池
+                {t("codex:revproxy.card.listTitle")}
               </span>
               {engineMissing ? (
                 <EngineQuickInstallPill
@@ -459,14 +455,14 @@ export const CodexRevProxyCard: React.FC<{
             <div className="flex items-center gap-1" onClick={(e) => e.stopPropagation()}>
               {quotaRefresh}
               <MoteHaloButton size="sm" variant={running ? "secondary" : "primary"} onClick={handlePrimaryAction}>
-                {running && activeMode ? "已启动" : "启动"}
+                {running && activeMode ? t("codex:revproxy.card.started") : t("codex:revproxy.card.start")}
               </MoteHaloButton>
               {running && (
                 <MoteHaloIconButton
                   size="sm"
                   variant="ghost"
-                  title="停止反代并恢复直连"
-                  aria-label="停止反代"
+                  title={t("codex:revproxy.card.stopAndDirectTitle")}
+                  aria-label={t("codex:revproxy.card.stopAria")}
                   onClick={handleStopAction}
                 >
                   <Square size={12} />
@@ -475,8 +471,8 @@ export const CodexRevProxyCard: React.FC<{
               <MoteHaloIconButton
                 size="sm"
                 variant="ghost"
-                title="隐藏反代卡片（可在右上角 ⋯ 菜单重新开启）"
-                aria-label="隐藏反代卡片"
+                title={t("codex:revproxy.card.hideTitle")}
+                aria-label={t("codex:revproxy.card.hideAria")}
                 data-testid="codex-revproxy-hide-btn"
                 onClick={handleHideCard}
               >
@@ -512,7 +508,7 @@ export const CodexRevProxyCard: React.FC<{
               <Network size={11} />
             </span>
             <span className="truncate text-xs font-semibold" style={{ color: "var(--motehalo-text-primary)" }}>
-              Codex 反代池
+              {t("codex:revproxy.card.compactTitle")}
             </span>
           </div>
           <div className="flex shrink-0 items-center gap-1">
@@ -532,8 +528,8 @@ export const CodexRevProxyCard: React.FC<{
             <button
               type="button"
               data-testid="codex-revproxy-hide-btn"
-              title="隐藏反代卡片（可在右上角 ⋯ 菜单重新开启）"
-              aria-label="隐藏反代卡片"
+              title={t("codex:revproxy.card.hideTitle")}
+              aria-label={t("codex:revproxy.card.hideAria")}
               onClick={handleHideCard}
               className="inline-flex h-5 w-5 cursor-pointer items-center justify-center rounded-[6px] opacity-65 transition-opacity hover:bg-[var(--motehalo-surface-subtle)] hover:opacity-100"
               style={{ color: "var(--motehalo-text-tertiary)" }}
@@ -548,7 +544,7 @@ export const CodexRevProxyCard: React.FC<{
         >
           <span>5h {pq?.hasHourly ? `${pq.hourlyTotalPct}%` : "--"}</span>
           <span>7d {pq?.hasWeekly ? `${pq.weeklyTotalPct}%` : "--"}</span>
-          <span>{stats ? `${stats.todayRequests} 次` : "控制台"}</span>
+          <span>{stats ? t("codex:revproxy.card.todayReqShort", { count: stats.todayRequests }) : t("codex:revproxy.card.console")}</span>
         </div>
         <div
           className="flex items-center justify-between gap-1 pt-1"
@@ -562,12 +558,12 @@ export const CodexRevProxyCard: React.FC<{
               className="motehalo-focus-ring motehalo-card-switch-main inline-flex h-6 cursor-pointer items-center gap-1 px-2 text-[11px] font-medium"
             >
               {running && activeMode ? <Check size={11} /> : <Play size={10} />}
-              {running && activeMode ? "已启动" : "启动"}
+              {running && activeMode ? t("codex:revproxy.card.started") : t("codex:revproxy.card.start")}
             </button>
           </div>
           <div className="flex shrink-0 items-center gap-0.5">
             {quotaRefresh}
-            <MoteHaloIconButton size="sm" variant="ghost" title="反代控制台" aria-label="反代控制台" onClick={() => openConsole()}>
+            <MoteHaloIconButton size="sm" variant="ghost" title={t("codex:revproxy.card.console")} aria-label={t("codex:revproxy.card.console")} onClick={() => openConsole()}>
               <SlidersHorizontal size={12} />
             </MoteHaloIconButton>
           </div>
@@ -605,7 +601,7 @@ export const CodexRevProxyCard: React.FC<{
           <div className="min-w-0">
             <div className="flex items-center gap-1.5">
               <span className="truncate text-[13px] font-semibold" style={{ color: "var(--motehalo-text-primary)" }}>
-                Codex 反代池
+                {t("codex:revproxy.card.compactTitle")}
               </span>
               {engineMissing ? (
                 <EngineQuickInstallPill
@@ -624,12 +620,12 @@ export const CodexRevProxyCard: React.FC<{
               <span className="truncate">
                 {engineInstalling && snap?.engine.downloadStage
                   ? snap.engine.downloadStage
-                  : `${snap?.listenAddr ?? "127.0.0.1:8317"} · ${poolBadgeText}${quotaAwareOn ? " · 配额感知" : ""}`}
+                  : `${snap?.listenAddr ?? "127.0.0.1:8317"} · ${poolBadgeText}${quotaAwareOn ? t("codex:revproxy.card.quotaAware") : ""}`}
               </span>
               {running && activeCount > 0 && (
                 <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-[var(--motehalo-accent-soft)] px-1.5 py-0.5 text-[9.5px] font-semibold text-accent-ink">
                   <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-[var(--motehalo-accent)]" />
-                  {activeCount} 活跃
+                  {t("codex:revproxy.card.activeCount", { count: activeCount })}
                 </span>
               )}
             </div>
@@ -639,8 +635,8 @@ export const CodexRevProxyCard: React.FC<{
         <button
           type="button"
           data-testid="codex-revproxy-hide-btn"
-          title="隐藏反代卡片（可在右上角 ⋯ 菜单重新开启）"
-          aria-label="隐藏 Codex 反代卡片"
+          title={t("codex:revproxy.card.hideTitle")}
+          aria-label={t("codex:revproxy.card.hideCodexAria")}
           onClick={handleHideCard}
           className="motehalo-focus-ring inline-flex h-6 w-6 shrink-0 cursor-pointer items-center justify-center rounded-[7px] opacity-55 transition-all hover:bg-[var(--motehalo-surface-subtle)] hover:opacity-100"
           style={{ color: "var(--motehalo-text-tertiary)" }}
@@ -663,21 +659,21 @@ export const CodexRevProxyCard: React.FC<{
       <button
         type="button"
         className="grid w-full cursor-pointer grid-cols-2 gap-2 text-left"
-        aria-label="查看号池余量"
+        aria-label={t("codex:revproxy.card.viewPoolAria")}
         onClick={(event) => {
           event.stopPropagation();
           openConsole("pool");
         }}
       >
         <ProxyWindowTile
-          label="号池 5h"
+          label={t("codex:revproxy.card.pool5h")}
           hasValue={Boolean(pq?.hasHourly)}
           pct={pq?.hourlyTotalPct ?? 0}
           samples={pq?.hourlySamples ?? 0}
           hint={quotaHint(pq?.hourlySamples, pq?.hourlyAvailable, pq?.totalCount)}
         />
         <ProxyWindowTile
-          label="号池 7d"
+          label={t("codex:revproxy.card.pool7d")}
           hasValue={Boolean(pq?.hasWeekly)}
           pct={pq?.weeklyTotalPct ?? 0}
           samples={pq?.weeklySamples ?? 0}
@@ -695,18 +691,18 @@ export const CodexRevProxyCard: React.FC<{
         <span className="inline-flex min-w-0 items-center gap-1.5 whitespace-nowrap tabular-nums text-ink-muted">
           <Activity size={12} className="shrink-0 text-accent-ink" />
           <span>
-            今日 <b className="font-mono text-ink">{stats?.todayRequests ?? "—"}</b> 次
+            {t("codex:revproxy.card.todayLabel")} <b className="font-mono text-ink">{stats?.todayRequests ?? "—"}</b> {t("codex:revproxy.card.timesUnit")}
           </span>
           <span className="text-ink-subtle">·</span>
           <span>
             <b className="font-mono text-ink">{stats ? formatCompactTokens(stats.todayTokens) : "—"}</b> Token
           </span>
           <span className="text-ink-subtle">·</span>
-          <b className="font-mono text-accent-ink" title="今日估算费用">
+          <b className="font-mono text-accent-ink" title={t("codex:revproxy.card.estCostTitle")}>
             {stats ? formatUsd(stats.todayCostUsd) : "—"}
           </b>
         </span>
-        <span className="shrink-0 text-[10.5px] font-medium text-accent-ink">详情 →</span>
+        <span className="shrink-0 text-[10.5px] font-medium text-accent-ink">{t("codex:revproxy.card.detailArrow")}</span>
       </div>
 
       <ProxyCardFooter

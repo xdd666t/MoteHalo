@@ -2,6 +2,7 @@ import React, { useEffect, useState } from "react";
 import { RotateCcw, Trash2 } from "lucide-react";
 import { useAppEnvironment, useRpcQuery } from "@motehalo/app-desktop-ipc";
 import { MoteHaloBadge, MoteHaloButton, MoteHaloDialogFrame, MoteHaloIconButton, showMoteHaloToast } from "@motehalo/core-design-system";
+import { t, useAppLocale } from "@motehalo/core-i18n";
 import {
   AITraceKeys,
   PlatformBrandIcon,
@@ -25,6 +26,7 @@ export const RecycleBinDialog: React.FC<RecycleBinDialogProps> = ({
   privacyMode,
   onClose,
 }) => {
+  useAppLocale();
   const env = useAppEnvironment();
   const loadOverview = useAIStore((s) => s.loadOverview);
   const loadPlatform = useAIStore((s) => s.loadPlatform);
@@ -64,7 +66,7 @@ export const RecycleBinDialog: React.FC<RecycleBinDialogProps> = ({
     <MoteHaloDialogFrame
       open={open}
       onClose={onClose}
-      title="加密回收站"
+      title={t("aiWorkbench:recycle.dialogTitle")}
       maxWidth="min(540px, 94vw)"
       fixedHeight="430px"
       footer={
@@ -80,14 +82,14 @@ export const RecycleBinDialog: React.FC<RecycleBinDialogProps> = ({
                   });
                   setConfirmEmpty(false);
                   await Promise.all([reload(), loadOverview()]);
-                  showMoteHaloToast("已清空回收站");
+                  showMoteHaloToast(t("aiWorkbench:recycle.emptiedToast"));
                 }}
               >
-                确认永久清空 ({entries.length})
+                {t("aiWorkbench:recycle.confirmEmptyBtn", { count: entries.length })}
               </MoteHaloButton>
             ) : (
               <MoteHaloButton size="sm" variant="ghost" onClick={() => setConfirmEmpty(true)}>
-                清空回收站
+                {t("aiWorkbench:recycle.emptyBtn")}
               </MoteHaloButton>
             )}
           </div>
@@ -107,14 +109,14 @@ export const RecycleBinDialog: React.FC<RecycleBinDialogProps> = ({
                 color: filter === p ? "var(--motehalo-accent)" : "var(--motehalo-text-secondary)",
               }}
             >
-              {p === "all" ? "全部平台" : (getAIPlatformPlugin(p)?.displayName ?? p)}
+              {p === "all" ? t("aiWorkbench:recycle.allPlatforms") : (getAIPlatformPlugin(p)?.displayName ?? p)}
             </button>
           ))}
         </div>
 
         {loading ? (
           <div className="flex flex-1 items-center justify-center py-8 text-xs" style={{ color: "var(--motehalo-text-tertiary)" }}>
-            正在加载回收站...
+            {t("aiWorkbench:recycle.loading")}
           </div>
         ) : entries.length === 0 ? (
           <div
@@ -126,7 +128,7 @@ export const RecycleBinDialog: React.FC<RecycleBinDialogProps> = ({
               color: "var(--motehalo-text-tertiary)",
             }}
           >
-            回收站为空
+            {t("aiWorkbench:recycle.emptyState")}
           </div>
         ) : (
           <div className="flex flex-col gap-2">
@@ -156,7 +158,7 @@ export const RecycleBinDialog: React.FC<RecycleBinDialogProps> = ({
                         {item.planLabel && <MoteHaloBadge tone="neutral">{item.planLabel}</MoteHaloBadge>}
                       </div>
                       <div className="font-mono text-[10px]" style={{ color: "var(--motehalo-text-tertiary)" }}>
-                        {plugin?.displayName ?? item.platform} · 移入于 {formatShortDateTime(item.deletedAt)}
+                        {t("aiWorkbench:recycle.deletedAtMeta", { platform: plugin?.displayName ?? item.platform, time: formatShortDateTime(item.deletedAt) })}
                       </div>
                     </div>
                   </div>
@@ -168,20 +170,20 @@ export const RecycleBinDialog: React.FC<RecycleBinDialogProps> = ({
                       onClick={async () => {
                         await env.backend.call("ai.restoreRecycled", { recycleId: item.recycleId });
                         await Promise.all([reload(), loadOverview(), loadPlatform(item.platform)]);
-                        showMoteHaloToast("已恢复账号");
+                        showMoteHaloToast(t("aiWorkbench:recycle.restoredToast"));
                       }}
                     >
-                      恢复
+                      {t("aiWorkbench:recycle.restoreBtn")}
                     </MoteHaloButton>
                     <MoteHaloIconButton
                       size="sm"
                       variant="danger"
-                      title="永久销毁"
-                      aria-label="永久销毁"
+                      title={t("aiWorkbench:recycle.purgeTitle")}
+                      aria-label={t("aiWorkbench:recycle.purgeTitle")}
                       onClick={async () => {
                         await env.backend.call("ai.purgeRecycled", { recycleIds: [item.recycleId] });
                         await Promise.all([reload(), loadOverview()]);
-                        showMoteHaloToast("已永久销毁");
+                        showMoteHaloToast(t("aiWorkbench:recycle.purgedToast"));
                       }}
                     >
                       <Trash2 size={12} />

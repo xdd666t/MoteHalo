@@ -14,6 +14,7 @@ import (
 	"strings"
 	"time"
 
+	"motehalo/backend/internal/core/i18n"
 	"motehalo/backend/internal/core/persistence"
 )
 
@@ -92,23 +93,23 @@ func isReplaceLockOrPermissionError(err error) bool {
 
 func validateStagedUpdateJob(job StagedUpdateJob) error {
 	if strings.TrimSpace(job.TargetDir) == "" || !filepath.IsAbs(job.TargetDir) {
-		return errors.New("目标安装目录无效")
+		return errors.New(i18n.T("desktop_updater.staged.invalidTargetDir"))
 	}
 	if strings.TrimSpace(job.StagedAppDir) == "" || !filepath.IsAbs(job.StagedAppDir) {
-		return errors.New("暂存更新目录无效")
+		return errors.New(i18n.T("desktop_updater.staged.invalidStagedDir"))
 	}
 	cleanTarget := filepath.Clean(job.TargetDir)
 	cleanStaged := filepath.Clean(job.StagedAppDir)
 	if cleanTarget == filepath.Dir(cleanTarget) || cleanStaged == filepath.Dir(cleanStaged) {
-		return errors.New("拒绝操作磁盘根目录")
+		return errors.New(i18n.T("desktop_updater.staged.rootRefused"))
 	}
 	if strings.EqualFold(cleanTarget, cleanStaged) {
-		return errors.New("暂存目录与目标目录不能相同")
+		return errors.New(i18n.T("desktop_updater.staged.sameDirRefused"))
 	}
 	if err := validateStagedRelaunchExe(cleanTarget, job); err != nil {
 		return err
 	}
-	return validateDirExistsNoSymlink(cleanStaged, "暂存更新目录")
+	return validateDirExistsNoSymlink(cleanStaged, i18n.T("desktop_updater.staged.stagedDirLabel"))
 }
 
 func validateStagedRelaunchExe(cleanTarget string, job StagedUpdateJob) error {
@@ -116,14 +117,14 @@ func validateStagedRelaunchExe(cleanTarget string, job StagedUpdateJob) error {
 		return nil
 	}
 	if strings.TrimSpace(job.RelaunchExe) == "" || !filepath.IsAbs(job.RelaunchExe) {
-		return errors.New("重启可执行文件路径无效")
+		return errors.New(i18n.T("desktop_updater.staged.invalidRelaunchExe"))
 	}
 	cleanExe := filepath.Clean(job.RelaunchExe)
 	if !strings.EqualFold(filepath.Clean(filepath.Dir(cleanExe)), cleanTarget) {
-		return errors.New("拒绝重启目标安装目录之外的程序")
+		return errors.New(i18n.T("desktop_updater.staged.outsideRelaunchRefused"))
 	}
 	if runtime.GOOS == "windows" && !strings.EqualFold(filepath.Ext(cleanExe), ".exe") {
-		return errors.New("Windows 重启目标必须为 .exe 可执行文件")
+		return errors.New(i18n.T("desktop_updater.staged.winExeRequired"))
 	}
 	return nil
 }
@@ -131,10 +132,10 @@ func validateStagedRelaunchExe(cleanTarget string, job StagedUpdateJob) error {
 func validateDirExistsNoSymlink(dir, label string) error {
 	info, err := os.Lstat(dir)
 	if err != nil {
-		return fmt.Errorf("%s不可访问: %w", label, err)
+		return fmt.Errorf(i18n.T("desktop_updater.staged.dirUnreadable"), label, err)
 	}
 	if info.Mode()&os.ModeSymlink != 0 || !info.IsDir() {
-		return fmt.Errorf("%s必须为真实目录", label)
+		return fmt.Errorf(i18n.T("desktop_updater.staged.dirMustBeReal"), label)
 	}
 	return nil
 }
@@ -144,17 +145,17 @@ func validateDirExistsNoSymlink(dir, label string) error {
 func ExecuteStagedUpdateJobFile(jobPath string) error {
 	raw, err := os.ReadFile(strings.TrimSpace(jobPath))
 	if err != nil {
-		return fmt.Errorf("读取暂存更新任务失败: %w", err)
+		return fmt.Errorf(i18n.T("desktop_updater.staged.readJobFailed"), err)
 	}
 	var job StagedUpdateJob
 	if err := json.Unmarshal(raw, &job); err != nil {
-		return fmt.Errorf("解析暂存更新任务失败: %w", err)
+		return fmt.Errorf(i18n.T("desktop_updater.staged.parseJobFailed"), err)
 	}
 	if err := validateStagedUpdateJob(job); err != nil {
-		writeStagedApplyLog(job.LogPath, "任务校验失败: %v", err)
+		writeStagedApplyLog(job.LogPath, i18n.T("desktop_updater.staged.logValidateFailed"), err)
 		return err
 	}
-	writeStagedApplyLog(job.LogPath, "开始执行退出后更新替换: parentPid=%d target=%s elevated=%v", job.ParentPID, job.TargetDir, job.Elevated)
+	writeStagedApplyLog(job.LogPath, i18n.T("desktop_updater.staged.logStart"), job.ParentPID, job.TargetDir, job.Elevated)
 
 	waitForProcessExit(job.ParentPID, stagedParentWaitTimeout)
 	if job.ParentPID > 0 && job.ParentPID != os.Getpid() {
@@ -165,19 +166,19 @@ func ExecuteStagedUpdateJobFile(jobPath string) error {
 		if handled, retryErr := maybeRelayWithElevation(jobPath, job, err); handled {
 			return retryErr
 		}
-		writeStagedApplyLog(job.LogPath, "更新替换失败（已回滚）: %v", err)
+		writeStagedApplyLog(job.LogPath, i18n.T("desktop_updater.staged.logApplyFailed"), err)
 		relaunchAfterFailure(job)
 		return err
 	}
 
-	writeStagedApplyLog(job.LogPath, "更新替换成功，准备拉起新版本")
+	writeStagedApplyLog(job.LogPath, "%s", i18n.T("desktop_updater.staged.logApplySucceeded"))
 	if !job.SkipRelaunch {
 		workDir := strings.TrimSpace(job.RelaunchDir)
 		if workDir == "" {
 			workDir = job.TargetDir
 		}
 		if err := launchRelaunchExe(job.RelaunchExe, job.RelaunchArgs, workDir, job.Elevated); err != nil {
-			writeStagedApplyLog(job.LogPath, "拉起新版本失败: %v", err)
+			writeStagedApplyLog(job.LogPath, i18n.T("desktop_updater.staged.logRelaunchFailed"), err)
 			return err
 		}
 	}
@@ -205,9 +206,9 @@ func maybeRelayWithElevation(jobPath string, job StagedUpdateJob, applyErr error
 	if err := persistence.AtomicWriteFile(jobPath, raw, 0o600); err != nil {
 		return false, nil
 	}
-	writeStagedApplyLog(job.LogPath, "普通权限替换仍遇权限限制(%v)，尝试单次 UAC 提权接力", applyErr)
+	writeStagedApplyLog(job.LogPath, i18n.T("desktop_updater.staged.logElevationRelay"), applyErr)
 	if err := launchStagedHelper(helperExe, jobPath, true); err != nil {
-		writeStagedApplyLog(job.LogPath, "UAC 提权接力失败: %v", err)
+		writeStagedApplyLog(job.LogPath, i18n.T("desktop_updater.staged.logElevationFailed"), err)
 		relaunchAfterFailure(job)
 		return true, err
 	}
@@ -231,10 +232,10 @@ func relaunchAfterFailure(job StagedUpdateJob) {
 func applyStagedEntries(stagedAppDir, targetDir string) error {
 	entries, err := os.ReadDir(stagedAppDir)
 	if err != nil {
-		return fmt.Errorf("读取暂存更新目录失败: %w", err)
+		return fmt.Errorf(i18n.T("desktop_updater.staged.readStagedDirFailed"), err)
 	}
 	if len(entries) == 0 {
-		return errors.New("暂存更新目录为空")
+		return errors.New(i18n.T("desktop_updater.staged.emptyStagedDir"))
 	}
 	if err := os.MkdirAll(targetDir, 0o755); err != nil {
 		return err
@@ -265,13 +266,13 @@ func applyStagedEntries(stagedAppDir, targetDir string) error {
 			_ = os.RemoveAll(aside)
 			if err := renameWithRetry(dst, aside, 20); err != nil {
 				rollback()
-				return fmt.Errorf("替换 %s 失败: %w", name, err)
+				return fmt.Errorf(i18n.T("desktop_updater.staged.replaceEntryFailed"), name, err)
 			}
 			moved = append(moved, [2]string{dst, aside})
 		}
 		if err := moveEntryIntoTarget(src, targetDir, name, suffix); err != nil {
 			rollback()
-			return fmt.Errorf("写入新版 %s 失败: %w", name, err)
+			return fmt.Errorf(i18n.T("desktop_updater.staged.writeEntryFailed"), name, err)
 		}
 		placed = append(placed, dst)
 	}
@@ -404,16 +405,16 @@ func prepareStagedWindowsSession(exePath, archivePath string, m updateManifest, 
 	}
 	targetDir := resolveUpdateTargetDir(resolvedExe)
 	if targetDir == "" {
-		return nil, errors.New("无法定位当前应用安装目录")
+		return nil, errors.New(i18n.T("desktop_updater.staged.locateInstallDirFailed"))
 	}
 
 	rootDir, err := stagedUpdateRootDir()
 	if err != nil {
-		return nil, fmt.Errorf("无法创建更新暂存根目录: %w", err)
+		return nil, fmt.Errorf(i18n.T("desktop_updater.staged.createRootFailed"), err)
 	}
 	workDir, err := os.MkdirTemp(rootDir, stagedApplyPrefix)
 	if err != nil {
-		return nil, fmt.Errorf("无法创建更新暂存目录: %w", err)
+		return nil, fmt.Errorf(i18n.T("desktop_updater.staged.createWorkDirFailed"), err)
 	}
 
 	cleanupOnFail := true
@@ -434,7 +435,7 @@ func prepareStagedWindowsSession(exePath, archivePath string, m updateManifest, 
 
 	helperExe := filepath.Join(workDir, stagedHelperExeName)
 	if err := copyFileAtomic(resolvedExe, helperExe, 0o755); err != nil {
-		return nil, fmt.Errorf("准备更新替换助手失败: %w", err)
+		return nil, fmt.Errorf(i18n.T("desktop_updater.staged.prepareHelperFailed"), err)
 	}
 
 	job := StagedUpdateJob{
@@ -489,11 +490,11 @@ func (p *mygoUpdateProvider) stageWindowsUpdateFallback(
 	}
 	m := src.lastManifestSnapshot()
 	if strings.TrimSpace(m.URL) == "" || m.Size <= 0 || strings.TrimSpace(m.Signature) == "" {
-		return fmt.Errorf("更新清单缺少签名归档元数据")
+		return fmt.Errorf("%s", i18n.T("desktop_updater.staged.manifestNoSig"))
 	}
 	exePath, err := os.Executable()
 	if err != nil || strings.TrimSpace(exePath) == "" {
-		return fmt.Errorf("无法定位当前可执行文件: %w", err)
+		return fmt.Errorf(i18n.T("desktop_updater.staged.locateExeFailed"), err)
 	}
 	archivePath, tempDownload, err := resolveVerifiedArchiveForStaging(ctx, src, m, pub, onProgress)
 	if err != nil {

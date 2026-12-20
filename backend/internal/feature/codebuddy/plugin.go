@@ -12,6 +12,8 @@ import (
 	"motehalo/backend/internal/ai/hostenv"
 	"motehalo/backend/internal/ai/spi"
 	"motehalo/backend/internal/core/contract"
+	"motehalo/backend/internal/core/i18n"
+	_ "motehalo/backend/internal/feature/codebuddy/locales"
 )
 
 type Plugin struct {
@@ -216,7 +218,7 @@ func (p *Plugin) LaunchClient(ctx context.Context, target string) error {
 		exe = p.ResolveExecutable(custom)
 	}
 	if exe.ExePath == "" {
-		return hostenv.MissingClientPathError(specForPartition(part).DisplayName + " 客户端")
+		return hostenv.MissingClientPathError(i18n.T("codebuddy.clientLabel", specForPartition(part).DisplayName))
 	}
 	_, err := p.svc.Host.Launcher().LaunchDetachedWithEnv(exe.ExePath, nil, nil, "")
 	return err

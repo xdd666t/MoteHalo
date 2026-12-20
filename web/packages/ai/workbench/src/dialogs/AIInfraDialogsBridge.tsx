@@ -1,6 +1,7 @@
 import React from "react";
 import type { AppEnvironment } from "@motehalo/app-desktop-ipc";
 import { showMoteHaloToast } from "@motehalo/core-design-system";
+import { t, useAppLocale } from "@motehalo/core-i18n";
 import {
   getAIPlatformPlugin,
   getAllAIPlatformPlugins,
@@ -70,6 +71,7 @@ export const AIInfraDialogsBridge: React.FC<InfraDialogBridgeProps> = ({
   pickClientExe,
   pickDirectory,
 }) => {
+  useAppLocale();
   const closeDialog = useAIStore((s) => s.closeDialog);
   const openDialog = useAIStore((s) => s.openDialog);
   const loadPlatform = useAIStore((s) => s.loadPlatform);
@@ -95,7 +97,7 @@ export const AIInfraDialogsBridge: React.FC<InfraDialogBridgeProps> = ({
           onClose={closeDialog}
           onSaveGlobal={async (next) => {
             await updateGlobalSettings(next);
-            showMoteHaloToast("全局设置已保存");
+            showMoteHaloToast(t("aiWorkbench:accountBridges.globalSettingsSaved"));
           }}
           onSavePlatformSettings={async (plat, next) => {
             await updatePlatformSettings(plat, next);
@@ -108,7 +110,11 @@ export const AIInfraDialogsBridge: React.FC<InfraDialogBridgeProps> = ({
           onCheckinAllPlatform={async (plat) => {
             const log = await performCheckinAll(plat, "manual");
             showMoteHaloToast(
-              `签到完成：新签 ${log.successCount} · 已签 ${log.alreadyCheckedCount} · 失败 ${log.failedCount}`,
+              t("aiWorkbench:accountBridges.checkinDoneToast", {
+                ok: log.successCount,
+                already: log.alreadyCheckedCount,
+                failed: log.failedCount,
+              }),
             );
           }}
           onListCheckinLogs={async (plat) => {
@@ -241,7 +247,7 @@ export const AIInfraDialogsBridge: React.FC<InfraDialogBridgeProps> = ({
           platform={activeDialog.platform}
           traceManager={env.traceManager}
           editingInstance={editingInst}
-          defaultName={`${platLabel} 实例 ${(snapshot?.instances.length ?? 0) + 1}`}
+          defaultName={t("aiWorkbench:accountBridges.defaultInstanceName", { label: platLabel, index: (snapshot?.instances.length ?? 0) + 1 })}
           accountOptions={accountOptions}
           proxyProfiles={snapshot?.proxyProfiles ?? []}
           fingerprintProfiles={snapshot?.fingerprintProfiles ?? []}
@@ -249,7 +255,7 @@ export const AIInfraDialogsBridge: React.FC<InfraDialogBridgeProps> = ({
           onSave={async (form: ManagedInstanceForm) => {
             const saved = await env.backend.call("ai.upsertInstance", form);
             await loadPlatform(activeDialog.platform);
-            showMoteHaloToast(form.id ? "实例配置已更新" : "已创建多开实例");
+            showMoteHaloToast(form.id ? t("aiWorkbench:accountBridges.instanceUpdated") : t("aiWorkbench:accountBridges.instanceCreated"));
             return saved;
           }}
           onPickDirectory={pickDirectory}

@@ -12,7 +12,8 @@
     }
   },
   "dependencies": {
-    "@motehalo/core-foundation": "workspace:*"
+    "@motehalo/core-foundation": "workspace:*",
+    "@motehalo/core-i18n": "workspace:*"
   },
   "peerDependencies": {
     "react": "^19.1.0"

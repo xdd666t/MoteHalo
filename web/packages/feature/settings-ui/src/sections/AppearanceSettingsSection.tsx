@@ -2,7 +2,9 @@ import React from "react";
 import { HexColorPicker } from "react-colorful";
 import { Check, Monitor, Moon, RotateCcw, Sun } from "lucide-react";
 import type { AppSettings, ThemeMode } from "@motehalo/domain";
+import { t, useAppLocale } from "@motehalo/core-i18n";
 import { AccentPresets, MoteHaloBadge, MoteHaloButton, MoteHaloCard } from "@motehalo/core-design-system";
+import "../locales/zh-CN";
 
 export interface AppearanceSettingsSectionProps {
   readonly settings: AppSettings;
@@ -17,6 +19,7 @@ export const AppearanceSettingsSection: React.FC<AppearanceSettingsSectionProps>
   onSaveSettings,
   onScheduleSaveSettings,
 }) => {
+  useAppLocale();
   const { appearance } = settings;
   const accentUpper = appearance.accentColor.toUpperCase();
 
@@ -25,13 +28,13 @@ export const AppearanceSettingsSection: React.FC<AppearanceSettingsSectionProps>
       {/* 左栏：主题与 360° 强调色 */}
       <MoteHaloCard className="flex flex-col gap-5 p-5">
         <div>
-          <div className="text-[14px] font-semibold">明暗主题</div>
+          <div className="text-[14px] font-semibold">{t("settings:appearance.themeTitle")}</div>
           <div className="mt-2.5 grid grid-cols-3 gap-2">
             {(
               [
-                { id: "system", label: "跟随系统", icon: <Monitor size={14} /> },
-                { id: "light", label: "冷浅灰", icon: <Sun size={14} /> },
-                { id: "dark", label: "冷夜深色", icon: <Moon size={14} /> },
+                { id: "system", label: t("settings:appearance.themeSystem"), icon: <Monitor size={14} /> },
+                { id: "light", label: t("settings:appearance.themeLight"), icon: <Sun size={14} /> },
+                { id: "dark", label: t("settings:appearance.themeDark"), icon: <Moon size={14} /> },
               ] as const
             ).map((item) => {
               const active = appearance.themeMode === item.id;
@@ -64,9 +67,9 @@ export const AppearanceSettingsSection: React.FC<AppearanceSettingsSectionProps>
         <div className="flex flex-col gap-3 pt-4" style={{ borderTop: "1px solid var(--motehalo-border)" }}>
           <div className="flex items-center justify-between gap-2">
             <div>
-              <div className="text-[14px] font-semibold">360° 强调色</div>
+              <div className="text-[14px] font-semibold">{t("settings:appearance.accentTitle")}</div>
               <div className="text-xs" style={{ color: "var(--motehalo-text-tertiary)" }}>
-                自动适配对比度与柔和底纹
+                {t("settings:appearance.accentDesc")}
               </div>
             </div>
             <div className="flex items-center gap-1.5">
@@ -82,7 +85,7 @@ export const AppearanceSettingsSection: React.FC<AppearanceSettingsSectionProps>
                     })
                   }
                 >
-                  默认
+                  {t("settings:appearance.resetDefault")}
                 </MoteHaloButton>
               )}
               <span
@@ -138,7 +141,7 @@ export const AppearanceSettingsSection: React.FC<AppearanceSettingsSectionProps>
       <MoteHaloCard className="flex flex-col gap-5 p-5">
         <div>
           <div className="flex items-center justify-between">
-            <span className="text-[14px] font-semibold">正文基准字号</span>
+            <span className="text-[14px] font-semibold">{t("settings:appearance.fontSizeTitle")}</span>
             <span className="font-mono text-xs tabular-nums" style={{ color: "var(--motehalo-text-tertiary)" }}>
               {appearance.fontSize}px
             </span>
@@ -163,7 +166,7 @@ export const AppearanceSettingsSection: React.FC<AppearanceSettingsSectionProps>
                     border: active ? "1px solid var(--motehalo-accent-ring)" : "1px solid transparent",
                   }}
                 >
-                  {sz === 14 ? "紧凑 14px" : sz === 16 ? "舒适 16px" : "大字 18px"}
+                  {sz === 14 ? t("settings:appearance.font14") : sz === 16 ? t("settings:appearance.font16") : t("settings:appearance.font18")}
                 </button>
               );
             })}
@@ -172,7 +175,7 @@ export const AppearanceSettingsSection: React.FC<AppearanceSettingsSectionProps>
 
         <div className="pt-4" style={{ borderTop: "1px solid var(--motehalo-border)" }}>
           <div className="flex items-center justify-between gap-2">
-            <span className="text-[14px] font-semibold">界面比例缩放</span>
+            <span className="text-[14px] font-semibold">{t("settings:appearance.uiScaleTitle")}</span>
             <div className="flex items-center gap-1.5">
               {appearance.uiScale !== 100 && (
                 <MoteHaloButton
@@ -186,7 +189,7 @@ export const AppearanceSettingsSection: React.FC<AppearanceSettingsSectionProps>
                     })
                   }
                 >
-                  重置
+                  {t("settings:appearance.reset")}
                 </MoteHaloButton>
               )}
               <span className="font-mono text-xs font-semibold tabular-nums" style={{ color: "var(--motehalo-accent)" }}>
@@ -196,7 +199,7 @@ export const AppearanceSettingsSection: React.FC<AppearanceSettingsSectionProps>
           </div>
           <input
             type="range"
-            aria-label="界面比例缩放"
+            aria-label={t("settings:appearance.uiScaleTitle")}
             min={90}
             max={125}
             step={5}
@@ -212,7 +215,7 @@ export const AppearanceSettingsSection: React.FC<AppearanceSettingsSectionProps>
           />
           <div className="mt-1 flex justify-between text-[11px] tabular-nums" style={{ color: "var(--motehalo-text-tertiary)" }}>
             <span>90%</span>
-            <span>100% 标准</span>
+            <span>{t("settings:appearance.scaleStandard")}</span>
             <span>125%</span>
           </div>
         </div>
@@ -227,21 +230,21 @@ export const AppearanceSettingsSection: React.FC<AppearanceSettingsSectionProps>
         >
           <div className="flex items-center justify-between gap-2">
             <span className="text-xs font-semibold" style={{ color: "var(--motehalo-text-secondary)" }}>
-              实时视觉预览
+              {t("settings:appearance.previewTitle")}
             </span>
             <MoteHaloBadge tone="accent" dot>
-              强调色生效
+              {t("settings:appearance.previewBadge")}
             </MoteHaloBadge>
           </div>
           <div className="text-xs leading-5" style={{ color: "var(--motehalo-text-primary)" }}>
-            切换强调色、字号与缩放后，所有工具栏、徽标与交互按钮会立即同步生效。
+            {t("settings:appearance.previewDesc")}
           </div>
           <div className="flex items-center gap-2 pt-0.5">
             <span
               className="inline-flex h-7 items-center rounded-[8px] px-3 text-xs font-medium"
               style={{ backgroundColor: "var(--motehalo-accent)", color: "var(--motehalo-on-accent)" }}
             >
-              主操作按钮
+              {t("settings:appearance.previewPrimary")}
             </span>
             <span
               className="inline-flex h-7 items-center rounded-[8px] px-3 text-xs font-medium"
@@ -250,7 +253,7 @@ export const AppearanceSettingsSection: React.FC<AppearanceSettingsSectionProps>
                 color: "var(--motehalo-accent)",
               }}
             >
-              次级高亮态
+              {t("settings:appearance.previewSecondary")}
             </span>
           </div>
         </div>

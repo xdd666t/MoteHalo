@@ -1,6 +1,8 @@
+import "../locales/zh-CN";
 import React, { useEffect, useMemo, useState } from "react";
 import { AlertTriangle, Check, Link2, Loader2, Search, Unlink } from "lucide-react";
 import { MoteHaloBadge, MoteHaloButton, MoteHaloDialogFrame, MoteHaloProgressBar } from "@motehalo/core-design-system";
+import { t, useAppLocale } from "@motehalo/core-i18n";
 import { maskIdentity, quotaTone, resolveAccountAuthAlert, type PublicAccountEnvelope } from "@motehalo/ai-sdk";
 import { getCodexWindowLabels, isCodexDisabled } from "../codexHelpers";
 import type { CodexPayload, CodexQuota } from "../types";
@@ -52,9 +54,9 @@ export function buildCodexOAuthCandidates(
     if (authAlert) {
       reason = authAlert.summary;
     } else if (disabled) {
-      reason = pl.disabledReason || "账号已被停用";
+      reason = pl.disabledReason || t("codex:binder.accountDisabled");
     } else if (pl.deviceRestricted) {
-      reason = pl.deviceRestrictedReason || "触发设备限制";
+      reason = pl.deviceRestrictedReason || t("codex:binder.deviceRestricted");
     }
     const q = readCodexQuota(acc.quota);
     const winLabels = getCodexWindowLabels(q);
@@ -109,7 +111,7 @@ export interface CodexOAuthBindingRowProps {
 }
 
 export const CodexOAuthBindingRow: React.FC<CodexOAuthBindingRowProps> = ({
-  label = "OAuth 绑定",
+  label,
   boundEmail,
   status = boundEmail ? "healthy" : "unbound",
   statusDetail,
@@ -120,8 +122,10 @@ export const CodexOAuthBindingRow: React.FC<CodexOAuthBindingRowProps> = ({
   buttonTestId,
   onBindClick,
 }) => {
+  useAppLocale();
+  const resolvedLabel = label ?? t("codex:binder.rowLabel");
   const isWarning = status === "warning" || status === "missing";
-  const displayEmail = boundEmail ? maskIdentity(boundEmail, privacyMode) : "未绑定";
+  const displayEmail = boundEmail ? maskIdentity(boundEmail, privacyMode) : t("codex:binder.unbound");
   const borderColor = isWarning
     ? "color-mix(in srgb, var(--motehalo-warning) 48%, var(--motehalo-border))"
     : "color-mix(in srgb, var(--motehalo-border) 62%, transparent)";
@@ -139,7 +143,7 @@ export const CodexOAuthBindingRow: React.FC<CodexOAuthBindingRowProps> = ({
     >
       <div className="flex min-w-0 flex-1 items-center gap-1.5">
         <span className="shrink-0 font-medium" style={{ color: "var(--motehalo-text-tertiary)" }}>
-          {label}:
+          {resolvedLabel}:
         </span>
         <span
           className="truncate font-mono"
@@ -172,7 +176,7 @@ export const CodexOAuthBindingRow: React.FC<CodexOAuthBindingRowProps> = ({
         }}
       >
         {busy ? <Loader2 size={10} className="animate-spin" /> : <Link2 size={10} />}
-        <span>绑定</span>
+        <span>{t("codex:binder.bindBtn")}</span>
       </button>
     </div>
   );
@@ -217,9 +221,9 @@ const CandidateRow: React.FC<{
             {maskIdentity(item.email, privacyMode)}
           </span>
           {item.planType && <MoteHaloBadge tone="neutral">{item.planType}</MoteHaloBadge>}
-          {isCurrentBound && <MoteHaloBadge tone="success">当前已绑</MoteHaloBadge>}
-          {item.inPool && <MoteHaloBadge tone="neutral">在号池中</MoteHaloBadge>}
-          {!item.eligible && <MoteHaloBadge tone="danger">{item.ineligibleReason || "不可用"}</MoteHaloBadge>}
+          {isCurrentBound && <MoteHaloBadge tone="success">{t("codex:binder.currentlyBound")}</MoteHaloBadge>}
+          {item.inPool && <MoteHaloBadge tone="neutral">{t("codex:binder.inPool")}</MoteHaloBadge>}
+          {!item.eligible && <MoteHaloBadge tone="danger">{item.ineligibleReason || t("codex:binder.unavailable")}</MoteHaloBadge>}
         </div>
         {item.workspaceName && (
           <div className="mt-0.5 truncate text-[10.5px]" style={{ color: "var(--motehalo-text-tertiary)" }}>
@@ -279,12 +283,14 @@ export const CodexOAuthBindingPicker: React.FC<CodexOAuthBindingPickerProps> = (
   privacyMode = false,
   busy = false,
   allowUnbind = true,
-  confirmLabel = "确认绑定",
+  confirmLabel,
   hotApplyNotice,
   onCancel,
   onConfirm,
   onUnbind,
 }) => {
+  useAppLocale();
+  const resolvedConfirmLabel = confirmLabel ?? t("codex:binder.confirmBind");
   // @ephemeral-state: OAuth 绑定弹窗内的检索词、套餐过滤与待确认草稿选中项，每次打开重置
   const [search, setSearch] = useState("");
   const [planFilter, setPlanFilter] = useState("ALL");
@@ -337,7 +343,7 @@ export const CodexOAuthBindingPicker: React.FC<CodexOAuthBindingPickerProps> = (
       maxWidth="560px"
       testId="codex-oauth-binding-picker-modal"
       title={title}
-      subtitle={subtitle || "双轨模式：auth.json 保留官方 OAuth 登录态，config.toml 承载代理/中转端点与密钥"}
+      subtitle={subtitle || t("codex:binder.defaultSubtitle")}
       icon={
         <span
           className="flex h-8 w-8 items-center justify-center rounded-[10px]"
@@ -358,13 +364,13 @@ export const CodexOAuthBindingPicker: React.FC<CodexOAuthBindingPickerProps> = (
                 icon={<Unlink size={12} />}
                 onClick={() => void onUnbind()}
               >
-                解除绑定
+                {t("codex:binder.unbindBtn")}
               </MoteHaloButton>
             )}
           </div>
           <div className="flex items-center gap-2">
             <MoteHaloButton size="sm" variant="secondary" disabled={busy} onClick={onCancel}>
-              取消
+              {t("codex:binder.cancel")}
             </MoteHaloButton>
             <MoteHaloButton
               size="sm"
@@ -374,7 +380,7 @@ export const CodexOAuthBindingPicker: React.FC<CodexOAuthBindingPickerProps> = (
               icon={busy ? <Loader2 size={12} className="animate-spin" /> : <Link2 size={12} />}
               onClick={() => void onConfirm(selectedId)}
             >
-              {busy ? "应用中..." : confirmLabel}
+              {busy ? t("codex:binder.applying") : resolvedConfirmLabel}
             </MoteHaloButton>
           </div>
         </div>
@@ -391,7 +397,7 @@ export const CodexOAuthBindingPicker: React.FC<CodexOAuthBindingPickerProps> = (
               type="text"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              placeholder="搜索邮箱、工作区或套餐..."
+              placeholder={t("codex:binder.searchPlaceholder")}
               className="h-full w-full bg-transparent text-xs outline-none"
               style={{ color: "var(--motehalo-text-primary)" }}
             />
@@ -412,7 +418,7 @@ export const CodexOAuthBindingPicker: React.FC<CodexOAuthBindingPickerProps> = (
                       border: active ? "1px solid var(--motehalo-accent-ring)" : "1px solid var(--motehalo-border)",
                     }}
                   >
-                    {pl === "ALL" ? "全部" : pl}
+                    {pl === "ALL" ? t("codex:binder.all") : pl}
                   </button>
                 );
               })}
@@ -437,8 +443,8 @@ export const CodexOAuthBindingPicker: React.FC<CodexOAuthBindingPickerProps> = (
           {filtered.length === 0 ? (
             <div className="py-10 text-center text-xs" style={{ color: "var(--motehalo-text-tertiary)" }}>
               {candidates.length === 0
-                ? "暂无可绑定的 Codex OAuth 账号，请先添加或导入官方 OAuth 账号"
-                : "没有匹配的 Codex OAuth 账号"}
+                ? t("codex:binder.emptyCandidates")
+                : t("codex:binder.noMatching")}
             </div>
           ) : (
             filtered.map((item) => (

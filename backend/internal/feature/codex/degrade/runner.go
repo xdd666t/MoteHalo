@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"motehalo/backend/internal/ai/spi"
+	"motehalo/backend/internal/core/i18n"
 	"motehalo/backend/internal/feature/codex/proto"
 )
 
@@ -100,7 +101,7 @@ func (e *Engine) StartDegradeCheck(ctx context.Context, in DegradeStartInput) (D
 		return DegradeBatch{}, err
 	}
 	if e.deps.AppServer == nil {
-		return DegradeBatch{}, errors.New("Codex app-server 引擎未就绪")
+		return DegradeBatch{}, errors.New(i18n.T("codex.appServerNotReady"))
 	}
 	if _, err := e.deps.AppServer.RequireCompatibleCLI(ctx); err != nil {
 		return DegradeBatch{}, err
@@ -140,10 +141,10 @@ func validateDegradeStartInput(in DegradeStartInput) (benchmarkID, model, effort
 	prompt = strings.TrimSpace(in.Prompt)
 	if benchmarkID != "modeltrace" {
 		if prompt == "" {
-			return "", "", "", 0, "", errors.New("检测提示词不能为空")
+			return "", "", "", 0, "", errors.New(i18n.T("codex.degradePromptEmpty"))
 		}
 		if len(prompt) > MaxDegradePromptBytes {
-			return "", "", "", 0, "", errors.New("检测提示词长度超过上限")
+			return "", "", "", 0, "", errors.New(i18n.T("codex.degradePromptTooLong"))
 		}
 	}
 	return benchmarkID, model, effort, concurrency, prompt, nil
@@ -151,11 +152,11 @@ func validateDegradeStartInput(in DegradeStartInput) (benchmarkID, model, effort
 
 func (e *Engine) resolveDegradeTargetAccounts(ctx context.Context, rawIDs []string) ([]spi.StoredAccount, error) {
 	if e.deps.Svc.Store == nil {
-		return nil, errors.New("Codex 账号存储未就绪")
+		return nil, errors.New(i18n.T("codex.accountStoreNotReady"))
 	}
 	allAccs, err := e.deps.Svc.Store.ListAccounts(ctx)
 	if err != nil {
-		return nil, fmt.Errorf("读取 Codex 账号列表失败: %w", err)
+		return nil, fmt.Errorf("%s: %w", i18n.T("codex.readAccountListFailed"), err)
 	}
 	byID := make(map[string]spi.StoredAccount, len(allAccs))
 	for _, a := range allAccs {
@@ -177,10 +178,10 @@ func (e *Engine) resolveDegradeTargetAccounts(ctx context.Context, rawIDs []stri
 		}
 	}
 	if len(targets) == 0 {
-		return nil, errors.New("请至少选择一个有效的 Codex OAuth 账号")
+		return nil, errors.New(i18n.T("codex.selectValidOAuthAccount"))
 	}
 	if len(targets) > MaxDegradeAccounts {
-		return nil, fmt.Errorf("单批最多同时检测 %d 个账号", MaxDegradeAccounts)
+		return nil, errors.New(i18n.T("codex.degradeMaxAccounts", MaxDegradeAccounts))
 	}
 	return targets, nil
 }
@@ -212,7 +213,7 @@ func (e *Engine) activateDegradeJob(job *degradeActiveJob, batch *DegradeBatch, 
 	if e.active != nil && isDegradeBatchRunningStatus(e.active.snapshot().Status) {
 		e.mu.Unlock()
 		cancel()
-		return errors.New("已有降智检测批次正在运行，请先等待完成或终止")
+		return errors.New(i18n.T("codex.degradeBatchAlreadyRunning"))
 	}
 	e.active = job
 	e.mu.Unlock()
@@ -248,7 +249,7 @@ func (e *Engine) waitDegradeWorkerSlot(jobCtx context.Context, job *degradeActiv
 			b.Items[itemIdx].Status = DegradeItemCancelled
 			b.Items[itemIdx].Stage = ""
 			b.Items[itemIdx].FinishedAt = time.Now().UnixMilli()
-			b.Items[itemIdx].Error = "已终止检测"
+			b.Items[itemIdx].Error = i18n.T("codex.degradeCancelled")
 		})
 		_ = e.getStore().SaveBatch(&snap)
 		return false
@@ -324,13 +325,13 @@ func (e *Engine) executeDegradeItem(jobCtx context.Context, job *degradeActiveJo
 	item := snap.Items[itemIdx]
 	acc, found, err := e.deps.Svc.Store.GetAccount(jobCtx, item.AccountID)
 	if err != nil || !found {
-		e.finishDegradeItemFailure(job, itemIdx, "", "", nil, "未找到对应 Codex 账号", false)
+		e.finishDegradeItemFailure(job, itemIdx, "", "", nil, i18n.T("codex.accountNotFound"), false)
 		return
 	}
 	beforeQuota := decodeAccountQuota(acc)
 	res := e.runAccountSessionDegrade(jobCtx, job, itemIdx, acc, snap, beforeQuota)
 	if res.cancelled {
-		e.finishDegradeItemFailure(job, itemIdx, "", "", nil, "已终止检测", true)
+		e.finishDegradeItemFailure(job, itemIdx, "", "", nil, i18n.T("codex.degradeCancelled"), true)
 		return
 	}
 	if res.errMsg != "" {

@@ -1,6 +1,8 @@
+import "../locales/zh-CN";
 import React from "react";
 import { Search, Shield } from "lucide-react";
 import { MoteHaloBadge } from "@motehalo/core-design-system";
+import { t, useAppLocale } from "@motehalo/core-i18n";
 import { maskIdentity, planBadgeTone, quotaTone, type PublicAccountEnvelope } from "@motehalo/ai-sdk";
 import { codexPlanLabel, getCodexWindowLabels } from "../codexHelpers";
 import { resolveHourlyPct, resolveWeeklyPct } from "../wakeup/CodexWakeupParts";
@@ -39,7 +41,9 @@ export const CodexDegradeAccountPicker: React.FC<{
   nowMs,
   onSearchChange,
   onChangeSelectedIds,
-}) => (
+}) => {
+  useAppLocale();
+  return (
   <div
     className="flex min-h-0 flex-col gap-2 rounded-[11px] p-2.5"
     style={{ backgroundColor: "var(--motehalo-surface-subtle)", border: "1px solid var(--motehalo-border)" }}
@@ -47,7 +51,7 @@ export const CodexDegradeAccountPicker: React.FC<{
     <div className="flex items-center justify-between gap-2">
       <span className="inline-flex items-center gap-1.5 text-[11.5px] font-semibold" style={{ color: "var(--motehalo-text-primary)" }}>
         <Shield size={12} style={{ color: "var(--motehalo-accent)" }} />
-        待测 OAuth 账号 ({selectedIds.length}/{eligibleAccounts.length})
+        {t("codex:degrade.picker.heading", { selected: selectedIds.length, total: eligibleAccounts.length })}
       </span>
       <div className="flex items-center gap-1">
         {hasAnyTaggedDegraded && nonDegradedIds.length > 0 && (
@@ -59,7 +63,7 @@ export const CodexDegradeAccountPicker: React.FC<{
             className="h-6 cursor-pointer rounded-[6px] px-2 text-[10.5px] font-medium transition-colors hover:bg-[var(--motehalo-surface)]"
             style={{ color: "var(--motehalo-accent)", border: "1px solid var(--motehalo-border)" }}
           >
-            排除#{CODEX_DEGRADE_TAG} ({nonDegradedIds.length})
+            {t("codex:degrade.picker.excludeTag", { tag: CODEX_DEGRADE_TAG, count: nonDegradedIds.length })}
           </button>
         )}
         {fullQuotaIds.length > 0 && (
@@ -70,7 +74,7 @@ export const CodexDegradeAccountPicker: React.FC<{
             className="h-6 cursor-pointer rounded-[6px] px-2 text-[10.5px] font-medium transition-colors hover:bg-[var(--motehalo-surface)]"
             style={{ color: "var(--motehalo-success)", border: "1px solid var(--motehalo-border)" }}
           >
-            仅满额 ({fullQuotaIds.length})
+            {t("codex:degrade.picker.onlyFull", { count: fullQuotaIds.length })}
           </button>
         )}
         <button
@@ -85,7 +89,7 @@ export const CodexDegradeAccountPicker: React.FC<{
           className="h-6 cursor-pointer rounded-[6px] px-2 text-[10.5px] font-medium transition-colors hover:bg-[var(--motehalo-surface)]"
           style={{ color: "var(--motehalo-text-secondary)", border: "1px solid var(--motehalo-border)" }}
         >
-          {allFilteredSelected ? "取消全选" : "全选"}
+          {allFilteredSelected ? t("codex:degrade.picker.unselectAll") : t("codex:degrade.picker.selectAll")}
         </button>
       </div>
     </div>
@@ -100,7 +104,7 @@ export const CodexDegradeAccountPicker: React.FC<{
         data-testid="codex-degrade-account-search"
         value={accountSearch}
         onChange={(e) => onSearchChange(e.target.value)}
-        placeholder="筛选邮箱、工作区或套餐..."
+        placeholder={t("codex:degrade.picker.searchPlaceholder")}
         className="h-full min-w-0 flex-1 bg-transparent text-xs outline-none placeholder:text-[var(--motehalo-text-tertiary)]"
         style={{ color: "var(--motehalo-text-primary)" }}
       />
@@ -109,7 +113,7 @@ export const CodexDegradeAccountPicker: React.FC<{
     <div className="flex min-h-0 flex-1 flex-col gap-1.5 overflow-y-auto pr-0.5">
       {filteredAccounts.length === 0 ? (
         <div className="py-10 text-center text-[11px]" style={{ color: "var(--motehalo-text-tertiary)" }}>
-          暂无可用的 Codex OAuth 账号（已自动过滤 API Key 与受限账号）
+          {t("codex:degrade.picker.empty")}
         </div>
       ) : (
         filteredAccounts.map((acc) => {
@@ -156,7 +160,7 @@ export const CodexDegradeAccountPicker: React.FC<{
                   <MoteHaloBadge tone={quotaTone(wPct)}>{winLabels.weeklyShort} {wPct}%</MoteHaloBadge>
                 )}
                 {hPct < 0 && wPct < 0 && (
-                  <MoteHaloBadge tone="neutral">待刷新</MoteHaloBadge>
+                  <MoteHaloBadge tone="neutral">{t("codex:degrade.picker.pendingRefresh")}</MoteHaloBadge>
                 )}
               </div>
             </label>
@@ -165,7 +169,8 @@ export const CodexDegradeAccountPicker: React.FC<{
       )}
     </div>
     <div className="text-[10px] leading-4" style={{ color: "var(--motehalo-text-tertiary)" }}>
-      说明：每次检测会通过隔离沙盒向账号发送 1 次提示词（ModelTrace 为 3 轮）并按正常对话消耗少许额度。
+      {t("codex:degrade.picker.note")}
     </div>
   </div>
-);
+  );
+};

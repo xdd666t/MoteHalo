@@ -2,13 +2,13 @@ package automation
 
 import (
 	"context"
-	"fmt"
 	"strings"
 	"sync"
 	"time"
 
 	"motehalo/backend/internal/ai/spi"
 	"motehalo/backend/internal/ai/usage"
+	"motehalo/backend/internal/core/i18n"
 )
 
 const (
@@ -271,7 +271,7 @@ func (c *Coordinator) fillFallbackLiveVerifyDecision(
 					needsVerifyCooldown: true,
 					resetDueKey:         rk,
 					resetDueAt:          rAt,
-					triggerReason:       fmt.Sprintf("%s 重置窗口到期核验", winKey),
+					triggerReason:       i18n.T("ai.automation.resetDueReason", i18n.Vars{"winKey": winKey}),
 				}
 			}
 		}

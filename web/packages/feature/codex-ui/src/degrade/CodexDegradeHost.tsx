@@ -1,7 +1,9 @@
+import "../locales/zh-CN";
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { Loader2, Minus, ShieldCheck, X } from "lucide-react";
 import { useAppEnvironment, useTraceBool, useTraceString } from "@motehalo/app-desktop-ipc";
 import { MoteHaloBadge, MoteHaloButton, MoteHaloDialogFrame, showMoteHaloToast } from "@motehalo/core-design-system";
+import { t, useAppLocale } from "@motehalo/core-i18n";
 import { useAIStore, usePlatformSnapshot } from "@motehalo/ai-sdk";
 import { isCliInstallBusy, isCliReadyAndCompatible } from "../cli/CodexCliBanner";
 import { useCodexModelCatalog } from "../cli/useCodexModelCatalog";
@@ -36,6 +38,7 @@ import {
 } from "./useCodexDegradeStore";
 
 export const CodexDegradeHost: React.FC = () => {
+  useAppLocale();
   const env = useAppEnvironment();
   const snapshot = usePlatformSnapshot<CodexPayload, CodexQuota, CodexSettings>("codex");
   const loadPlatform = useAIStore((s) => s.loadPlatform);
@@ -71,7 +74,7 @@ export const CodexDegradeHost: React.FC = () => {
       setCliStatus({
         available: false,
         compatible: false,
-        message: "探测本机官方 Codex CLI 失败，请重试",
+        message: t("codex:cli.probeFailed"),
       });
     } finally {
       setCheckingCli(false);
@@ -84,12 +87,12 @@ export const CodexDegradeHost: React.FC = () => {
       const next = await env.backend.call("codex.checkCliUpdate", {});
       setCliStatus(next);
       if (next.updateAvailable && next.latestVersion) {
-        showMoteHaloToast(`发现新版本官方 Codex CLI v${next.latestVersion}，可点击升级`);
+        showMoteHaloToast(t("codex:cli.updateFoundToast", { version: next.latestVersion }));
       } else {
-        showMoteHaloToast(`已是最新官方 Codex CLI${next.version ? `（v${next.version}）` : ""}`);
+        showMoteHaloToast(t("codex:cli.upToDateToast", { version: next.version ? ` (v${next.version})` : "" }));
       }
     } catch (err) {
-      showMoteHaloToast(err instanceof Error ? err.message : "检查 Codex CLI 更新失败");
+      showMoteHaloToast(err instanceof Error ? err.message : t("codex:cli.checkUpdateFailed"));
     } finally {
       setCheckingUpdate(false);
     }
@@ -133,7 +136,7 @@ export const CodexDegradeHost: React.FC = () => {
           if (!alive) return;
           setCliStatus(next);
           if (!isCliInstallBusy(next) && isCliReadyAndCompatible(next)) {
-            showMoteHaloToast(`官方 Codex CLI 已就绪${next.version ? `（v${next.version}）` : ""}`);
+            showMoteHaloToast(t("codex:cli.alertReadyToast", { version: next.version ? ` (v${next.version})` : "" }));
           }
         })
         .catch(() => {});
@@ -149,7 +152,7 @@ export const CodexDegradeHost: React.FC = () => {
       const next = await env.backend.call("codex.installCli", {});
       setCliStatus(next);
     } catch (err) {
-      showMoteHaloToast(err instanceof Error ? err.message : "启动 Codex CLI 安装失败");
+      showMoteHaloToast(err instanceof Error ? err.message : t("codex:cli.startInstallOnlyFailed"));
     }
   };
 
@@ -176,16 +179,16 @@ export const CodexDegradeHost: React.FC = () => {
 
   const handleStart = async () => {
     if (cliUnavailable || cliInstalling) {
-      showMoteHaloToast("请先完成本机官方 Codex CLI 安装或升级");
+      showMoteHaloToast(t("codex:cli.needInstallToast"));
       return;
     }
     if (selectedIds.length === 0) {
-      showMoteHaloToast("请至少选择一个待测 Codex OAuth 账号");
+      showMoteHaloToast(t("codex:degrade.host.selectAtLeastOne"));
       return;
     }
     const benchId = activeBenchmark?.id ?? "animation";
     if (benchId !== "modeltrace" && !effectivePrompt) {
-      showMoteHaloToast("检测提示词不能为空");
+      showMoteHaloToast(t("codex:degrade.host.promptRequired"));
       return;
     }
     const { model, effort } = resolveDegradeSelection(catalog.models, modelRaw, effortRaw);
@@ -200,7 +203,7 @@ export const CodexDegradeHost: React.FC = () => {
         refreshAfter,
       });
     } catch (err) {
-      showMoteHaloToast(err instanceof Error ? err.message : "启动降智检测失败");
+      showMoteHaloToast(err instanceof Error ? err.message : t("codex:degrade.host.startFailed"));
     }
   };
 
@@ -222,12 +225,12 @@ export const CodexDegradeHost: React.FC = () => {
         <div className="min-w-0">
           <div className="flex items-center gap-1.5">
             <h2 className="truncate text-[14.5px] font-semibold tracking-tight" style={{ color: "var(--motehalo-text-primary)" }}>
-              Codex 降智检测
+              {t("codex:degrade.host.title")}
             </h2>
-            <MoteHaloBadge tone="success">CLI 沙盒</MoteHaloBadge>
+            <MoteHaloBadge tone="success">{t("codex:degrade.host.badge")}</MoteHaloBadge>
           </div>
           <p className="truncate text-[11px]" style={{ color: "var(--motehalo-text-tertiary)" }}>
-            融合 Magpie 指纹与 Cockpit 视觉/逻辑基准
+            {t("codex:degrade.host.subtitle")}
           </p>
         </div>
       </div>
@@ -235,7 +238,7 @@ export const CodexDegradeHost: React.FC = () => {
       {/* 中央分段 Tab：新建检测 / 当前结果 / 检测记录 */}
       <div
         role="tablist"
-        aria-label="Codex 降智检测视图"
+        aria-label={t("codex:degrade.host.tabsAria")}
         className="inline-flex h-8 shrink-0 items-center gap-0.5 rounded-[9px] p-0.5"
         style={{ backgroundColor: "var(--motehalo-surface-subtle)", border: "1px solid var(--motehalo-border)" }}
       >
@@ -253,7 +256,7 @@ export const CodexDegradeHost: React.FC = () => {
             boxShadow: view === "setup" ? "var(--motehalo-shadow-pill)" : undefined,
           }}
         >
-          新建检测
+          {t("codex:degrade.host.tabSetup")}
         </button>
 
         {active && (
@@ -271,7 +274,7 @@ export const CodexDegradeHost: React.FC = () => {
             }}
           >
             {activeRunning && <Loader2 size={11} className="animate-spin" />}
-            <span>{inspectBatch ? "历史查看" : "当前结果"}</span>
+            <span>{inspectBatch ? t("codex:degrade.host.tabHistoryView") : t("codex:degrade.host.tabResults")}</span>
           </button>
         )}
 
@@ -288,7 +291,7 @@ export const CodexDegradeHost: React.FC = () => {
             boxShadow: view === "history" ? "var(--motehalo-shadow-pill)" : undefined,
           }}
         >
-          检测记录
+          {t("codex:degrade.host.tabHistory")}
         </button>
       </div>
 
@@ -297,8 +300,8 @@ export const CodexDegradeHost: React.FC = () => {
         <button
           type="button"
           data-testid="codex-degrade-minimize-btn"
-          aria-label="最小化到左下角浮窗"
-          title="最小化到左下角浮窗"
+          aria-label={t("codex:degrade.host.minimizeAria")}
+          title={t("codex:degrade.host.minimizeAria")}
           onClick={minimizeDegradeDialog}
           className="motehalo-focus-ring inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-[8px] transition-colors hover:bg-[var(--motehalo-surface-subtle)]"
           style={{ color: "var(--motehalo-text-secondary)" }}
@@ -308,8 +311,8 @@ export const CodexDegradeHost: React.FC = () => {
         <button
           type="button"
           data-testid="codex-degrade-close-btn"
-          aria-label="关闭降智检测弹窗"
-          title={active ? "关闭弹窗并保留左下角浮窗" : "关闭弹窗"}
+          aria-label={t("codex:degrade.host.closeAria")}
+          title={active ? t("codex:degrade.host.closeKeepPill") : t("codex:degrade.host.closePlain")}
           onClick={minimizeDegradeDialog}
           className="motehalo-focus-ring inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-[8px] transition-colors hover:bg-[var(--motehalo-surface-subtle)]"
           style={{ color: "var(--motehalo-text-secondary)" }}
@@ -324,11 +327,11 @@ export const CodexDegradeHost: React.FC = () => {
     view === "setup" ? (
       <div className="flex w-full items-center justify-between gap-2">
         <span className="text-[11px]" style={{ color: "var(--motehalo-text-tertiary)" }}>
-          已选 {selectedIds.length} 个 OAuth 账号 · app-server 只读沙盒 · 实时流式反馈
+          {t("codex:degrade.host.footerSummary", { count: selectedIds.length })}
         </span>
         <div className="flex items-center gap-2">
           <MoteHaloButton variant="secondary" onClick={minimizeDegradeDialog}>
-            关闭
+            {t("codex:degrade.host.closeBtn")}
           </MoteHaloButton>
           <MoteHaloButton
             variant="primary"
@@ -337,7 +340,7 @@ export const CodexDegradeHost: React.FC = () => {
             icon={starting ? <Loader2 size={13} className="animate-spin" /> : <ShieldCheck size={13} />}
             onClick={() => void handleStart()}
           >
-            {starting ? "启动中..." : `开始检测 (${selectedIds.length})`}
+            {starting ? t("codex:degrade.host.startingBtn") : t("codex:degrade.host.startBtn", { count: selectedIds.length })}
           </MoteHaloButton>
         </div>
       </div>
@@ -348,7 +351,7 @@ export const CodexDegradeHost: React.FC = () => {
       <MoteHaloDialogFrame
         open={visible}
         onClose={minimizeDegradeDialog}
-        title="Codex 降智检测"
+        title={t("codex:degrade.host.title")}
         customHeader={customHeader}
         size="xl"
         tier="modal"
@@ -389,13 +392,13 @@ export const CodexDegradeHost: React.FC = () => {
             privacyMode={privacyMode}
             onCancel={() => {
               void cancelDegradeBatch(env.backend, displayBatch.id).catch((err) => {
-                showMoteHaloToast(err instanceof Error ? err.message : "终止失败");
+                showMoteHaloToast(err instanceof Error ? err.message : t("codex:degrade.host.cancelFailed"));
               });
             }}
             onNewTest={() => setDegradeView("setup")}
             onDismissActive={() => {
               void dismissDegradeBatch(env.backend, displayBatch.id).catch((err) => {
-                showMoteHaloToast(err instanceof Error ? err.message : "收起失败");
+                showMoteHaloToast(err instanceof Error ? err.message : t("codex:degrade.host.dismissFailed"));
               });
             }}
           />

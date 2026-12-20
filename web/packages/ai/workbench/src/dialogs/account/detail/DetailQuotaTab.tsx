@@ -1,6 +1,7 @@
 import React from "react";
 import { AlertTriangle, ArrowRight, Copy } from "lucide-react";
 import { MoteHaloBadge, MoteHaloButton } from "@motehalo/core-design-system";
+import { t, useAppLocale } from "@motehalo/core-i18n";
 import {
   formatShortDateTime,
   getAIPlatformPlugin,
@@ -66,7 +67,7 @@ function renderFallbackQuotaBody(account: PublicAccountEnvelope, privacyMode: bo
         )}
       </div>
       <div className="font-mono text-[11px]" style={{ color: "var(--motehalo-text-tertiary)" }}>
-        更新于 {formatShortDateTime(account.lastRefreshedAt || account.lastUsedAt || account.createdAt)}
+        {t("aiWorkbench:detail.updatedAtPrefix", { time: formatShortDateTime(account.lastRefreshedAt || account.lastUsedAt || account.createdAt) })}
       </div>
     </div>
   );
@@ -80,6 +81,7 @@ export const DetailQuotaTab: React.FC<DetailQuotaTabProps> = ({
   onOpenExternal,
   onJumpToRiskTimeline,
 }) => {
+  useAppLocale();
   const plugin = getAIPlatformPlugin(account.platform);
   const diagnostic = extractCurrentDiagnostic(account);
   const showDiagBanner = Boolean(diagnostic && (account.projection.health === "abnormal" || account.requiresReauth || account.quotaError));
@@ -101,16 +103,16 @@ export const DetailQuotaTab: React.FC<DetailQuotaTabProps> = ({
               style={{ color: "var(--motehalo-danger)" }}
             >
               <AlertTriangle size={14} className="shrink-0" />
-              <span>当前异常 / 风控完整诊断</span>
+              <span>{t("aiWorkbench:detail.currentDiagTitle")}</span>
             </div>
             <div className="flex shrink-0 items-center gap-1.5">
               <MoteHaloButton
                 size="sm"
                 variant="ghost"
                 icon={<Copy size={12} />}
-                onClick={() => onCopyText(diagnostic, "完整诊断信息")}
+                onClick={() => onCopyText(diagnostic, t("aiWorkbench:detail.copyDiagLabel"))}
               >
-                复制诊断
+                {t("aiWorkbench:detail.copyDiagBtn")}
               </MoteHaloButton>
               <MoteHaloButton
                 size="sm"
@@ -118,7 +120,7 @@ export const DetailQuotaTab: React.FC<DetailQuotaTabProps> = ({
                 icon={<ArrowRight size={12} />}
                 onClick={onJumpToRiskTimeline}
               >
-                风控时间线
+                {t("aiWorkbench:detail.riskTimelineBtn")}
               </MoteHaloButton>
             </div>
           </div>

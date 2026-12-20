@@ -13,6 +13,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"motehalo/backend/internal/core/i18n"
 )
 
 type githubReleaseAsset struct {
@@ -212,7 +214,7 @@ func prepareExistingReleaseAsset(
 			continue
 		}
 		if !overwriteExisting && a.Size == expectedSize {
-			fmt.Printf("[publish-release] 资产 %s 已完整存在于 GitHub (大小一致: %d 字节)，跳过重复传输\n", fileName, expectedSize)
+			fmt.Print(i18n.T("cliRelease.release.assetExistsSkip", fileName, expectedSize))
 			return true
 		}
 		_ = deleteGitHubReleaseAsset(apiClient, owner, repo, a.ID, token)
@@ -229,7 +231,7 @@ func isReleaseAssetUploaded(apiClient *http.Client, owner, repo string, releaseI
 	}
 	for _, fa := range freshAssets {
 		if fa.Name == fileName && fa.Size == expectedSize {
-			fmt.Printf("[publish-release] 资产 %s 经远端核验已完整接收 (%d 字节)\n", fileName, expectedSize)
+			fmt.Print(i18n.T("cliRelease.release.assetVerified", fileName, expectedSize))
 			return true
 		}
 	}
@@ -271,10 +273,10 @@ func uploadGitHubReleaseAssetWithRetry(
 			return nil
 		}
 		if attempt >= maxAttempts {
-			return fmt.Errorf("上传资产 %s 失败 (已重试 %d 次): %w", fileName, maxAttempts, doErr)
+			return fmt.Errorf("%s: %w", i18n.T("cliRelease.release.uploadAssetFailed", fileName, maxAttempts), doErr)
 		}
 		backoff := time.Duration(1<<uint(attempt)) * time.Second
-		fmt.Printf("[publish-release] 上传 %s 遇到网络波动 (%v)，等待 %v 后第 %d/%d 次重试...\n", fileName, doErr, backoff, attempt+1, maxAttempts)
+		fmt.Print(i18n.T("cliRelease.release.uploadRetry", fileName, doErr, backoff, attempt+1, maxAttempts))
 		time.Sleep(backoff)
 	}
 	return nil
@@ -351,7 +353,7 @@ func uploadGitHubReleaseAssetsConcurrent(
 				defer wg.Done()
 				sem <- struct{}{}
 				defer func() { <-sem }()
-				fmt.Printf("[publish-release] 并发上传资产: %s ...\n", assetName)
+				fmt.Print(i18n.T("cliRelease.release.uploadConcurrent", assetName))
 				if err := uploadGitHubReleaseAssetWithRetry(apiClient, uploadClient, owner, repo, releaseID, uploadURLTemplate, token, assetPath, overwriteExisting); err != nil {
 					errMu.Lock()
 					if firstErr == nil {
@@ -369,7 +371,7 @@ func uploadGitHubReleaseAssetsConcurrent(
 
 	for _, assetPath := range manifests {
 		assetName := filepath.Base(assetPath)
-		fmt.Printf("[publish-release] 上传清单资产: %s ...\n", assetName)
+		fmt.Print(i18n.T("cliRelease.release.uploadManifest", assetName))
 		if err := uploadGitHubReleaseAssetWithRetry(apiClient, uploadClient, owner, repo, releaseID, uploadURLTemplate, token, assetPath, true); err != nil {
 			return err
 		}

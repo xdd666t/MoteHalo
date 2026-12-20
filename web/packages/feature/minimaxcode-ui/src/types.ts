@@ -1,4 +1,6 @@
+import "./locales/zh-CN";
 import type { PercentAutoSwitchConfig } from "@motehalo/ai-sdk";
+import { t } from "@motehalo/core-i18n";
 
 export interface MinimaxCodeCheckinInfo {
   readonly checkedInToday: boolean;
@@ -52,8 +54,18 @@ export interface MinimaxCodeSettings {
 }
 
 export const MINIMAXCODE_PARTITION_OPTIONS = [
-  { value: "cn", label: "国内区 (CN)" },
-  { value: "en", label: "国际区 (EN)" },
+  {
+    value: "cn",
+    get label() {
+      return t("minimaxcode:region.cn");
+    },
+  },
+  {
+    value: "en",
+    get label() {
+      return t("minimaxcode:region.en");
+    },
+  },
 ] as const;
 
 export function isMinimaxCN(region?: string): boolean {

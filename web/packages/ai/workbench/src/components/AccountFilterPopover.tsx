@@ -11,6 +11,7 @@ import {
   X,
 } from "lucide-react";
 import { MoteHaloPopover } from "@motehalo/core-design-system";
+import { t, useAppLocale } from "@motehalo/core-i18n";
 import {
   getAIPlatformPlugin,
   normalizeSortBy,
@@ -22,38 +23,43 @@ import {
 import { ConfigPresetBar } from "./ConfigPresetBar";
 import { FilterTagSection } from "./FilterTagSection";
 
-const SortOptions: readonly { readonly value: AISortBy; readonly label: string }[] = [
-  { value: "manual", label: "手动顺序" },
-  { value: "quota_desc", label: "余量高 → 低" },
-  { value: "quota_asc", label: "余量低 → 高" },
-  { value: "reset_asc", label: "重置 / 到期最早" },
-  { value: "recent", label: "最近切换 / 使用" },
+const SortOptions: readonly { readonly value: AISortBy; readonly labelKey: string }[] = [
+  { value: "manual", labelKey: "aiWorkbench:filter.sortManual" },
+  { value: "quota_desc", labelKey: "aiWorkbench:filter.sortQuotaDesc" },
+  { value: "quota_asc", labelKey: "aiWorkbench:filter.sortQuotaAsc" },
+  { value: "reset_asc", labelKey: "aiWorkbench:filter.sortResetAsc" },
+  { value: "recent", labelKey: "aiWorkbench:filter.sortRecent" },
 ];
 
-const HealthOptionList: readonly { readonly id: AccountHealth; readonly label: string }[] = [
-  { id: "healthy", label: "健康" },
-  { id: "abnormal", label: "异常" },
+const HealthOptionList: readonly { readonly id: AccountHealth; readonly labelKey: string }[] = [
+  { id: "healthy", labelKey: "aiWorkbench:filter.healthHealthy" },
+  { id: "abnormal", labelKey: "aiWorkbench:filter.healthAbnormal" },
 ];
 
-const DefaultAllTierOptions: readonly { readonly value: string; readonly label: string }[] = [
-  { value: "ULTRA", label: "ULTRA 20X" },
-  { value: "ULTRA_LITE", label: "ULTRA 5X" },
-  { value: "PRO", label: "PRO / PLUS" },
-  { value: "ENTERPRISE", label: "企业版 / Team" },
-  { value: "FREE", label: "FREE" },
-  { value: "TRIAL", label: "TRIAL" },
-  { value: "API_KEY", label: "API Key" },
-];
+function getDefaultAllTierOptions(): readonly { readonly value: string; readonly label: string }[] {
+  return [
+    { value: "ULTRA", label: "ULTRA 20X" },
+    { value: "ULTRA_LITE", label: "ULTRA 5X" },
+    { value: "PRO", label: "PRO / PLUS" },
+    { value: "ENTERPRISE", label: t("aiWorkbench:filter.tierEnterprise") },
+    { value: "FREE", label: "FREE" },
+    { value: "TRIAL", label: "TRIAL" },
+    { value: "API_KEY", label: "API Key" },
+  ];
+}
 
-const FallbackTierLabels: Readonly<Record<string, string>> = {
-  ULTRA: "ULTRA 20X",
-  ULTRA_LITE: "ULTRA 5X",
-  PRO: "PRO / PLUS",
-  ENTERPRISE: "企业版 / Team",
-  FREE: "FREE",
-  TRIAL: "TRIAL",
-  API_KEY: "API Key",
-};
+function getFallbackTierLabel(tier: string): string {
+  if (tier === "ENTERPRISE") return t("aiWorkbench:filter.tierEnterprise");
+  const staticMap: Readonly<Record<string, string>> = {
+    ULTRA: "ULTRA 20X",
+    ULTRA_LITE: "ULTRA 5X",
+    PRO: "PRO / PLUS",
+    FREE: "FREE",
+    TRIAL: "TRIAL",
+    API_KEY: "API Key",
+  };
+  return staticMap[tier] ?? tier;
+}
 
 function sameUnordered(a: readonly string[], b: readonly string[]): boolean {
   if (a.length !== b.length) return false;
@@ -74,13 +80,13 @@ function buildScopedTierOptions(
   selectedTiers: readonly string[],
 ): readonly { readonly value: string; readonly label: string }[] {
   const plugin = scope && scope !== "all" ? getAIPlatformPlugin(scope) : undefined;
-  const base = plugin?.tierFilterOptions ?? DefaultAllTierOptions;
+  const base = plugin?.tierFilterOptions ?? getDefaultAllTierOptions();
   const seen = new Set(base.map((opt) => opt.value));
   const extras: { readonly value: string; readonly label: string }[] = [];
   for (const tier of [...(availableTiers ?? []), ...selectedTiers]) {
     if (!tier || seen.has(tier)) continue;
     seen.add(tier);
-    extras.push({ value: tier, label: FallbackTierLabels[tier] ?? tier });
+    extras.push({ value: tier, label: getFallbackTierLabel(tier) });
   }
   return extras.length > 0 ? [...base, ...extras] : base;
 }
@@ -157,6 +163,7 @@ export const AccountFilterPopover: React.FC<AccountFilterPopoverProps> = ({
   onOpenGroupManager,
   onOpenTagManager,
 }) => {
+  const locale = useAppLocale();
   const [open, setOpen] = useState(false);
   const normalizedSort = normalizeSortBy(sortBy);
 
@@ -166,7 +173,7 @@ export const AccountFilterPopover: React.FC<AccountFilterPopoverProps> = ({
   );
   const tierOptions = useMemo(
     () => buildScopedTierOptions(activePlatform, availableTiers, tierFilters),
-    [activePlatform, availableTiers, tierFilters],
+    [activePlatform, availableTiers, tierFilters, locale],
   );
   const validTagLowerSet = useMemo(() => new Set(allTags.map((t) => t.toLowerCase())), [allTags]);
   const effectiveTagFilters = useMemo(
@@ -243,7 +250,7 @@ export const AccountFilterPopover: React.FC<AccountFilterPopoverProps> = ({
         align="end"
         sideOffset={8}
         role="dialog"
-        ariaLabel="筛选与排序配置面板"
+        ariaLabel={t("aiWorkbench:filter.panelAria")}
         testId="filter-popover-panel"
         contentClassName="flex w-[448px] max-w-[94vw] max-h-[min(680px,calc(100vh-88px))] flex-col overflow-hidden rounded-[16px] p-0"
         contentStyle={{
@@ -257,7 +264,7 @@ export const AccountFilterPopover: React.FC<AccountFilterPopoverProps> = ({
             data-testid="filter-popover-trigger"
             aria-expanded={open}
             aria-haspopup="dialog"
-            title={activeCount > 0 ? `列表配置 · 已启用 ${activeCount} 项筛选` : "列表筛选与排序配置"}
+            title={activeCount > 0 ? t("aiWorkbench:filter.triggerTitleActive", { count: activeCount }) : t("aiWorkbench:filter.triggerTitleIdle")}
             className="motehalo-focus-ring inline-flex h-8 shrink-0 items-center gap-1.5 rounded-[9px] px-2.5 text-xs font-medium whitespace-nowrap cursor-pointer transition-colors"
             style={{
               backgroundColor: open || activeCount > 0 ? "var(--motehalo-accent-soft)" : "var(--motehalo-surface-subtle)",
@@ -266,7 +273,7 @@ export const AccountFilterPopover: React.FC<AccountFilterPopoverProps> = ({
             }}
           >
             <SlidersHorizontal size={13} />
-            <span>配置</span>
+            <span>{t("aiWorkbench:filter.configBtn")}</span>
           </button>
         }
       >
@@ -278,7 +285,7 @@ export const AccountFilterPopover: React.FC<AccountFilterPopoverProps> = ({
           <div className="flex items-center gap-2">
             <SlidersHorizontal size={13} style={{ color: "var(--motehalo-accent)" }} />
             <span className="text-[12.5px] font-semibold" style={{ color: "var(--motehalo-text-primary)" }}>
-              视图配置与筛选
+              {t("aiWorkbench:filter.panelTitle")}
             </span>
             {activeCount > 0 && (
               <span
@@ -288,7 +295,7 @@ export const AccountFilterPopover: React.FC<AccountFilterPopoverProps> = ({
                   color: "var(--motehalo-accent)",
                 }}
               >
-                {activeCount} 项生效
+                {t("aiWorkbench:filter.activeCountBadge", { count: activeCount })}
               </span>
             )}
           </div>
@@ -301,12 +308,12 @@ export const AccountFilterPopover: React.FC<AccountFilterPopoverProps> = ({
                 style={{ color: "var(--motehalo-text-secondary)", border: "1px solid var(--motehalo-border)" }}
               >
                 <RotateCcw size={10} />
-                <span>重置</span>
+                <span>{t("aiWorkbench:filter.reset")}</span>
               </button>
             )}
             <button
               type="button"
-              aria-label="关闭配置面板"
+              aria-label={t("aiWorkbench:filter.closeAria")}
               onClick={() => setOpen(false)}
               className="motehalo-focus-ring inline-flex h-6 w-6 items-center justify-center rounded-[7px] cursor-pointer transition-colors hover:bg-[var(--motehalo-surface-subtle)]"
               style={{ color: "var(--motehalo-text-tertiary)" }}
@@ -344,7 +351,7 @@ export const AccountFilterPopover: React.FC<AccountFilterPopoverProps> = ({
 
               {sortBy && onSortChange && (
                 <FilterSection
-                  title="排序方式"
+                  title={t("aiWorkbench:filter.sortSectionTitle")}
                   icon={<ListFilter size={12} />}
                   action={
                     onToggleCurrentFirst ? (
@@ -362,7 +369,7 @@ export const AccountFilterPopover: React.FC<AccountFilterPopoverProps> = ({
                         }}
                       >
                         <Pin size={10} />
-                        <span>当前号置顶</span>
+                        <span>{t("aiWorkbench:filter.currentFirst")}</span>
                       </button>
                     ) : undefined
                   }
@@ -372,7 +379,7 @@ export const AccountFilterPopover: React.FC<AccountFilterPopoverProps> = ({
                       key={opt.value}
                       testId={`sort-option-${opt.value}`}
                       active={normalizedSort === opt.value}
-                      label={opt.label}
+                      label={t(opt.labelKey)}
                       idleBg="var(--motehalo-surface)"
                       onClick={() => onSortChange(opt.value)}
                     />
@@ -383,11 +390,11 @@ export const AccountFilterPopover: React.FC<AccountFilterPopoverProps> = ({
           )}
 
           <div className="flex flex-col gap-3">
-            <FilterSection title="账号状态" icon={<Activity size={12} />}>
+            <FilterSection title={t("aiWorkbench:filter.healthSectionTitle")} icon={<Activity size={12} />}>
               <MultiChip
                 testId="filter-health-all"
                 active={healthFilters.length === 0}
-                label="全部"
+                label={t("aiWorkbench:filter.all")}
                 count={totalHealthCount}
                 onClick={handleClearHealth}
               />
@@ -396,7 +403,7 @@ export const AccountFilterPopover: React.FC<AccountFilterPopoverProps> = ({
                   key={opt.id}
                   testId={`filter-health-${opt.id}`}
                   active={healthFilters.includes(opt.id)}
-                  label={opt.label}
+                  label={t(opt.labelKey)}
                   count={healthCounts ? (healthCounts[opt.id] ?? 0) : undefined}
                   onClick={() => onToggleHealth(opt.id)}
                 />
@@ -405,11 +412,11 @@ export const AccountFilterPopover: React.FC<AccountFilterPopoverProps> = ({
 
             <div style={{ borderTop: "1px solid var(--motehalo-border)" }} />
 
-            <FilterSection title="套餐类型" icon={<Layers size={12} />}>
+            <FilterSection title={t("aiWorkbench:filter.tierSectionTitle")} icon={<Layers size={12} />}>
               <MultiChip
                 testId="filter-tier-all"
                 active={tierFilters.length === 0}
-                label="全部"
+                label={t("aiWorkbench:filter.all")}
                 count={totalTierCount}
                 onClick={handleClearTiers}
               />
@@ -429,7 +436,7 @@ export const AccountFilterPopover: React.FC<AccountFilterPopoverProps> = ({
               <>
                 <div style={{ borderTop: "1px solid var(--motehalo-border)" }} />
                 <FilterSection
-                  title="账号分组"
+                  title={t("aiWorkbench:filter.groupSectionTitle")}
                   icon={<FolderKanban size={12} />}
                   action={
                     <button
@@ -442,14 +449,14 @@ export const AccountFilterPopover: React.FC<AccountFilterPopoverProps> = ({
                       className="inline-flex items-center gap-1 text-[11px] font-medium cursor-pointer hover:underline"
                       style={{ color: "var(--motehalo-accent)" }}
                     >
-                      管理分组
+                      {t("aiWorkbench:filter.manageGroups")}
                     </button>
                   }
                 >
                   <MultiChip
                     testId="filter-group-all"
                     active={groupFilters.length === 0}
-                    label="全部"
+                    label={t("aiWorkbench:filter.all")}
                     count={totalGroupCount}
                     onClick={handleClearGroups}
                   />
@@ -466,7 +473,7 @@ export const AccountFilterPopover: React.FC<AccountFilterPopoverProps> = ({
                   <MultiChip
                     testId="filter-group-__ungrouped__"
                     active={groupFilters.includes("__ungrouped__")}
-                    label="未分组"
+                    label={t("aiWorkbench:filter.ungrouped")}
                     count={groupCounts ? (groupCounts.__ungrouped__ ?? 0) : undefined}
                     onClick={() => onToggleGroup("__ungrouped__")}
                   />

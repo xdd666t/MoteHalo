@@ -10,6 +10,7 @@ import (
 	"motehalo/backend/internal/ai/spi/risk"
 	"motehalo/backend/internal/ai/store"
 	"motehalo/backend/internal/ai/usage"
+	"motehalo/backend/internal/core/i18n"
 )
 
 const (
@@ -65,7 +66,7 @@ func GetDetail(
 	accountID string,
 ) (spi.AccountDetailView, error) {
 	if repo == nil || plug == nil {
-		return spi.AccountDetailView{}, errors.New("运行时尚未就绪")
+		return spi.AccountDetailView{}, errors.New(i18n.T("ai.runtime.detailNotReady"))
 	}
 	plat := strings.ToLower(strings.TrimSpace(plug.Descriptor().ID))
 	aid := strings.TrimSpace(accountID)
@@ -74,7 +75,7 @@ func GetDetail(
 		return spi.AccountDetailView{}, err
 	}
 	if !found {
-		return spi.AccountDetailView{}, errors.New("账号不存在")
+		return spi.AccountDetailView{}, errors.New(i18n.T("ai.runtime.accountNotFound"))
 	}
 
 	nowMs := time.Now().UnixMilli()

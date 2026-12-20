@@ -1,5 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { FlaskConical, History, Loader2, Repeat, SlidersHorizontal, X } from "lucide-react";
+import { t, useAppLocale } from "@motehalo/core-i18n";
+import "../../locales/zh-CN";
 import { MoteHaloBadge, MoteHaloButton, MoteHaloSwitch, showMoteHaloToast } from "@motehalo/core-design-system";
 import { useTraceBool } from "@motehalo/app-desktop-ipc";
 import {
@@ -64,19 +66,56 @@ function readAutoCheckin(settings: Record<string, unknown>): AutoCheckinBrief | 
 
 function formatEtaLabel(etaSeconds?: number): string {
   if (!etaSeconds || etaSeconds <= 0) return "";
-  if (etaSeconds < 60) return `预计 <1m 触阈`;
+  if (etaSeconds < 60) return t("aiWorkbench:automation.etaUnderMin");
   const mins = Math.round(etaSeconds / 60);
-  if (mins < 60) return `预计 ${mins}m 触阈`;
+  if (mins < 60) return t("aiWorkbench:automation.etaMins", { mins });
   const hrs = Math.floor(mins / 60);
   const rem = mins % 60;
-  return rem > 0 ? `预计 ${hrs}h${rem}m 触阈` : `预计 ${hrs}h 触阈`;
+  return rem > 0 ? t("aiWorkbench:automation.etaHoursMins", { hrs, rem }) : t("aiWorkbench:automation.etaHours", { hrs });
 }
 
 function formatPlannedAction(action: string): string {
-  if (action === "sync_idle_credentials") return "客户端未运行 · 静默同步凭据不弹窗";
-  if (action === "turn_boundary_wait") return "等待本轮结束安全重启（绝不中途硬杀）";
-  if (action === "immediate_restart") return "验活后立即重启客户端";
-  return "不执行切号";
+  if (action === "sync_idle_credentials") return t("aiWorkbench:automation.actionSyncIdle");
+  if (action === "turn_boundary_wait") return t("aiWorkbench:automation.actionTurnWait");
+  if (action === "immediate_restart") return t("aiWorkbench:automation.actionImmediate");
+  return t("aiWorkbench:automation.actionNone");
+}
+
+function resolveAutomationStatusBadge(
+  enabled: boolean,
+  view: PlatformSnapshot["autoSwitchView"],
+  candidateCount: number,
+  isRealtimeWatcher: boolean,
+): { readonly tone: "neutral" | "warning" | "success"; readonly text: string; readonly dot: boolean } {
+  if (!enabled) return { tone: "neutral", text: t("aiWorkbench:automation.statusOff"), dot: false };
+  const executionLabels: Record<string, string> = {
+    verifying: t("aiWorkbench:automation.execVerifying"),
+    switching: t("aiWorkbench:automation.execSwitching"),
+    confirming: t("aiWorkbench:automation.execConfirming"),
+    paused: t("aiWorkbench:automation.execPaused"),
+    refresh_blocked: t("aiWorkbench:automation.execRefreshBlocked"),
+    retry_wait: t("aiWorkbench:automation.execRetryWait"),
+  };
+  const executionLabel = view && executionLabels[view.state];
+  if (executionLabel) return { tone: "warning", text: executionLabel, dot: true };
+  if (view?.state === "storm_cooldown" || view?.stormActive) {
+    return { tone: "warning", text: t("aiWorkbench:automation.statusStorm", { sec: view?.cooldownRemainingSec ?? 0 }), dot: true };
+  }
+  if (view?.state === "waiting_turn_end") {
+    const text = view.pendingTurnWaitSec
+      ? t("aiWorkbench:automation.statusTurnWaitSec", { sec: view.pendingTurnWaitSec })
+      : t("aiWorkbench:automation.statusTurnWait");
+    return { tone: "warning", text, dot: true };
+  }
+  if (view?.state === "cooldown") {
+    return { tone: "neutral", text: t("aiWorkbench:automation.statusCooldown", { sec: view.cooldownRemainingSec ?? 0 }), dot: false };
+  }
+  if (candidateCount === 0) return { tone: "warning", text: t("aiWorkbench:automation.statusNoCandidate"), dot: true };
+  return {
+    tone: "success",
+    text: isRealtimeWatcher ? t("aiWorkbench:automation.statusRunningRealtime") : t("aiWorkbench:automation.statusRunningPoll"),
+    dot: true,
+  };
 }
 
 export const AutomationPanel: React.FC<AutomationPanelProps> = ({
@@ -84,6 +123,7 @@ export const AutomationPanel: React.FC<AutomationPanelProps> = ({
   snapshot,
   onOpenSettings,
 }) => {
+  useAppLocale();
   const plugin = useAIPlatformPlugin(platform);
   const updatePlatformSettings = useAIStore((s) => s.updatePlatformSettings);
   const dryRunAutoSwitch = useAIStore((s) => s.dryRunAutoSwitch);
@@ -132,7 +172,7 @@ export const AutomationPanel: React.FC<AutomationPanelProps> = ({
       await updatePlatformSettings(platform, next);
       dirtyRef.current = false;
     } catch (err) {
-      showMoteHaloToast(err instanceof Error ? err.message : "保存自动切号策略失败");
+      showMoteHaloToast(err instanceof Error ? err.message : t("aiWorkbench:automation.saveFailedToast"));
     } finally {
       setSavingGuard(false);
     }
@@ -222,28 +262,7 @@ export const AutomationPanel: React.FC<AutomationPanelProps> = ({
   const etaLabel = formatEtaLabel(view?.etaSeconds);
   const autoCheckin = snapshot.descriptor.supportsCheckin ? readAutoCheckin(draftSettings) : undefined;
 
-  const executionLabels: Record<string, string> = {
-    verifying: "正在验活",
-    switching: "正在切换",
-    confirming: "正在核对目标凭据",
-    paused: "已暂停 · 需要处理",
-    refresh_blocked: "等待远端核验",
-    retry_wait: "等待复查",
-  };
-  const executionLabel = view && executionLabels[view.state];
-  const statusBadge = !enabled
-    ? { tone: "neutral" as const, text: "未开启", dot: false }
-    : executionLabel
-      ? { tone: "warning" as const, text: executionLabel, dot: true }
-      : view?.state === "storm_cooldown" || view?.stormActive
-        ? { tone: "warning" as const, text: `熔断退避 · ${view?.cooldownRemainingSec ?? 0}s`, dot: true }
-        : view?.state === "waiting_turn_end"
-          ? { tone: "warning" as const, text: view.pendingTurnWaitSec ? `等待本轮结束 · ${view.pendingTurnWaitSec}s` : "已暂缓 · 等待会话结束", dot: true }
-          : view?.state === "cooldown"
-            ? { tone: "neutral" as const, text: `冷却中 · ${view.cooldownRemainingSec ?? 0}s`, dot: false }
-            : candidateCount === 0
-              ? { tone: "warning" as const, text: "已开启 · 待补健康号", dot: true }
-              : { tone: "success" as const, text: isRealtimeWatcher ? "运行中 · 实时监听" : "运行中 · 自适应监测", dot: true };
+  const statusBadge = resolveAutomationStatusBadge(enabled, view, candidateCount, isRealtimeWatcher);
 
   const hasStormAlert = Boolean(
     view?.enabled &&
@@ -257,7 +276,7 @@ export const AutomationPanel: React.FC<AutomationPanelProps> = ({
     try {
       setDryRunResult(await dryRunAutoSwitch(platform));
     } catch (err) {
-      showMoteHaloToast(err instanceof Error ? err.message : "演练检测失败");
+      showMoteHaloToast(err instanceof Error ? err.message : t("aiWorkbench:automation.dryRunFailedToast"));
     } finally {
       setDryRunning(false);
     }
@@ -267,9 +286,9 @@ export const AutomationPanel: React.FC<AutomationPanelProps> = ({
     setResettingStorm(true);
     try {
       await resetAutoSwitchGuard(platform);
-      showMoteHaloToast("已解除自动切号熔断并重置候选隔离");
+      showMoteHaloToast(t("aiWorkbench:automation.stormResetDoneToast"));
     } catch (err) {
-      showMoteHaloToast(err instanceof Error ? err.message : "解除熔断失败");
+      showMoteHaloToast(err instanceof Error ? err.message : t("aiWorkbench:automation.stormResetFailedToast"));
     } finally {
       setResettingStorm(false);
     }
@@ -291,7 +310,7 @@ export const AutomationPanel: React.FC<AutomationPanelProps> = ({
             {!autoSwitchUnsupported && (
               <MoteHaloSwitch
                 checked={enabled}
-                ariaLabel={`开启 ${displayName} 自动切号`}
+                ariaLabel={t("aiWorkbench:automation.toggleAria", { name: displayName })}
                 onChange={(v) => patchSectionImmediate({ autoSwitchEnabled: v })}
               />
             )}
@@ -303,7 +322,7 @@ export const AutomationPanel: React.FC<AutomationPanelProps> = ({
             </span>
             <div className="flex min-w-0 flex-wrap items-center gap-2">
               <h3 className="text-[13px] font-semibold tracking-tight" style={{ color: "var(--motehalo-text-primary)" }}>
-                {displayName} 自动切号
+                {t("aiWorkbench:automation.panelTitle", { name: displayName })}
               </h3>
               {!autoSwitchUnsupported && (
                 <MoteHaloBadge tone={statusBadge.tone} dot={statusBadge.dot}>
@@ -318,7 +337,7 @@ export const AutomationPanel: React.FC<AutomationPanelProps> = ({
               {savingGuard && (
                 <span className="inline-flex items-center gap-1 text-[11px]" style={{ color: "var(--motehalo-text-tertiary)" }}>
                   <Loader2 size={11} className="animate-spin" />
-                  同步中
+                  {t("aiWorkbench:automation.syncing")}
                 </span>
               )}
             </div>
@@ -334,7 +353,7 @@ export const AutomationPanel: React.FC<AutomationPanelProps> = ({
                 icon={dryRunning ? <Loader2 size={12} className="animate-spin" /> : <FlaskConical size={12} />}
                 onClick={() => void handleDryRun()}
               >
-                演练
+                {t("aiWorkbench:automation.dryRunBtn")}
               </MoteHaloButton>
               <MoteHaloButton
                 size="sm"
@@ -342,7 +361,7 @@ export const AutomationPanel: React.FC<AutomationPanelProps> = ({
                 icon={<History size={12} />}
                 onClick={() => openDialog({ kind: "history", platform })}
               >
-                记录
+                {t("aiWorkbench:automation.historyBtn")}
               </MoteHaloButton>
               <MoteHaloButton
                 size="sm"
@@ -350,7 +369,7 @@ export const AutomationPanel: React.FC<AutomationPanelProps> = ({
                 icon={<SlidersHorizontal size={12} />}
                 onClick={() => openDialog({ kind: "refresh_strategy", scope: platform })}
               >
-                刷新策略
+                {t("aiWorkbench:automation.strategyBtn")}
               </MoteHaloButton>
             </div>
           )}
@@ -362,7 +381,7 @@ export const AutomationPanel: React.FC<AutomationPanelProps> = ({
             className="mx-4 mb-4 rounded-[10px] px-4 py-6 text-center text-xs"
             style={{ backgroundColor: "var(--motehalo-surface-subtle)", color: "var(--motehalo-text-tertiary)" }}
           >
-            {displayName} 账号不直接持有可评估的配额余额，请在账号列表中手动切换或前往关联平台配置自动切号。
+            {t("aiWorkbench:automation.unsupportedNotice", { name: displayName })}
           </div>
         ) : (
           <>
@@ -384,18 +403,22 @@ export const AutomationPanel: React.FC<AutomationPanelProps> = ({
                       <FlaskConical size={13} style={{ color: "var(--motehalo-accent)" }} className="shrink-0" />
                       <span>
                         {dryRunResult.wouldTriggerNow
-                          ? `当前已命中触发条件（${dryRunResult.triggerReason || "低额"}）`
-                          : "当前未触阈（监控正常）"}
+                          ? t("aiWorkbench:automation.dryRunHit", { reason: dryRunResult.triggerReason || t("aiWorkbench:automation.dryRunLowQuota") })
+                          : t("aiWorkbench:automation.dryRunMiss")}
                         {dryRunResult.blockedReason ? ` · ${dryRunResult.blockedReason}` : ""}
                         {dryRunResult.nextCandidate
-                          ? ` · 下一棒：${maskIdentity(dryRunResult.nextCandidate.title, privacy)}（${dryRunResult.nextCandidate.primaryMetric}${dryRunResult.nextCandidate.prewarmed ? " · 已预热" : ""}）`
+                          ? t("aiWorkbench:automation.dryRunNext", {
+                              title: maskIdentity(dryRunResult.nextCandidate.title, privacy),
+                              metric: dryRunResult.nextCandidate.primaryMetric,
+                              prewarmed: dryRunResult.nextCandidate.prewarmed ? t("aiWorkbench:automation.dryRunPrewarmed") : "",
+                            })
                           : ""}
-                        {` · 执行方式：${formatPlannedAction(dryRunResult.plannedAction)}`}
+                        {t("aiWorkbench:automation.dryRunAction", { action: formatPlannedAction(dryRunResult.plannedAction) })}
                       </span>
                     </div>
                     <button
                       type="button"
-                      aria-label="关闭演练结果"
+                      aria-label={t("aiWorkbench:automation.closeDryRunAria")}
                       onClick={() => setDryRunResult(null)}
                       className="cursor-pointer p-0.5"
                       style={{ color: "var(--motehalo-text-secondary)" }}

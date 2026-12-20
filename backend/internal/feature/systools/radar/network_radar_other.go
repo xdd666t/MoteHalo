@@ -10,6 +10,7 @@ import (
 	"strings"
 	"time"
 
+	"motehalo/backend/internal/core/i18n"
 	"motehalo/backend/internal/core/process"
 	"motehalo/backend/internal/feature/systools/metrics"
 )
@@ -20,7 +21,7 @@ func ReadActiveAdapterDetail(selectedName string, adapters []metrics.NetworkAdap
 		name = adapters[0].Name
 	}
 	if name == "" {
-		name = "自动聚合"
+		name = i18n.T("systools.autoAggregate")
 	}
 	return ActiveAdapterDetail{Name: name}
 }
@@ -53,7 +54,7 @@ func ReadSystemProxyStatus(adapters []metrics.NetworkAdapterInfo) SystemProxySta
 }
 
 func SetSystemProxyEnabled(_ bool, adapters []metrics.NetworkAdapterInfo) (SystemProxyStatus, error) {
-	return ReadSystemProxyStatus(adapters), fmt.Errorf("当前平台暂不支持应用内一键切换系统代理，请在系统网络设置中调整")
+	return ReadSystemProxyStatus(adapters), fmt.Errorf("%s", i18n.T("systools.proxySwitchUnsupported"))
 }
 
 func CollectFastTCPRadar() ([]ProcessConnSummary, []metrics.PortEntry) {

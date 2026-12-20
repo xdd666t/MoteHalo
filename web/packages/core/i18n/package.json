@@ -1,0 +1,21 @@
+{
+  "name": "@motehalo/core-i18n",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "main": "./src/index.ts",
+  "types": "./.tsbuild/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./.tsbuild/index.d.ts",
+      "default": "./src/index.ts"
+    }
+  },
+  "dependencies": {
+    "i18next": "^25.1.1",
+    "react-i18next": "^15.5.1"
+  },
+  "peerDependencies": {
+    "react": "^19.1.0"
+  }
+}

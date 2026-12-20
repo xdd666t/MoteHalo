@@ -10,6 +10,8 @@ import (
 	"runtime"
 	"strings"
 	"time"
+
+	"motehalo/backend/internal/core/i18n"
 )
 
 // EngineInstallHints 返回 macOS / Linux 下常见本机已装开源工具的标准安装路径提示。
@@ -43,7 +45,7 @@ func EngineInstallHints(engineID string) []string {
 func MoveToTrash(paths []string) error {
 	home := UserHomeDir()
 	if home == "" {
-		return fmt.Errorf("无法定位用户目录以执行回收站移动")
+		return fmt.Errorf("%s", i18n.T("core.platform.homeDirNotFoundForTrash"))
 	}
 
 	var filesDir, infoDir string
@@ -88,7 +90,7 @@ func MoveToTrash(paths []string) error {
 			dest = filepath.Join(filesDir, destName)
 		}
 		if err := os.Rename(clean, dest); err != nil {
-			return fmt.Errorf("移入回收站失败 (%s): %w", baseName, err)
+			return fmt.Errorf("%s: %w", i18n.T("core.platform.moveToTrashFailed", baseName), err)
 		}
 		if infoDir != "" {
 			escapedPath := strings.ReplaceAll(url.PathEscape(clean), "%2F", "/")

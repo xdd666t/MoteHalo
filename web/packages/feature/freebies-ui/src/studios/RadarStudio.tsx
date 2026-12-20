@@ -1,6 +1,8 @@
+import "../locales/zh-CN";
 import React, { useMemo, useState } from "react";
 import { MoreHorizontal, Plus, RefreshCw, Rss, Square, X } from "lucide-react";
 import { useAppEnvironment, useTraceState } from "@motehalo/app-desktop-ipc";
+import { t, useAppLocale } from "@motehalo/core-i18n";
 import {
   MoteHaloButton,
   MoteHaloCard,
@@ -28,6 +30,7 @@ const normalizeCat = (raw: string): CategoryFilter =>
   raw === "daily" || raw === "weekly" || raw === "monthly" || raw === "other" ? raw : "all";
 
 export const RadarStudio: React.FC<RadarStudioProps> = ({ onCreateVaultKeyFromOffer }) => {
+  useAppLocale();
   const env = useAppEnvironment();
   const snapshot = FreebiesStoreContext.useSelector((s) => s.snapshot);
   const refreshingFeeds = FreebiesStoreContext.useSelector((s) => s.refreshingFeeds);
@@ -107,9 +110,9 @@ export const RadarStudio: React.FC<RadarStudioProps> = ({ onCreateVaultKeyFromOf
     if (!offerTitle.trim()) return;
     await upsertCustomOffer({
       title: offerTitle.trim(),
-      provider: offerProvider.trim() || "自定义",
+      provider: offerProvider.trim() || t("freebies:radar.customProviderFallback"),
       category: offerCategory,
-      valueText: offerValue.trim() || "免费",
+      valueText: offerValue.trim() || t("freebies:radar.freeFallback"),
       claimUrl: offerUrl.trim(),
       howToClaim: offerHow.trim(),
     });
@@ -130,9 +133,9 @@ export const RadarStudio: React.FC<RadarStudioProps> = ({ onCreateVaultKeyFromOf
       <MoteHaloToolbar>
         <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
           <div className="relative min-w-[180px] max-w-[300px] flex-1">
-            <MoteHaloInput value={query} onChange={(e) => setQuery(e.target.value)} placeholder="搜索模型、厂商、额度或门槛..." className="h-8 pr-7 text-xs" />
+            <MoteHaloInput value={query} onChange={(e) => setQuery(e.target.value)} placeholder={t("freebies:radar.searchPlaceholder")} className="h-8 pr-7 text-xs" />
             {query && (
-              <button type="button" aria-label="清空搜索" onClick={() => setQuery("")} className="absolute right-2 top-1/2 -translate-y-1/2 cursor-pointer" style={{ color: "var(--motehalo-text-tertiary)" }}>
+              <button type="button" aria-label={t("freebies:radar.clearSearch")} onClick={() => setQuery("")} className="absolute right-2 top-1/2 -translate-y-1/2 cursor-pointer" style={{ color: "var(--motehalo-text-tertiary)" }}>
                 <X size={13} />
               </button>
             )}
@@ -141,11 +144,11 @@ export const RadarStudio: React.FC<RadarStudioProps> = ({ onCreateVaultKeyFromOf
             value={category}
             onChange={setCategory}
             items={[
-              { id: "all", label: "全部", count: counts.all },
-              { id: "daily", label: "每日", count: counts.daily },
-              { id: "weekly", label: "每周", count: counts.weekly },
-              { id: "monthly", label: "每月", count: counts.monthly },
-              { id: "other", label: "其他", count: counts.other },
+              { id: "all", label: t("freebies:radar.filterAll"), count: counts.all },
+              { id: "daily", label: t("freebies:radar.filterDaily"), count: counts.daily },
+              { id: "weekly", label: t("freebies:radar.filterWeekly"), count: counts.weekly },
+              { id: "monthly", label: t("freebies:radar.filterMonthly"), count: counts.monthly },
+              { id: "other", label: t("freebies:radar.filterOther"), count: counts.other },
             ]}
           />
         </div>
@@ -157,25 +160,25 @@ export const RadarStudio: React.FC<RadarStudioProps> = ({ onCreateVaultKeyFromOf
             data-testid="radar-refresh-btn"
             onClick={() => (refreshingFeeds ? void cancelTask("refresh_feeds") : void refreshFeeds("", true))}
           >
-            {refreshingFeeds ? "终止同步" : "同步情报"}
+            {refreshingFeeds ? t("freebies:radar.stopSync") : t("freebies:radar.syncNow")}
           </MoteHaloButton>
           <MoteHaloDropdownMenu>
             <MoteHaloDropdownMenuTrigger asChild>
-              <MoteHaloButton size="sm" variant="secondary" aria-label="更多操作"><MoreHorizontal size={14} /></MoteHaloButton>
+              <MoteHaloButton size="sm" variant="secondary" aria-label={t("freebies:radar.moreActions")}><MoreHorizontal size={14} /></MoteHaloButton>
             </MoteHaloDropdownMenuTrigger>
             <MoteHaloDropdownMenuContent align="end">
               <MoteHaloDropdownMenuItem onSelect={() => setOnlyDiffStr(onlyDiff ? "false" : "true")}>
-                <span>{onlyDiff ? "显示全部羊毛" : "仅看新增 / 临期 / 变动"}</span>
+                <span>{t(onlyDiff ? "freebies:radar.showAll" : "freebies:radar.onlyDiff")}</span>
               </MoteHaloDropdownMenuItem>
               <MoteHaloDropdownMenuItem onSelect={() => setHideIgnored((v) => !v)}>
-                <span>{hideIgnored ? "显示已忽略条目" : "隐藏已忽略条目"}</span>
+                <span>{t(hideIgnored ? "freebies:radar.showIgnored" : "freebies:radar.hideIgnored")}</span>
               </MoteHaloDropdownMenuItem>
               <MoteHaloDropdownMenuSeparator />
               <MoteHaloDropdownMenuItem onSelect={() => setCustomOfferOpen(true)}>
-                <span className="inline-flex items-center gap-1.5"><Plus size={12} /> 手动收藏一条羊毛</span>
+                <span className="inline-flex items-center gap-1.5"><Plus size={12} /> {t("freebies:radar.addCustomOffer")}</span>
               </MoteHaloDropdownMenuItem>
               <MoteHaloDropdownMenuItem onSelect={() => setFeedsDialogOpen(true)}>
-                <span className="inline-flex items-center gap-1.5"><Rss size={12} /> 管理情报订阅源 ({snapshot?.feeds?.length ?? 0})</span>
+                <span className="inline-flex items-center gap-1.5"><Rss size={12} /> {t("freebies:radar.manageFeeds", { count: snapshot?.feeds?.length ?? 0 })}</span>
               </MoteHaloDropdownMenuItem>
             </MoteHaloDropdownMenuContent>
           </MoteHaloDropdownMenu>
@@ -185,14 +188,14 @@ export const RadarStudio: React.FC<RadarStudioProps> = ({ onCreateVaultKeyFromOf
       {filteredOffers.length === 0 ? (
         <MoteHaloCard className="flex flex-col items-center justify-center gap-3 py-14 text-center">
           <div className="text-sm font-medium" style={{ color: "var(--motehalo-text-primary)" }}>
-            {activeOffers.length === 0 ? "尚未拉取全网免费额度清单" : "当前筛选条件下暂无匹配羊毛"}
+            {t(activeOffers.length === 0 ? "freebies:radar.emptyTitleNoData" : "freebies:radar.emptyTitleFiltered")}
           </div>
           <p className="max-w-md text-xs" style={{ color: "var(--motehalo-text-secondary)" }}>
-            点击「同步情报」即刻从 aihot.news/free-tokens.md 拉取最新每日可领、新人赠金与限时免费 API（支持 ETag 增量更新）
+            {t("freebies:radar.emptyDesc")}
           </p>
           {activeOffers.length === 0 && (
             <MoteHaloButton variant="primary" size="sm" disabled={refreshingFeeds} icon={<RefreshCw size={13} />} onClick={() => void refreshFeeds("", true)}>
-              立即同步全网羊毛
+              {t("freebies:radar.syncNowEmpty")}
             </MoteHaloButton>
           )}
         </MoteHaloCard>
@@ -214,15 +217,15 @@ export const RadarStudio: React.FC<RadarStudioProps> = ({ onCreateVaultKeyFromOf
 
       <div className="flex flex-wrap items-center justify-between gap-2 px-1 text-[11px]" style={{ color: "var(--motehalo-text-tertiary)" }}>
         <span>
-          情报源归属：
+          {t("freebies:radar.sourceAttribution")}
           <button type="button" className="cursor-pointer underline hover:opacity-80" onClick={() => handleOpenExternal(primaryFeed?.attributionUrl || "https://aihot.news/free-tokens")}>
-            {primaryFeed?.name || "AIHOT · Token 羊毛清单"}
+            {primaryFeed?.name || t("freebies:radar.primaryFeedFallback")}
           </button>
-          {primaryFeed?.sourceUpdated ? `（源站更新：${primaryFeed.sourceUpdated}）` : ""}
+          {primaryFeed?.sourceUpdated ? t("freebies:radar.sourceUpdated", { date: primaryFeed.sourceUpdated }) : ""}
         </span>
         <span>
-          上次本地校验：{formatShortTime(primaryFeed?.lastFetchedAt)}
-          {primaryFeed?.lastError ? ` · 异常：${primaryFeed.lastError}` : ""}
+          {t("freebies:radar.lastLocalCheck", { time: formatShortTime(primaryFeed?.lastFetchedAt) })}
+          {primaryFeed?.lastError ? t("freebies:radar.feedError", { error: primaryFeed.lastError }) : ""}
         </span>
       </div>
 

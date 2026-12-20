@@ -8,6 +8,7 @@ import (
 
 	"motehalo/backend/internal/ai/hostenv"
 	"motehalo/backend/internal/ai/spi"
+	"motehalo/backend/internal/core/i18n"
 )
 
 const grokKeepaliveLeadSec = 15 * 60
@@ -44,7 +45,7 @@ func (p *Plugin) KeepaliveToken(ctx context.Context, acc spi.StoredAccount, _ bo
 	if err != nil {
 		lower := strings.ToLower(err.Error())
 		if strings.Contains(lower, "invalid_grant") || strings.Contains(lower, "revoked") || strings.Contains(lower, "expired") {
-			reason := "Grok OIDC 刷新令牌已失效，请重新授权"
+			reason := i18n.T("grok.refreshTokenExpiredReauth")
 			return spi.TokenKeepaliveResult{
 				Status:      spi.TokenKeepaliveUnchanged,
 				HasMutation: true,
@@ -58,7 +59,7 @@ func (p *Plugin) KeepaliveToken(ctx context.Context, acc spi.StoredAccount, _ bo
 	}
 	newAT := strings.TrimSpace(tr.AccessToken)
 	if newAT == "" {
-		return spi.TokenKeepaliveResult{Status: spi.TokenKeepaliveUnchanged}, errors.New("Grok OIDC 刷新未返回有效 access_token")
+		return spi.TokenKeepaliveResult{Status: spi.TokenKeepaliveUnchanged}, errors.New(i18n.T("grok.refreshNoAccessToken"))
 	}
 	creds.AccessToken = newAT
 	if rt := strings.TrimSpace(tr.RefreshToken); rt != "" {

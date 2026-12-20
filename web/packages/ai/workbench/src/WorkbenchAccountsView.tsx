@@ -1,5 +1,6 @@
 import React from "react";
 import type { PlatformSnapshot } from "@motehalo/ai-sdk";
+import { t, useAppLocale } from "@motehalo/core-i18n";
 import { openPlatformUsageWindow } from "@motehalo/ai-usage";
 import { AIEmptyState } from "./components/AIEmptyState";
 import { SortableAccountGrid } from "./components/SortableAccountGrid";
@@ -13,6 +14,7 @@ export interface WorkbenchAccountsViewProps {
 }
 
 export const WorkbenchAccountsView: React.FC<WorkbenchAccountsViewProps> = ({ ctrl, snapshot }) => {
+  useAppLocale();
   const {
     cleanPlatform,
     env,
@@ -98,7 +100,7 @@ export const WorkbenchAccountsView: React.FC<WorkbenchAccountsViewProps> = ({ ct
                 visibleAccounts.map((a) => a.id),
               )
         }
-        onCopyIdentity={(id) => copyText(id, "账号标识")}
+        onCopyIdentity={(id) => copyText(id, t("aiWorkbench:common.accountId"))}
         onOpenDetail={(p, id, initialTab) =>
           openDialog({ kind: "detail", platform: p, accountId: id, initialTab })
         }
@@ -150,7 +152,7 @@ export const WorkbenchAccountsView: React.FC<WorkbenchAccountsViewProps> = ({ ct
         busyCheckinId={busyCheckinId}
         onReorder={(_p, orderedIds) => handleReorder(orderedIds)}
         onToggleSelect={(p, id) => toggleSelect(p, id)}
-        onCopyIdentity={(id) => copyText(id, "账号标识")}
+        onCopyIdentity={(id) => copyText(id, t("aiWorkbench:common.accountId"))}
         onOpenDetail={(p, id, initialTab) =>
           openDialog({ kind: "detail", platform: p, accountId: id, initialTab })
         }
@@ -208,7 +210,7 @@ export const WorkbenchAccountsView: React.FC<WorkbenchAccountsViewProps> = ({ ct
           px?.mode === "profile" && px.profileId
             ? proxyNameMap.get(px.profileId)
             : px?.mode === "direct"
-              ? "直连"
+              ? t("aiWorkbench:common.direct")
               : undefined;
         const fpId = snapshot.accountFingerprints[acc.id];
         const fingerprintLabel = fpId ? fpNameMap.get(fpId) : undefined;
@@ -237,7 +239,7 @@ export const WorkbenchAccountsView: React.FC<WorkbenchAccountsViewProps> = ({ ct
           usageCurrency: platformUsage.currencyByPlatform[cleanPlatform] ?? platformUsage.currency,
           usageFxRate: platformUsage.fxRateByPlatform[cleanPlatform] ?? platformUsage.fxRate,
           onToggleSelect: () => toggleSelect(cleanPlatform, acc.id),
-          onCopyIdentity: (identity: string) => copyText(identity, "账号标识"),
+          onCopyIdentity: (identity: string) => copyText(identity, t("aiWorkbench:common.accountId")),
           onSwitch: () => void handleSwitch(acc.id),
           onRefresh: () => void handleRefreshOne(acc.id),
           onReauth: () => handleReauth(acc.id),

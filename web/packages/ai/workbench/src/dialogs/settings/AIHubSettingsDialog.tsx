@@ -2,6 +2,8 @@ import React, { useEffect, useMemo, useRef, useState } from "react";
 import { CalendarCheck2, Link2, Settings2 } from "lucide-react";
 import type { AppEnvironment } from "@motehalo/app-desktop-ipc";
 import { MoteHaloButton, MoteHaloDialogFrame, MoteHaloSegmentedTabs } from "@motehalo/core-design-system";
+import { t, useAppLocale } from "@motehalo/core-i18n";
+import "../../locales/zh-CN";
 import {
   AITraceKeys,
   getAIPlatformPlugin,
@@ -61,6 +63,7 @@ export const AIHubSettingsDialog: React.FC<AIHubSettingsDialogProps> = ({
   onListCheckinLogs,
   onClearCheckinLogs,
 }) => {
+  useAppLocale();
   const plugins = getAllAIPlatformPlugins();
 
   const pathEntries = useMemo(() => {
@@ -241,7 +244,7 @@ export const AIHubSettingsDialog: React.FC<AIHubSettingsDialogProps> = ({
     <MoteHaloDialogFrame
       open={open}
       onClose={onClose}
-      title="AI 中心设置"
+      title={t("aiWorkbench:aiHubSettings.dialogTitle")}
       size="md"
       fixedHeight="580px"
       scrollResetKey={tab}
@@ -253,17 +256,17 @@ export const AIHubSettingsDialog: React.FC<AIHubSettingsDialogProps> = ({
           value={tab}
           onChange={setTab}
           items={[
-            { id: "general", label: "常规与路径", icon: <Settings2 size={12} /> },
-            { id: "linkage", label: "多端联动", icon: <Link2 size={12} /> },
-            { id: "checkin", label: "自动签到", icon: <CalendarCheck2 size={12} /> },
+            { id: "general", label: t("aiWorkbench:aiHubSettings.tabGeneral"), icon: <Settings2 size={12} /> },
+            { id: "linkage", label: t("aiWorkbench:aiHubSettings.tabLinkage"), icon: <Link2 size={12} /> },
+            { id: "checkin", label: t("aiWorkbench:aiHubSettings.tabCheckin"), icon: <CalendarCheck2 size={12} /> },
           ]}
         />
       }
       footer={
         <>
-          <MoteHaloButton variant="secondary" onClick={onClose}>取消</MoteHaloButton>
+          <MoteHaloButton variant="secondary" onClick={onClose}>{t("aiWorkbench:aiHubSettings.cancel")}</MoteHaloButton>
           <MoteHaloButton variant="primary" disabled={saving} data-testid="aihub-settings-save" onClick={() => void handleSave()}>
-            保存设置
+            {t("aiWorkbench:aiHubSettings.save")}
           </MoteHaloButton>
         </>
       }
@@ -286,7 +289,7 @@ export const AIHubSettingsDialog: React.FC<AIHubSettingsDialogProps> = ({
           <div className="flex flex-col gap-3.5">
             {linkagePlugins.length === 0 ? (
               <div className="py-10 text-center text-xs" style={{ color: "var(--motehalo-text-tertiary)" }}>
-                当前已注册平台暂无额外的多端联动设置项
+                {t("aiWorkbench:aiHubSettings.noLinkageItems")}
               </div>
             ) : (
               linkagePlugins.map((p) => (

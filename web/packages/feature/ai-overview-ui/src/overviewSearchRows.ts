@@ -1,3 +1,4 @@
+import { t } from "@motehalo/core-i18n";
 import {
   DefaultAccountTabFilterState,
   filterAccountProjections,
@@ -41,7 +42,7 @@ export function buildOverviewSearchRows(
               .slice(0, 2)
               .map((c) => `${c.label} ${c.hint || `${Math.round(c.pct)}%`}`)
               .join(" · ")
-          : acc.primaryMetric || (acc.score >= 0 ? `${Math.round(acc.score)}%` : "待刷新");
+          : acc.primaryMetric || (acc.score >= 0 ? `${Math.round(acc.score)}%` : t("aiOverview:dashboard.pendingRefresh"));
       const tooltips = (acc.quotaChips ?? [])
         .map((c) => (c.tooltip ? `${c.label}: ${c.tooltip}` : ""))
         .filter(Boolean)

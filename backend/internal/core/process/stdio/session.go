@@ -12,6 +12,8 @@ import (
 	"sync"
 	"time"
 
+	"motehalo/backend/internal/core/i18n"
+	_ "motehalo/backend/internal/core/locales"
 	"motehalo/backend/internal/core/process"
 )
 
@@ -72,7 +74,7 @@ type Session struct {
 // Start 启动受管双向 stdio 子进程，独立按行流式转发 stdout，有界缓冲 stderr。
 func Start(opts Options) (*Session, error) {
 	if strings.TrimSpace(opts.Executable) == "" {
-		return nil, fmt.Errorf("子进程可执行文件路径为空 (%s)", opts.Name)
+		return nil, fmt.Errorf("%s", i18n.T("core.process.emptySubprocessExe", opts.Name))
 	}
 	maxLine := opts.MaxLineBytes
 	if maxLine <= 0 {
@@ -102,7 +104,7 @@ func Start(opts Options) (*Session, error) {
 	}
 	if err = cmd.Start(); err != nil {
 		_ = stdinPipe.Close()
-		return nil, fmt.Errorf("启动子进程 %s 失败: %w", opts.Name, err)
+		return nil, fmt.Errorf("%s: %w", i18n.T("core.process.startSubprocessFailed", opts.Name), err)
 	}
 
 	sess := &Session{
@@ -198,7 +200,7 @@ func (s *Session) WriteLine(data []byte) error {
 	s.stdinMu.Lock()
 	defer s.stdinMu.Unlock()
 	if s.stdinDone || s.stdin == nil {
-		return errors.New("子进程 stdin 已关闭")
+		return errors.New(i18n.T("core.process.stdinClosed"))
 	}
 	payload := make([]byte, 0, len(data)+1)
 	payload = append(payload, data...)
@@ -260,6 +262,6 @@ func (s *Session) Close(grace time.Duration) error {
 	case <-s.done:
 		return nil
 	case <-time.After(3 * time.Second):
-		return fmt.Errorf("等待子进程 %s 退出超时", s.name)
+		return fmt.Errorf("%s", i18n.T("core.process.waitSubprocessExitTimeout", s.name))
 	}
 }

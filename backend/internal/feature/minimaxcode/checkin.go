@@ -16,6 +16,7 @@ import (
 
 	"motehalo/backend/internal/ai/hostenv"
 	"motehalo/backend/internal/ai/spi"
+	"motehalo/backend/internal/core/i18n"
 )
 
 const (
@@ -161,9 +162,9 @@ func (p *Plugin) requestCheckinJSON(ctx context.Context, accessToken, region, pa
 	raw, _ := io.ReadAll(io.LimitReader(resp.Body, 512<<10))
 	var body map[string]any
 	if err := json.Unmarshal(raw, &body); err != nil {
-		return nil, fmt.Errorf("解析 MiniMax 签到响应失败: %w", err)
+		return nil, fmt.Errorf("%s: %w", i18n.T("minimaxcode.parseRespFailed"), err)
 	}
-	if err := rejectAPIEnvelope(resp.StatusCode, body, "MiniMax 签到请求"); err != nil {
+	if err := rejectAPIEnvelope(resp.StatusCode, body, i18n.T("minimaxcode.reqLabel")); err != nil {
 		return nil, err
 	}
 	return body, nil
@@ -177,7 +178,7 @@ func (p *Plugin) fetchCheckinStatus(ctx context.Context, accessToken, region str
 	data, _ := body["data"].(map[string]any)
 	days := extractDayMaps(data["days"])
 	if len(days) == 0 {
-		return CheckinInfo{}, errors.New("MiniMax 签到响应缺少 days")
+		return CheckinInfo{}, errors.New(i18n.T("minimaxcode.respMissingDays"))
 	}
 	var today map[string]any
 	for _, d := range days {
@@ -187,14 +188,14 @@ func (p *Plugin) fetchCheckinStatus(ctx context.Context, accessToken, region str
 		}
 	}
 	if today == nil {
-		return CheckinInfo{Active: false, LastMessage: "上游没有返回今天的签到信息"}, nil
+		return CheckinInfo{Active: false, LastMessage: i18n.T("minimaxcode.upstreamNoToday")}, nil
 	}
 	status, hasStatus := hostenv.JSONInt64Field(today, "status")
 	pts, _ := hostenv.JSONInt64Field(today, "points")
 	bonus, _ := hostenv.JSONInt64Field(today, "bonus_points")
 	dayNo, _ := hostenv.JSONInt64Field(today, "day_no")
 	if !hasStatus || status < checkinStatusClaimable || status > checkinStatusDisabled || pts < 0 || bonus < 0 {
-		return CheckinInfo{Active: false, LastMessage: "上游签到状态或积分数据异常"}, fmt.Errorf("MiniMax 签到状态异常 (status=%d, points=%d, bonus=%d)", status, pts, bonus)
+		return CheckinInfo{Active: false, LastMessage: i18n.T("minimaxcode.upstreamStatusAbnormal")}, fmt.Errorf("%s", i18n.T("minimaxcode.statusAbnormalFmt", status, pts, bonus))
 	}
 	totalPts := pts + bonus
 
@@ -202,13 +203,13 @@ func (p *Plugin) fetchCheckinStatus(ctx context.Context, accessToken, region str
 	var msg string
 	switch status {
 	case checkinStatusClaimable:
-		checkedIn, active, msg = false, true, fmt.Sprintf("可签到 +%d 积分", totalPts)
+		checkedIn, active, msg = false, true, i18n.T("minimaxcode.canCheckinPoints", totalPts)
 	case checkinStatusClaimed:
-		checkedIn, active, msg = true, true, "今日已签到"
+		checkedIn, active, msg = true, true, i18n.T("minimaxcode.alreadyCheckedIn")
 	case checkinStatusUpcoming:
-		checkedIn, active, msg = false, false, "今日暂不可签"
+		checkedIn, active, msg = false, false, i18n.T("minimaxcode.unavailableToday")
 	case checkinStatusDisabled:
-		checkedIn, active, msg = false, false, "今日签到不可用"
+		checkedIn, active, msg = false, false, i18n.T("minimaxcode.checkinUnavailable")
 	}
 	return CheckinInfo{
 		CheckedInToday: checkedIn,
@@ -230,7 +231,7 @@ func (p *Plugin) GetCheckinStatus(ctx context.Context, acc spi.StoredAccount) (s
 	pl := decodePayload(acc)
 	creds := p.openCredentials(acc)
 	if creds.AccessToken == "" {
-		return spi.CheckinState{}, errors.New("缺少 MiniMax Code Access Token")
+		return spi.CheckinState{}, errors.New(i18n.T("minimaxcode.missingAccessToken"))
 	}
 	info, err := p.fetchCheckinStatus(ctx, creds.AccessToken, pl.Region)
 	if err != nil && isUnauthorizedErr(err) && creds.RefreshToken != "" {
@@ -255,7 +256,7 @@ func (p *Plugin) PerformCheckin(ctx context.Context, acc spi.StoredAccount) (spi
 	pl := decodePayload(acc)
 	creds := p.openCredentials(acc)
 	if creds.AccessToken == "" {
-		return spi.CheckinState{}, errors.New("缺少 MiniMax Code Access Token，请先重新登录")
+		return spi.CheckinState{}, errors.New(i18n.T("minimaxcode.missingAccessTokenRelogin"))
 	}
 	if creds.RefreshToken != "" && pl.ExpiresAt > 0 && pl.ExpiresAt-time.Now().UnixMilli() <= 5*60*1000 {
 		_, _ = p.refreshOrSyncCredential(ctx, acc.ID, &pl, &creds, false)
@@ -272,15 +273,15 @@ func (p *Plugin) PerformCheckin(ctx context.Context, acc spi.StoredAccount) (spi
 	data, _ := body["data"].(map[string]any)
 	claimRes, ok := hostenv.JSONInt64Field(data, "claim_result")
 	if !ok || (claimRes != 1 && claimRes != 2) {
-		return spi.CheckinState{}, errors.New("MiniMax 未返回有效领取结果")
+		return spi.CheckinState{}, errors.New(i18n.T("minimaxcode.noValidClaimResult"))
 	}
 	pts, _ := hostenv.JSONInt64Field(data, "points")
 	panel, _ := data["panel"].(map[string]any)
 	days := extractDayMaps(panel["days"])
 	already := claimRes == 2
-	msg := fmt.Sprintf("签到成功 +%d 积分", pts)
+	msg := i18n.T("minimaxcode.checkinSuccessPoints", pts)
 	if already {
-		msg = "今日已签到"
+		msg = i18n.T("minimaxcode.alreadyCheckedIn")
 	}
 	info := CheckinInfo{
 		CheckedInToday: true,

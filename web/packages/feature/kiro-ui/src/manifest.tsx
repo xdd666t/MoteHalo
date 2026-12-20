@@ -1,4 +1,6 @@
+import "./locales/zh-CN";
 import { defineStandardPlatformFeature } from "@motehalo/ai-workbench";
+import { t } from "@motehalo/core-i18n";
 import { KiroIcon } from "./KiroIcon";
 
 const feature = defineStandardPlatformFeature({
@@ -6,7 +8,9 @@ const feature = defineStandardPlatformFeature({
   order: 22,
   defaultPinned: false,
   label: "Kiro",
-  description: "AWS Social / IdC 登录、Prompt Credits 余额刷新与专属 Credits 扣减账本",
+  get description() {
+    return t("kiro:manifest.description");
+  },
   keywords: ["kiro", "aws", "idc", "credits", "amazon"],
   icon: ({ size }) => <KiroIcon size={size} />,
 });

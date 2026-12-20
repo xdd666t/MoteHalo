@@ -6,6 +6,9 @@ import (
 	"path/filepath"
 	"runtime"
 	"time"
+
+	"motehalo/backend/internal/core/i18n"
+	_ "motehalo/backend/internal/core/locales"
 )
 
 // AtomicWriteFile 执行跨平台原子落盘：
@@ -14,12 +17,12 @@ func AtomicWriteFile(targetPath string, data []byte, perm os.FileMode) error {
 	cleanPath := filepath.Clean(targetPath)
 	dir := filepath.Dir(cleanPath)
 	if err := os.MkdirAll(dir, 0o755); err != nil {
-		return fmt.Errorf("创建目标目录失败 (%s): %w", dir, err)
+		return fmt.Errorf("%s: %w", i18n.T("core.persistence.createTargetDirFailed", dir), err)
 	}
 
 	tmp, err := os.CreateTemp(dir, ".motehalo-atomic-*.tmp")
 	if err != nil {
-		return fmt.Errorf("创建临时文件失败 (%s): %w", dir, err)
+		return fmt.Errorf("%s: %w", i18n.T("core.persistence.createTempFileFailed", dir), err)
 	}
 	tmpPath := tmp.Name()
 	cleanup := true
@@ -32,20 +35,20 @@ func AtomicWriteFile(targetPath string, data []byte, perm os.FileMode) error {
 	if perm != 0 && runtime.GOOS != "windows" {
 		if chmodErr := tmp.Chmod(perm); chmodErr != nil {
 			_ = tmp.Close()
-			return fmt.Errorf("设置临时文件权限失败: %w", chmodErr)
+			return fmt.Errorf("%s: %w", i18n.T("core.persistence.chmodTempFileFailed"), chmodErr)
 		}
 	}
 
 	if _, writeErr := tmp.Write(data); writeErr != nil {
 		_ = tmp.Close()
-		return fmt.Errorf("写入临时文件失败: %w", writeErr)
+		return fmt.Errorf("%s: %w", i18n.T("core.persistence.writeTempFileFailed"), writeErr)
 	}
 	if syncErr := tmp.Sync(); syncErr != nil {
 		_ = tmp.Close()
-		return fmt.Errorf("刷盘临时文件失败: %w", syncErr)
+		return fmt.Errorf("%s: %w", i18n.T("core.persistence.syncTempFileFailed"), syncErr)
 	}
 	if closeErr := tmp.Close(); closeErr != nil {
-		return fmt.Errorf("关闭临时文件句柄失败: %w", closeErr)
+		return fmt.Errorf("%s: %w", i18n.T("core.persistence.closeTempFileFailed"), closeErr)
 	}
 
 	var renameErr error
@@ -64,7 +67,7 @@ func AtomicWriteFile(targetPath string, data []byte, perm os.FileMode) error {
 		}
 	}
 	if renameErr != nil {
-		return fmt.Errorf("原子替换文件失败 (%s): %w", cleanPath, renameErr)
+		return fmt.Errorf("%s: %w", i18n.T("core.persistence.atomicReplaceFailed", cleanPath), renameErr)
 	}
 
 	if runtime.GOOS != "windows" {

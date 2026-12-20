@@ -16,6 +16,8 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+
+	"motehalo/backend/internal/core/i18n"
 )
 
 const webBuildStampRelPath = ".tsbuild/motehalo-web-build-stamp.json"
@@ -346,7 +348,7 @@ func SyncDirIncremental(srcDir, dstDir string) (SyncDirStats, error) {
 			return nil
 		}
 		if err := cliutil.CopyFile(p, target); err != nil {
-			return fmt.Errorf("复制 %s 失败: %w", slashRel, err)
+			return fmt.Errorf("%s: %w", i18n.T("cliRelease.pkgbuild.copyFileFailed", slashRel), err)
 		}
 		_ = os.Chtimes(target, srcInfo.ModTime(), srcInfo.ModTime())
 		stats.Copied++

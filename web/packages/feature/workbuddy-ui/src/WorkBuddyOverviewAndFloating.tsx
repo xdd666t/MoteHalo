@@ -1,6 +1,8 @@
+import "./locales/zh-CN";
 import React from "react";
 import { Loader2 } from "lucide-react";
 import { MoteHaloBadge, MoteHaloSwitch, showMoteHaloToast } from "@motehalo/core-design-system";
+import { t, useAppLocale } from "@motehalo/core-i18n";
 import {
   formatCredits,
   maskIdentity,
@@ -29,6 +31,7 @@ import {
 export const ActiveWorkBuddySummary: React.FC<{
   readonly ctx: PlatformOverviewBodyContext<WorkBuddyPayload, WorkBuddyQuota>;
 }> = ({ ctx }) => {
+  useAppLocale();
   const { account, privacyMode } = ctx;
   const p = account.payload ?? {};
   const q = account.quota;
@@ -41,28 +44,30 @@ export const ActiveWorkBuddySummary: React.FC<{
         >
           {maskIdentity(p.nickname || account.identity || p.uid, privacyMode)}
         </span>
-        <MoteHaloBadge tone={planBadgeTone(q?.planBadge)}>{q?.planLabel || "待刷新"}</MoteHaloBadge>
+        <MoteHaloBadge tone={planBadgeTone(q?.planBadge)}>{q?.planLabel || t("workbuddy:overview.pendingRefresh")}</MoteHaloBadge>
       </div>
       <div className="flex items-baseline justify-between gap-2">
         <span
           className="font-mono text-[18px] font-bold tabular-nums"
           style={{ color: "var(--motehalo-text-primary)" }}
         >
-          {q?.unlimited ? "无限制" : q?.hasTotalLeft ? formatCredits(q.totalLeft) : "--"}
+          {q?.unlimited ? t("workbuddy:overview.unlimited") : q?.hasTotalLeft ? formatCredits(q.totalLeft) : "--"}
           {!q?.unlimited && q?.hasTotalLeft && (
             <span
               className="ml-1 text-[11px] font-normal"
               style={{ color: "var(--motehalo-text-tertiary)" }}
             >
-              积分
+              {t("workbuddy:overview.creditsUnit")}
             </span>
           )}
         </span>
         <div className="flex items-center gap-1.5">
           {q && (q.expiring24h ?? 0) > 0 && (
-            <MoteHaloBadge tone="warning">24h到期 {formatCredits(q.expiring24h)}</MoteHaloBadge>
+            <MoteHaloBadge tone="warning">
+              {t("workbuddy:overview.expiring24h", { value: formatCredits(q.expiring24h) })}
+            </MoteHaloBadge>
           )}
-          {p.checkin?.checkedInToday && <MoteHaloBadge tone="success">今日已签</MoteHaloBadge>}
+          {p.checkin?.checkedInToday && <MoteHaloBadge tone="success">{t("workbuddy:overview.checkedInToday")}</MoteHaloBadge>}
         </div>
       </div>
     </div>
@@ -72,6 +77,7 @@ export const ActiveWorkBuddySummary: React.FC<{
 export const FloatingWorkBuddyBody: React.FC<{
   readonly ctx: PlatformOverviewBodyContext<WorkBuddyPayload, WorkBuddyQuota>;
 }> = ({ ctx }) => {
+  useAppLocale();
   const { account, privacyMode, refreshing } = ctx;
   const p = account.payload ?? {};
   const q = account.quota;
@@ -85,8 +91,8 @@ export const FloatingWorkBuddyBody: React.FC<{
           {refreshing && (
             <span
               role="status"
-              title="正在刷新配额"
-              aria-label="正在刷新配额"
+              title={t("workbuddy:overview.refreshingQuota")}
+              aria-label={t("workbuddy:overview.refreshingQuota")}
               data-testid="popover-active-refresh-spinner"
               className="inline-flex shrink-0 items-center"
             >
@@ -94,14 +100,20 @@ export const FloatingWorkBuddyBody: React.FC<{
             </span>
           )}
         </div>
-        <MoteHaloBadge tone={planBadgeTone(q?.planBadge)}>{q?.planLabel || "待刷新"}</MoteHaloBadge>
+        <MoteHaloBadge tone={planBadgeTone(q?.planBadge)}>{q?.planLabel || t("workbuddy:overview.pendingRefresh")}</MoteHaloBadge>
       </div>
       <div className="flex items-baseline justify-between gap-2">
         <span className="font-mono text-[16px] font-bold tabular-nums">
-          {q?.unlimited ? "无限制" : q?.hasTotalLeft ? `${formatCredits(q.totalLeft)} 积分` : "--"}
+          {q?.unlimited
+            ? t("workbuddy:overview.unlimited")
+            : q?.hasTotalLeft
+              ? t("workbuddy:overview.creditsValue", { value: formatCredits(q.totalLeft) })
+              : "--"}
         </span>
         {q && (q.expiring24h ?? 0) > 0 && (
-          <MoteHaloBadge tone="warning">24h到期 {formatCredits(q.expiring24h)}</MoteHaloBadge>
+          <MoteHaloBadge tone="warning">
+            {t("workbuddy:overview.expiring24h", { value: formatCredits(q.expiring24h) })}
+          </MoteHaloBadge>
         )}
       </div>
     </>
@@ -111,6 +123,7 @@ export const FloatingWorkBuddyBody: React.FC<{
 export const WorkBuddyAutoGuardSection: React.FC<{
   readonly ctx: PlatformAutoGuardRenderContext<WorkBuddySettings>;
 }> = ({ ctx }) => {
+  useAppLocale();
   const alertCfg = ctx.settings.alert;
   const creditLeftThreshold = alertCfg?.creditLeftThreshold ?? 50;
 
@@ -136,7 +149,7 @@ export const WorkBuddyAutoGuardSection: React.FC<{
   return (
     <div className="flex flex-col gap-1.5" data-testid="wb-autoguard-thresholds">
       <AutoGuardNumberField
-        label="剩余积分触发阈值（自动按国内/国际版严格隔离）"
+        label={t("workbuddy:overview.thresholdLabel")}
         value={creditLeftThreshold}
         min={0}
         max={100000}
@@ -153,6 +166,7 @@ export const WorkBuddyToolbarExtra: React.FC<{
     WorkBuddySettings
   >;
 }> = ({ ctx }) => {
+  useAppLocale();
   const batchBusy = useAIStore((s) => s.batchBusy);
   const performCheckinAll = useAIStore((s) => s.performCheckinAll);
   const cnCount = ctx.snapshot.accounts.filter((a) =>
@@ -163,16 +177,20 @@ export const WorkBuddyToolbarExtra: React.FC<{
     <PlatformCheckinAllButton
       context={{
         busy: batchBusy,
-        label: "一键签到",
+        label: t("workbuddy:overview.checkinAllLabel"),
         testId: "wb-checkin-all-btn",
         onCheckinAll: () =>
           void performCheckinAll("workbuddy", "manual")
             .then((log) =>
               showMoteHaloToast(
-                `WorkBuddy 批量签到完成：新签 ${log.successCount} · 已签 ${log.alreadyCheckedCount} · 失败 ${log.failedCount}`,
+                t("workbuddy:overview.checkinAllDone", {
+                  success: log.successCount,
+                  already: log.alreadyCheckedCount,
+                  failed: log.failedCount,
+                }),
               ),
             )
-            .catch((e) => showMoteHaloToast(e instanceof Error ? e.message : "批量签到失败")),
+            .catch((e) => showMoteHaloToast(e instanceof Error ? e.message : t("workbuddy:overview.checkinAllFailed"))),
       }}
     />
   );
@@ -209,11 +227,12 @@ export const WorkBuddyRegionFilterExtra: React.FC<{
 export const WorkBuddyPartitionPickerExtra: React.FC<{
   readonly ctx: PlatformImportTabExtraContext;
 }> = ({ ctx }) => {
+  useAppLocale();
   const cur = ctx.partitionKey === "workbuddy_ai" ? "workbuddy_ai" : "cn";
   return (
     <div className="flex flex-wrap items-center gap-1.5">
       <span className="text-[11px] font-medium" style={{ color: "var(--motehalo-text-secondary)" }}>
-        WorkBuddy 版本（国内 / 国际隔离）：
+        {t("workbuddy:overview.partitionPickerLabel")}
       </span>
       {WORKBUDDY_PARTITION_OPTIONS.map((opt) => {
         const active = cur === opt.id;
@@ -240,6 +259,7 @@ export const WorkBuddyPartitionPickerExtra: React.FC<{
 export const WorkBuddyLinkageSection: React.FC<{
   readonly ctx: PlatformSettingsRenderContext<WorkBuddySettings>;
 }> = ({ ctx }) => {
+  useAppLocale();
   const s = ctx.settings;
   return (
     <div
@@ -251,16 +271,16 @@ export const WorkBuddyLinkageSection: React.FC<{
     >
       <div>
         <div className="text-xs font-medium" style={{ color: "var(--motehalo-text-primary)" }}>
-          切号时共享本地历史会话
+          {t("workbuddy:overview.shareSessionsTitle")}
         </div>
         <div className="text-[11px]" style={{ color: "var(--motehalo-text-tertiary)" }}>
-          切号前自动备份并迁移本地 workbuddy.db 会话索引、置顶任务与历史正文至新账号
+          {t("workbuddy:overview.shareSessionsDesc")}
         </div>
       </div>
       <MoteHaloSwitch
         checked={Boolean(s.shareSessionsOnSwitch)}
         onChange={(v) => ctx.onChange({ ...s, shareSessionsOnSwitch: v })}
-        ariaLabel="WorkBuddy 切号时共享本地历史会话"
+        ariaLabel={t("workbuddy:overview.shareSessionsAria")}
       />
     </div>
   );

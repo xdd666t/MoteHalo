@@ -1,6 +1,8 @@
+import "./locales/zh-CN";
 import React from "react";
 import { Clock, Loader2 } from "lucide-react";
 import { MoteHaloBadge, MoteHaloProgressBar, MoteHaloSwitch, showMoteHaloToast } from "@motehalo/core-design-system";
+import { t, useAppLocale } from "@motehalo/core-i18n";
 import {
   formatRemainingDuration,
   maskIdentity,
@@ -69,6 +71,7 @@ const MiniCell: React.FC<{
 export const ActiveTraeSummary: React.FC<{
   readonly ctx: PlatformOverviewBodyContext<TraePayload, TraeQuota>;
 }> = ({ ctx }) => {
+  useAppLocale();
   const { account, privacyMode, nowMs } = ctx;
   const p = account.payload ?? { variant: "trae_cn" };
   const q = account.quota;
@@ -94,19 +97,19 @@ export const ActiveTraeSummary: React.FC<{
       </div>
       {q?.hasUsage || q?.creditsUnlimited ? (
         <MiniCell
-          label={q.creditsUnlimited ? "无限积分" : "剩余配额"}
+          label={t(q.creditsUnlimited ? "trae:overview.unlimitedCredits" : "trae:overview.remainingQuota")}
           pct={pct}
           hint={
             resetAt && resetAt > nowMs
-              ? `${formatRemainingDuration(resetAt, nowMs)}后重置`
+              ? t("trae:overview.resetIn", { duration: formatRemainingDuration(resetAt, nowMs) })
               : p.checkin?.checkedInToday
-                ? "今日已签"
-                : "正常"
+                ? t("trae:overview.checkedInToday")
+                : t("trae:overview.normal")
           }
         />
       ) : (
         <div className="text-[11px]" style={{ color: "var(--motehalo-text-tertiary)" }}>
-          尚未拉取配额，点击右上角刷新
+          {t("trae:overview.noQuotaHint")}
         </div>
       )}
     </div>
@@ -116,6 +119,7 @@ export const ActiveTraeSummary: React.FC<{
 export const FloatingTraeBody: React.FC<{
   readonly ctx: PlatformOverviewBodyContext<TraePayload, TraeQuota>;
 }> = ({ ctx }) => {
+  useAppLocale();
   const { account, privacyMode, nowMs, refreshing } = ctx;
   const p = account.payload ?? { variant: "trae_cn" };
   const q = account.quota;
@@ -134,8 +138,8 @@ export const FloatingTraeBody: React.FC<{
           {refreshing && (
             <span
               role="status"
-              title="正在刷新配额"
-              aria-label="正在刷新配额"
+              title={t("trae:overview.refreshingQuota")}
+              aria-label={t("trae:overview.refreshingQuota")}
               data-testid="popover-active-refresh-spinner"
               className="inline-flex shrink-0 items-center"
             >
@@ -149,12 +153,16 @@ export const FloatingTraeBody: React.FC<{
         <MiniCell
           label={formatTraeVariantLabel(variant)}
           pct={pct}
-          hint={resetAt && resetAt > nowMs ? `${formatRemainingDuration(resetAt, nowMs)}后重置` : "正常"}
+          hint={
+            resetAt && resetAt > nowMs
+              ? t("trae:overview.resetIn", { duration: formatRemainingDuration(resetAt, nowMs) })
+              : t("trae:overview.normal")
+          }
           compact
         />
       ) : (
         <div className="text-[11px]" style={{ color: "var(--motehalo-text-tertiary)" }}>
-          待刷新配额
+          {t("trae:overview.pendingQuota")}
         </div>
       )}
     </>
@@ -189,6 +197,7 @@ export const TraeRegionFilterExtra: React.FC<{
 export const TraeCheckinToolbarExtra: React.FC<{
   readonly ctx: PlatformToolbarRenderContext<TraePayload, TraeQuota, TraeSettings>;
 }> = ({ ctx }) => {
+  useAppLocale();
   const batchBusy = useAIStore((s) => s.batchBusy);
   const performCheckinAll = useAIStore((s) => s.performCheckinAll);
   const cnCount = ctx.snapshot.accounts.filter((a) =>
@@ -200,16 +209,20 @@ export const TraeCheckinToolbarExtra: React.FC<{
     <PlatformCheckinAllButton
       context={{
         busy: batchBusy,
-        label: "CN 全签",
+        label: t("trae:overview.checkinAllLabel"),
         testId: "ai-checkin-all-trae",
         onCheckinAll: () =>
           void performCheckinAll("trae", "manual")
             .then((log) =>
               showMoteHaloToast(
-                `Trae CN 批量签到完成：新签 ${log.successCount} · 已签 ${log.alreadyCheckedCount} · 失败 ${log.failedCount}`,
+                t("trae:overview.checkinAllDone", {
+                  success: log.successCount,
+                  already: log.alreadyCheckedCount,
+                  failed: log.failedCount,
+                }),
               ),
             )
-            .catch((e) => showMoteHaloToast(e instanceof Error ? e.message : "批量签到失败")),
+            .catch((e) => showMoteHaloToast(e instanceof Error ? e.message : t("trae:overview.checkinAllFailed"))),
       }}
     />
   );
@@ -219,11 +232,12 @@ export const TraeVariantPickerExtra: React.FC<{
   readonly ctx: PlatformImportTabExtraContext;
   readonly allowAll?: boolean;
 }> = ({ ctx, allowAll = false }) => {
+  useAppLocale();
   const cur = ctx.partitionKey || (allowAll ? "" : "trae_cn");
   return (
     <div className="flex flex-wrap items-center gap-1.5">
       <span className="text-[11px] font-medium" style={{ color: "var(--motehalo-text-secondary)" }}>
-        Trae 变体：
+        {t("trae:overview.variantPickerLabel")}
       </span>
       {allowAll && (
         <button
@@ -236,7 +250,7 @@ export const TraeVariantPickerExtra: React.FC<{
             border: cur === "" ? "1px solid var(--motehalo-accent)" : "1px solid var(--motehalo-border)",
           }}
         >
-          全部已装变体
+          {t("trae:overview.allInstalledVariants")}
         </button>
       )}
       {TraeVariantOptions.map((opt) => {
@@ -264,6 +278,7 @@ export const TraeVariantPickerExtra: React.FC<{
 export const TraeLinkageSection: React.FC<{
   readonly ctx: PlatformSettingsRenderContext<TraeSettings>;
 }> = ({ ctx }) => {
+  useAppLocale();
   const s = ctx.settings;
   return (
     <div
@@ -275,16 +290,16 @@ export const TraeLinkageSection: React.FC<{
     >
       <div>
         <div className="text-xs font-medium" style={{ color: "var(--motehalo-text-primary)" }}>
-          切号时共享工作区会话索引（实验性）
+          {t("trae:overview.shareSessionsTitle")}
         </div>
         <div className="text-[11px]" style={{ color: "var(--motehalo-text-tertiary)" }}>
-          合并 workspaceStorage/state.vscdb 会话关系与 Memento（最多 30 条），只读对待加密正文库
+          {t("trae:overview.shareSessionsDesc")}
         </div>
       </div>
       <MoteHaloSwitch
         checked={Boolean(s.shareSessionsOnSwitch)}
         onChange={(v) => ctx.onChange({ ...s, shareSessionsOnSwitch: v })}
-        ariaLabel="Trae 切号时共享工作区会话索引"
+        ariaLabel={t("trae:overview.shareSessionsAria")}
       />
     </div>
   );

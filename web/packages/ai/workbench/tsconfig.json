@@ -22,6 +22,9 @@
       "path": "../../core/design-system"
     },
     {
+      "path": "../../core/i18n"
+    },
+    {
       "path": "../../core/foundation"
     },
     {

@@ -8,11 +8,22 @@ import (
 
 	"motehalo/backend/internal/ai/hostenv"
 	"motehalo/backend/internal/ai/spi"
+	"motehalo/backend/internal/core/i18n"
+	_ "motehalo/backend/internal/feature/codex/locales"
 )
+
+type localizedErr string
+
+func (e localizedErr) Error() string { return i18n.T(string(e)) }
+
+// LocalizedErr 返回按当前全局语言动态求值的哨兵错误（兼容 errors.Is 比较）。
+func LocalizedErr(key string) error { return localizedErr(key) }
+
+// DeviceLimitMsg 返回当前语言下的设备数量限制提示文案。
+func DeviceLimitMsg() string { return i18n.T("codex.deviceLimitMsg") }
 
 const (
 	PlatformID                      = "codex"
-	DeviceLimitMsg                  = "账号已触发 OpenAI 设备数量限制（Device limit reached），已自动暂停刷新与切号"
 	AccountCheckTTL                 = 24 * time.Hour
 	MinCodexSmartRefreshCooldownSec = 90
 	TokenSkewSeconds                = 300
@@ -28,8 +39,8 @@ const (
 )
 
 var (
-	ErrDeviceRestricted = errors.New(DeviceLimitMsg)
-	ErrIdentityMismatch = errors.New("Codex 账号凭据与目标账号身份不匹配")
+	ErrDeviceRestricted = LocalizedErr("codex.deviceLimitMsg")
+	ErrIdentityMismatch = LocalizedErr("codex.identityMismatch")
 )
 
 type IdentityMismatchError struct {
@@ -493,16 +504,16 @@ func ValidateSwitchPreconditions(acc spi.StoredAccount, pl Payload) error {
 		return nil
 	}
 	if pl.DeviceRestricted {
-		return errors.New("该 Codex 账号已触发设备限制（Device limit reached），已拦截切号")
+		return errors.New(i18n.T("codex.switchBlockedDeviceLimit"))
 	}
 	if pl.TokenRevoked {
-		return errors.New("该 Codex 账号授权已被撤销或失效，请重新登录后再切换")
+		return errors.New(i18n.T("codex.switchBlockedRevoked"))
 	}
 	if reauth, revoked, _ := EffectiveAuthIssue(acc, pl); reauth || revoked {
 		if revoked {
-			return errors.New("该 Codex 账号授权已被撤销或失效，请重新登录后再切换")
+			return errors.New(i18n.T("codex.switchBlockedRevoked"))
 		}
-		return errors.New("该 Codex 账号需要重新授权后再切换")
+		return errors.New(i18n.T("codex.switchBlockedReauth"))
 	}
 	return nil
 }

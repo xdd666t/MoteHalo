@@ -14,6 +14,8 @@ import (
 	"unsafe"
 
 	"golang.org/x/sys/windows"
+
+	"motehalo/backend/internal/core/i18n"
 )
 
 var (
@@ -62,7 +64,6 @@ const (
 	sigdnFileSysPath = 0x80058000
 
 	btnPickFolderID uint32 = 1001
-	btnPickLabel           = "选定文件夹"
 )
 
 var (
@@ -188,11 +189,11 @@ func readShellItemPath(item uintptr) string {
 func createPickerSession(dlg uintptr) (*pickerSession, error) {
 	initComVtables()
 	if eventsVtblAddr == 0 || ctrlVtblAddr == 0 {
-		return nil, fmt.Errorf("初始化文件对话框 COM 回调表失败")
+		return nil, fmt.Errorf("%s", i18n.T("filedialog.initVtablesFailed"))
 	}
 	mem, _, _ := procCoTaskMemAlloc.Call(unsafe.Sizeof(nativeSinkBlock{}))
 	if mem == 0 {
-		return nil, fmt.Errorf("分配文件对话框事件对象内存失败")
+		return nil, fmt.Errorf("%s", i18n.T("filedialog.allocEventFailed"))
 	}
 	id := nextSessionID.Add(1)
 	blk := (*nativeSinkBlock)(nativePtr(mem))
@@ -371,7 +372,7 @@ func prepareFileOrFolderDialog(title, defaultDir string) (*preparedDialog, error
 		uintptr(unsafe.Pointer(&dlg)),
 	)
 	if comFailed(hr) || dlg == 0 {
-		return nil, fmt.Errorf("创建原生文件选择窗失败 (0x%x)", uint32(hr))
+		return nil, fmt.Errorf("%s", i18n.T("filedialog.createDialogFailed", uint32(hr)))
 	}
 	pd := &preparedDialog{dlg: dlg}
 
@@ -422,16 +423,16 @@ func attachPickFolderButton(pd *preparedDialog) error {
 	var cust uintptr
 	hr := comCall(pd.dlg, 0, uintptr(unsafe.Pointer(&iidIFileDialogCustomize)), uintptr(unsafe.Pointer(&cust)))
 	if comFailed(hr) || cust == 0 {
-		return fmt.Errorf("查询文件对话框自定义接口失败 (0x%x)", uint32(hr))
+		return fmt.Errorf("%s", i18n.T("filedialog.queryCustomizeFailed", uint32(hr)))
 	}
 	defer comRelease(cust)
 
-	labelPtr, err := syscall.UTF16PtrFromString(btnPickLabel)
+	labelPtr, err := syscall.UTF16PtrFromString(i18n.T("filedialog.pickFolderBtn"))
 	if err != nil {
 		return err
 	}
 	if hr = comCall(cust, fdcAddPushBtn, uintptr(btnPickFolderID), uintptr(unsafe.Pointer(labelPtr))); comFailed(hr) {
-		return fmt.Errorf("添加选定文件夹按钮失败 (0x%x)", uint32(hr))
+		return fmt.Errorf("%s", i18n.T("filedialog.addPickFolderBtnFailed", uint32(hr)))
 	}
 
 	sess, err := createPickerSession(pd.dlg)
@@ -442,7 +443,7 @@ func attachPickFolderButton(pd *preparedDialog) error {
 
 	var cookie uint32
 	if hr = comCall(pd.dlg, fdAdvise, sess.eventsObjAddr, uintptr(unsafe.Pointer(&cookie))); comFailed(hr) {
-		return fmt.Errorf("绑定文件对话框事件失败 (0x%x)", uint32(hr))
+		return fmt.Errorf("%s", i18n.T("filedialog.adviseEventsFailed", uint32(hr)))
 	}
 	pd.cookie = cookie
 	pd.advised = true

@@ -11,6 +11,7 @@ import (
 
 	"motehalo/backend/internal/ai/hostenv"
 	"motehalo/backend/internal/ai/spi"
+	"motehalo/backend/internal/core/i18n"
 )
 
 const copilotKeepaliveLeadSec = 15 * 60
@@ -44,7 +45,7 @@ func (p *Plugin) KeepaliveToken(ctx context.Context, acc spi.StoredAccount, _ bo
 		return spi.TokenKeepaliveResult{Status: spi.TokenKeepaliveUnchanged}, err
 	}
 	if status == http.StatusUnauthorized {
-		reason := "GitHub 授权已失效，请重新登录"
+		reason := i18n.T("copilot.githubAuthExpiredRelogin")
 		return spi.TokenKeepaliveResult{
 			Status:      spi.TokenKeepaliveUnchanged,
 			HasMutation: true,
@@ -55,11 +56,11 @@ func (p *Plugin) KeepaliveToken(ctx context.Context, acc spi.StoredAccount, _ bo
 		}, errors.New(reason)
 	}
 	if status < 200 || status >= 300 {
-		return spi.TokenKeepaliveResult{Status: spi.TokenKeepaliveUnchanged}, fmt.Errorf("刷新 Copilot 会话令牌失败 (HTTP %d)", status)
+		return spi.TokenKeepaliveResult{Status: spi.TokenKeepaliveUnchanged}, fmt.Errorf("%s", i18n.T("copilot.refreshTokenHTTP", status))
 	}
 	var tok copilotTokenResp
 	if err := json.Unmarshal(body, &tok); err != nil || strings.TrimSpace(tok.Token) == "" {
-		return spi.TokenKeepaliveResult{Status: spi.TokenKeepaliveUnchanged}, errors.New("Copilot 会话令牌响应无效")
+		return spi.TokenKeepaliveResult{Status: spi.TokenKeepaliveUnchanged}, errors.New(i18n.T("copilot.refreshTokenInvalid"))
 	}
 	creds.CopilotToken = strings.TrimSpace(tok.Token)
 	if tok.ExpiresAt > 0 {

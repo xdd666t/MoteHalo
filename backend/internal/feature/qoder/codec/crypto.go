@@ -16,6 +16,7 @@ import (
 
 	"motehalo/backend/internal/ai/hostenv"
 	"motehalo/backend/internal/ai/spi"
+	"motehalo/backend/internal/core/i18n"
 	"motehalo/backend/internal/core/persistence"
 	"motehalo/backend/internal/core/platform"
 )
@@ -62,7 +63,7 @@ func EncryptV10WithKey(aesKey, plaintext []byte) ([]byte, error) {
 
 func DecryptV10WithKey(aesKey, encrypted []byte) ([]byte, error) {
 	if len(encrypted) < 31 || string(encrypted[:3]) != "v10" {
-		return nil, errors.New("不是有效的 Qoder v10 加密数据")
+		return nil, errors.New(i18n.T("qoder.invalidV10Cipher"))
 	}
 	block, err := aes.NewCipher(aesKey)
 	if err != nil {
@@ -78,14 +79,14 @@ func DecryptV10WithKey(aesKey, encrypted []byte) ([]byte, error) {
 func DecryptCLIBytes(cliDir string, raw []byte) ([]byte, error) {
 	trimmed := bytes.TrimSpace(raw)
 	if len(trimmed) == 0 {
-		return nil, errors.New("Qoder CLI 凭据文件为空")
+		return nil, errors.New(i18n.T("qoder.emptyCLICredFile"))
 	}
 	if trimmed[0] == '{' {
 		return trimmed, nil
 	}
 	midBytes, err := os.ReadFile(filepath.Join(cliDir, CLIMachineFile))
 	if err != nil {
-		return nil, fmt.Errorf("读取 Qoder CLI machine_id 失败: %w", err)
+		return nil, fmt.Errorf("%s: %w", i18n.T("qoder.readCLIMachineIDFailed"), err)
 	}
 	mid := strings.TrimSpace(string(midBytes))
 	if len(mid) < 16 {

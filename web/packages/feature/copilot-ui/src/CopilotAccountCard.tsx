@@ -1,6 +1,8 @@
+import "./locales/zh-CN";
 import React from "react";
 import { Clock } from "lucide-react";
 import { MoteHaloBadge, MoteHaloProgressBar } from "@motehalo/core-design-system";
+import { t, useAppLocale } from "@motehalo/core-i18n";
 import {
   formatRemainingDuration,
   maskIdentity,
@@ -13,10 +15,11 @@ import { AccountCardAlertBanner, AccountCardFooter, AccountCardHeader, SortableC
 import type { CopilotPayload, CopilotQuota, CopilotQuotaMetric } from "./types";
 
 const MetricRow: React.FC<{ readonly metric: CopilotQuotaMetric }> = ({ metric }) => {
+  useAppLocale();
   const pct = metric.unlimited ? 100 : metric.percentage;
   const tone = metric.unlimited ? "success" : quotaTone(pct);
   const labelText = metric.unlimited
-    ? "无限"
+    ? t("copilot:common.infinite")
     : metric.total && metric.total > 0
       ? `${Math.round(metric.remaining ?? 0)} / ${Math.round(metric.total)} (${pct}%)`
       : `${pct}%`;
@@ -37,6 +40,7 @@ const MetricRow: React.FC<{ readonly metric: CopilotQuotaMetric }> = ({ metric }
 export const CopilotAccountCard: React.FC<{
   readonly ctx: PlatformCardRenderContext<CopilotPayload, CopilotQuota>;
 }> = ({ ctx }) => {
+  useAppLocale();
   const { account } = ctx;
   const p = account.payload ?? {};
   const q = account.quota;
@@ -46,7 +50,7 @@ export const CopilotAccountCard: React.FC<{
   const planBadge = (account.projection?.planLabel || q?.plan || p.copilotPlan || "FREE").toUpperCase();
   const subtitle = [
     p.githubEmail ? maskIdentity(p.githubEmail, ctx.privacyMode) : undefined,
-    q?.chatEnabled === false ? "Chat 未启用" : undefined,
+    q?.chatEnabled === false ? t("copilot:card.chatDisabled") : undefined,
     account.notes,
   ]
     .filter(Boolean)
@@ -82,7 +86,7 @@ export const CopilotAccountCard: React.FC<{
         platform="copilot"
         title={displayTitle}
         subtitle={subtitle || "GitHub Copilot"}
-        copyLabel="复制 GitHub 账号"
+        copyLabel={t("copilot:card.copyLabel")}
         errorReason={alertMessage && !hasReauthAction ? alertMessage : undefined}
         errorTestId={`copilot-error-icon-${account.id}`}
         groupName={ctx.groupName}
@@ -94,7 +98,7 @@ export const CopilotAccountCard: React.FC<{
             <MoteHaloBadge tone={planBadgeTone(planBadge)}>{planBadge}</MoteHaloBadge>
             {ctx.isActive && (
               <MoteHaloBadge tone="success" dot>
-                当前
+                {t("copilot:common.active")}
               </MoteHaloBadge>
             )}
           </>
@@ -109,9 +113,9 @@ export const CopilotAccountCard: React.FC<{
           metrics.map((m) => <MetricRow key={m.key} metric={m} />)
         ) : (
           <div className="flex items-center justify-between gap-2 text-[11px]">
-            <span style={{ color: "var(--motehalo-text-tertiary)" }}>Copilot 配额</span>
+            <span style={{ color: "var(--motehalo-text-tertiary)" }}>{t("copilot:card.quotaLabel")}</span>
             <span className="font-mono font-semibold tabular-nums" style={{ color: "var(--motehalo-text-secondary)" }}>
-              {q?.isUnlimited ? "无限制" : q?.hasUsage ? `${pct}%` : "待刷新"}
+              {q?.isUnlimited ? t("copilot:common.unlimited") : q?.hasUsage ? `${pct}%` : t("copilot:common.pendingRefresh")}
             </span>
           </div>
         )}
@@ -124,7 +128,7 @@ export const CopilotAccountCard: React.FC<{
             style={{ color: "var(--motehalo-text-tertiary)" }}
           >
             <Clock size={9} />
-            {formatRemainingDuration(q.resetAtMs, nowMs)}后重置
+            {t("copilot:common.resetIn", { wait: formatRemainingDuration(q.resetAtMs, nowMs) })}
           </div>
         ) : null}
       </div>
@@ -141,7 +145,7 @@ export const CopilotAccountCard: React.FC<{
               onClick={ctx.onReauth}
               className="shrink-0 font-semibold underline cursor-pointer"
             >
-              重新授权
+              {t("copilot:common.reauthBtn")}
             </button>
           }
         />
@@ -153,8 +157,8 @@ export const CopilotAccountCard: React.FC<{
         isRefreshing={isRefreshing}
         switchTitle={
           ctx.isActive
-            ? "当前已是此账号，点击可重新切号并重启 VS Code"
-            : "切到此账号并重启 VS Code"
+            ? t("copilot:card.switchActiveTitle")
+            : t("copilot:card.switchTitle")
         }
         switchDisabled={isSwitching}
         onSwitch={ctx.onSwitch}

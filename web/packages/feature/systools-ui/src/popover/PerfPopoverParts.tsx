@@ -1,3 +1,4 @@
+import "../locales/zh-CN";
 import React from "react";
 import {
   Activity,
@@ -12,6 +13,7 @@ import {
   X,
 } from "lucide-react";
 import type { PerfRadarSnapshot } from "../types";
+import { t, useAppLocale } from "@motehalo/core-i18n";
 import { formatMemGb, formatMemMbCompact } from "../formatters";
 import { MiniSparkline } from "./MiniSparkline";
 
@@ -32,7 +34,9 @@ export const PerfCpuRamCard: React.FC<{
   readonly cpuSeries: readonly number[];
   readonly memSeries: readonly number[];
   readonly commitPct: number | null;
-}> = ({ snap, cpuSeries, memSeries, commitPct }) => (
+}> = ({ snap, cpuSeries, memSeries, commitPct }) => {
+  useAppLocale();
+  return (
   <div
     className="flex flex-col gap-2 rounded-[12px] p-2.5"
     style={{ backgroundColor: "var(--motehalo-surface)", border: "1px solid var(--motehalo-border)", boxShadow: "var(--motehalo-shadow-card)" }}
@@ -43,12 +47,12 @@ export const PerfCpuRamCard: React.FC<{
         <span className="font-mono text-[14px] font-bold tabular-nums" style={{ color: heatToneColor(snap.latest.cpuPercent) }}>
           {Math.round(snap.latest.cpuPercent)}%
         </span>
-        <span className="font-mono text-[10px]" style={{ color: "var(--motehalo-text-tertiary)" }}>{snap.logicalCores}核</span>
+        <span className="font-mono text-[10px]" style={{ color: "var(--motehalo-text-tertiary)" }}>{t("systools:popover.cores", { count: snap.logicalCores })}</span>
       </div>
 
       <div
         className="flex items-baseline gap-1.5"
-        title={commitPct !== null ? `提交内存 ${formatMemGb(snap.latest.commitUsedMb ?? 0)} / ${formatMemGb(snap.latest.commitTotalMb ?? 0)} (${commitPct}%)` : undefined}
+        title={commitPct !== null ? t("systools:popover.commitTooltip", { used: formatMemGb(snap.latest.commitUsedMb ?? 0), total: formatMemGb(snap.latest.commitTotalMb ?? 0), pct: commitPct }) : undefined}
       >
         <span className="text-[10.5px] font-medium" style={{ color: "var(--motehalo-text-tertiary)" }}>RAM</span>
         <span className="font-mono text-[14px] font-bold tabular-nums" style={{ color: heatToneColor(snap.latest.memPercent) }}>
@@ -72,15 +76,15 @@ export const PerfCpuRamCard: React.FC<{
     {snap.perCoreCpu.length > 0 && (
       <div className="flex flex-col gap-1">
         <div className="flex items-center justify-between text-[10px]" style={{ color: "var(--motehalo-text-tertiary)" }}>
-          <span>分核心实时负载</span>
+          <span>{t("systools:popover.perCoreLoad")}</span>
           <span className="font-mono tabular-nums">
-            {commitPct !== null ? `提交 ${commitPct}% · ` : ""}
-            {snap.totalProcesses} 进程
+            {commitPct !== null ? t("systools:popover.commitPrefix", { pct: commitPct }) : ""}
+            {t("systools:popover.procCount", { count: snap.totalProcesses })}
           </span>
         </div>
         <div data-testid="perf-per-core-bars" className="flex h-[22px] items-end gap-[2px] rounded-[7px] px-1.5 py-1" style={{ backgroundColor: "var(--motehalo-surface-subtle)" }}>
           {snap.perCoreCpu.map((pct, idx) => (
-            <div key={idx} title={`核心 #${idx} · ${pct.toFixed(0)}%`} className="flex h-full min-w-[3px] flex-1 items-end rounded-[2px]" style={{ backgroundColor: "var(--motehalo-border)" }}>
+            <div key={idx} title={t("systools:popover.coreTooltip", { idx, pct: pct.toFixed(0) })} className="flex h-full min-w-[3px] flex-1 items-end rounded-[2px]" style={{ backgroundColor: "var(--motehalo-border)" }}>
               <div className="w-full rounded-[2px] transition-all duration-300" style={{ height: `${Math.max(10, Math.min(100, pct))}%`, backgroundColor: barHeatColor(pct, "var(--motehalo-accent)") }} />
             </div>
           ))}
@@ -88,7 +92,8 @@ export const PerfCpuRamCard: React.FC<{
       </div>
     )}
   </div>
-);
+  );
+};
 
 export const PerfProcessGroupsCard: React.FC<{
   readonly processGroups: PerfRadarSnapshot["processGroups"];
@@ -114,17 +119,19 @@ export const PerfProcessGroupsCard: React.FC<{
   onRequestKillPid,
   onKillPID,
   onRevealExe,
-}) => (
+}) => {
+  useAppLocale();
+  return (
   <div
     className="flex flex-col gap-1.5 rounded-[12px] p-2.5"
     style={{ backgroundColor: "var(--motehalo-surface)", border: "1px solid var(--motehalo-border)", boxShadow: "var(--motehalo-shadow-card)" }}
   >
     <div className="flex items-center justify-between gap-2">
-      <span className="text-[11px] font-semibold">Top 进程</span>
+      <span className="text-[11px] font-semibold">{t("systools:popover.topProcs")}</span>
       <div className="inline-flex items-center gap-0.5 rounded-[7px] p-[2px]" style={{ backgroundColor: "var(--motehalo-surface-subtle)", border: "1px solid var(--motehalo-border)" }}>
         {([
-          { id: "mem" as const, label: "按内存" },
-          { id: "cpu" as const, label: "按 CPU" },
+          { id: "mem" as const, label: t("systools:popover.sortMem") },
+          { id: "cpu" as const, label: t("systools:popover.sortCpu") },
         ] as const).map((opt) => {
           const active = sortBy === opt.id;
           return (
@@ -150,7 +157,7 @@ export const PerfProcessGroupsCard: React.FC<{
     <div className="flex flex-col gap-1">
       {processGroups.length === 0 ? (
         <div className="rounded-[8px] py-3 text-center text-[11px]" style={{ backgroundColor: "var(--motehalo-surface-subtle)", color: "var(--motehalo-text-tertiary)" }}>
-          暂无进程采样数据
+          {t("systools:popover.noProcs")}
         </div>
       ) : (
         processGroups.slice(0, 8).map((g) => {
@@ -177,7 +184,7 @@ export const PerfProcessGroupsCard: React.FC<{
                     </span>
                   )}
                   {g.protected && (
-                    <span title="系统关键保护进程" style={{ color: "var(--motehalo-text-tertiary)" }}><Shield size={10} /></span>
+                    <span title={t("systools:popover.protectedProc")} style={{ color: "var(--motehalo-text-tertiary)" }}><Shield size={10} /></span>
                   )}
                 </button>
 
@@ -196,16 +203,16 @@ export const PerfProcessGroupsCard: React.FC<{
                         className="h-[20px] rounded px-1.5 text-[10px] font-semibold cursor-pointer"
                         style={{ backgroundColor: "#DC2626", color: "#FFFFFF" }}
                       >
-                        {killingPid === g.primaryPid ? "..." : "结束"}
+                        {killingPid === g.primaryPid ? "..." : t("systools:popover.kill")}
                       </button>
                       <button type="button" onClick={() => onRequestKillPid(null)} className="h-[20px] rounded px-1 text-[10px] cursor-pointer" style={{ color: "var(--motehalo-text-secondary)" }}>
-                        取消
+                        {t("systools:popover.cancel")}
                       </button>
                     </div>
                   ) : (
                     <div className="flex items-center gap-0.5">
                       {g.exePath && (
-                        <button type="button" title="在资源管理器中定位程序" onClick={() => onRevealExe(g.exePath!)} className="inline-flex h-5 w-5 items-center justify-center rounded cursor-pointer transition-colors hover:bg-[var(--motehalo-surface)]" style={{ color: "var(--motehalo-text-tertiary)" }}>
+                        <button type="button" title={t("systools:popover.revealExeTitle")} onClick={() => onRevealExe(g.exePath!)} className="inline-flex h-5 w-5 items-center justify-center rounded cursor-pointer transition-colors hover:bg-[var(--motehalo-surface)]" style={{ color: "var(--motehalo-text-tertiary)" }}>
                           <FolderOpen size={11} />
                         </button>
                       )}
@@ -213,7 +220,7 @@ export const PerfProcessGroupsCard: React.FC<{
                         <button
                           type="button"
                           data-testid={`perf-kill-${g.primaryPid}`}
-                          title={`结束主进程 ${g.displayName} (PID ${g.primaryPid})`}
+                          title={t("systools:popover.killMainTitle", { name: g.displayName, pid: g.primaryPid })}
                           onClick={() => onRequestKillPid(g.primaryPid)}
                           className="inline-flex h-5 w-5 items-center justify-center rounded cursor-pointer transition-colors hover:bg-[var(--motehalo-danger-soft)] hover:text-[var(--motehalo-danger)]"
                           style={{ color: "var(--motehalo-text-tertiary)" }}
@@ -236,7 +243,7 @@ export const PerfProcessGroupsCard: React.FC<{
                           {sub.cpuPercent.toFixed(1)}% · {formatMemMbCompact(sub.memoryMb)}
                         </span>
                         {!g.protected && (
-                          <button type="button" onClick={() => onKillPID(sub.pid, g.displayName)} title={`结束 PID ${sub.pid}`} className="inline-flex h-4 w-4 items-center justify-center rounded cursor-pointer hover:bg-[var(--motehalo-danger-soft)] hover:text-[var(--motehalo-danger)]" style={{ color: "var(--motehalo-text-tertiary)" }}>
+                          <button type="button" onClick={() => onKillPID(sub.pid, g.displayName)} title={t("systools:popover.killPidTitle", { pid: sub.pid })} className="inline-flex h-4 w-4 items-center justify-center rounded cursor-pointer hover:bg-[var(--motehalo-danger-soft)] hover:text-[var(--motehalo-danger)]" style={{ color: "var(--motehalo-text-tertiary)" }}>
                             <X size={10} />
                           </button>
                         )}
@@ -251,12 +258,15 @@ export const PerfProcessGroupsCard: React.FC<{
       )}
     </div>
   </div>
-);
+  );
+};
 
 export const PerfDiskStrip: React.FC<{
   readonly disks: PerfRadarSnapshot["disks"];
   readonly onOpenDrive: (drive: string) => void;
-}> = ({ disks, onOpenDrive }) => (
+}> = ({ disks, onOpenDrive }) => {
+  useAppLocale();
+  return (
   <div
     data-testid="perf-disk-strip"
     className="grid gap-1.5"
@@ -269,7 +279,7 @@ export const PerfDiskStrip: React.FC<{
           key={d.drive}
           type="button"
           data-testid={`perf-disk-${d.drive.replace(":", "")}`}
-          title={`打开 ${d.drive}\\ (${d.label || "本地磁盘"}) · 已用 ${d.usedGb} / ${d.totalGb} GB`}
+          title={t("systools:popover.openDriveTitle", { drive: d.drive, label: d.label || t("systools:popover.localDisk"), used: d.usedGb, total: d.totalGb })}
           onClick={() => onOpenDrive(d.drive)}
           className="motehalo-focus-ring flex flex-col gap-1 rounded-[10px] px-2.5 py-1.5 text-left cursor-pointer transition-colors hover:bg-[var(--motehalo-surface-subtle)]"
           style={{ backgroundColor: "var(--motehalo-surface)", border: "1px solid var(--motehalo-border)" }}
@@ -280,7 +290,7 @@ export const PerfDiskStrip: React.FC<{
               <span>{d.drive}</span>
             </span>
             <span className="font-mono text-[10px] tabular-nums" style={{ color: "var(--motehalo-text-secondary)" }}>
-              剩 {d.freeGb.toFixed(0)}G
+              {t("systools:popover.freeGb", { value: d.freeGb.toFixed(0) })}
             </span>
           </div>
           <div className="h-[3px] w-full overflow-hidden rounded-full" style={{ backgroundColor: "var(--motehalo-surface-subtle)" }}>
@@ -290,7 +300,8 @@ export const PerfDiskStrip: React.FC<{
       );
     })}
   </div>
-);
+  );
+};
 
 export const PerfPopoverFooterBar: React.FC<{
   readonly trimBusy: boolean;
@@ -298,11 +309,14 @@ export const PerfPopoverFooterBar: React.FC<{
   readonly onOpenUnlocker: () => void;
   readonly onOpenTaskManager: () => void;
 }> = ({ trimBusy, onTrimMemory, onOpenUnlocker, onOpenTaskManager }) => {
+  useAppLocale();
   const ua = typeof navigator !== "undefined" ? navigator.userAgent : "";
   const isMac = /Mac|Darwin/i.test(ua);
   const isLinux = /Linux/i.test(ua) && !/Android/i.test(ua);
   const isUnixDesktop = isMac || isLinux;
-  const monitorLabel = isMac ? "活动监视器" : isLinux ? "系统监视器" : "任务管理器";
+  const monitorLabel = t(
+    isMac ? "systools:popover.activityMonitor" : isLinux ? "systools:popover.systemMonitor" : "systools:popover.taskManager",
+  );
   return (
     <div
       className={`grid h-[42px] shrink-0 ${isUnixDesktop ? "grid-cols-1" : "grid-cols-3"} gap-1.5 px-2.5 py-1.5`}
@@ -318,7 +332,7 @@ export const PerfPopoverFooterBar: React.FC<{
           style={{ backgroundColor: "var(--motehalo-accent-soft)", border: "1px solid var(--motehalo-accent-ring, var(--motehalo-accent))", color: "var(--motehalo-accent)" }}
         >
           {trimBusy ? <Loader2 size={11.5} className="animate-spin" /> : <Sparkles size={11.5} />}
-          <span>内存瘦身</span>
+          <span>{t("systools:popover.trimMemory")}</span>
         </button>
       )}
       {!isUnixDesktop && (
@@ -330,7 +344,7 @@ export const PerfPopoverFooterBar: React.FC<{
           style={{ border: "1px solid var(--motehalo-border)", color: "var(--motehalo-text-primary)" }}
         >
           <Unlock size={11.5} />
-          <span>解除占用</span>
+          <span>{t("systools:popover.unlocker")}</span>
         </button>
       )}
       <button

@@ -1,0 +1,5 @@
+{
+  "linuxTooltipTitle": "MoteHalo Live Monitor",
+  "linuxNet": "Net: ↑%s/s  ↓%s/s",
+  "linuxPerf": "Perf: CPU %.0f%%  RAM %.0f%%"
+}

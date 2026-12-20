@@ -15,6 +15,8 @@ import (
 	"runtime"
 	"syscall"
 	"unsafe"
+
+	"motehalo/backend/internal/core/i18n"
 )
 
 const (
@@ -87,7 +89,7 @@ func ReadCredentialWithUser(spec CredentialSpec) (string, []byte, bool, error) {
 		if errors.As(callErr, &errno) && errno == winErrNotFound {
 			return "", nil, false, nil
 		}
-		return "", nil, false, fmt.Errorf("读取 Windows 系统凭据失败 (%s): %w", target, callErr)
+		return "", nil, false, fmt.Errorf("%s: %w", i18n.T("core.platform.readWinCredFailed", target), callErr)
 	}
 	if credPtr == nil {
 		return "", nil, false, nil
@@ -127,10 +129,10 @@ func WriteCredential(spec CredentialSpec, secret []byte) error {
 	target := spec.EffectiveWindowsTarget()
 	userName := spec.EffectiveAccount()
 	if target == "" {
-		return errors.New("Windows 系统凭据目标名称不能为空")
+		return errors.New(i18n.T("core.platform.emptyWinCredTarget"))
 	}
 	if len(secret) > credMaxBlobSize {
-		return fmt.Errorf("Windows 系统凭据内容超过上限 (%d > %d)", len(secret), credMaxBlobSize)
+		return fmt.Errorf("%s", i18n.T("core.platform.winCredExceedsLimit", len(secret), credMaxBlobSize))
 	}
 	targetPtr, err := syscall.UTF16PtrFromString(target)
 	if err != nil {
@@ -156,9 +158,9 @@ func WriteCredential(spec CredentialSpec, secret []byte) error {
 	if r1 == 0 {
 		var errno syscall.Errno
 		if errors.As(callErr, &errno) && errno == winErrNotEnoughMemory {
-			return fmt.Errorf("Windows 系统凭据库容量不足")
+			return fmt.Errorf("%s", i18n.T("core.platform.winCredFull"))
 		}
-		return fmt.Errorf("写入 Windows 系统凭据失败 (%s): %w", target, callErr)
+		return fmt.Errorf("%s: %w", i18n.T("core.platform.writeWinCredFailed", target), callErr)
 	}
 	return nil
 }
@@ -179,7 +181,7 @@ func DeleteCredential(spec CredentialSpec) error {
 		if errors.As(callErr, &errno) && errno == winErrNotFound {
 			return nil
 		}
-		return fmt.Errorf("删除 Windows 系统凭据失败 (%s): %w", target, callErr)
+		return fmt.Errorf("%s: %w", i18n.T("core.platform.deleteWinCredFailed", target), callErr)
 	}
 	return nil
 }
@@ -201,7 +203,7 @@ func DPAPIProtect(plain []byte) ([]byte, error) {
 // DPAPIProtectWithEntropy 使用当前 Windows 登录用户上下文及可选附加熵加密敏感数据块。
 func DPAPIProtectWithEntropy(plain, entropy []byte, description string) ([]byte, error) {
 	if len(plain) == 0 {
-		return nil, errors.New("DPAPI 明文为空")
+		return nil, errors.New(i18n.T("core.platform.dpapiPlaintextEmpty"))
 	}
 	in := cryptoDataBlob{
 		cbData: uint32(len(plain)),
@@ -213,7 +215,7 @@ func DPAPIProtectWithEntropy(plain, entropy []byte, description string) ([]byte,
 		var err error
 		descPtr, err = syscall.UTF16PtrFromString(description)
 		if err != nil {
-			return nil, fmt.Errorf("编码 DPAPI 描述信息失败: %w", err)
+			return nil, fmt.Errorf("%s: %w", i18n.T("core.platform.encodeDPAPIDescFailed"), err)
 		}
 		descArg = uintptr(unsafe.Pointer(descPtr))
 	}
@@ -242,13 +244,13 @@ func DPAPIProtectWithEntropy(plain, entropy []byte, description string) ([]byte,
 	runtime.KeepAlive(&in)
 	runtime.KeepAlive(&entropyBlob)
 	if r1 == 0 {
-		return nil, fmt.Errorf("Windows DPAPI 加密失败: %w", callErr)
+		return nil, fmt.Errorf("%s: %w", i18n.T("core.platform.dpapiEncryptFailed"), callErr)
 	}
 	if out.pbData == nil || out.cbData == 0 {
 		if out.pbData != nil {
 			_, _, _ = procLocalFree.Call(uintptr(unsafe.Pointer(out.pbData)))
 		}
-		return nil, errors.New("Windows DPAPI 加密返回空密文")
+		return nil, errors.New(i18n.T("core.platform.dpapiEmptyCiphertext"))
 	}
 	defer procLocalFree.Call(uintptr(unsafe.Pointer(out.pbData)))
 
@@ -266,7 +268,7 @@ func DPAPIUnprotect(blob []byte) ([]byte, error) {
 // DPAPIUnprotectWithEntropy 使用当前 Windows 登录用户上下文及可选附加熵解密 DPAPI 数据块。
 func DPAPIUnprotectWithEntropy(blob, entropy []byte) ([]byte, error) {
 	if len(blob) == 0 {
-		return nil, errors.New("DPAPI 密文为空")
+		return nil, errors.New(i18n.T("core.platform.dpapiCiphertextEmpty"))
 	}
 	in := cryptoDataBlob{
 		cbData: uint32(len(blob)),
@@ -296,7 +298,7 @@ func DPAPIUnprotectWithEntropy(blob, entropy []byte) ([]byte, error) {
 	runtime.KeepAlive(&in)
 	runtime.KeepAlive(&entropyBlob)
 	if r1 == 0 {
-		return nil, fmt.Errorf("Windows DPAPI 解密失败: %w", callErr)
+		return nil, fmt.Errorf("%s: %w", i18n.T("core.platform.dpapiDecryptFailed"), callErr)
 	}
 	if out.pbData == nil || out.cbData == 0 {
 		if out.pbData != nil {
@@ -316,7 +318,7 @@ func loadElectronAESKey(dataRoot string) ([]byte, error) {
 	localStatePath := filepath.Join(dataRoot, "Local State")
 	raw, err := os.ReadFile(localStatePath)
 	if err != nil {
-		return nil, fmt.Errorf("读取 Local State 失败: %w", err)
+		return nil, fmt.Errorf("%s: %w", i18n.T("core.platform.readLocalStateFailed"), err)
 	}
 	var doc struct {
 		OSCrypt struct {
@@ -324,11 +326,11 @@ func loadElectronAESKey(dataRoot string) ([]byte, error) {
 		} `json:"os_crypt"`
 	}
 	if err = json.Unmarshal(raw, &doc); err != nil || doc.OSCrypt.EncryptedKey == "" {
-		return nil, errors.New("Local State 中缺少 os_crypt.encrypted_key")
+		return nil, errors.New(i18n.T("core.platform.localStateMissingKey"))
 	}
 	keyBlob, err := base64.StdEncoding.DecodeString(doc.OSCrypt.EncryptedKey)
 	if err != nil || len(keyBlob) < 6 || string(keyBlob[:5]) != "DPAPI" {
-		return nil, errors.New("Local State 密钥前缀不是 DPAPI")
+		return nil, errors.New(i18n.T("core.platform.localStateBadPrefix"))
 	}
 	aesKey, err := DPAPIUnprotect(keyBlob[5:])
 	if err != nil {
@@ -336,7 +338,7 @@ func loadElectronAESKey(dataRoot string) ([]byte, error) {
 	}
 	if len(aesKey) != 32 {
 		clear(aesKey)
-		return nil, fmt.Errorf("解密后的 AES 密钥长度异常: %d", len(aesKey))
+		return nil, fmt.Errorf("%s", i18n.T("core.platform.decryptedAESKeyBadLen", len(aesKey)))
 	}
 	return aesKey, nil
 }
@@ -344,7 +346,7 @@ func loadElectronAESKey(dataRoot string) ([]byte, error) {
 // DecryptElectronSafeStorage 解密 Windows Electron/Chromium Local State + v10 AES-256-GCM SecretStorage 密文。
 func DecryptElectronSafeStorage(dataRoot string, encrypted []byte) ([]byte, error) {
 	if len(encrypted) < 31 || string(encrypted[:3]) != "v10" {
-		return nil, errors.New("不是有效的 Windows Electron v10 加密数据")
+		return nil, errors.New(i18n.T("core.platform.invalidWinElectronV10"))
 	}
 	aesKey, err := loadElectronAESKey(dataRoot)
 	if err != nil {
@@ -363,7 +365,7 @@ func DecryptElectronSafeStorage(dataRoot string, encrypted []byte) ([]byte, erro
 	ciphertext := encrypted[15:]
 	plain, err := gcm.Open(nil, nonce, ciphertext, nil)
 	if err != nil {
-		return nil, fmt.Errorf("Electron AES-GCM 解密失败: %w", err)
+		return nil, fmt.Errorf("%s: %w", i18n.T("core.platform.electronAESGCMDecryptFailed"), err)
 	}
 	return plain, nil
 }
@@ -395,7 +397,7 @@ func EncryptElectronSafeStorage(dataRoot string, plain []byte) ([]byte, error) {
 	}
 	nonce := make([]byte, 12)
 	if _, err = rand.Read(nonce); err != nil {
-		return nil, fmt.Errorf("生成 Electron AES-GCM 随机数失败: %w", err)
+		return nil, fmt.Errorf("%s: %w", i18n.T("core.platform.electronAESGCMNonceFailed"), err)
 	}
 	ciphertext := gcm.Seal(nil, nonce, plain, nil)
 	out := make([]byte, 0, 3+len(nonce)+len(ciphertext))

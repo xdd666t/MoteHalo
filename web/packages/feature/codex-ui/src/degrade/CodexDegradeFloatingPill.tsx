@@ -1,7 +1,9 @@
+import "../locales/zh-CN";
 import React, { useState } from "react";
 import { AlertTriangle, CheckCircle2, Loader2, ShieldCheck, X } from "lucide-react";
 import { useAppEnvironment } from "@motehalo/app-desktop-ipc";
 import { MoteHaloConfirmDialog, showMoteHaloToast } from "@motehalo/core-design-system";
+import { t, useAppLocale } from "@motehalo/core-i18n";
 import { countCodexDegradeCompleted, isCodexDegradeRunning } from "../types";
 import {
   dismissDegradeBatch,
@@ -10,6 +12,7 @@ import {
 } from "./useCodexDegradeStore";
 
 export const CodexDegradeFloatingPill: React.FC = () => {
+  useAppLocale();
   const env = useAppEnvironment();
   const visible = useCodexDegradeStore((s) => s.visible);
   const active = useCodexDegradeStore((s) => s.active);
@@ -34,13 +37,13 @@ export const CodexDegradeFloatingPill: React.FC = () => {
 
   const statusText = running
     ? active.status === "cancelling"
-      ? "正在终止"
-      : "检测中"
+      ? t("codex:degrade.pill.cancelling")
+      : t("codex:degrade.pill.running")
     : active.status === "cancelled"
-      ? "已终止"
+      ? t("codex:degrade.pill.cancelled")
       : failedCount > 0
-        ? `${failedCount} 项异常`
-        : "已完成";
+        ? t("codex:degrade.pill.failedCount", { count: failedCount })
+        : t("codex:degrade.pill.completed");
 
   const executeDismiss = async () => {
     if (dismissing) return;
@@ -49,7 +52,7 @@ export const CodexDegradeFloatingPill: React.FC = () => {
       await dismissDegradeBatch(env.backend, active.id);
       setConfirmStopOpen(false);
     } catch (err) {
-      showMoteHaloToast(err instanceof Error ? err.message : "收起浮窗失败");
+      showMoteHaloToast(err instanceof Error ? err.message : t("codex:degrade.pill.dismissFailed"));
     } finally {
       setDismissing(false);
     }
@@ -73,7 +76,7 @@ export const CodexDegradeFloatingPill: React.FC = () => {
             type="button"
             data-testid="codex-degrade-floating-pill"
             onClick={openDegradeFromFloating}
-            title="点击恢复 Codex 降智检测弹窗查看进度与结果"
+            title={t("codex:degrade.pill.restoreTitle")}
             className="motehalo-focus-ring flex cursor-pointer items-center gap-2 py-2 pr-2 pl-3 text-left transition-colors hover:bg-[var(--motehalo-surface-subtle)]"
           >
             <span
@@ -100,10 +103,10 @@ export const CodexDegradeFloatingPill: React.FC = () => {
 
             <div className="flex flex-col leading-tight">
               <span className="text-[11.5px] font-semibold whitespace-nowrap" style={{ color: "var(--motehalo-text-primary)" }}>
-                降智检测 · {done}/{total}
+                {t("codex:degrade.pill.heading", { done, total })}
               </span>
               <span className="text-[10px] whitespace-nowrap" style={{ color: toneColor }}>
-                {statusText} · 点击展开
+                {t("codex:degrade.pill.statusHint", { status: statusText })}
               </span>
             </div>
           </button>
@@ -111,8 +114,8 @@ export const CodexDegradeFloatingPill: React.FC = () => {
           <button
             type="button"
             data-testid="codex-degrade-floating-dismiss"
-            aria-label="彻底关闭降智检测浮窗"
-            title={running ? "终止并收起浮窗" : "收起浮窗（检测记录仍保留）"}
+            aria-label={t("codex:degrade.pill.dismissAria")}
+            title={running ? t("codex:degrade.pill.dismissRunningTitle") : t("codex:degrade.pill.dismissIdleTitle")}
             disabled={dismissing}
             onClick={() => {
               if (running) {
@@ -142,9 +145,9 @@ export const CodexDegradeFloatingPill: React.FC = () => {
 
       <MoteHaloConfirmDialog
         open={confirmStopOpen}
-        title="终止并收起降智检测？"
-        description="当前仍有账号正在只读沙盒检测中。确认后将立即中止尚未完成的账号，并收起左下角浮窗（已完成的结果保留在检测记录中）。"
-        confirmLabel="终止并收起"
+        title={t("codex:degrade.pill.confirmTitle")}
+        description={t("codex:degrade.pill.confirmDesc")}
+        confirmLabel={t("codex:degrade.pill.confirmBtn")}
         danger
         busy={dismissing}
         onCancel={() => setConfirmStopOpen(false)}

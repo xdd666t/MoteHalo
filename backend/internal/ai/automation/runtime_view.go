@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"motehalo/backend/internal/ai/spi"
+	"motehalo/backend/internal/core/i18n"
 )
 
 // BuildAutoSwitchRuntimeView 输出后端单一真相源的自动切号运行态视图（含真实排位、预热状态、隔离/冷却倒计时、监测模式与 ETA），
@@ -69,7 +70,7 @@ func (c *Coordinator) BuildAutoSwitchRuntimeView(
 			view.CooldownRemainingSec = max(view.CooldownRemainingSec, int((x.RetryAt-nowMs+999)/1000))
 		case !allowsAutomaticRefresh(strat, plug.Descriptor(), time.UnixMilli(nowMs)):
 			view.State = "refresh_blocked"
-			view.GuardDetail = "自动刷新已关闭或处于静默时段，暂时无法远端核验"
+			view.GuardDetail = i18n.T("ai.automation.viewRefreshBlocked")
 		}
 	}
 	return view
@@ -118,14 +119,14 @@ func (c *Coordinator) populateRuntimeViewCandidates(
 		if remMin, quarantined := c.guard.QuarantineRemainingMinutes(plat, cand.ID, nowMs); quarantined {
 			skipped = append(skipped, spi.AutoSwitchSkippedAccount{
 				ID: cand.ID, Title: cand.Title, Reason: "quarantined",
-				Detail: fmt.Sprintf("此前切换或验活失败临时隔离中（剩约 %d 分钟）", remMin),
+				Detail: i18n.T("ai.automation.viewQuarantined", i18n.Vars{"mins": remMin}),
 			})
 			continue
 		}
 		if remMin, departed := c.guard.DepartedRemainingMinutes(plat, cand.ID, nowMs); departed {
 			skipped = append(skipped, spi.AutoSwitchSkippedAccount{
 				ID: cand.ID, Title: cand.Title, Reason: "quarantined",
-				Detail: fmt.Sprintf("刚从此账号切出，防乒乓冷却中（剩约 %d 分钟）", remMin),
+				Detail: i18n.T("ai.automation.viewDeparted", i18n.Vars{"mins": remMin}),
 			})
 			continue
 		}
@@ -202,14 +203,14 @@ func (c *Coordinator) DryRunAutoSwitch(ctx context.Context, platformID string) (
 		EvaluatedAtMs: nowMs,
 	}
 	if c == nil || c.host == nil || c.repo == nil {
-		return res, fmt.Errorf("自动切号调度器未就绪")
+		return res, fmt.Errorf("%s", i18n.T("ai.automation.dryRunNotReady"))
 	}
 	plug, ok := c.host.Plugin(plat)
 	if !ok {
-		return res, fmt.Errorf("未注册的 AI 平台: %s", plat)
+		return res, fmt.Errorf("%s", i18n.T("ai.automation.dryRunUnknownPlatform", i18n.Vars{"platform": plat}))
 	}
 	if plug.Descriptor().AutoSwitchUnsupported {
-		res.BlockedReason = "该平台不支持按配额自动切号"
+		res.BlockedReason = i18n.T("ai.automation.dryRunUnsupported")
 		return res, nil
 	}
 
@@ -231,17 +232,17 @@ func (c *Coordinator) DryRunAutoSwitch(ctx context.Context, platformID string) (
 		res.NextCandidate = &first
 	}
 	if !view.Enabled {
-		res.BlockedReason = "自动切号总开关尚未开启"
+		res.BlockedReason = i18n.T("ai.automation.dryRunDisabled")
 		return res, nil
 	}
 	if len(view.Candidates) == 0 {
-		res.BlockedReason = "当前没有符合条件的健康候补账号"
+		res.BlockedReason = i18n.T("ai.automation.dryRunNoCandidate")
 		return res, nil
 	}
 
 	switch view.State {
 	case "paused", "retry_wait", "refresh_blocked", "verifying", "switching", "confirming":
-		res.BlockedReason = spi.NonEmptyOr(view.GuardDetail, "当前已有切号任务")
+		res.BlockedReason = spi.NonEmptyOr(view.GuardDetail, i18n.T("ai.automation.dryRunHasTask"))
 		return res, nil
 	}
 	dec := insp.Decision
@@ -253,7 +254,7 @@ func (c *Coordinator) DryRunAutoSwitch(ctx context.Context, platformID string) (
 	}
 	if res.WouldTriggerNow && res.BlockedReason == "" {
 		res.PlannedAction = resolveDryRunPlannedAction(insp.ExecutionMode, view.TurnAware && c.isTurnInProgress(plat, nowMs), guiKnown, guiRunning)
-		res.TriggerReason += "（执行前将重新核验当前账号和候选）"
+		res.TriggerReason += i18n.T("ai.automation.dryRunRecheckSuffix")
 	} else {
 		res.WouldTriggerNow = false
 	}
@@ -268,12 +269,12 @@ func (c *Coordinator) resolveDryRunBlockedReason(
 ) string {
 	if guardRem, stormActive, stormLevel, stormReason := c.guard.RestartGuardStatus(plat, nowMs); guardRem > 0 {
 		if stormActive {
-			return fmt.Sprintf("指数退避熔断中（第 %d 档，还剩 %ds · %s）", stormLevel, guardRem, stormReason)
+			return i18n.T("ai.automation.dryRunStormBackoff", i18n.Vars{"level": stormLevel, "sec": guardRem, "reason": stormReason})
 		}
-		return fmt.Sprintf("客户端刚重启过，防连切保护中（还剩 %ds）", guardRem)
+		return i18n.T("ai.automation.dryRunRestartGuard", i18n.Vars{"sec": guardRem})
 	}
 	if !dec.Urgent && cooldownRemainingSec > 0 {
-		return fmt.Sprintf("冷却中（还剩 %ds，归零时将自动旁路）", cooldownRemainingSec)
+		return i18n.T("ai.automation.dryRunCooldown", i18n.Vars{"sec": cooldownRemainingSec})
 	}
 	return ""
 }

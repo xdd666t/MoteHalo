@@ -18,6 +18,8 @@ import {
   KeyRound,
 } from "lucide-react";
 import { MoteHaloButton, MoteHaloDialogFrame, useRetainedPresence } from "@motehalo/core-design-system";
+import { t, useAppLocale } from "@motehalo/core-i18n";
+import "../../locales/zh-CN";
 import { maskIdentity, useAIStore, type SwitchProgressStep, type SwitchSessionState } from "@motehalo/ai-sdk";
 
 function formatDurationSec(ms: number): string {
@@ -163,7 +165,7 @@ const SwitchStepRow: React.FC<{
               style={{ backgroundColor: "var(--motehalo-surface)", color: "var(--motehalo-accent)" }}
             >
               <span className="h-1.5 w-1.5 rounded-full animate-pulse" style={{ backgroundColor: "var(--motehalo-accent)" }} />
-              进行中
+              {t("aiWorkbench:switchProgress.stepRunning")}
             </span>
           )}
         </div>
@@ -195,7 +197,7 @@ function resolveHeaderMeta(session: SwitchSessionState): {
   const custom = session.customTitles;
   if (session.status === "failed") {
     return {
-      title: custom?.failed || "切号未完成",
+      title: custom?.failed || t("aiWorkbench:switchProgress.titleFailed"),
       icon: <AlertCircle size={16} strokeWidth={2.1} />,
       barColor: "var(--motehalo-danger)",
     };
@@ -203,25 +205,30 @@ function resolveHeaderMeta(session: SwitchSessionState): {
   if (session.status === "completed") {
     if (session.warning) {
       return {
-        title: custom?.completedWarning || (custom?.completed ? `${custom.completed}（有提示）` : "切号已完成（有提示）"),
+        title:
+          custom?.completedWarning ||
+          (custom?.completed
+            ? t("aiWorkbench:switchProgress.titleCompletedWarningSuffix", { title: custom.completed })
+            : t("aiWorkbench:switchProgress.titleCompletedWarning")),
         icon: <AlertTriangle size={16} strokeWidth={2.1} />,
         barColor: "var(--motehalo-warning)",
       };
     }
     return {
-      title: custom?.completed || "切号已完成",
+      title: custom?.completed || t("aiWorkbench:switchProgress.titleCompleted"),
       icon: <CheckCircle2 size={16} strokeWidth={2.1} />,
       barColor: "var(--motehalo-success)",
     };
   }
   return {
-    title: custom?.running || "正在安全切号",
+    title: custom?.running || t("aiWorkbench:switchProgress.titleRunning"),
     icon: <RefreshCw size={15} strokeWidth={2.1} className="animate-spin" />,
     barColor: "var(--motehalo-accent)",
   };
 }
 
 export const SwitchProgressDialog: React.FC = () => {
+  useAppLocale();
   const session = useAIStore((s) => s.switchSession);
   const sessionPresence = useRetainedPresence(session, "modal");
   const renderedSession = sessionPresence.value;
@@ -273,7 +280,7 @@ export const SwitchProgressDialog: React.FC = () => {
   const maskedAccount = maskIdentity(renderedSession.accountLabel, privacyMode);
   const header = resolveHeaderMeta(renderedSession);
   const diagnosticText = renderedSession.error || renderedSession.warning || "";
-  const needsPathConfig = diagnosticText.includes("路径");
+  const needsPathConfig = /(?:路径|\bpath\b)/i.test(diagnosticText); // @i18n-ignore: 匹配中英文路径提示关键字
 
   const handleCloseRequest = () => {
     if (isRunning) {
@@ -298,7 +305,7 @@ export const SwitchProgressDialog: React.FC = () => {
       <div className="min-w-0 flex-1 text-[11.5px]" style={{ color: "var(--motehalo-text-tertiary)" }}>
         {isRunning ? (
           <span className="truncate block">
-            {renderedSession.customTitles?.footerHint || "遵循正常退出与自然冷却流程，防止孤儿进程与风控异常"}
+            {renderedSession.customTitles?.footerHint || t("aiWorkbench:switchProgress.footerHintDefault")}
           </span>
         ) : null}
       </div>
@@ -312,7 +319,7 @@ export const SwitchProgressDialog: React.FC = () => {
             onClick={minimizeSwitchSession}
           >
             <Minimize2 size={13} />
-            转入后台
+            {t("aiWorkbench:switchProgress.minimizeBtn")}
           </MoteHaloButton>
         )}
 
@@ -326,7 +333,7 @@ export const SwitchProgressDialog: React.FC = () => {
             }}
           >
             <FolderCog size={13} />
-            去指定路径
+            {t("aiWorkbench:switchProgress.goSetPathBtn")}
           </MoteHaloButton>
         )}
 
@@ -341,11 +348,11 @@ export const SwitchProgressDialog: React.FC = () => {
               }}
             >
               <History size={13} />
-              切号记录
+              {t("aiWorkbench:switchProgress.historyBtn")}
             </MoteHaloButton>
             <MoteHaloButton variant="primary" size="sm" data-testid="switch-progress-retry" onClick={handleRetry}>
               <RefreshCw size={13} />
-              重试
+              {t("aiWorkbench:switchProgress.retryBtn")}
             </MoteHaloButton>
           </>
         )}
@@ -357,7 +364,7 @@ export const SwitchProgressDialog: React.FC = () => {
             data-testid="switch-progress-close"
             onClick={dismissSwitchSession}
           >
-            关闭
+            {t("aiWorkbench:switchProgress.closeBtn")}
           </MoteHaloButton>
         )}
       </div>
@@ -382,7 +389,7 @@ export const SwitchProgressDialog: React.FC = () => {
       <div className="flex flex-col gap-3">
         <div className="flex items-center justify-between gap-2 text-[11.5px]">
           <span className="truncate font-medium" style={{ color: "var(--motehalo-text-secondary)" }}>
-            {renderedSession.detail || renderedSession.message || "正在执行切号流程"}
+            {renderedSession.detail || renderedSession.message || t("aiWorkbench:switchProgress.runningFallback")}
           </span>
           <span
             className="shrink-0 rounded-full px-2 py-0.5 font-mono text-[11px] tabular-nums"
@@ -391,13 +398,13 @@ export const SwitchProgressDialog: React.FC = () => {
               color: "var(--motehalo-text-secondary)",
             }}
           >
-            已用 {formatDurationSec(elapsedMs)}
+            {t("aiWorkbench:switchProgress.elapsedLabel", { time: formatDurationSec(elapsedMs) })}
           </span>
         </div>
 
         <div
           role="progressbar"
-          aria-label="切号进度"
+          aria-label={t("aiWorkbench:switchProgress.progressAria")}
           aria-valuemin={0}
           aria-valuemax={100}
           aria-valuenow={pct}

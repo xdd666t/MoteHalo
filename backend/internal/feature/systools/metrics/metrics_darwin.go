@@ -11,7 +11,9 @@ import (
 	"time"
 
 	"motehalo/backend/internal/core/contract"
+	"motehalo/backend/internal/core/i18n"
 	"motehalo/backend/internal/core/process"
+	_ "motehalo/backend/internal/feature/systools/locales"
 )
 
 type Collector struct {
@@ -74,7 +76,7 @@ func (c *Collector) Sample(adapterName string) contract.SystemMetricsSample {
 		TimestampMs: now.UnixMilli(),
 	}
 	if sample.AdapterName == "" {
-		sample.AdapterName = "自动聚合"
+		sample.AdapterName = i18n.T("systools.autoAggregate")
 	}
 
 	ctx, cancel := context.WithTimeout(context.Background(), 2500*time.Millisecond)
@@ -122,7 +124,8 @@ func (c *Collector) Sample(adapterName string) contract.SystemMetricsSample {
 		nics := parseDarwinNetstatIBN(netOut)
 		var rxSum, txSum uint64
 		for _, n := range nics {
-			if adapterName != "" && adapterName != "自动聚合" {
+			// @i18n-ignore: legacy config sentinel
+			if adapterName != "" && adapterName != "自动聚合" && adapterName != i18n.T("systools.autoAggregate") {
 				if n.name != adapterName {
 					continue
 				}

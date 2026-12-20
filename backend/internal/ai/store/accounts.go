@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"motehalo/backend/internal/ai/spi"
+	"motehalo/backend/internal/core/i18n"
 )
 
 const accountSelectCols = `id, platform, identity, display_name, partition_key, group_id, tags_json, notes, priority, status, requires_reauth, reauth_reason, quota_error, credentials_sealed, payload_json, quota_json, created_at, last_used_at, last_switched_at, last_refreshed_at, metadata_updated_at`
@@ -169,7 +170,7 @@ func (r *Repository) MergeSyncedAccount(ctx context.Context, cmd spi.UpsertAccou
 func (r *Repository) upsertAccount(ctx context.Context, cmd spi.UpsertAccountCmd, preserveNewer bool) (spi.StoredAccount, bool, error) {
 	plat := normPlatform(cmd.Platform)
 	if plat == "" {
-		return spi.StoredAccount{}, false, errors.New("缺少平台 ID")
+		return spi.StoredAccount{}, false, errors.New(i18n.T("ai.store.missingPlatformID"))
 	}
 	id := strings.TrimSpace(cmd.ID)
 	if id == "" {
@@ -281,7 +282,7 @@ func (r *Repository) ApplyAccountMutation(ctx context.Context, platform, id stri
 
 	acc, err := scanStoredAccount(tx.QueryRowContext(ctx, `SELECT `+accountSelectCols+` FROM ai_accounts WHERE platform = ? AND id = ?`, plat, accID))
 	if err == sql.ErrNoRows {
-		return spi.StoredAccount{}, fmt.Errorf("未找到目标账号: %s/%s", plat, accID)
+		return spi.StoredAccount{}, fmt.Errorf("%s", i18n.T("ai.store.accountNotFound", i18n.Vars{"platform": plat, "id": accID}))
 	}
 	if err != nil {
 		return spi.StoredAccount{}, err
@@ -409,7 +410,7 @@ func (r *Repository) UpdateAccountMeta(ctx context.Context, platform, id, notes 
 		return err
 	}
 	if aff, _ := res.RowsAffected(); aff == 0 {
-		return fmt.Errorf("未找到目标账号: %s/%s", plat, id)
+		return fmt.Errorf("%s", i18n.T("ai.store.accountNotFound", i18n.Vars{"platform": plat, "id": id}))
 	}
 	if err = ensureTagsTx(ctx, tx, plat, cleanTags, now); err != nil {
 		return err
@@ -508,7 +509,7 @@ func (r *Repository) RecordAccountSwitch(ctx context.Context, platform, accountI
 	if n, err := res.RowsAffected(); err != nil {
 		return err
 	} else if n != 1 {
-		return errors.New("切换目标账号已不存在")
+		return errors.New(i18n.T("ai.store.switchTargetGone"))
 	}
 	if _, err := tx.ExecContext(ctx, setActiveAccountSQL, plat, id, now); err != nil {
 		return err

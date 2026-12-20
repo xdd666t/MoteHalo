@@ -2,11 +2,11 @@ package freebies
 
 import (
 	"context"
-	"fmt"
 	"math"
 	"time"
 
 	"motehalo/backend/internal/core/contract"
+	"motehalo/backend/internal/core/i18n"
 )
 
 const (
@@ -75,17 +75,17 @@ func (rt *Runtime) TrayContribution() contract.TrayContribution {
 	ctx := context.Background()
 	ov := rt.buildOverview(ctx, nil, nil)
 
-	label := "羊毛雷达"
+	label := i18n.T("freebies.trayTitle")
 	var tips []string
 	if ov.TotalAllAccounts > 0 {
-		label = fmt.Sprintf("羊毛雷达 (%d/%d 已签)", ov.DoneAllToday, ov.TotalAllAccounts)
-		tips = append(tips, fmt.Sprintf("AI 平台今日签到 %d/%d", ov.DoneAllToday, ov.TotalAllAccounts))
+		label = i18n.T("freebies.trayTooltipCheckin", ov.DoneAllToday, ov.TotalAllAccounts)
+		tips = append(tips, i18n.T("freebies.trayCheckinSummary", ov.DoneAllToday, ov.TotalAllAccounts))
 	}
 
 	sub := []contract.TrayMenuItemSpec{
-		{ID: "freebies-open", Label: "打开羊毛雷达工作台", ActionID: TrayActionOpenRadar},
-		{ID: "freebies-checkin-all", Label: fmt.Sprintf("一键补签 AI 平台待签 (%d)", ov.PendingAllToday), ActionID: TrayActionCheckinAllDue},
-		{ID: "freebies-refresh-feeds", Label: "立即同步全网羊毛情报", ActionID: TrayActionRefreshFeedNow},
+		{ID: "freebies-open", Label: i18n.T("freebies.trayOpenWorkbench"), ActionID: TrayActionOpenRadar},
+		{ID: "freebies-checkin-all", Label: i18n.T("freebies.trayCheckinAll", ov.PendingAllToday), ActionID: TrayActionCheckinAllDue},
+		{ID: "freebies-refresh-feeds", Label: i18n.T("freebies.traySyncFeeds"), ActionID: TrayActionRefreshFeedNow},
 	}
 
 	return contract.TrayContribution{

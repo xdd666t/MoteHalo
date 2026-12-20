@@ -15,6 +15,8 @@ import (
 	"unsafe"
 
 	"golang.org/x/sys/windows"
+
+	"motehalo/backend/internal/core/i18n"
 )
 
 const (
@@ -177,7 +179,7 @@ func launchStagedHelper(helperExe, jobPath string, elevated bool) error {
 			CreationFlags: windows.CREATE_NEW_PROCESS_GROUP | windows.DETACHED_PROCESS,
 		}
 		if err := cmd.Start(); err != nil {
-			return fmt.Errorf("启动更新替换助手失败: %w", err)
+			return fmt.Errorf(i18n.T("desktop_updater.staged.launchHelperFailed"), err)
 		}
 		_ = cmd.Process.Release()
 		return nil
@@ -211,9 +213,9 @@ func launchStagedHelper(helperExe, jobPath string, elevated bool) error {
 	ok, _, callErr := procShellExecuteExW.Call(uintptr(unsafe.Pointer(&sei)))
 	if ok == 0 {
 		if errors.Is(callErr, windows.ERROR_CANCELLED) {
-			return errors.New("已取消管理员授权，未能启动更新替换，可点击重试")
+			return errors.New(i18n.T("desktop_updater.staged.uacCancelled"))
 		}
-		return fmt.Errorf("请求管理员授权失败: %w", callErr)
+		return fmt.Errorf(i18n.T("desktop_updater.staged.uacFailed"), callErr)
 	}
 	if sei.HProcess != 0 {
 		_ = windows.CloseHandle(sei.HProcess)

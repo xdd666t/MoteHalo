@@ -5,6 +5,7 @@ import (
 	"strings"
 
 	"motehalo/backend/internal/ai/spi"
+	"motehalo/backend/internal/core/i18n"
 )
 
 // Signal 描述一次评估后得到的账号当前风控/异常判定结果（零平台硬编码）。
@@ -47,11 +48,17 @@ var transientNoiseTokens = []string{
 	"executable file not found",
 	"file does not exist",
 	"cli not found",
+	// @i18n-ignore: 匹配上游错误关键字
 	"未安装",
+	// @i18n-ignore: 匹配上游错误关键字
 	"未找到客户端",
+	// @i18n-ignore: 匹配上游错误关键字
 	"网络超时",
+	// @i18n-ignore: 匹配上游错误关键字
 	"连接超时",
+	// @i18n-ignore: 匹配上游错误关键字
 	"请求超时",
+	// @i18n-ignore: 匹配上游错误关键字
 	"代理连接失败",
 }
 
@@ -63,10 +70,15 @@ var bannedTokens = []string{
 	"deactivated",
 	"terminated",
 	"account has been disabled",
+	// @i18n-ignore: 匹配上游错误关键字
 	"封禁",
+	// @i18n-ignore: 匹配上游错误关键字
 	"已封",
+	// @i18n-ignore: 匹配上游错误关键字
 	"停用",
+	// @i18n-ignore: 匹配上游错误关键字
 	"已禁用",
+	// @i18n-ignore: 匹配上游错误关键字
 	"账号被禁用",
 }
 
@@ -84,11 +96,17 @@ var restrictionTokens = []string{
 	"risk",
 	"403",
 	"402",
+	// @i18n-ignore: 匹配上游错误关键字
 	"风控",
+	// @i18n-ignore: 匹配上游错误关键字
 	"验证",
+	// @i18n-ignore: 匹配上游错误关键字
 	"受限",
+	// @i18n-ignore: 匹配上游错误关键字
 	"暂不可用",
+	// @i18n-ignore: 匹配上游错误关键字
 	"地区不支持",
+	// @i18n-ignore: 匹配上游错误关键字
 	"资格校验",
 }
 
@@ -100,10 +118,15 @@ var reauthTokens = []string{
 	"session_expired",
 	"refresh token",
 	"401",
+	// @i18n-ignore: 匹配上游错误关键字
 	"重新授权",
+	// @i18n-ignore: 匹配上游错误关键字
 	"重登",
+	// @i18n-ignore: 匹配上游错误关键字
 	"登录失效",
+	// @i18n-ignore: 匹配上游错误关键字
 	"授权失效",
+	// @i18n-ignore: 匹配上游错误关键字
 	"凭据失效",
 }
 
@@ -216,14 +239,14 @@ func buildSummary(kind, code string, candidates ...string) string {
 	}
 	switch kind {
 	case spi.RiskKindBanned:
-		return "账号已被封禁或停用"
+		return i18n.T("ai.spi.riskBanned")
 	case spi.RiskKindReauthRequired:
-		return "账号授权已失效，需要重新登录或授权"
+		return i18n.T("ai.spi.riskReauth")
 	default:
 		if code == "VALIDATION_REQUIRED" {
-			return "账号触发风控校验，需完成官方验证"
+			return i18n.T("ai.spi.riskValidationRequired")
 		}
-		return "账号触发风控受限，当前不可用"
+		return i18n.T("ai.spi.riskRestricted")
 	}
 }
 

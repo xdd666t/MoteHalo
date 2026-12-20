@@ -15,6 +15,7 @@ import {
   type UsageRecoveryRunResult,
   type UsageRecoveryStatus,
 } from "@motehalo/ai-sdk";
+import { t, useAppLocale } from "@motehalo/core-i18n";
 import { UsageScanProbeView, UsageScanResultView } from "./LocalUsageScanViews";
 
 export interface LocalUsageScanDialogProps {
@@ -33,6 +34,7 @@ export const LocalUsageScanDialog: React.FC<LocalUsageScanDialogProps> = ({
   onCompleted,
 }) => {
   const env = useAppEnvironment();
+  useAppLocale();
   const [status, setStatus] = useState<UsageRecoveryStatus | null>(null);
   const [loadingStatus, setLoadingStatus] = useState(false);
   const [forceReparse, setForceReparse] = useState(false);
@@ -63,7 +65,7 @@ export const LocalUsageScanDialog: React.FC<LocalUsageScanDialogProps> = ({
         setAssignTargets(defaults);
       })
       .catch((err) => {
-        if (!cancelled) setErrorText(err instanceof Error ? err.message : "探测本地记录失败");
+        if (!cancelled) setErrorText(err instanceof Error ? err.message : t("aiWorkbench:usageScan.probeFailed"));
       })
       .finally(() => {
         if (!cancelled) setLoadingStatus(false);
@@ -91,7 +93,7 @@ export const LocalUsageScanDialog: React.FC<LocalUsageScanDialogProps> = ({
         forceReparse,
       });
       if (res?.cancelled) {
-        showMoteHaloToast("已终止扫描");
+        showMoteHaloToast(t("aiWorkbench:usageScan.scanCancelled"));
         return;
       }
       setResult(res);
@@ -105,9 +107,9 @@ export const LocalUsageScanDialog: React.FC<LocalUsageScanDialogProps> = ({
         return next;
       });
       onCompleted?.(res);
-      showMoteHaloToast(`扫描与校准完成：解析 ${res.totalEvents} 条记录，校准 ${res.totalCalibrated} 个账号`);
+      showMoteHaloToast(t("aiWorkbench:usageScan.scanDoneToast", { events: res.totalEvents, calibrated: res.totalCalibrated }));
     } catch (err) {
-      setErrorText(err instanceof Error ? err.message : "扫描本地记录失败");
+      setErrorText(err instanceof Error ? err.message : t("aiWorkbench:usageScan.scanFailed"));
     } finally {
       setRunning(false);
     }
@@ -138,9 +140,9 @@ export const LocalUsageScanDialog: React.FC<LocalUsageScanDialogProps> = ({
         };
       });
       onCompleted?.(updated);
-      showMoteHaloToast(`已将 ${platItem.displayName} 未归属历史记录归并至 ${maskIdentity(targetAcc, privacyMode)}`);
+      showMoteHaloToast(t("aiWorkbench:usageScan.assignDoneToast", { name: platItem.displayName, account: maskIdentity(targetAcc, privacyMode) }));
     } catch (err) {
-      setErrorText(err instanceof Error ? err.message : "归并历史记录失败");
+      setErrorText(err instanceof Error ? err.message : t("aiWorkbench:usageScan.assignFailed"));
     } finally {
       setAssigningPlat(null);
     }
@@ -155,7 +157,7 @@ export const LocalUsageScanDialog: React.FC<LocalUsageScanDialogProps> = ({
     <MoteHaloDialogFrame
       open={open}
       onClose={() => { if (!running) onClose(); }}
-      title={result ? "本地记录扫描与额度校准完成" : "扫描本地记录与校准周额度"}
+      title={result ? t("aiWorkbench:usageScan.titleDone") : t("aiWorkbench:usageScan.titleIdle")}
       maxWidth="min(560px, calc(100vw - 32px))"
       fixedHeight="430px"
       dismissible={!running}
@@ -174,11 +176,11 @@ export const LocalUsageScanDialog: React.FC<LocalUsageScanDialogProps> = ({
                 setForceReparse(true);
               }}
             >
-              重新全量扫描
+              {t("aiWorkbench:usageScan.rescanFull")}
             </MoteHaloButton>
             <MoteHaloInlineFeedback message={errorText} tone="danger" testId="usage-recovery-error" />
             <MoteHaloButton size="sm" variant="primary" className="shrink-0" data-testid="usage-recovery-done-btn" onClick={onClose}>
-              完成
+              {t("aiWorkbench:usageScan.done")}
             </MoteHaloButton>
           </div>
         ) : (
@@ -191,7 +193,7 @@ export const LocalUsageScanDialog: React.FC<LocalUsageScanDialogProps> = ({
                 data-testid="usage-recovery-dismiss-btn"
                 onClick={running ? () => void env.backend.call("ai.cancelTask", { taskId: "usage_recovery" }).catch(() => {}) : onClose}
               >
-                {running ? "终止扫描" : "取消"}
+                {running ? t("aiWorkbench:usageScan.stopScan") : t("aiWorkbench:usageScan.cancel")}
               </MoteHaloButton>
               <MoteHaloButton
                 size="sm"
@@ -201,7 +203,7 @@ export const LocalUsageScanDialog: React.FC<LocalUsageScanDialogProps> = ({
                 icon={<Sparkles size={13} />}
                 onClick={() => void handleStartScan()}
               >
-                {running ? "正在扫描校准..." : "立即扫描并校准"}
+                {running ? t("aiWorkbench:usageScan.scanning") : t("aiWorkbench:usageScan.startScan")}
               </MoteHaloButton>
             </div>
           </div>
@@ -218,7 +220,7 @@ export const LocalUsageScanDialog: React.FC<LocalUsageScanDialogProps> = ({
             <div className="flex items-center justify-between gap-2">
               <span className="inline-flex items-center gap-2 font-medium" style={{ color: "var(--motehalo-text-primary)" }}>
                 <RefreshCw size={14} className="animate-spin" style={{ color: "var(--motehalo-accent)" }} />
-                <span>{progress?.message || "正在读取本地历史记录并重建账号归属与周额校准..."}</span>
+                <span>{progress?.message || t("aiWorkbench:usageScan.runningFallback")}</span>
               </span>
               <span className="font-mono tabular-nums" style={{ color: "var(--motehalo-text-secondary)" }}>
                 {progressPct}%

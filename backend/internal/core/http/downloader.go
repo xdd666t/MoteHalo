@@ -18,6 +18,9 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"motehalo/backend/internal/core/i18n"
+	_ "motehalo/backend/internal/core/locales"
 )
 
 var (
@@ -101,7 +104,7 @@ type DownloadOptions struct {
 // DownloadFile 按序尝试下载源列表，自动关闭响应体、限制字节上限并校验 64 位 SHA-256。
 func (c *Client) DownloadFile(ctx context.Context, opts DownloadOptions) (string, error) {
 	if len(opts.URLs) == 0 {
-		return "", errors.New("下载地址列表为空")
+		return "", errors.New(i18n.T("core.http.emptyURLList"))
 	}
 	maxBytes := opts.MaxBytes
 	if maxBytes <= 0 {
@@ -127,7 +130,7 @@ func (c *Client) DownloadFile(ctx context.Context, opts DownloadOptions) (string
 		}
 	}
 	if lastErr == nil {
-		lastErr = errors.New("所有下载地址均无效")
+		lastErr = errors.New(i18n.T("core.http.allURLsInvalid"))
 	}
 	return "", lastErr
 }
@@ -154,7 +157,7 @@ func (c *Client) downloadSingle(
 
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
 		_, _ = io.Copy(io.Discard, io.LimitReader(resp.Body, 4096))
-		return "", fmt.Errorf("下载失败 HTTP %d (%s)", resp.StatusCode, rawURL)
+		return "", errors.New(i18n.T("core.http.downloadFailedHTTP", resp.StatusCode, rawURL))
 	}
 	lowerDest := strings.ToLower(destPath)
 	contentType := strings.ToLower(strings.TrimSpace(resp.Header.Get("Content-Type")))
@@ -162,7 +165,7 @@ func (c *Client) downloadSingle(
 		!strings.HasSuffix(lowerDest, ".html") &&
 		!strings.HasSuffix(lowerDest, ".htm") {
 		_, _ = io.Copy(io.Discard, io.LimitReader(resp.Body, 4096))
-		return "", fmt.Errorf("下载源返回了 HTML 页面而非二进制文件 (%s)", rawURL)
+		return "", errors.New(i18n.T("core.http.htmlInsteadOfBinary", rawURL))
 	}
 
 	tmpFile, err := os.CreateTemp(filepath.Dir(destPath), ".motehalo-dl-*.part")
@@ -189,7 +192,7 @@ func (c *Client) downloadSingle(
 			written += int64(n)
 			if written > maxBytes {
 				_ = tmpFile.Close()
-				return "", fmt.Errorf("下载文件超出最大字节上限 (%d bytes)", maxBytes)
+				return "", errors.New(i18n.T("core.http.downloadExceedsMaxBytes", maxBytes))
 			}
 			if _, wErr := tmpFile.Write(buf[:n]); wErr != nil {
 				_ = tmpFile.Close()
@@ -220,11 +223,11 @@ func (c *Client) downloadSingle(
 	actualHash := hex.EncodeToString(hasher.Sum(nil))
 	wantHash := strings.ToLower(strings.TrimSpace(expectedSHA256))
 	if wantHash != "" && actualHash != wantHash {
-		return "", fmt.Errorf("SHA-256 校验失败: 期望 %s, 实际 %s", wantHash, actualHash)
+		return "", errors.New(i18n.T("core.http.sha256Mismatch", wantHash, actualHash))
 	}
 
 	if err = os.Rename(tmpPath, destPath); err != nil {
-		return "", fmt.Errorf("落盘下载文件失败: %w", err)
+		return "", fmt.Errorf("%s: %w", i18n.T("core.http.commitDownloadFailed"), err)
 	}
 	cleanup = false
 	return actualHash, nil
@@ -251,10 +254,10 @@ func SafeExtractZip(zipPath, destDir string) error {
 	for _, f := range zr.File {
 		fileCount++
 		if fileCount > MaxExtractFiles {
-			return fmt.Errorf("归档文件数超出安全上限 (%d)", MaxExtractFiles)
+			return errors.New(i18n.T("core.http.archiveFileCountExceeded", MaxExtractFiles))
 		}
 		if f.Mode()&os.ModeSymlink != 0 {
-			return fmt.Errorf("拒绝解压符号链接条目: %s", f.Name)
+			return errors.New(i18n.T("core.http.rejectSymlinkEntry", f.Name))
 		}
 		target, pathErr := safeJoinDest(absDest, f.Name)
 		if pathErr != nil {
@@ -275,7 +278,7 @@ func SafeExtractZip(zipPath, destDir string) error {
 		}
 		totalBytes += n
 		if totalBytes > MaxExtractTotalBytes {
-			return fmt.Errorf("归档总解压体积超出安全上限 (%d bytes)", MaxExtractTotalBytes)
+			return errors.New(i18n.T("core.http.archiveTotalSizeExceeded", MaxExtractTotalBytes))
 		}
 	}
 	return nil
@@ -307,7 +310,7 @@ func extractZipEntry(f *zip.File, target string, maxSingle int64) (int64, error)
 	}
 	if n > maxSingle {
 		_ = os.Remove(target)
-		return 0, fmt.Errorf("单文件解压体积超出安全上限: %s", f.Name)
+		return 0, errors.New(i18n.T("core.http.singleFileSizeExceeded", f.Name))
 	}
 	return n, nil
 }
@@ -363,10 +366,10 @@ func safeExtractTarReader(r io.Reader, destDir string) error {
 		}
 		fileCount++
 		if fileCount > MaxExtractFiles {
-			return fmt.Errorf("归档文件数超出安全上限 (%d)", MaxExtractFiles)
+			return errors.New(i18n.T("core.http.archiveFileCountExceeded", MaxExtractFiles))
 		}
 		if hdr.Typeflag == tar.TypeSymlink || hdr.Typeflag == tar.TypeLink {
-			return fmt.Errorf("拒绝解压链接条目: %s", hdr.Name)
+			return errors.New(i18n.T("core.http.rejectLinkEntry", hdr.Name))
 		}
 		target, pathErr := safeJoinDest(absDest, hdr.Name)
 		if pathErr != nil {
@@ -400,11 +403,11 @@ func safeExtractTarReader(r io.Reader, destDir string) error {
 			}
 			if n > MaxExtractSingleFile {
 				_ = os.Remove(target)
-				return fmt.Errorf("单文件解压体积超出安全上限: %s", hdr.Name)
+				return errors.New(i18n.T("core.http.singleFileSizeExceeded", hdr.Name))
 			}
 			totalBytes += n
 			if totalBytes > MaxExtractTotalBytes {
-				return fmt.Errorf("归档总解压体积超出安全上限 (%d bytes)", MaxExtractTotalBytes)
+				return errors.New(i18n.T("core.http.archiveTotalSizeExceeded", MaxExtractTotalBytes))
 			}
 		}
 	}
@@ -415,24 +418,24 @@ func safeJoinDest(absDest, entryName string) (string, error) {
 	// 统一斜杠后再检查，防止跨平台归档中的反斜杠或 Windows 盘符相对路径穿越（如 C:evil.txt / ..\evil）
 	normalized := strings.ReplaceAll(strings.TrimSpace(entryName), "\\", "/")
 	if normalized == "" {
-		return "", fmt.Errorf("拦截空归档路径: %q", entryName)
+		return "", errors.New(i18n.T("core.http.emptyArchivePath", entryName))
 	}
 	if strings.HasPrefix(normalized, "/") || strings.Contains(normalized, "\x00") {
-		return "", fmt.Errorf("拦截非法归档绝对路径: %s", entryName)
+		return "", errors.New(i18n.T("core.http.illegalArchiveAbsPath", entryName))
 	}
 	for _, seg := range strings.Split(normalized, "/") {
 		if seg == ".." {
-			return "", fmt.Errorf("拦截非法归档路径穿越: %s", entryName)
+			return "", errors.New(i18n.T("core.http.illegalArchiveTraversal", entryName))
 		}
 	}
 	cleaned := filepath.Clean(filepath.FromSlash(normalized))
 	if filepath.IsAbs(cleaned) || filepath.VolumeName(cleaned) != "" {
-		return "", fmt.Errorf("拦截非法归档盘符或绝对路径: %s", entryName)
+		return "", errors.New(i18n.T("core.http.illegalArchiveVolumePath", entryName))
 	}
 	target := filepath.Join(absDest, cleaned)
 	rel, err := filepath.Rel(absDest, target)
 	if err != nil || rel == ".." || strings.HasPrefix(rel, ".."+string(filepath.Separator)) || filepath.IsAbs(rel) {
-		return "", fmt.Errorf("拦截非法归档逃逸路径: %s", entryName)
+		return "", errors.New(i18n.T("core.http.illegalArchiveEscapePath", entryName))
 	}
 	return target, nil
 }

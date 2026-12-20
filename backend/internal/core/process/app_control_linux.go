@@ -14,6 +14,7 @@ import (
 	"strings"
 	"time"
 
+	"motehalo/backend/internal/core/i18n"
 	"motehalo/backend/internal/core/process/unixparse"
 )
 
@@ -169,5 +170,5 @@ func launchCommandInTerminalPlatform(workDir string, command string, extraEnv []
 			return nil
 		}
 	}
-	return errors.New("未找到可用的 Linux 终端模拟器（已检查 $TERMINAL / gnome-terminal / konsole / kitty / alacritty / xterm）")
+	return errors.New(i18n.T("core.process.linuxTerminalNotFound"))
 }

@@ -1,0 +1,35 @@
+{
+  "client": {
+    "resolveDataDirFailed": "解析 MoteHalo 数据目录失败: %w",
+    "daemonNotRunning": "未检测到运行中的 MoteHalo 后台实例（缺少或无法解析 %s），请先启动 MoteHalo",
+    "nonLoopbackRefused": "拒绝连接非本机回环 IPC 地址: %s",
+    "notInitialized": "IPC 客户端未初始化",
+    "connectFailed": "无法连接本机 MoteHalo 后台 (%s): %w",
+    "healthHttpError": "本机 MoteHalo 后台健康检查返回 HTTP %d",
+    "healthDecodeFailed": "解析健康检查响应失败: %w",
+    "emptyMethod": "RPC 方法名不能为空",
+    "marshalParamsFailed": "序列化 RPC 参数失败: %w",
+    "callFailedConnect": "调用 %s 失败（无法连接本机 MoteHalo 后台）: %w",
+    "readRespFailed": "读取 %s 响应失败: %w",
+    "parseRespFailed": "解析 %s 响应失败 (HTTP %d): %w",
+    "callHttpError": "调用 %s 失败 (HTTP %d)",
+    "decodeResultFailed": "解码 %s 结果失败: %w"
+  },
+  "stream": {
+    "emptyPath": "文件路径不能为空",
+    "resolvePathFailed": "解析文件路径失败: %w",
+    "fileNotFound": "文件不存在: %s",
+    "pathIsDir": "目标为目录而非文件: %s",
+    "authFailed": "本地会话鉴权失败，请重启应用",
+    "parseFormFailed": "解析上传表单失败: ",
+    "missingFileField": "缺少 file 字段: ",
+    "writeStagedFailed": "写入暂存文件失败",
+    "stageSizeLimit": "单文件超出 512MB 暂存上限，请改用原生文件选择器直读"
+  },
+  "server": {
+    "unknownMethod": "未注册的 RPC 方法: %s",
+    "listenFailed": "监听本地 IPC 端口失败: %w",
+    "invalidToken": "无效的本地 IPC 会话令牌",
+    "badRequest": "非法 JSON-RPC 请求体"
+  }
+}

@@ -1,0 +1,52 @@
+{
+  "tray": {
+    "defaultTooltip": "MoteHalo - Local All-in-One Toolbox",
+    "showWindow": "Open MoteHalo",
+    "checkUpdate": "Check for Updates…",
+    "exitApp": "Quit MoteHalo"
+  },
+  "window": {
+    "popoverNet": "MoteHalo Network Radar",
+    "popoverPerf": "MoteHalo Performance & Processes",
+    "popoverAI": "MoteHalo AI Quick Switcher",
+    "unlocker": "MoteHalo File Unlocker",
+    "usage": "MoteHalo AI Usage Analytics",
+    "service": "MoteHalo Local Services",
+    "oauthDefault": "Sign In"
+  },
+  "startup": {
+    "blocked": "Launch at login is disabled by Windows Task Manager or Startup Apps settings",
+    "stale": "Startup entry points to an old install path. Click Repair to sync it.",
+    "enabled": "Active — MoteHalo starts automatically at sign-in",
+    "disabled": "Launch at login is disabled"
+  },
+  "errors": {
+    "ipcNotReady": "Local IPC service is not ready yet",
+    "ipcEmptyMethod": "IPC method name cannot be empty",
+    "ipcMarshalFailed": "Failed to serialize IPC result (%s): %w",
+    "oauthMissingLoginId": "OAuth window is missing loginId",
+    "oauthInvalidUrl": "Invalid OAuth authorization URL format",
+    "oauthHttpOnly": "OAuth window only allows http/https URLs",
+    "oauthMissingHost": "OAuth authorization URL is missing a host"
+  },
+  "desktopBin": {
+    "flagAddr": "Local headless IPC listen address",
+    "flagDataDir": "Custom local data directory",
+    "flagStaticDir": "Frontend static build directory (web/dist)",
+    "flagNoWindow": "Start headless backend only (without WebView)",
+    "flagSilent": "Start silently into the system tray",
+    "flagStartup": "Start silently on login",
+    "flagSmokeVerify": "Run packaged smoke check (boot, unload WebView, health check, graceful exit)",
+    "flagDevNoToken": "Local browser dev mode (disable IPC session token)",
+    "flagUnlock": "Open standalone File Unlocker window and scan the specified path",
+    "flagElevatedUnlockerOp": "Run one-shot UAC-elevated unlock job file and exit immediately",
+    "flagApplyStagedUpdate": "Apply staged hot-update job file after exit and relaunch",
+    "stagedUpdateFailed": "Failed to apply staged update job: %v\n",
+    "elevatedUnlockerFailed": "Failed to run elevated unlock job: %v\n",
+    "initDataDirFailed": "Failed to initialize MoteHalo local directory: %v\n",
+    "staticBuildMissing": "Frontend build output not found: %v\n",
+    "startRuntimeFailed": "Failed to start MoteHalo runtime: %v\n",
+    "runtimeExitedAbnormal": "MoteHalo runtime exited abnormally: %v\n",
+    "indexHTMLNotFound": "index.html not found; checked: %v"
+  }
+}

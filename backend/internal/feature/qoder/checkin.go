@@ -15,6 +15,7 @@ import (
 
 	"motehalo/backend/internal/ai/hostenv"
 	"motehalo/backend/internal/ai/spi"
+	"motehalo/backend/internal/core/i18n"
 )
 
 const (
@@ -59,7 +60,7 @@ func (p *Plugin) sashRequest(ctx context.Context, acc spi.StoredAccount, method,
 	for {
 		accessTok := strings.TrimSpace(creds.AccessToken)
 		if accessTok == "" {
-			return 0, nil, acc, errors.New("Qoder 账号缺少 accessToken")
+			return 0, nil, acc, errors.New(i18n.T("qoder.missingAccessToken"))
 		}
 		var bodyReader io.Reader
 		if body != nil {
@@ -170,16 +171,16 @@ func stateFromCampaigns(list []qoderCampaign, forceClaimed bool) CheckinInfo {
 		}
 	}
 	if daily == nil {
-		return CheckinInfo{LastMessage: "当前没有可领取的签到活动"}
+		return CheckinInfo{LastMessage: i18n.T("qoder.noClaimableCampaign")}
 	}
 	claimed := strings.EqualFold(daily.ClaimStatus, "CLAIMED")
 	claimable := strings.EqualFold(daily.ClaimStatus, "CLAIMABLE")
 	checkedIn := forceClaimed || claimed
-	msg := "本周期可领取"
+	msg := i18n.T("qoder.claimableThisCycle")
 	if checkedIn {
-		msg = "本周期已领取"
+		msg = i18n.T("qoder.claimedThisCycle")
 	} else if !claimable {
-		msg = "当前状态：" + spi.NonEmptyOr(daily.ClaimStatus, "不可领取")
+		msg = i18n.T("qoder.currentStatusPrefix") + spi.NonEmptyOr(daily.ClaimStatus, i18n.T("qoder.notClaimable"))
 	}
 	st := CheckinInfo{
 		CheckedInToday: checkedIn, Active: checkedIn || claimable,
@@ -205,14 +206,14 @@ func (p *Plugin) saveCheckinInfo(ctx context.Context, acc spi.StoredAccount, st 
 
 func (p *Plugin) GetCheckinStatus(ctx context.Context, acc spi.StoredAccount) (spi.CheckinState, error) {
 	if decodePayload(acc).Channel != ChannelCN {
-		return spi.CheckinState{}, errors.New("仅国内版 Qoder CN 支持每日签到")
+		return spi.CheckinState{}, errors.New(i18n.T("qoder.cnCheckinOnly"))
 	}
 	code, raw, acc, err := p.sashRequest(ctx, acc, http.MethodGet, qoderCampaignsPath+qoderCampaignsQuery, nil)
 	if err != nil {
 		return spi.CheckinState{}, err
 	}
 	if code < 200 || code >= 300 {
-		return spi.CheckinState{}, fmt.Errorf("查询 Qoder 签到活动失败 (HTTP %d)", code)
+		return spi.CheckinState{}, errors.New(i18n.T("qoder.queryCampaignsHTTP", code))
 	}
 	list, err := parseQoderCampaigns(raw)
 	if err != nil {
@@ -225,14 +226,14 @@ func (p *Plugin) GetCheckinStatus(ctx context.Context, acc spi.StoredAccount) (s
 
 func (p *Plugin) PerformCheckin(ctx context.Context, acc spi.StoredAccount) (spi.CheckinState, error) {
 	if decodePayload(acc).Channel != ChannelCN {
-		return spi.CheckinState{}, errors.New("仅国内版 Qoder CN 支持每日签到")
+		return spi.CheckinState{}, errors.New(i18n.T("qoder.cnCheckinOnly"))
 	}
 	code, raw, acc, err := p.sashRequest(ctx, acc, http.MethodGet, qoderCampaignsPath+qoderCampaignsQuery, nil)
 	if err != nil {
 		return spi.CheckinState{}, err
 	}
 	if code < 200 || code >= 300 {
-		return spi.CheckinState{}, fmt.Errorf("获取 Qoder 签到活动失败 (HTTP %d)", code)
+		return spi.CheckinState{}, errors.New(i18n.T("qoder.fetchCampaignsHTTP", code))
 	}
 	list, err := parseQoderCampaigns(raw)
 	if err != nil {
@@ -261,27 +262,27 @@ func (p *Plugin) PerformCheckin(ctx context.Context, acc spi.StoredAccount) (spi
 	}
 	if cCode == http.StatusConflict {
 		st := stateFromCampaigns(list, true)
-		st.LastMessage = "本周期已领取"
+		st.LastMessage = i18n.T("qoder.claimedThisCycle")
 		p.saveCheckinInfo(ctx, acc, st)
 		out := toSPICheckinState(st)
 		out.Already = true
 		return out, nil
 	}
 	if cCode < 200 || cCode >= 300 {
-		return spi.CheckinState{}, fmt.Errorf("领取 Qoder 签到积分失败 (HTTP %d)", cCode)
+		return spi.CheckinState{}, errors.New(i18n.T("qoder.claimCreditsHTTP", cCode))
 	}
 	var cBody map[string]any
 	_ = json.Unmarshal(cRaw, &cBody)
 	upStatus := strings.ToUpper(hostenv.FirstString(cBody, "status"))
 	confirmed := upStatus == "CLAIMED" || upStatus == "SUCCESS" || cBody["success"] == true || cBody["replayed"] == true
 	if !confirmed {
-		return spi.CheckinState{}, fmt.Errorf("领取签到积分未完成（上游状态 %s）", spi.NonEmptyOr(upStatus, "未知"))
+		return spi.CheckinState{}, errors.New(i18n.T("qoder.claimIncomplete", spi.NonEmptyOr(upStatus, i18n.T("qoder.unknown"))))
 	}
 	st := stateFromCampaigns(list, true)
 	if st.Amount > 0 {
-		st.LastMessage = fmt.Sprintf("签到成功！领取 %.0f 积分", st.Amount)
+		st.LastMessage = i18n.T("qoder.checkinSuccessAmount", st.Amount)
 	} else {
-		st.LastMessage = "签到成功"
+		st.LastMessage = i18n.T("qoder.checkinSuccess")
 	}
 	p.saveCheckinInfo(ctx, acc, st)
 	return toSPICheckinState(st), nil

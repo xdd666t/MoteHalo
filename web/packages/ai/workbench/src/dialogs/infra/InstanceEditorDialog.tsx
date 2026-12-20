@@ -2,6 +2,7 @@ import React, { useEffect, useState } from "react";
 import { Fingerprint, Globe, Sliders } from "lucide-react";
 import type { AppEnvironment } from "@motehalo/app-desktop-ipc";
 import { MoteHaloButton, MoteHaloDialogFrame, MoteHaloSegmentedTabs } from "@motehalo/core-design-system";
+import { t, useAppLocale } from "@motehalo/core-i18n";
 import {
   AITraceKeys,
   getAIPlatformPlugin,
@@ -136,10 +137,11 @@ export const InstanceEditorDialog: React.FC<InstanceEditorDialogProps> = ({
   onOpenProxyPool,
   onOpenFingerprintVault,
 }) => {
+  useAppLocale();
   const plugin = getAIPlatformPlugin(platform);
   const label = plugin?.displayName ?? platform;
   const supportsCli = Boolean(plugin?.supportsCliInstance);
-  const cliLabel = plugin?.cliInstanceLabel ?? `${label} CLI 终端`;
+  const cliLabel = plugin?.cliInstanceLabel ?? t("aiWorkbench:instanceEditor.defaultCliLabel", { label });
   const supportsExtensions = plugin?.supportsExtensionsIsolation !== false;
   const variantOptions = plugin?.instanceVariantOptions ?? [];
 
@@ -231,7 +233,7 @@ export const InstanceEditorDialog: React.FC<InstanceEditorDialogProps> = ({
     <MoteHaloDialogFrame
       open={open}
       onClose={onClose}
-      title={`${label} 多开实例`}
+      title={t("aiWorkbench:instanceEditor.dialogTitle", { label })}
       size="md"
       fixedHeight="580px"
       scrollResetKey={tab}
@@ -242,22 +244,22 @@ export const InstanceEditorDialog: React.FC<InstanceEditorDialogProps> = ({
           value={tab}
           onChange={setTab}
           items={[
-            { id: "basic", label: "基础与隔离", icon: <Sliders size={12} />, testId: "inst-tab-basic" },
-            { id: "fingerprint", label: "设备指纹", icon: <Fingerprint size={12} />, testId: "inst-tab-fp" },
-            { id: "proxy", label: "代理防泄露", icon: <Globe size={12} />, testId: "inst-tab-proxy" },
+            { id: "basic", label: t("aiWorkbench:instanceEditor.tabBasic"), icon: <Sliders size={12} />, testId: "inst-tab-basic" },
+            { id: "fingerprint", label: t("aiWorkbench:instanceEditor.tabFingerprint"), icon: <Fingerprint size={12} />, testId: "inst-tab-fp" },
+            { id: "proxy", label: t("aiWorkbench:instanceEditor.tabProxy"), icon: <Globe size={12} />, testId: "inst-tab-proxy" },
           ]}
         />
       }
       footer={
         <>
-          <MoteHaloButton variant="secondary" onClick={onClose}>取消</MoteHaloButton>
+          <MoteHaloButton variant="secondary" onClick={onClose}>{t("aiWorkbench:instanceEditor.cancel")}</MoteHaloButton>
           <MoteHaloButton
             variant="primary"
             disabled={saving || !draft.name.trim()}
             data-testid="instance-editor-save-btn"
             onClick={() => void handleSave()}
           >
-            保存配置
+            {t("aiWorkbench:instanceEditor.saveConfig")}
           </MoteHaloButton>
         </>
       }

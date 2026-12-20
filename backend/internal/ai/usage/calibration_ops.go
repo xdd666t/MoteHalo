@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"motehalo/backend/internal/ai/spi"
+	"motehalo/backend/internal/core/i18n"
 )
 
 // GetWeeklyBudgetHistory 返回指定平台（及可选账号）的历史周额记录与官方暗改事件。
@@ -34,7 +35,7 @@ func (e *Engine) ResetAccountCalibration(ctx context.Context, platformID, accoun
 	plat := strings.ToLower(strings.TrimSpace(platformID))
 	accKey := strings.ToLower(strings.TrimSpace(accountKey))
 	if accKey == "" || accKey == "all" {
-		return 0, errors.New("请先选择需要重置校准的具体账号")
+		return 0, errors.New(i18n.T("ai.usage.resetSelectAccount"))
 	}
 	plug, uc, err := e.resolvePlugin(plat)
 	if err != nil {
@@ -43,7 +44,7 @@ func (e *Engine) ResetAccountCalibration(ctx context.Context, platformID, accoun
 	cc := spi.ResolveCapabilities(plug).Usage.Calibration
 	ok := cc != nil
 	if !ok {
-		return 0, errors.New("该平台暂不支持周额校准重置")
+		return 0, errors.New(i18n.T("ai.usage.resetUnsupported"))
 	}
 	removed := cc.ResetAccountCalibration(accKey)
 	if rc := spi.ResolveCapabilities(plug).Usage.Recovery; rc != nil && e.repo != nil {

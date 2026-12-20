@@ -10,6 +10,7 @@ import (
 	"motehalo/backend/internal/ai/hostenv"
 	"motehalo/backend/internal/ai/spi"
 	"motehalo/backend/internal/core/contract"
+	"motehalo/backend/internal/core/i18n"
 )
 
 const (
@@ -101,11 +102,11 @@ func (p *Plugin) Descriptor() spi.PlatformDescriptor {
 		GlyphKind:   "cursor",
 		GlyphLayers: []contract.GlyphLayerSpec{{Path: cursorBrandSVG, Opacity: 1.0}},
 		GlyphScale:  2.15,
-		Subtitle:    "单事务 state.vscdb 切号、Unified/Legacy 套餐与钱包余额、三路云端账单回退同步",
+		Subtitle:    i18n.T("cursor.manifestDescription"),
 		Order:       70, DefaultPinned: true,
 		SupportsOAuth: true, SupportsCheckin: false, SupportsUsage: true, SupportsMulti: true, SupportsTokenKeepalive: true,
 		PathKeys: []spi.PathKeySpec{
-			{Key: PlatformID, Label: "Cursor 客户端路径"},
+			{Key: PlatformID, Label: i18n.T("cursor.clientPathLabel")},
 		},
 	}
 }
@@ -161,10 +162,10 @@ func (p *Plugin) ProjectAccount(acc spi.StoredAccount, nowMs int64) spi.AccountP
 	}
 	if isBanned {
 		proj.Health, proj.Score = "abnormal", -100
-		proj.StatusWarning = spi.NonEmptyOr(pl.StatusReason, "账号状态异常")
+		proj.StatusWarning = spi.NonEmptyOr(pl.StatusReason, i18n.T("cursor.accountStatusAbnormal"))
 	} else if acc.RequiresReauth {
 		proj.Health, proj.Score = "abnormal", -100
-		proj.StatusWarning = spi.NonEmptyOr(acc.ReauthReason, "会话已登出，请重新登录")
+		proj.StatusWarning = spi.NonEmptyOr(acc.ReauthReason, i18n.T("cursor.statusLoggedOutRelogin"))
 	} else if acc.QuotaError != "" {
 		proj.StatusWarning = acc.QuotaError
 	}
@@ -180,9 +181,9 @@ func (p *Plugin) ProjectAccount(acc spi.StoredAccount, nowMs int64) spi.AccountP
 		} else if rem < 35 {
 			tone = "warning"
 		}
-		periodLbl := "月度"
+		periodLbl := i18n.T("cursor.windowMonthly")
 		if q.AllowancePeriod == "weekly" {
-			periodLbl = "每周"
+			periodLbl = i18n.T("cursor.windowWeekly")
 		}
 		proj.PrimaryMetric = fmt.Sprintf("%d%%", rem)
 		if q.PlanUsedCents != nil && q.PlanLimitCents != nil && *q.PlanLimitCents > 0 {
@@ -193,7 +194,7 @@ func (p *Plugin) ProjectAccount(acc spi.StoredAccount, nowMs int64) spi.AccountP
 		})
 		if q.Credits != nil && q.Credits.BalanceCents != nil {
 			proj.QuotaChips = append(proj.QuotaChips, spi.QuotaChip{
-				Key: "wallet", Label: "余额", Percentage: 100,
+				Key: "wallet", Label: i18n.T("cursor.labelBalance"), Percentage: 100,
 				ValueText: fmt.Sprintf("$%.2f", float64(*q.Credits.BalanceCents)/100.0), Tone: "accent",
 			})
 		}

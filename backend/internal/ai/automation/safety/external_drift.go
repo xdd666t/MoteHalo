@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"motehalo/backend/internal/ai/spi"
+	"motehalo/backend/internal/core/i18n"
 )
 
 const externalReboundWindowMs = 6 * 60 * 60 * 1000
@@ -23,9 +24,9 @@ func (r *SwitchSafety) RecordExternalDrift(
 	toLabel := findAccountDisplayLabel(accs, toID)
 	rebounded := r.isExternalRebound(ctx, plat, fromID, toID, nowMs)
 
-	outcome := fmt.Sprintf("外部变更 · 客户端凭据由 %s 变为 %s", spi.NonEmptyOr(fromLabel, fromID), spi.NonEmptyOr(toLabel, toID))
+	outcome := i18n.T("ai.automation.driftOutcome", i18n.Vars{"from": spi.NonEmptyOr(fromLabel, fromID), "to": spi.NonEmptyOr(toLabel, toID)})
 	if rebounded {
-		outcome = fmt.Sprintf("外部凭据回弹 · 客户端凭据由 %s 跳回 %s（疑似外部 IDE/ACP 进程刷新覆盖）", spi.NonEmptyOr(fromLabel, fromID), spi.NonEmptyOr(toLabel, toID))
+		outcome = i18n.T("ai.automation.driftReboundOutcome", i18n.Vars{"from": spi.NonEmptyOr(fromLabel, fromID), "to": spi.NonEmptyOr(toLabel, toID)})
 	}
 
 	var reasonParts []string
@@ -35,9 +36,9 @@ func (r *SwitchSafety) RecordExternalDrift(
 	if d := strings.TrimSpace(status.Detail); d != "" && !strings.Contains(status.SyncWarning, d) {
 		reasonParts = append(reasonParts, d)
 	}
-	reason := strings.Join(reasonParts, "；")
+	reason := strings.Join(reasonParts, i18n.T("ai.common.listSep"))
 	if reason == "" {
-		reason = "后台对账检测到本机客户端凭据发生变化，非 MoteHalo 主动切号"
+		reason = i18n.T("ai.automation.driftDefaultReason")
 	}
 
 	if r != nil && r.repo != nil {

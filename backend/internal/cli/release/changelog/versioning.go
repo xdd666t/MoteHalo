@@ -9,6 +9,8 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+
+	"motehalo/backend/internal/core/i18n"
 )
 
 const (
@@ -69,7 +71,7 @@ func ParseSemVer(raw string) (SemVer, error) {
 	cleaned := strings.TrimPrefix(strings.TrimSpace(raw), "v")
 	m := semverExactRegex.FindStringSubmatch(cleaned)
 	if len(m) != 4 {
-		return SemVer{}, fmt.Errorf("无效的版本号格式: %q", raw)
+		return SemVer{}, fmt.Errorf("%s", i18n.T("cliRelease.changelog.invalidVersionFormat", raw))
 	}
 	maj, _ := strconv.Atoi(m[1])
 	min, _ := strconv.Atoi(m[2])
@@ -105,14 +107,14 @@ func IncrementReleaseVersion(version string) (string, error) {
 func ReadVersionName(repoRoot string) (string, error) {
 	props, err := cliutil.ReadPropertiesFile(filepath.Join(repoRoot, "version.properties"))
 	if err != nil {
-		return "", fmt.Errorf("读取 version.properties 失败: %w", err)
+		return "", fmt.Errorf("%s: %w", i18n.T("cliRelease.changelog.readVersionPropsFailed"), err)
 	}
 	ver := strings.TrimSpace(props["version"])
 	if ver == "" {
 		ver = strings.TrimSpace(props["versionName"])
 	}
 	if ver == "" {
-		return "", fmt.Errorf("version.properties 缺少 version 字段")
+		return "", fmt.Errorf("%s", i18n.T("cliRelease.changelog.missingVersionField"))
 	}
 	if _, err := ParseSemVer(ver); err != nil {
 		return "", err
@@ -226,6 +228,7 @@ func archiveFileName(v SemVer) string {
 }
 
 func defaultRootPreamble() string {
+	// @i18n-ignore: CHANGELOG.md header stays Chinese
 	return "# Changelog\n\n`docs/changelog/CHANGELOG.md` 仅保留最新 10 个版本记录；更早版本按 `v<major>.<minor>` 分卷归档在同目录（`docs/changelog/`）。"
 }
 

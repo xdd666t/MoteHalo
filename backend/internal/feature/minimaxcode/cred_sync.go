@@ -11,6 +11,7 @@ import (
 
 	"motehalo/backend/internal/ai/hostenv"
 	"motehalo/backend/internal/ai/spi"
+	"motehalo/backend/internal/core/i18n"
 )
 
 func minimaxProcessNames() []string {
@@ -152,10 +153,10 @@ func (p *Plugin) refreshOrSyncCredential(ctx context.Context, accID string, pl *
 			p.persistCredsNow(ctx, accID, *pl, *creds)
 			return true, nil
 		}
-		return false, errors.New("运行中的 MiniMax Code 正在持有该账号会话，已跳过刷新以免踢出客户端")
+		return false, errors.New(i18n.T("minimaxcode.clientHoldingSessionSkipRefresh"))
 	}
 	if strings.TrimSpace(creds.RefreshToken) == "" {
-		return false, errors.New("缺少 MiniMax Code refresh_token")
+		return false, errors.New(i18n.T("minimaxcode.missingRefreshToken"))
 	}
 	hadDiskMatch := false
 	if _, ok := p.findMatchingDiskAuth(*pl, *creds); ok {

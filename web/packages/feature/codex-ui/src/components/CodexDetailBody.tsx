@@ -1,5 +1,7 @@
+import "../locales/zh-CN";
 import React from "react";
 import { MoteHaloProgressBar } from "@motehalo/core-design-system";
+import { t, useAppLocale } from "@motehalo/core-i18n";
 import {
   formatLiveQuotaTooltip,
   formatShortDateTime,
@@ -18,6 +20,7 @@ import type { CodexPayload, CodexQuota } from "../types";
 export const CodexDetailBody: React.FC<{
   readonly ctx: PlatformDetailRenderContext<CodexPayload, CodexQuota>;
 }> = ({ ctx }) => {
+  useAppLocale();
   const { account, nowMs } = ctx;
   const p = account.payload ?? {};
   const q = account.quota;
@@ -29,13 +32,13 @@ export const CodexDetailBody: React.FC<{
     isCodexPaidAccountActive(account),
   );
   const subDetailValue = subInfo
-    ? `${subInfo.dateText}（${
+    ? `${subInfo.dateText} (${
         subInfo.tone === "expired"
-          ? "已到期"
+          ? t("codex:helpers.expired")
           : subInfo.tone === "stale"
-            ? "套餐有效 · 待同步"
-            : `剩余 ${subInfo.shortLabel}`
-      }）`
+            ? t("codex:detail.subPendingSync")
+            : t("codex:detail.subRemaining", { label: subInfo.shortLabel })
+      })`
     : p.subscriptionActiveUntil?.slice(0, 19);
 
   return (
@@ -48,23 +51,23 @@ export const CodexDetailBody: React.FC<{
         }}
       >
         <DetailMetaRow
-          label="认证模式"
+          label={t("codex:detail.authMode")}
           value={p.authMode === "apikey" ? "API Key" : "ChatGPT OAuth"}
         />
-        <DetailMetaRow label="套餐类型" value={(p.planType || "--").toUpperCase()} />
-        <DetailMetaRow label="工作区名称" value={p.accountName} />
-        <DetailMetaRow label="账号结构" value={p.accountStructure} />
-        <DetailMetaRow label="订阅有效期" value={subDetailValue} />
+        <DetailMetaRow label={t("codex:detail.planType")} value={(p.planType || "--").toUpperCase()} />
+        <DetailMetaRow label={t("codex:detail.workspaceName")} value={p.accountName} />
+        <DetailMetaRow label={t("codex:detail.accountStructure")} value={p.accountStructure} />
+        <DetailMetaRow label={t("codex:detail.subscriptionUntil")} value={subDetailValue} />
         <DetailMetaRow label="Account ID" value={p.accountId} />
         <DetailMetaRow label="Organization ID" value={p.organizationId} />
         <DetailMetaRow label="API Base URL" value={p.apiBaseUrl} />
-        <DetailMetaRow label="默认模型" value={p.apiModel} />
+        <DetailMetaRow label={t("codex:detail.defaultModel")} value={p.apiModel} />
         <DetailMetaRow
-          label="Token 代数"
+          label={t("codex:detail.tokenGeneration")}
           value={p.tokenGeneration ? `v${p.tokenGeneration}` : undefined}
         />
-        <DetailMetaRow label="最近刷新" value={formatShortDateTime(account.lastRefreshedAt)} />
-        <DetailMetaRow label="最近切号" value={formatShortDateTime(account.lastSwitchedAt)} />
+        <DetailMetaRow label={t("codex:detail.lastRefreshed")} value={formatShortDateTime(account.lastRefreshedAt)} />
+        <DetailMetaRow label={t("codex:detail.lastSwitched")} value={formatShortDateTime(account.lastSwitchedAt)} />
       </div>
 
       {q && eff && (

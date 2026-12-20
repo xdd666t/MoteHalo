@@ -1,7 +1,9 @@
+import "../../locales/zh-CN";
 import React, { useEffect } from "react";
 import { useRpcQuery, useTraceString } from "@motehalo/app-desktop-ipc";
 import { maskIdentity } from "@motehalo/ai-sdk";
 import { MoteHaloProgressBar } from "@motehalo/core-design-system";
+import { t, useAppLocale } from "@motehalo/core-i18n";
 import { CODEXTraceKeys as K } from "../../generated/traceKeys";
 import { ActivityHeatmap } from "../charts/ActivityHeatmap";
 import { TokenBreakdownBar } from "../charts/LatencyWaterfallBar";
@@ -19,13 +21,13 @@ const RANGES: Record<string, number> = {
   "365d": 525600,
 };
 
-const OUTCOME_LABELS: Record<string, string> = {
-  ok: "成功",
-  error: "其他错误",
-  rate_limit: "限流",
-  auth_error: "鉴权异常",
-  canceled: "已取消",
-  incomplete: "流未完成",
+const OUTCOME_LABEL_KEYS: Record<string, string> = {
+  ok: "codex:revproxy.tabs.analysis.outOk",
+  error: "codex:revproxy.tabs.analysis.outError",
+  rate_limit: "codex:revproxy.tabs.analysis.outRateLimit",
+  auth_error: "codex:revproxy.tabs.analysis.outAuthError",
+  canceled: "codex:revproxy.tabs.analysis.outCanceled",
+  incomplete: "codex:revproxy.tabs.analysis.outIncomplete",
 };
 
 export interface CodexRevProxyAnalysisTabProps {
@@ -39,6 +41,7 @@ export const CodexRevProxyAnalysisTab: React.FC<CodexRevProxyAnalysisTabProps> =
   privacyMode,
   open,
 }) => {
+  useAppLocale();
   const [range, setRange] = useTraceString(K.codexRevproxyRange);
   const now = s.updatedAtMs || Date.now();
   const minutes = RANGES[range] ?? 10080;
@@ -58,42 +61,42 @@ export const CodexRevProxyAnalysisTab: React.FC<CodexRevProxyAnalysisTabProps> =
   const total = report?.total;
   const ranks = report
     ? ([
-        ["模型分布", "model", report.models],
-        ["账号分布", "accountId", report.accounts],
-        ["客户端分布", "clientId", report.clients],
-        ["状态分布", "outcome", report.outcomes],
+        [t("codex:revproxy.tabs.analysis.rankModel"), "model", report.models],
+        [t("codex:revproxy.tabs.analysis.rankAccount"), "accountId", report.accounts],
+        [t("codex:revproxy.tabs.analysis.rankClient"), "clientId", report.clients],
+        [t("codex:revproxy.tabs.analysis.rankOutcome"), "outcome", report.outcomes],
       ] as const)
     : [];
 
   const formatRankLabel = (field: string, id: string) => {
-    if (!id) return "未归属";
+    if (!id) return t("codex:revproxy.tabs.analysis.unassigned");
     if (field === "accountId") {
-      return maskIdentity(s.poolAccounts.find((a) => a.accountId === id)?.email ?? "已移除账号", privacyMode);
+      return maskIdentity(s.poolAccounts.find((a) => a.accountId === id)?.email ?? t("codex:revproxy.tabs.analysis.removedAccount"), privacyMode);
     }
     if (field === "clientId") {
-      return s.config.clients.find((c) => c.id === id)?.name ?? "已移除客户端";
+      return s.config.clients.find((c) => c.id === id)?.name ?? t("codex:revproxy.tabs.analysis.removedClient");
     }
-    return OUTCOME_LABELS[id] ?? id;
+    return OUTCOME_LABEL_KEYS[id] ? t(OUTCOME_LABEL_KEYS[id]) : id;
   };
 
   return (
     <div className="rp-content" data-testid="codex-revproxy-tab-analysis">
       <div className="rp-title">
         <div className="flex items-baseline gap-2">
-          <h3 className="text-[14px]">多维用量分析</h3>
+          <h3 className="text-[14px]">{t("codex:revproxy.tabs.analysis.title")}</h3>
           <small>
-            {tokens(total?.tokens ?? 0)} Token · 折算 {usd(total?.cost ?? 0)} · 缓存省 {usd(total?.saved ?? 0)}
+            {t("codex:revproxy.tabs.analysis.summary", { tokens: tokens(total?.tokens ?? 0), cost: usd(total?.cost ?? 0), saved: usd(total?.saved ?? 0) })}
           </small>
         </div>
         <select
           className="rp-select"
-          aria-label="分析时间范围"
+          aria-label={t("codex:revproxy.tabs.analysis.rangeAria")}
           value={Object.hasOwn(RANGES, range) ? range : "7d"}
           onChange={(e) => setRange(e.target.value)}
         >
           {Object.keys(RANGES).map((k) => (
             <option key={k} value={k}>
-              近 {k}
+              {t("codex:revproxy.tabs.analysis.rangeOption", { k })}
             </option>
           ))}
         </select>
@@ -116,7 +119,7 @@ export const CodexRevProxyAnalysisTab: React.FC<CodexRevProxyAnalysisTabProps> =
               <h3>{title}</h3>
               <div className="max-h-56 overflow-y-auto pr-1">
                 {entries.length === 0 ? (
-                  <div className="py-6 text-center text-xs text-ink-muted">暂无分布数据</div>
+                  <div className="py-6 text-center text-xs text-ink-muted">{t("codex:revproxy.tabs.analysis.emptyRank")}</div>
                 ) : (
                   entries.map(([id, stat]) => (
                     <button
@@ -132,7 +135,7 @@ export const CodexRevProxyAnalysisTab: React.FC<CodexRevProxyAnalysisTabProps> =
                       </div>
                       <MoteHaloProgressBar percent={(100 * stat.n) / Math.max(total?.n ?? 1, 1)} height={3} tone="accent" />
                       <small className="mt-0.5 block">
-                        {tokens(stat.tokens)} Token · {usd(stat.cost)} · 失败 {stat.errors}
+                        {t("codex:revproxy.tabs.analysis.rankItemStats", { tokens: tokens(stat.tokens), cost: usd(stat.cost), errors: stat.errors })}
                       </small>
                     </button>
                   ))
@@ -144,7 +147,7 @@ export const CodexRevProxyAnalysisTab: React.FC<CodexRevProxyAnalysisTabProps> =
       </div>
 
       <section className="rp-panel flex flex-col gap-2">
-        <h3>过去 365 天活跃热力图</h3>
+        <h3>{t("codex:revproxy.tabs.analysis.heatmapTitle")}</h3>
         <ActivityHeatmap yearReport={yearReport} onSelectDay={(r) => open(r)} />
       </section>
     </div>

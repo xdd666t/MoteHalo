@@ -3,6 +3,8 @@ import { RefreshCw } from "lucide-react";
 import { useAppEnvironment } from "@motehalo/app-desktop-ipc";
 import { useScopedStore, useShallow, useStore } from "@motehalo/core-foundation";
 import { MoteHaloButton, showMoteHaloToast } from "@motehalo/core-design-system";
+import { t, useAppLocale } from "@motehalo/core-i18n";
+import "../locales/zh-CN";
 import { OperationTraceKeys } from "@motehalo/core-persistence";
 import {
   AITraceKeys,
@@ -41,6 +43,7 @@ function isAccountRefreshProgressKind(kind: string | undefined): boolean {
 }
 
 export const TaskbarQuickSwitcherPopover: React.FC = () => {
+  useAppLocale();
   const env = useAppEnvironment();
   const store = useScopedStore(() => createAIStore(env.backend));
   const { overview, loadingOverview, refreshingAll, busySwitchKey, busyRefreshKey, progress } =
@@ -244,9 +247,9 @@ export const TaskbarQuickSwitcherPopover: React.FC = () => {
   const handleSwitch = async (accountId: string) => {
     try {
       const res = await store.getState().switchAccount({ platform: effectivePlatform, id: accountId, trigger: "floating" });
-      showMoteHaloToast(res.message || `已切换至 ${res.accountLabel}`);
+      showMoteHaloToast(res.message || t("aiOverview:toast.switchedTo", { label: res.accountLabel }));
     } catch (err) {
-      showMoteHaloToast(err instanceof Error ? err.message : "切号失败");
+      showMoteHaloToast(err instanceof Error ? err.message : t("aiOverview:toast.switchFailed"));
     }
   };
 
@@ -284,7 +287,7 @@ export const TaskbarQuickSwitcherPopover: React.FC = () => {
         }}
         onRefresh={() => {
           void store.getState().refreshAll(effectivePlatform, quickView.visibleKeys).catch((err) => {
-            showMoteHaloToast(err instanceof Error ? err.message : "刷新失败");
+            showMoteHaloToast(err instanceof Error ? err.message : t("aiOverview:toast.refreshFailed"));
           });
           void platformUsage.refreshPlatform(effectivePlatform, true);
         }}
@@ -296,9 +299,9 @@ export const TaskbarQuickSwitcherPopover: React.FC = () => {
         <TaskbarPopoverSkeleton />
       ) : loadFailed ? (
         <div data-testid="popover-load-error" className="motehalo-animate-fade flex min-h-0 flex-1 flex-col items-center justify-center gap-2.5 p-5 text-center">
-          <p className="text-xs font-medium" style={{ color: "var(--motehalo-text-secondary)" }}>未能加载账号配额信息</p>
+          <p className="text-xs font-medium" style={{ color: "var(--motehalo-text-secondary)" }}>{t("aiOverview:popover.loadError")}</p>
           <MoteHaloButton size="sm" variant="secondary" data-testid="popover-retry-load" icon={<RefreshCw size={12} />} onClick={() => void store.getState().loadOverview()}>
-            重新加载
+            {t("aiOverview:popover.retryLoad")}
           </MoteHaloButton>
         </div>
       ) : (
@@ -312,7 +315,7 @@ export const TaskbarQuickSwitcherPopover: React.FC = () => {
             ) : activeProjection ? (
               <FallbackFloatingProjectionBody projection={activeProjection} privacy={privacy} refreshing={activeCardRefreshing} />
             ) : (
-              <EmptyFloatingBody label={`暂无激活的 ${activePlatformLabel} 账号`} />
+              <EmptyFloatingBody label={t("aiOverview:popover.noActiveAccount", { name: activePlatformLabel })} />
             )}
 
             {activeUsageMeta && (

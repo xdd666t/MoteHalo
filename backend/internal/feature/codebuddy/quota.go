@@ -12,6 +12,7 @@ import (
 
 	"motehalo/backend/internal/ai/hostenv"
 	"motehalo/backend/internal/ai/spi"
+	"motehalo/backend/internal/core/i18n"
 	"motehalo/backend/internal/feature/codebuddy/wxide"
 )
 
@@ -62,7 +63,7 @@ func (p *Plugin) fetchQuota(ctx context.Context, pl Payload, accessToken string)
 	if pl.EnterpriseID != "" {
 		body, status, err := p.postBillingMeter(ctx, pl, accessToken, "/v2/billing/meter/get-enterprise-user-usage", map[string]any{})
 		if err != nil {
-			return Quota{}, &statusErr{status: status, msg: "查询 CodeBuddy 企业额度失败: " + err.Error()}
+			return Quota{}, &statusErr{status: status, msg: i18n.T("codebuddy.fetchEnterpriseQuotaFailed", err.Error())}
 		}
 		return wxide.ParseEnterpriseQuota(body, nowMs), nil
 	}
@@ -84,7 +85,7 @@ func (p *Plugin) fetchQuota(ctx context.Context, pl Payload, accessToken string)
 	}
 	body, status, err := p.postBillingMeter(ctx, pl, accessToken, "/v2/billing/meter/get-user-resource", reqPayload)
 	if err != nil {
-		return Quota{}, &statusErr{status: status, msg: "查询 CodeBuddy 资源包额度失败: " + err.Error()}
+		return Quota{}, &statusErr{status: status, msg: i18n.T("codebuddy.fetchResourceQuotaFailed", err.Error())}
 	}
 	items := extractResourceAccounts(body)
 	return buildCodeBuddyQuotaFromItems(items, pl.PlanType, nil, nil, nowMs), nil
@@ -152,7 +153,7 @@ func (p *Plugin) buildRefreshErrMutation(accID string, pl Payload, creds Credent
 	}
 	if se, ok := err.(*statusErr); ok && se.status == http.StatusUnauthorized {
 		reauth := true
-		reason := "CodeBuddy 登录态已过期，请重新授权"
+		reason := i18n.T("codebuddy.loginExpiredReauth")
 		mut.RequiresReauth = &reauth
 		mut.ReauthReason = &reason
 		mut.QuotaError = &reason
@@ -168,7 +169,7 @@ func (p *Plugin) RefreshAccount(ctx context.Context, acc spi.StoredAccount, _ bo
 	creds := p.openCredentials(acc)
 	if creds.AccessToken == "" {
 		reauth := true
-		reason := "缺少 CodeBuddy Access Token，请重新授权"
+		reason := i18n.T("codebuddy.missingAccessTokenReauth")
 		return spi.AccountMutation{RequiresReauth: &reauth, ReauthReason: &reason, TouchedRefreshed: true}, nil
 	}
 

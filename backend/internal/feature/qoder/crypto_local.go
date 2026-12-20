@@ -14,6 +14,7 @@ import (
 
 	"motehalo/backend/internal/ai/hostenv"
 	"motehalo/backend/internal/ai/spi"
+	"motehalo/backend/internal/core/i18n"
 	"motehalo/backend/internal/core/platform"
 	"motehalo/backend/internal/feature/qoder/codec"
 )
@@ -85,7 +86,7 @@ func (p *Plugin) readLocalForChannel(ch string) (upsertInput, error) {
 			return in, nil
 		}
 	}
-	return upsertInput{}, fmt.Errorf("未在本机检测到 %s 登录态", spec.DisplayName)
+	return upsertInput{}, errors.New(i18n.T("qoder.localAuthNotFoundTarget", spec.DisplayName))
 }
 
 func (p *Plugin) readIDEStateDBForChannel(ch string) (upsertInput, error) {
@@ -93,7 +94,7 @@ func (p *Plugin) readIDEStateDBForChannel(ch string) (upsertInput, error) {
 	ideRoot := p.ideDataRootForChannel(spec.Channel, nil)
 	dbPath := filepath.Join(ideRoot, "User", "globalStorage", "state.vscdb")
 	if !hostenv.FileExistsRegular(dbPath) {
-		return upsertInput{}, errors.New("Qoder IDE state.vscdb 不存在")
+		return upsertInput{}, errors.New(i18n.T("qoder.ideStateDBMissing"))
 	}
 	db, err := sql.Open("sqlite", fmt.Sprintf("file:%s?mode=ro&_busy_timeout=2000", filepath.ToSlash(dbPath)))
 	if err != nil {
@@ -103,7 +104,7 @@ func (p *Plugin) readIDEStateDBForChannel(ch string) (upsertInput, error) {
 
 	info := codec.ReadIDESecretJSON(db, ideRoot, qoderIDEKeyUserInfo)
 	if info == nil {
-		return upsertInput{}, errors.New("Qoder IDE state.vscdb 未包含有效登录凭据")
+		return upsertInput{}, errors.New(i18n.T("qoder.ideStateDBMissingCred"))
 	}
 	plan := codec.ReadIDESecretJSON(db, ideRoot, qoderIDEKeyUserPlan)
 	personalUsage := codec.ReadIDESecretJSON(db, ideRoot, qoderIDEKeyCreditUsage)
@@ -218,7 +219,7 @@ func (p *Plugin) ImportLocal(_ context.Context, target string) ([]spi.UpsertAcco
 		if lastErr != nil {
 			return nil, lastErr
 		}
-		return nil, errors.New("未在本机检测到 Qoder CN / Qoder 国际版登录态")
+		return nil, errors.New(i18n.T("qoder.localAuthNotFound"))
 	}
 	return cmds, nil
 }
@@ -226,11 +227,11 @@ func (p *Plugin) ImportLocal(_ context.Context, target string) ([]spi.UpsertAcco
 func (p *Plugin) ImportTokens(ctx context.Context, text, channelHint string) (int, int, error) {
 	trimmed := strings.TrimSpace(text)
 	if trimmed == "" {
-		return 0, 0, errors.New("请输入 Qoder 导出 JSON 或凭据")
+		return 0, 0, errors.New(i18n.T("qoder.enterExportJSON"))
 	}
 	items := parseQoderImportItems(trimmed)
 	if len(items) == 0 {
-		return 0, 0, errors.New("未识别到有效的 Qoder JSON 凭据")
+		return 0, 0, errors.New(i18n.T("qoder.noValidJSONCred"))
 	}
 	added, updated := 0, 0
 	var lastErr error
@@ -259,7 +260,7 @@ func (p *Plugin) ImportTokens(ctx context.Context, text, channelHint string) (in
 		if lastErr != nil {
 			return 0, 0, lastErr
 		}
-		return 0, 0, errors.New("未能导入任何 Qoder 账号")
+		return 0, 0, errors.New(i18n.T("qoder.importNone"))
 	}
 	return added, updated, nil
 }

@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import { Check, Plus, Save, Settings2, Trash2 } from "lucide-react";
 import type { AIConfigPreset } from "@motehalo/ai-sdk";
+import { t, useAppLocale } from "@motehalo/core-i18n";
 
 export interface ConfigPresetBarProps {
   readonly presets: readonly AIConfigPreset[];
@@ -19,6 +20,7 @@ export const ConfigPresetBar: React.FC<ConfigPresetBarProps> = ({
   onSavePreset,
   onDeletePreset,
 }) => {
+  useAppLocale();
   const [creating, setCreating] = useState(false);
   const [draftName, setDraftName] = useState("");
   const [managing, setManaging] = useState(false);
@@ -76,7 +78,7 @@ export const ConfigPresetBar: React.FC<ConfigPresetBarProps> = ({
     <div className="flex flex-col gap-1.5" data-testid="config-preset-bar">
       <div className="flex items-center justify-between gap-2">
         <span className="text-[11px] font-semibold" style={{ color: "var(--motehalo-text-secondary)" }}>
-          {managing ? "管理配置方案" : "配置方案"}
+          {managing ? t("aiWorkbench:filter.presetManagingTitle") : t("aiWorkbench:filter.presetTitle")}
         </span>
         <div className="flex shrink-0 items-center gap-1.5">
           {managing ? (
@@ -88,7 +90,7 @@ export const ConfigPresetBar: React.FC<ConfigPresetBarProps> = ({
               style={{ backgroundColor: "var(--motehalo-accent)", color: "#fff" }}
             >
               <Check size={10} />
-              <span>退出管理</span>
+              <span>{t("aiWorkbench:filter.presetExitManage")}</span>
             </button>
           ) : (
             <>
@@ -101,7 +103,7 @@ export const ConfigPresetBar: React.FC<ConfigPresetBarProps> = ({
                   style={{ backgroundColor: "var(--motehalo-accent)", color: "#fff" }}
                 >
                   <Save size={10} />
-                  <span>保存</span>
+                  <span>{t("aiWorkbench:filter.presetSave")}</span>
                 </button>
               )}
               {canManage && (
@@ -113,7 +115,7 @@ export const ConfigPresetBar: React.FC<ConfigPresetBarProps> = ({
                   style={{ color: "var(--motehalo-text-secondary)", border: "1px solid var(--motehalo-border)" }}
                 >
                   <Settings2 size={10} />
-                  <span>管理</span>
+                  <span>{t("aiWorkbench:filter.presetManage")}</span>
                 </button>
               )}
               <button
@@ -127,7 +129,7 @@ export const ConfigPresetBar: React.FC<ConfigPresetBarProps> = ({
                 style={{ color: "var(--motehalo-accent)", border: "1px solid var(--motehalo-border)" }}
               >
                 <Plus size={10} />
-                <span>另存方案</span>
+                <span>{t("aiWorkbench:filter.presetSaveAs")}</span>
               </button>
             </>
           )}
@@ -136,7 +138,7 @@ export const ConfigPresetBar: React.FC<ConfigPresetBarProps> = ({
 
       <div
         role="tablist"
-        aria-label="已保存配置方案"
+        aria-label={t("aiWorkbench:filter.presetTabsAria")}
         data-testid="config-preset-tabs"
         className="flex flex-wrap items-center gap-1"
       >
@@ -145,7 +147,7 @@ export const ConfigPresetBar: React.FC<ConfigPresetBarProps> = ({
           role="tab"
           aria-selected={!activePresetId}
           disabled={managing}
-          title={managing ? "默认方案不可删除" : undefined}
+          title={managing ? t("aiWorkbench:filter.presetDefaultLocked") : undefined}
           data-testid="config-preset-tab-default"
           onClick={() => {
             if (!managing) onSelectPreset("");
@@ -159,7 +161,7 @@ export const ConfigPresetBar: React.FC<ConfigPresetBarProps> = ({
             border: !activePresetId ? "1px solid var(--motehalo-accent)" : "1px solid var(--motehalo-border)",
           }}
         >
-          默认
+          {t("aiWorkbench:filter.presetDefault")}
         </button>
 
         {presets.map((p) => {
@@ -185,7 +187,7 @@ export const ConfigPresetBar: React.FC<ConfigPresetBarProps> = ({
                 {active && isDirty && (
                   <span
                     data-testid={`config-preset-dirty-${p.id}`}
-                    title="当前修改尚未保存"
+                    title={t("aiWorkbench:filter.presetDirtyTitle")}
                     className="h-1.5 w-1.5 shrink-0 rounded-full"
                     style={{ backgroundColor: "var(--motehalo-warning)" }}
                   />
@@ -210,8 +212,8 @@ export const ConfigPresetBar: React.FC<ConfigPresetBarProps> = ({
                 <button
                   type="button"
                   data-testid={`config-preset-delete-${p.id}`}
-                  title={`删除方案 ${p.name}`}
-                  aria-label={`删除方案 ${p.name}`}
+                  title={t("aiWorkbench:filter.presetDeleteAria", { name: p.name })}
+                  aria-label={t("aiWorkbench:filter.presetDeleteAria", { name: p.name })}
                   onClick={() => setPendingDeleteId(p.id)}
                   className="motehalo-focus-ring inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-[5px] cursor-pointer transition-colors hover:bg-[var(--motehalo-danger-soft)]"
                   style={{ color: "var(--motehalo-danger)" }}
@@ -234,7 +236,7 @@ export const ConfigPresetBar: React.FC<ConfigPresetBarProps> = ({
             color: "var(--motehalo-danger)",
           }}
         >
-          <span className="min-w-0 truncate font-medium">确认删除方案「{pendingDeletePreset.name}」？</span>
+          <span className="min-w-0 truncate font-medium">{t("aiWorkbench:filter.presetDeleteConfirmText", { name: pendingDeletePreset.name })}</span>
           <div className="flex shrink-0 items-center gap-1">
             <button
               type="button"
@@ -243,7 +245,7 @@ export const ConfigPresetBar: React.FC<ConfigPresetBarProps> = ({
               className="motehalo-focus-ring h-6 rounded-[6px] px-2 text-[10px] font-semibold cursor-pointer transition-opacity hover:opacity-90"
               style={{ backgroundColor: "var(--motehalo-danger)", color: "#fff" }}
             >
-              确认删除
+              {t("aiWorkbench:filter.presetDeleteConfirmBtn")}
             </button>
             <button
               type="button"
@@ -256,7 +258,7 @@ export const ConfigPresetBar: React.FC<ConfigPresetBarProps> = ({
                 border: "1px solid var(--motehalo-border)",
               }}
             >
-              取消
+              {t("aiWorkbench:common.cancel")}
             </button>
           </div>
         </div>
@@ -270,7 +272,7 @@ export const ConfigPresetBar: React.FC<ConfigPresetBarProps> = ({
             data-testid="config-preset-name-input"
             value={draftName}
             maxLength={24}
-            placeholder="输入方案名称，如：主力付费"
+            placeholder={t("aiWorkbench:filter.presetNamePlaceholder")}
             onChange={(e) => setDraftName(e.target.value)}
             onKeyDown={(e) => {
               if (e.key === "Enter") {
@@ -297,7 +299,7 @@ export const ConfigPresetBar: React.FC<ConfigPresetBarProps> = ({
             className="h-7 shrink-0 rounded-[7px] px-2.5 text-[11px] font-semibold cursor-pointer disabled:opacity-45"
             style={{ backgroundColor: "var(--motehalo-accent)", color: "#fff" }}
           >
-            保存
+            {t("aiWorkbench:common.save")}
           </button>
           <button
             type="button"
@@ -308,7 +310,7 @@ export const ConfigPresetBar: React.FC<ConfigPresetBarProps> = ({
             className="h-7 shrink-0 rounded-[7px] px-2 text-[11px] cursor-pointer"
             style={{ color: "var(--motehalo-text-tertiary)", border: "1px solid var(--motehalo-border)" }}
           >
-            取消
+            {t("aiWorkbench:common.cancel")}
           </button>
         </div>
       )}

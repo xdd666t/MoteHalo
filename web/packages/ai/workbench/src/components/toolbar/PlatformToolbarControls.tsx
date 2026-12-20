@@ -1,6 +1,8 @@
 import React, { useRef } from "react";
 import { AlarmClock, CalendarCheck2, Layers, Repeat, Search, Users, X } from "lucide-react";
 import { cn } from "@motehalo/core-design-system";
+import { t, useAppLocale } from "@motehalo/core-i18n";
+import "../../locales/zh-CN";
 import type { PlatformSubTab } from "@motehalo/ai-sdk";
 
 export type RegionFilterValue = "all" | "cn" | "global";
@@ -29,19 +31,21 @@ export interface PlatformCheckinContext {
   readonly onCheckinAll: () => void;
 }
 
-export const RegionFilterPill: React.FC<{ readonly context: RegionFilterContext }> = ({ context }) => (
+export const RegionFilterPill: React.FC<{ readonly context: RegionFilterContext }> = ({ context }) => {
+  useAppLocale();
+  return (
   <div
     data-testid="aihub-region-filter"
     role="group"
-    aria-label="区域渠道筛选"
+    aria-label={t("aiWorkbench:toolbar.regionFilterAria")}
     className="inline-flex h-8 shrink-0 items-center gap-0.5 rounded-[9px] p-0.5"
     style={{ backgroundColor: "var(--motehalo-surface-subtle)", border: "1px solid var(--motehalo-border)" }}
   >
     {(
       [
-        { id: "all", label: "全部" },
-        { id: "cn", label: `国内 ${context.cnCount}` },
-        { id: "global", label: `国际 ${context.globalCount}` },
+        { id: "all", label: t("aiWorkbench:toolbar.regionAll") },
+        { id: "cn", label: t("aiWorkbench:toolbar.regionCn", { count: context.cnCount }) },
+        { id: "global", label: t("aiWorkbench:toolbar.regionGlobal", { count: context.globalCount }) },
       ] as readonly { id: RegionFilterValue; label: string }[]
     ).map((opt) => {
       const active = context.value === opt.id;
@@ -64,9 +68,12 @@ export const RegionFilterPill: React.FC<{ readonly context: RegionFilterContext 
       );
     })}
   </div>
-);
+  );
+};
 
-export const PlatformSubTabs: React.FC<{ readonly context: PlatformSubTabContext }> = ({ context }) => (
+export const PlatformSubTabs: React.FC<{ readonly context: PlatformSubTabContext }> = ({ context }) => {
+  useAppLocale();
+  return (
   <div
     data-testid="aihub-platform-subtabs"
     className="inline-flex h-8 shrink-0 items-center gap-0.5 rounded-[9px] p-0.5"
@@ -74,13 +81,13 @@ export const PlatformSubTabs: React.FC<{ readonly context: PlatformSubTabContext
   >
     {(
       [
-        { id: "accounts", label: "账号", icon: <Users size={11} /> },
-        { id: "instances", label: "多开", icon: <Layers size={11} /> },
+        { id: "accounts", label: t("aiWorkbench:toolbar.subTabAccounts"), icon: <Users size={11} /> },
+        { id: "instances", label: t("aiWorkbench:toolbar.subTabInstances"), icon: <Layers size={11} /> },
         ...(context.hideAutomationTab
           ? []
-          : [{ id: "automation" as const, label: "自动切号", icon: <Repeat size={11} /> }]),
+          : [{ id: "automation" as const, label: t("aiWorkbench:toolbar.subTabAutomation"), icon: <Repeat size={11} /> }]),
         ...(context.showWakeupTab
-          ? [{ id: "wakeup" as const, label: "定时唤醒", icon: <AlarmClock size={11} /> }]
+          ? [{ id: "wakeup" as const, label: t("aiWorkbench:toolbar.subTabWakeup"), icon: <AlarmClock size={11} /> }]
           : []),
       ] as readonly { id: PlatformSubTab; label: string; icon: React.ReactNode }[]
     ).map((tab) => {
@@ -104,9 +111,12 @@ export const PlatformSubTabs: React.FC<{ readonly context: PlatformSubTabContext
       );
     })}
   </div>
-);
+  );
+};
 
-export const PlatformCheckinAllButton: React.FC<{ readonly context: PlatformCheckinContext }> = ({ context }) => (
+export const PlatformCheckinAllButton: React.FC<{ readonly context: PlatformCheckinContext }> = ({ context }) => {
+  useAppLocale();
+  return (
   <button
     type="button"
     data-testid={context.testId ?? "ai-checkin-all"}
@@ -120,9 +130,10 @@ export const PlatformCheckinAllButton: React.FC<{ readonly context: PlatformChec
     }}
   >
     <CalendarCheck2 size={13} />
-    {context.label ?? "全签"}
+    {context.label ?? t("aiWorkbench:toolbar.checkinAllDefault")}
   </button>
-);
+  );
+};
 
 export const ToolbarSearchInput: React.FC<{
   readonly value: string;
@@ -132,9 +143,11 @@ export const ToolbarSearchInput: React.FC<{
 }> = ({
   value,
   onChange,
-  placeholder = "搜索账号、套餐、标签或备注...",
+  placeholder,
   className,
 }) => {
+  useAppLocale();
+  const resolvedPlaceholder = placeholder ?? t("aiWorkbench:toolbar.searchPlaceholder");
   const inputRef = useRef<HTMLInputElement | null>(null);
   const hasQuery = value.trim().length > 0;
 
@@ -163,7 +176,7 @@ export const ToolbarSearchInput: React.FC<{
         type="text"
         data-testid="ai-search-input"
         value={value}
-        aria-label="搜索 AI 账号"
+        aria-label={t("aiWorkbench:toolbar.searchAria")}
         onChange={(e) => onChange(e.target.value)}
         onKeyDown={(e) => {
           if (e.key === "Escape") {
@@ -175,7 +188,7 @@ export const ToolbarSearchInput: React.FC<{
             }
           }
         }}
-        placeholder={placeholder}
+        placeholder={resolvedPlaceholder}
         className="h-full min-w-0 flex-1 bg-transparent text-xs outline-none placeholder:text-[var(--motehalo-text-tertiary)]"
         style={{ color: "var(--motehalo-text-primary)" }}
       />
@@ -183,8 +196,8 @@ export const ToolbarSearchInput: React.FC<{
         <button
           type="button"
           data-testid="ai-search-clear"
-          title="清空搜索"
-          aria-label="清空搜索"
+          title={t("aiWorkbench:toolbar.clearSearch")}
+          aria-label={t("aiWorkbench:toolbar.clearSearch")}
           onClick={() => {
             onChange("");
             inputRef.current?.focus();

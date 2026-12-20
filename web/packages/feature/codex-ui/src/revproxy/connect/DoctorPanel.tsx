@@ -1,7 +1,9 @@
+import "../../locales/zh-CN";
 import React, { useState } from "react";
 import { Activity, AlertTriangle, CheckCircle2, Loader2, RefreshCw, Stethoscope, XCircle } from "lucide-react";
 import { useAppEnvironment } from "@motehalo/app-desktop-ipc";
 import { MoteHaloBadge, MoteHaloButton, showMoteHaloToast } from "@motehalo/core-design-system";
+import { t, useAppLocale } from "@motehalo/core-i18n";
 import type { CodexRevProxySnapshot, RevProxyDoctorReport } from "../types";
 
 export interface DoctorPanelProps {
@@ -12,6 +14,7 @@ export interface DoctorPanelProps {
 }
 
 export const DoctorPanel: React.FC<DoctorPanelProps> = ({ snapshot, busyAction, onRunDoctor, onReloadEngine }) => {
+  useAppLocale();
   const { backend } = useAppEnvironment();
   // @ephemeral-state: 本次体检报告、模型列表与单次冒烟探活反馈
   const [report, setReport] = useState<RevProxyDoctorReport | null>(null);
@@ -27,13 +30,13 @@ export const DoctorPanel: React.FC<DoctorPanelProps> = ({ snapshot, busyAction, 
 
   const handleSmokeCheck = async (model?: string) => {
     setChecking(true);
-    setProbeText("正在探活本地回环网关...");
+    setProbeText(t("codex:revproxy.connect.probing"));
     try {
       const res = await backend.call("codex.revproxyCheck", { model });
       if (!model) setModels(res.models);
-      setProbeText(`${model ? `模型 ${model} 响应正常` : `发现 ${res.models.length} 个可用模型`} · ${res.latency} ms`);
+      setProbeText(`${model ? t("codex:revproxy.connect.probeModelOk", { model }) : t("codex:revproxy.connect.probeModelsFound", { count: res.models.length })} · ${res.latency} ms`);
     } catch (e) {
-      const msg = e instanceof Error ? e.message : "连接探活失败";
+      const msg = e instanceof Error ? e.message : t("codex:revproxy.connect.probeFailed");
       setProbeText(msg);
       showMoteHaloToast(msg);
     } finally {
@@ -48,10 +51,10 @@ export const DoctorPanel: React.FC<DoctorPanelProps> = ({ snapshot, busyAction, 
       <div className="rp-title">
         <div className="flex items-center gap-2">
           <Stethoscope size={14} className="text-accent-ink" />
-          <h3>全链路体检与网关探活</h3>
+          <h3>{t("codex:revproxy.connect.doctorTitle")}</h3>
           {report && (
             <MoteHaloBadge tone={report.overall === "ok" ? "success" : report.overall === "warn" ? "warning" : "danger"}>
-              健康评分 {report.score}
+              {t("codex:revproxy.connect.doctorScore", { score: report.score })}
             </MoteHaloBadge>
           )}
         </div>
@@ -63,7 +66,7 @@ export const DoctorPanel: React.FC<DoctorPanelProps> = ({ snapshot, busyAction, 
             disabled={busyAction !== null}
             onClick={() => void handleDoctor()}
           >
-            一键全链路体检
+            {t("codex:revproxy.connect.doctorRun")}
           </MoteHaloButton>
           <MoteHaloButton
             size="sm"
@@ -72,7 +75,7 @@ export const DoctorPanel: React.FC<DoctorPanelProps> = ({ snapshot, busyAction, 
             disabled={!snapshot.running || checking}
             onClick={() => void handleSmokeCheck()}
           >
-            拉取模型列表
+            {t("codex:revproxy.connect.fetchModels")}
           </MoteHaloButton>
           <MoteHaloButton
             size="sm"
@@ -81,29 +84,29 @@ export const DoctorPanel: React.FC<DoctorPanelProps> = ({ snapshot, busyAction, 
             disabled={!snapshot.running || busyAction !== null}
             onClick={() => void onReloadEngine()}
           >
-            蓝绿无缝热切
+            {t("codex:revproxy.connect.blueGreen")}
           </MoteHaloButton>
         </div>
       </div>
 
       <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[11.5px]" style={{ color: "var(--motehalo-text-secondary)" }}>
         <span>
-          守护状态：<b style={{ color: wd.circuitOpen ? "var(--motehalo-danger)" : "var(--motehalo-text-primary)" }}>{wd.circuitOpen ? "熔断保护中" : "正常守护"}</b>
+          {t("codex:revproxy.connect.guardStatus")}<b style={{ color: wd.circuitOpen ? "var(--motehalo-danger)" : "var(--motehalo-text-primary)" }}>{wd.circuitOpen ? t("codex:revproxy.connect.circuitOpen") : t("codex:revproxy.connect.guardNormal")}</b>
         </span>
-        <span>蓝绿热切 <b className="font-mono">{wd.reloadCount}</b> 次</span>
-        <span>自愈恢复 <b className="font-mono">{wd.restartCount}</b> 次</span>
+        <span>{t("codex:revproxy.connect.reloadTimes")}<b className="font-mono">{wd.reloadCount}</b></span>
+        <span>{t("codex:revproxy.connect.restartTimes")}<b className="font-mono">{wd.restartCount}</b></span>
         {probeText && <span className="font-mono text-accent-ink">{probeText}</span>}
       </div>
 
       {models.length > 0 && (
         <div className="flex flex-wrap items-center gap-2">
           <select
-            aria-label="选择冒烟测试模型"
+            aria-label={t("codex:revproxy.connect.smokeAria")}
             value={selectedModel}
             onChange={(e) => setSelectedModel(e.target.value)}
             className="rp-select max-w-56"
           >
-            <option value="">选择模型发一次最小响应测试</option>
+            <option value="">{t("codex:revproxy.connect.smokePlaceholder")}</option>
             {models.map((m) => (
               <option key={m} value={m}>
                 {m}
@@ -116,9 +119,9 @@ export const DoctorPanel: React.FC<DoctorPanelProps> = ({ snapshot, busyAction, 
             disabled={!selectedModel || checking}
             onClick={() => void handleSmokeCheck(selectedModel)}
           >
-            发送冒烟请求
+            {t("codex:revproxy.connect.smokeBtn")}
           </MoteHaloButton>
-          <small>仅消耗极少量回复 Token</small>
+          <small>{t("codex:revproxy.connect.smokeHint")}</small>
         </div>
       )}
 
@@ -148,7 +151,7 @@ export const DoctorPanel: React.FC<DoctorPanelProps> = ({ snapshot, busyAction, 
                   </div>
                   {it.suggestion && (
                     <div className="mt-1 text-[10.5px] text-accent-ink">
-                      建议：{it.suggestion}
+                      {t("codex:revproxy.connect.suggestion", { text: it.suggestion })}
                     </div>
                   )}
                 </div>

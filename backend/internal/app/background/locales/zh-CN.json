@@ -1,0 +1,35 @@
+{
+  "rpc": {
+    "unknownWindowAction": "未知窗口操作",
+    "supportedFiles": "支持的文件",
+    "exportFiles": "导出文件",
+    "readSourceFailed": "读取源文件失败: %w",
+    "encryptedBackupNeedPass": "该备份已加密，请先输入解密主密码"
+  },
+  "runtime": {
+    "readyLog": "MoteHalo 本地全能运行时就绪 (v%s, %s)",
+    "registerTraceFailed": "注册模块 %s OperationTrace 命名空间失败: %w",
+    "initAIFailed": "初始化 AI 微内核运行时失败: %w",
+    "initFreebiesFailed": "初始化羊毛雷达运行时失败: %w",
+    "contractFailed": "模块契约校验失败: %s",
+    "undeclaredMethod": "后台注册了未声明的 RPC 方法: %s",
+    "unregisteredMethod": "RPC 目录中声明了 %s，但后台未注册"
+  },
+  "webdavDiff": {
+    "settings": "外观与系统设置",
+    "taskbar": "任务栏监控配置",
+    "hosts": "Hosts 方案库",
+    "freebies": "羊毛雷达",
+    "trace": "操作现场记忆"
+  },
+  "contract": {
+    "duplicateMethodCore": "RPC 方法重复声明 (%s): %s 与 core",
+    "duplicateTopicCore": "Event 主题重复声明 (%s): %s 与 core",
+    "invalidMethodPrefix": "模块 %s 声明了越界 RPC 方法 %q（合法前缀: %v）",
+    "duplicateMethod": "RPC 方法重复声明 (%s): %s 与 %s",
+    "invalidTopicPrefix": "模块 %s 声明了越界 Event 主题 %q（合法前缀: %v）",
+    "duplicateTopic": "Event 主题重复声明 (%s): %s 与 %s",
+    "invalidTracePrefix": "模块 %s 声明了越界 OperationTrace 键 %q（合法前缀: %q）",
+    "duplicateTraceKey": "OperationTrace 键重复声明 (%s): %s 与 %s"
+  }
+}

@@ -1,3 +1,4 @@
+import { formatLocaleDate, t } from "@motehalo/core-i18n";
 import type { AccountHealth, BucketEstimate, LiveQuotaWindowMeta } from "./types";
 
 export interface CurrencySymbolMeta {
@@ -48,22 +49,22 @@ export function formatCompactNumber(v: number | undefined | null): string {
 }
 
 export function formatRelativeTime(tsMs: number | undefined | null, nowMs = Date.now()): string {
-  if (!tsMs || !Number.isFinite(tsMs)) return "从未";
+  if (!tsMs || !Number.isFinite(tsMs)) return t("aiSdk:formatters.never");
   const diffSec = Math.floor((nowMs - tsMs) / 1000);
-  if (diffSec < 60) return "刚刚";
+  if (diffSec < 60) return t("aiSdk:formatters.justNow");
   const mins = Math.floor(diffSec / 60);
-  if (mins < 60) return `${mins} 分钟前`;
+  if (mins < 60) return t("aiSdk:formatters.minutesAgo", { count: mins });
   const hrs = Math.floor(mins / 60);
-  if (hrs < 24) return `${hrs} 小时前`;
+  if (hrs < 24) return t("aiSdk:formatters.hoursAgo", { count: hrs });
   const days = Math.floor(hrs / 24);
-  if (days < 30) return `${days} 天前`;
-  return new Date(tsMs).toLocaleDateString();
+  if (days < 30) return t("aiSdk:formatters.daysAgo", { count: days });
+  return formatLocaleDate(tsMs);
 }
 
 export function formatResetTimeHint(resetAtMs: number | undefined | null, nowMs = Date.now()): string {
   if (!resetAtMs || !Number.isFinite(resetAtMs)) return "";
   const delta = resetAtMs - nowMs;
-  if (delta <= 0) return "已重置";
+  if (delta <= 0) return t("aiSdk:formatters.resetDone");
   const mins = Math.max(1, Math.floor(delta / 60_000));
   if (mins < 60) return `${mins}m`;
   const hrs = Math.floor(mins / 60);
@@ -101,9 +102,9 @@ export function healthTone(health: AccountHealth): "success" | "danger" | "neutr
 export function healthLabel(health: AccountHealth): string {
   switch (health) {
     case "healthy":
-      return "正常";
+      return t("aiSdk:formatters.healthHealthy");
     case "abnormal":
-      return "异常";
+      return t("aiSdk:formatters.healthAbnormal");
     default:
       return health;
   }
@@ -153,15 +154,21 @@ export function formatCentsUSD(cents: number | undefined | null): string {
 export function formatRemainingDuration(targetMs: number | undefined | null, nowMs = Date.now()): string {
   if (!targetMs || !Number.isFinite(targetMs)) return "--";
   const diff = targetMs - nowMs;
-  if (diff <= 0) return "即将";
+  if (diff <= 0) return t("aiSdk:formatters.soon");
   const totalMins = Math.max(1, Math.floor(diff / 60_000));
-  if (totalMins < 60) return `${totalMins}分钟`;
+  if (totalMins < 60) return t("aiSdk:formatters.durMinutes", { mins: totalMins });
   const hrs = Math.floor(totalMins / 60);
   const remMins = totalMins % 60;
-  if (hrs < 24) return remMins > 0 ? `${hrs}小时${remMins}分` : `${hrs}小时`;
+  if (hrs < 24) {
+    return remMins > 0
+      ? t("aiSdk:formatters.durHoursMinutes", { hrs, mins: remMins })
+      : t("aiSdk:formatters.durHours", { hrs });
+  }
   const days = Math.floor(hrs / 24);
   const remHrs = hrs % 24;
-  return remHrs > 0 ? `${days}天${remHrs}小时` : `${days}天`;
+  return remHrs > 0
+    ? t("aiSdk:formatters.durDaysHours", { days, hrs: remHrs })
+    : t("aiSdk:formatters.durDays", { days });
 }
 
 export function formatShortDateTime(ms: number | undefined | null): string {
@@ -264,17 +271,17 @@ export function cacheHitColor(pct: number | null | undefined, hasAnomaly = false
 }
 
 export function predictionSourceLabel(source: string, confidence: string): string {
-  if (source === "official") return "官方账单额度";
+  if (source === "official") return t("aiSdk:formatters.predOfficial");
   if (source === "calibrated") {
-    if (confidence === "high") return "实测高置信校准";
-    if (confidence === "medium") return "实测校准";
-    return "实测初校准";
+    if (confidence === "high") return t("aiSdk:formatters.predCalibratedHigh");
+    if (confidence === "medium") return t("aiSdk:formatters.predCalibratedMedium");
+    return t("aiSdk:formatters.predCalibratedLow");
   }
-  if (source === "ewma") return "历史周期记忆";
-  if (source === "cross_window") return "双窗比例推导";
-  if (source === "credit_rate") return "共享积分单价";
-  if (source === "tier_pool") return "同套餐实测基准";
-  return "套餐先验参考";
+  if (source === "ewma") return t("aiSdk:formatters.predEwma");
+  if (source === "cross_window") return t("aiSdk:formatters.predCrossWindow");
+  if (source === "credit_rate") return t("aiSdk:formatters.predCreditRate");
+  if (source === "tier_pool") return t("aiSdk:formatters.predTierPool");
+  return t("aiSdk:formatters.predDefault");
 }
 
 export function formatBucketCalibrationEvidence(
@@ -282,91 +289,108 @@ export function formatBucketCalibrationEvidence(
   currency: string,
   fxRate: number,
 ): string {
-  if (bucket.source === "official") return "官方账单接口直接返回";
+  if (bucket.source === "official") return t("aiSdk:formatters.evOfficial");
   if (bucket.source === "calibrated") {
     const cov = bucket.totalCleanDeltaFraction || bucket.cleanDeltaFraction || 0;
     const cyclePrefix =
       (bucket.calibratedCycleCount ?? 0) > 1 && cov > 0
-        ? `累计 ${bucket.calibratedCycleCount} 周期 (${(cov * 100).toFixed(0)}% 纯净样本) · `
+        ? t("aiSdk:formatters.evCyclePrefix", {
+            cycles: bucket.calibratedCycleCount ?? 0,
+            cov: (cov * 100).toFixed(0),
+          })
         : "";
     if (
       (bucket.cleanSegmentCount ?? 0) > 0 &&
       (bucket.cleanDeltaFraction ?? 0) > 0 &&
       (bucket.cleanObservedCostUsd ?? 0) > 0
     ) {
-      const reqPart = (bucket.cleanRequests ?? 0) > 0 ? ` · ${bucket.cleanRequests} 次` : "";
+      const reqPart =
+        (bucket.cleanRequests ?? 0) > 0
+          ? t("aiSdk:formatters.evReqPart", { count: bucket.cleanRequests ?? 0 })
+          : "";
       const deltaPart =
         (bucket.cleanDeltaCredits ?? 0) > 0
-          ? `Δ${formatCredits(bucket.cleanDeltaCredits)} 积分`
+          ? t("aiSdk:formatters.evDeltaCredits", { credits: formatCredits(bucket.cleanDeltaCredits) })
           : `Δ${((bucket.cleanDeltaFraction ?? 0) * 100).toFixed(1)}%`;
-      return `${cyclePrefix}实测反推 · ${bucket.cleanSegmentCount} 段干净采样 · Δ${formatUsageMoney(bucket.cleanObservedCostUsd ?? 0, currency, fxRate)} / ${deltaPart}${reqPart}`;
+      return t("aiSdk:formatters.evCalibratedDetail", {
+        prefix: cyclePrefix,
+        segments: bucket.cleanSegmentCount ?? 0,
+        cost: formatUsageMoney(bucket.cleanObservedCostUsd ?? 0, currency, fxRate),
+        delta: deltaPart,
+        req: reqPart,
+      });
     }
-    return `${cyclePrefix}本周期实测反推校准`;
+    return t("aiSdk:formatters.evCalibratedFallback", { prefix: cyclePrefix });
   }
-  if (bucket.source === "cross_window") return "经 5h↔周额同步跌幅比例推导";
+  if (bucket.source === "cross_window") return t("aiSdk:formatters.evCrossWindow");
   if (bucket.source === "credit_rate") {
     if ((bucket.usdPer100Credits ?? 0) > 0) {
-      return `沿用本平台实测积分单价（100 积分 ≈ ${formatCreditUnitRate(bucket.usdPer100Credits, currency, fxRate)}），按本号总积分等比推算`;
+      return t("aiSdk:formatters.evCreditRateWithUnit", {
+        rate: formatCreditUnitRate(bucket.usdPer100Credits, currency, fxRate),
+      });
     }
-    return "参考本平台实测积分单价推算";
+    return t("aiSdk:formatters.evCreditRateFallback");
   }
   if (bucket.source === "ewma") {
     if ((bucket.calibratedCycleCount ?? 0) > 0 && (bucket.totalCleanDeltaFraction ?? 0) > 0) {
-      return `沿用历史 ${bucket.calibratedCycleCount} 周期实测记忆（累计 ${((bucket.totalCleanDeltaFraction ?? 0) * 100).toFixed(0)}% 纯净样本）`;
+      return t("aiSdk:formatters.evEwmaWithCycles", {
+        cycles: bucket.calibratedCycleCount ?? 0,
+        cov: ((bucket.totalCleanDeltaFraction ?? 0) * 100).toFixed(0),
+      });
     }
-    return "沿用本账号过往周期实测记忆";
+    return t("aiSdk:formatters.evEwmaFallback");
   }
-  if (bucket.source === "tier_pool") return "参考本机同套餐活跃账号实测基准";
-  return "收集实测中（累计 ≥2%~3% 真实纯净掉额后自动切为实测反推）";
+  if (bucket.source === "tier_pool") return t("aiSdk:formatters.evTierPool");
+  return t("aiSdk:formatters.evCollecting");
 }
 
 export function formatUsagePresetShortLabel(preset?: string): string {
   switch ((preset ?? "").trim()) {
     case "today":
-      return "今日";
+      return t("aiSdk:formatters.presetShortToday");
     case "24h":
-      return "24h";
+      return t("aiSdk:formatters.presetShort24h");
     case "yesterday":
-      return "昨日";
+      return t("aiSdk:formatters.presetShortYesterday");
     case "week":
-      return "本周";
+      return t("aiSdk:formatters.presetShortWeek");
     case "30d":
-      return "30天";
+      return t("aiSdk:formatters.presetShort30d");
     case "all":
-      return "累计";
+      return t("aiSdk:formatters.presetShortAll");
     default:
-      return "本轮";
+      return t("aiSdk:formatters.presetShortDefault");
   }
 }
 
 export function formatUsagePresetTitle(preset?: string): string {
   switch ((preset ?? "").trim()) {
     case "today":
-      return "今日";
+      return t("aiSdk:formatters.presetTitleToday");
     case "24h":
-      return "近 24 小时";
+      return t("aiSdk:formatters.presetTitle24h");
     case "yesterday":
-      return "昨日";
+      return t("aiSdk:formatters.presetTitleYesterday");
     case "week":
-      return "本周";
+      return t("aiSdk:formatters.presetTitleWeek");
     case "30d":
-      return "近 30 天";
+      return t("aiSdk:formatters.presetTitle30d");
     case "all":
-      return "全部记录";
+      return t("aiSdk:formatters.presetTitleAll");
     default:
-      return "本轮周额";
+      return t("aiSdk:formatters.presetTitleDefault");
   }
 }
 
 export function smartSkipReasonLabel(reason?: string): string {
   if (!reason) return "";
-  if (reason === "cooldown") return "处于安全冷却期内";
-  if (reason === "hourly_cap") return "已达本小时安全上限";
-  if (reason === "below_threshold") return "累计消费未达触发阈值";
-  if (reason === "no_disk_changes") return "无新增本地调用（零请求）";
-  if (reason === "account_skipped") return "当前账号已跳过后台刷新";
-  if (reason.startsWith("risk_guard:")) return "已触发风控退避保护";
-  if (reason === "refresh_error") return "上次官方 CLI 刷新异常";
+  if (reason === "cooldown") return t("aiSdk:formatters.skipCooldown");
+  if (reason === "hourly_cap") return t("aiSdk:formatters.skipHourlyCap");
+  if (reason === "below_threshold") return t("aiSdk:formatters.skipBelowThreshold");
+  if (reason === "no_disk_changes") return t("aiSdk:formatters.skipNoDiskChanges");
+  if (reason === "account_skipped") return t("aiSdk:formatters.skipAccountSkipped");
+  if (reason.startsWith("risk_guard:")) return t("aiSdk:formatters.skipRiskGuard");
+  if (reason === "refresh_error") return t("aiSdk:formatters.skipRefreshError");
   return reason;
 }
 
@@ -396,7 +420,7 @@ export function resolveEffectiveWindow(
           rawPercentage: clamped,
           expiredReset: false,
           predictedRestored: false,
-          resetLabel: `${formatRemainingDuration(estResetAt, nowMs)}后重置`,
+          resetLabel: t("aiSdk:formatters.resetIn", { dur: formatRemainingDuration(estResetAt, nowMs) }),
           live,
         };
       }
@@ -405,7 +429,7 @@ export function resolveEffectiveWindow(
         rawPercentage: clamped,
         expiredReset: false,
         predictedRestored: false,
-        resetLabel: exhausted || clamped <= 0 ? "已耗尽" : "正常",
+        resetLabel: exhausted || clamped <= 0 ? t("aiSdk:formatters.exhausted") : t("aiSdk:formatters.normal"),
         live,
       };
     }
@@ -414,7 +438,7 @@ export function resolveEffectiveWindow(
       rawPercentage: clamped,
       expiredReset: true,
       predictedRestored: clamped < 100,
-      resetLabel: "已到重置点 · 待同步",
+      resetLabel: t("aiSdk:formatters.resetDuePendingSync"),
       live,
     };
   }
@@ -424,7 +448,7 @@ export function resolveEffectiveWindow(
       rawPercentage: clamped,
       expiredReset: false,
       predictedRestored: false,
-      resetLabel: `${formatRemainingDuration(resetAt, nowMs)}后重置`,
+      resetLabel: t("aiSdk:formatters.resetIn", { dur: formatRemainingDuration(resetAt, nowMs) }),
       live,
     };
   }
@@ -433,7 +457,7 @@ export function resolveEffectiveWindow(
     rawPercentage: clamped,
     expiredReset: false,
     predictedRestored: false,
-    resetLabel: exhausted || clamped <= 0 ? "已耗尽" : "正常",
+    resetLabel: exhausted || clamped <= 0 ? t("aiSdk:formatters.exhausted") : t("aiSdk:formatters.normal"),
     live,
   };
 }
@@ -454,13 +478,15 @@ export function formatLiveReconcileBrief(live: LiveQuotaWindowMeta | undefined):
   const deltaText = `${sign}${delta.toFixed(1)}%`;
   switch (live.lastReconcileKind) {
     case "remote_gap":
-      return `上次校验：对齐跨端消耗 (${deltaText})`;
+      return t("aiSdk:formatters.reconcileRemoteGap", { delta: deltaText });
     case "suspected_remote_gap":
-      return `上次校验：发现并发跨端消耗 (${deltaText})，已隔离防污染`;
+      return t("aiSdk:formatters.reconcileSuspectedGap", { delta: deltaText });
     case "reset_aligned":
-      return "上次校验：新周期已对齐";
+      return t("aiSdk:formatters.reconcileResetAligned");
     case "aligned":
-      return Math.abs(delta) < 0.2 ? "上次校验：与远端精确一致" : `上次校验：偏差 ${deltaText} 已对齐`;
+      return Math.abs(delta) < 0.2
+        ? t("aiSdk:formatters.reconcileExactAligned")
+        : t("aiSdk:formatters.reconcileDeltaAligned", { delta: deltaText });
     default:
       return null;
   }
@@ -475,20 +501,28 @@ export function formatLiveQuotaTooltip(
   const parts: string[] = [];
   if (live.projected) {
     const anchorClock = formatClockHHMM(live.anchorAtMs);
+    const clock = anchorClock ? ` (${anchorClock})` : "";
     const baseLabel = live.anchorFromReset
-      ? `重置点满血起算 ${live.anchorPercentage}%${anchorClock ? ` (${anchorClock})` : ""}`
-      : `远端基准 ${live.anchorPercentage}%${anchorClock ? ` (${anchorClock})` : ""}`;
+      ? t("aiSdk:formatters.tipAnchorReset", { pct: live.anchorPercentage, clock })
+      : t("aiSdk:formatters.tipAnchorRemote", { pct: live.anchorPercentage, clock });
     parts.push(baseLabel);
     parts.push(
-      `本机新增 -${live.estimatedDropPct.toFixed(1)}% (${formatUsageMoney(live.deltaCostUsd, currency, fxRate)} / ${live.deltaRequests}次)`,
+      t("aiSdk:formatters.tipLocalDelta", {
+        drop: live.estimatedDropPct.toFixed(1),
+        cost: formatUsageMoney(live.deltaCostUsd, currency, fxRate),
+        reqs: live.deltaRequests,
+      }),
     );
     if (live.budgetUsd > 0) {
       parts.push(
-        `容量基准 ${formatUsageMoney(live.budgetUsd, currency, fxRate, true)} (${predictionSourceLabel(live.budgetSource, live.budgetConfidence)})`,
+        t("aiSdk:formatters.tipBudget", {
+          budget: formatUsageMoney(live.budgetUsd, currency, fxRate, true),
+          source: predictionSourceLabel(live.budgetSource, live.budgetConfidence),
+        }),
       );
     }
     if (live.floorClamped) {
-      parts.push("已启用安全封底，待远端核验");
+      parts.push(t("aiSdk:formatters.tipFloorClamped"));
     }
   }
   const brief = formatLiveReconcileBrief(live);

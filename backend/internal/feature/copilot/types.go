@@ -10,6 +10,7 @@ import (
 	"motehalo/backend/internal/ai/hostenv"
 	"motehalo/backend/internal/ai/spi"
 	"motehalo/backend/internal/core/contract"
+	"motehalo/backend/internal/core/i18n"
 )
 
 const (
@@ -111,13 +112,13 @@ func (p *Plugin) Descriptor() spi.PlatformDescriptor {
 		GlyphKind:       "copilot",
 		GlyphLayers:     []contract.GlyphLayerSpec{{Path: copilotBrandSVG, Opacity: 1.0}},
 		GlyphScale:      2.1,
-		Subtitle:        "GitHub Copilot 设备码授权、Premium / Chat / Inline 配额监控与 VS Code 加密切号多开",
+		Subtitle:        i18n.T("copilot.manifestDescription"),
 		Order:           80,
 		DefaultPinned:   false,
 		SupportsOAuth:          true,
 		SupportsMulti:          true,
 		SupportsTokenKeepalive: true,
-		PathKeys:        []spi.PathKeySpec{{Key: PlatformID, Label: "VS Code 客户端路径"}},
+		PathKeys:        []spi.PathKeySpec{{Key: PlatformID, Label: i18n.T("copilot.clientPathLabel")}},
 	}
 }
 
@@ -214,7 +215,7 @@ func (p *Plugin) ProjectAccount(acc spi.StoredAccount, nowMs int64) spi.AccountP
 	}
 	if acc.RequiresReauth {
 		proj.Health, proj.Score = "abnormal", -100
-		proj.StatusWarning = spi.NonEmptyOr(acc.ReauthReason, "GitHub 授权已失效，请重新登录")
+		proj.StatusWarning = spi.NonEmptyOr(acc.ReauthReason, i18n.T("copilot.githubAuthExpiredRelogin"))
 	} else if acc.QuotaError != "" {
 		proj.StatusWarning = acc.QuotaError
 	}
@@ -232,9 +233,9 @@ func (p *Plugin) ProjectAccount(acc spi.StoredAccount, nowMs int64) spi.AccountP
 		proj.Unlimited = true
 		proj.RemainingPct = hostenv.IntPtr(100)
 		proj.Score = 100
-		proj.PrimaryMetric = "无限制"
+		proj.PrimaryMetric = i18n.T("copilot.labelUnlimited")
 		proj.QuotaChips = append(proj.QuotaChips, spi.QuotaChip{
-			Key: "copilot", Label: "配额", Percentage: 100, ValueText: "无限制", ResetAtMs: q.ResetAtMs, ResetHint: resetHint, Tone: "success",
+			Key: "copilot", Label: i18n.T("copilot.labelQuota"), Percentage: 100, ValueText: i18n.T("copilot.labelUnlimited"), ResetAtMs: q.ResetAtMs, ResetHint: resetHint, Tone: "success",
 		})
 		return proj
 	}
@@ -256,7 +257,7 @@ func applyCopilotUsageProjection(proj *spi.AccountProjection, q *Quota, resetHin
 	}
 	if len(proj.QuotaChips) == 0 {
 		proj.QuotaChips = append(proj.QuotaChips, spi.QuotaChip{
-			Key: "quota", Label: "配额", Percentage: rem, ValueText: proj.PrimaryMetric,
+			Key: "quota", Label: i18n.T("copilot.labelQuota"), Percentage: rem, ValueText: proj.PrimaryMetric,
 			ResetAtMs: q.ResetAtMs, ResetHint: resetHint, Tone: copilotQuotaTone(rem),
 		})
 	}
@@ -270,7 +271,7 @@ func buildCopilotMetricChip(m QuotaMetric, resetAtMs int64, resetHint string) (s
 	valText := fmt.Sprintf("%d%%", pct)
 	tone := copilotQuotaTone(pct)
 	if m.Unlimited {
-		pct, valText, tone = 100, "无限", "success"
+		pct, valText, tone = 100, i18n.T("copilot.labelInfinite"), "success"
 	}
 	return spi.QuotaChip{
 		Key: m.Key, Label: m.Label, Percentage: pct, ValueText: valText,

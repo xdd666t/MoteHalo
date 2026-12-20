@@ -1,11 +1,14 @@
+import "./locales/zh-CN";
 import React from "react";
 import { MoteHaloBadge, MoteHaloProgressBar } from "@motehalo/core-design-system";
+import { t, useAppLocale } from "@motehalo/core-i18n";
 import { formatShortDateTime, maskIdentity, planBadgeTone, quotaTone, type PlatformDetailRenderContext } from "@motehalo/ai-sdk";
 import type { CopilotPayload, CopilotQuota, CopilotQuotaMetric } from "./types";
 
 export const CopilotDetailBody: React.FC<{
   readonly ctx: PlatformDetailRenderContext<CopilotPayload, CopilotQuota>;
 }> = ({ ctx }) => {
+  useAppLocale();
   const { account, privacyMode } = ctx;
   const p = account.payload ?? {};
   const q = account.quota;
@@ -22,13 +25,13 @@ export const CopilotDetailBody: React.FC<{
       >
         <div>
           <div className="text-[10px]" style={{ color: "var(--motehalo-text-tertiary)" }}>
-            GitHub 用户名
+            {t("copilot:detail.githubUsername")}
           </div>
           <div className="mt-0.5 font-semibold">{maskIdentity(p.githubLogin || account.identity, privacyMode)}</div>
         </div>
         <div>
           <div className="text-[10px]" style={{ color: "var(--motehalo-text-tertiary)" }}>
-            订阅计划
+            {t("copilot:detail.plan")}
           </div>
           <div className="mt-0.5">
             <MoteHaloBadge tone={planBadgeTone(plan)}>{plan}</MoteHaloBadge>
@@ -37,14 +40,14 @@ export const CopilotDetailBody: React.FC<{
         {p.githubEmail && (
           <div>
             <div className="text-[10px]" style={{ color: "var(--motehalo-text-tertiary)" }}>
-              邮箱
+              {t("copilot:detail.email")}
             </div>
             <div className="mt-0.5 truncate">{maskIdentity(p.githubEmail, privacyMode)}</div>
           </div>
         )}
         <div>
           <div className="text-[10px]" style={{ color: "var(--motehalo-text-tertiary)" }}>
-            重置时间
+            {t("copilot:detail.resetAt")}
           </div>
           <div className="mt-0.5 font-mono text-[11px]">
             {q?.resetAtMs ? formatShortDateTime(q.resetAtMs) : q?.resetDateRaw || "--"}
@@ -66,7 +69,7 @@ export const CopilotDetailBody: React.FC<{
                   <span className="font-medium">{m.label}</span>
                   <span className="font-mono font-semibold tabular-nums">
                     {m.unlimited
-                      ? "无限"
+                      ? t("copilot:common.infinite")
                       : m.total && m.total > 0
                         ? `${Math.round(m.remaining ?? 0)} / ${Math.round(m.total)} (${pct}%)`
                         : `${pct}%`}

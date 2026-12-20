@@ -261,3 +261,28 @@ func TestSettingsUpdateReadAfterWriteVerificationFailure(t *testing.T) {
 		t.Fatalf("expected verification error when registry write did not stick, got %v", err)
 	}
 }
+
+func TestSettingsLocalePersistenceAndTraceSync(t *testing.T) {
+	rt, store := newTestSettingsRuntime(t)
+	if got := rt.Snapshot().Settings.Locale; got != "zh-CN" {
+		t.Fatalf("default locale = %q, want zh-CN", got)
+	}
+	next := rt.Snapshot().Settings
+	next.Locale = "en-US"
+	snap, err := rt.Update(context.Background(), next)
+	if err != nil {
+		t.Fatalf("Update locale failed: %v", err)
+	}
+	if snap.Settings.Locale != "en-US" {
+		t.Fatalf("updated locale = %q, want en-US", snap.Settings.Locale)
+	}
+	if tr := store.ReadTrace("settings.locale"); tr != "en-US" {
+		t.Fatalf("trace settings.locale = %q, want en-US", tr)
+	}
+	if _, changed := rt.SyncLocaleFromTrace(context.Background(), "zh-CN"); !changed {
+		t.Fatal("expected SyncLocaleFromTrace to report change back to zh-CN")
+	}
+	if got := rt.Snapshot().Settings.Locale; got != "zh-CN" {
+		t.Fatalf("synced locale = %q, want zh-CN", got)
+	}
+}

@@ -1,7 +1,9 @@
+import "../locales/zh-CN";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Gauge } from "lucide-react";
 import { useAppEnvironment } from "@motehalo/app-desktop-ipc";
 import { MoteHaloBadge, MoteHaloCard, MoteHaloSwitch, showMoteHaloToast } from "@motehalo/core-design-system";
+import { t, useAppLocale } from "@motehalo/core-i18n";
 import {
   DEFAULT_TASKBAR_CONFIG,
   type NetworkAdapterInfo,
@@ -22,6 +24,7 @@ const EMPTY_SAMPLE: SystemMetricsSample = {
   memPercent: 0,
   memUsedMb: 0,
   memTotalMb: 0,
+  // @i18n-ignore: placeholder overridden on first backend sample
   adapterName: "自动聚合",
   timestampMs: 0,
 };
@@ -30,6 +33,7 @@ const EMPTY_QUOTA: TaskbarAIQuotaSnapshot = { platforms: [], updatedAt: 0 };
 const DEFAULT_AI_PLATFORM_FALLBACK: readonly { readonly id: string; readonly label: string }[] = [];
 
 export const TaskbarMonitorStudio: React.FC = () => {
+  useAppLocale();
   const env = useAppEnvironment();
   const [state, setState] = useState<TaskbarMonitorState>({
     config: DEFAULT_TASKBAR_CONFIG,
@@ -102,7 +106,7 @@ export const TaskbarMonitorStudio: React.FC = () => {
         }
         if (toastMsg) showMoteHaloToast(toastMsg);
       } catch (err) {
-        showMoteHaloToast(err instanceof Error ? err.message : "保存任务栏配置失败");
+        showMoteHaloToast(err instanceof Error ? err.message : t("systools:taskbar.saveFailed"));
       } finally {
         if (seq === saveSeqRef.current) setSaving(false);
       }
@@ -135,7 +139,7 @@ export const TaskbarMonitorStudio: React.FC = () => {
   const toggleModule = (key: "showNet" | "showCpuRam" | "showAiQuota") => {
     const next = { showNet, showCpuRam, showAiQuota, [key]: !({ showNet, showCpuRam, showAiQuota }[key]) };
     if (!next.showNet && !next.showCpuRam && !next.showAiQuota) {
-      showMoteHaloToast("请至少保留一个任务栏显示模块");
+      showMoteHaloToast(t("systools:taskbar.minOneModule"));
       return;
     }
     void applyPatch(next);
@@ -147,7 +151,7 @@ export const TaskbarMonitorStudio: React.FC = () => {
       return;
     }
     if (pinnedPlatforms.length >= 2) {
-      showMoteHaloToast("任务栏最多同时固定 2 个 AI 平台（超出可通过鼠标滚轮切换）");
+      showMoteHaloToast(t("systools:taskbar.maxTwoPlatforms"));
       return;
     }
     void applyPatch({ aiPlatforms: [...pinnedPlatforms, platformId] });
@@ -163,13 +167,13 @@ export const TaskbarMonitorStudio: React.FC = () => {
   }, [aiQuota.catalog, aiQuota.platforms, pinnedPlatforms]);
 
   const statusBadge = !cfg.enabled ? (
-    <MoteHaloBadge tone="neutral">未启用</MoteHaloBadge>
+    <MoteHaloBadge tone="neutral">{t("systools:taskbar.statusDisabled")}</MoteHaloBadge>
   ) : state.hiddenByFullscreen ? (
-    <MoteHaloBadge tone="warning">全屏已自动隐藏</MoteHaloBadge>
+    <MoteHaloBadge tone="warning">{t("systools:taskbar.statusFullscreen")}</MoteHaloBadge>
   ) : state.visible ? (
-    <MoteHaloBadge tone="success">{state.ownerBound ? "运行中 · Win11 内核融合" : "运行中 · <2MB 内存"}</MoteHaloBadge>
+    <MoteHaloBadge tone="success">{t(state.ownerBound ? "systools:taskbar.statusOwnerBound" : "systools:taskbar.statusLightweight")}</MoteHaloBadge>
   ) : (
-    <MoteHaloBadge tone="warning">等待桌面就绪</MoteHaloBadge>
+    <MoteHaloBadge tone="warning">{t("systools:taskbar.statusWaiting")}</MoteHaloBadge>
   );
 
   return (
@@ -181,26 +185,26 @@ export const TaskbarMonitorStudio: React.FC = () => {
           </div>
           <div className="flex flex-col gap-0.5">
             <div className="flex items-center gap-2">
-              <span className="text-[13.5px] font-semibold">任务栏监控</span>
+              <span className="text-[13.5px] font-semibold">{t("systools:taskbar.title")}</span>
               {statusBadge}
             </div>
             <span className="text-[11.5px]" style={{ color: "var(--motehalo-text-tertiary)" }}>
-              自由组合网速、极简 CPU/内存与 AI 额度微圆环 · 单击额度即弹 Fluent 快捷切号浮层
+              {t("systools:taskbar.subtitle")}
             </span>
           </div>
         </div>
         <div className="flex items-center gap-2.5">
           <span className="text-xs font-medium" style={{ color: "var(--motehalo-text-secondary)" }}>
-            {cfg.enabled ? "已开启显示" : "点击开启"}
+            {t(cfg.enabled ? "systools:taskbar.enabledLabel" : "systools:taskbar.enablePrompt")}
           </span>
           <MoteHaloSwitch
             checked={cfg.enabled}
             disabled={saving}
-            ariaLabel="开启任务栏监控"
+            ariaLabel={t("systools:taskbar.enableAria")}
             onChange={(checked) =>
               void applyPatch(
                 { enabled: checked },
-                checked ? "任务栏监控已开启（单击 AI 额度可直切账号）" : "任务栏监控已隐藏",
+                t(checked ? "systools:taskbar.toastEnabled" : "systools:taskbar.toastHidden"),
               )
             }
           />

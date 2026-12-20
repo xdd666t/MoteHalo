@@ -1,3 +1,5 @@
+import "../locales/zh-CN";
+import { t, useAppLocale } from "@motehalo/core-i18n";
 import { CODEXTraceKeys } from "../generated/traceKeys";
 import { useAppEnvironment, useTraceBool } from "@motehalo/app-desktop-ipc";
 import { AIStoreBoundary } from "@motehalo/ai-workbench";
@@ -34,6 +36,7 @@ export function ServiceWindow() {
 }
 
 export const CodexRevProxyHost: React.FC<{ standalone?: boolean }> = ({ standalone = false }) => {
+  useAppLocale();
   const { backend } = useAppEnvironment();
   const privacyMode = useAIStore((s) => s.overview?.globalSettings?.privacyMode ?? false);
   const codexSnap = useAIStore((s) => s.platforms["codex"]);
@@ -55,7 +58,7 @@ export const CodexRevProxyHost: React.FC<{ standalone?: boolean }> = ({ standalo
         const r = await backend.call("host.serviceWindow", { action: "open", tab });
         if (r?.standalone) return;
       } catch {
-        showMoteHaloToast("独立窗口不可用，已在当前页面打开");
+        showMoteHaloToast(t("codex:revproxy.host.standaloneFallback"));
       }
     }
     if (tab) setModalTab(normalizeModalTab(tab));
@@ -63,7 +66,7 @@ export const CodexRevProxyHost: React.FC<{ standalone?: boolean }> = ({ standalo
   };
   useEffect(() => {
     if (!standalone) return;
-    document.title = "Codex 本地反代控制台 · MoteHalo";
+    document.title = t("codex:revproxy.host.windowTitle");
     const tab = new URLSearchParams(window.location.search).get("tab");
     if (tab) setModalTab(normalizeModalTab(tab));
     return backend.subscribe("host.serviceTarget", (target) => {
@@ -109,7 +112,7 @@ export const CodexRevProxyHost: React.FC<{ standalone?: boolean }> = ({ standalo
     setServiceOnly(only);
     const snap = controller.snapshot ?? (await controller.refresh());
     if (!snap) {
-      showMoteHaloToast("正在读取反代状态，请稍后再试");
+      showMoteHaloToast(t("codex:revproxy.host.loadingToast"));
       return;
     }
     if (!snap.engine.installed) {
@@ -118,7 +121,7 @@ export const CodexRevProxyHost: React.FC<{ standalone?: boolean }> = ({ standalo
     }
     if (snap.poolQuota.healthyCount === 0) {
       void openWindow("pool");
-      showMoteHaloToast("请先在「白名单号池」勾选至少 1 个健康 Codex OAuth 账号");
+      showMoteHaloToast(t("codex:revproxy.host.needPoolToast"));
       return;
     }
     if (!only && (!snap.boundOAuth || snap.boundOAuth.status !== "healthy")) {
@@ -154,7 +157,7 @@ export const CodexRevProxyHost: React.FC<{ standalone?: boolean }> = ({ standalo
     setInstallPending(null);
     if (nextSnap && nextSnap.poolQuota.healthyCount === 0) {
       void openWindow("pool");
-      showMoteHaloToast("引擎已安装完成，请先在「白名单号池」勾选至少 1 个健康账号后再启动");
+      showMoteHaloToast(t("codex:revproxy.host.installedNeedPool"));
       return;
     }
     if (!serviceOnly && nextSnap && (!nextSnap.boundOAuth || nextSnap.boundOAuth.status !== "healthy")) {
@@ -220,17 +223,17 @@ export const CodexRevProxyHost: React.FC<{ standalone?: boolean }> = ({ standalo
       />
       <CodexOAuthBindingPicker
         open={Boolean(oauthBindPending)}
-        title={isStartGuard ? "启动反代前先绑定 OAuth 身份" : "设置反代 OAuth 绑定账号"}
-        subtitle="双轨模式：Codex 客户端保留此 OAuth 官方登录态，推理流量走本地反代，避免 api.openai.com 报 401"
+        title={isStartGuard ? t("codex:revproxy.host.bindGuardTitle") : t("codex:revproxy.host.bindManageTitle")}
+        subtitle={t("codex:revproxy.host.bindSubtitle")}
         candidates={oauthCandidates}
         currentBoundId={controller.snapshot?.config.boundOAuthAccountId}
         initialSelectedId={controller.snapshot?.config.boundOAuthAccountId || suggestedOAuthId}
         privacyMode={privacyMode}
         busy={controller.busyAction === "bindOAuth"}
         allowUnbind={!isStartGuard && !isActiveProxy}
-        confirmLabel={isStartGuard ? "绑定并继续启动" : "确认绑定"}
+        confirmLabel={isStartGuard ? t("codex:revproxy.host.bindContinue") : t("codex:revproxy.host.bindConfirm")}
         hotApplyNotice={
-          isActiveProxy ? "当前反代正在接管本机 Codex，确认换绑后将立即热写入新的 OAuth 登录态并按设置重启客户端。" : undefined
+          isActiveProxy ? t("codex:revproxy.host.bindHotNotice") : undefined
         }
         onCancel={() => setOauthBindPending(null)}
         onConfirm={(id) => void handleConfirmOAuthBind(id)}
@@ -255,6 +258,7 @@ export const CodexRevProxyHost: React.FC<{ standalone?: boolean }> = ({ standalo
 export const CodexRevProxyMoreMenuItem: React.FC<{
   readonly ctx: PlatformMoreMenuRenderContext<CodexPayload, CodexQuota, CodexSettings>;
 }> = ({ ctx }) => {
+  useAppLocale();
   const rev = useCodexRevProxy();
   return (
     <>
@@ -278,13 +282,13 @@ export const CodexRevProxyMoreMenuItem: React.FC<{
           <span className="shrink-0 text-accent-ink">
             {rev.cardHidden ? <Eye size={13} /> : <EyeOff size={13} />}
           </span>
-          <span className="truncate">{rev.cardHidden ? "开启反代卡片" : "隐藏反代卡片"}</span>
+          <span className="truncate">{rev.cardHidden ? t("codex:revproxy.host.menuShowCard") : t("codex:revproxy.host.menuHideCard")}</span>
         </span>
         <span
           className="shrink-0 rounded-[5px] px-1.5 py-0.5 font-mono text-[10px]"
           style={{ backgroundColor: "var(--motehalo-surface-subtle)", color: "var(--motehalo-text-tertiary)" }}
         >
-          {rev.cardHidden ? "已隐藏" : "首位"}
+          {rev.cardHidden ? t("codex:revproxy.host.menuHidden") : t("codex:revproxy.host.menuFirst")}
         </span>
       </button>
       <button
@@ -302,11 +306,11 @@ export const CodexRevProxyMoreMenuItem: React.FC<{
           <span className="shrink-0 text-accent-ink">
             <Network size={13} />
           </span>
-          <span className="truncate">Codex 反代控制台</span>
+          <span className="truncate">{t("codex:revproxy.host.menuConsole")}</span>
         </span>
         {rev.snapshot?.running && (
           <MoteHaloBadge tone="success" dot>
-            运行
+            {t("codex:revproxy.host.menuRunning")}
           </MoteHaloBadge>
         )}
       </button>
@@ -325,7 +329,7 @@ export const CodexRevProxyMoreMenuItem: React.FC<{
           <span className="shrink-0 text-accent-ink">
             <Wrench size={13} />
           </span>
-          <span className="truncate">修复历史对话</span>
+          <span className="truncate">{t("codex:revproxy.host.menuRepair")}</span>
         </span>
       </button>
     </>
@@ -335,6 +339,7 @@ export const CodexRevProxyMoreMenuItem: React.FC<{
 export const CodexRevProxyPopoverEntry: React.FC<{
   readonly ctx: PlatformPopoverLeadingContext;
 }> = ({ ctx }) => {
+  useAppLocale();
   const rev = useCodexRevProxy();
   const { backend } = useAppEnvironment();
   // @ephemeral-state: 浮窗内开启反代的风险二次确认弹窗
@@ -378,14 +383,14 @@ export const CodexRevProxyPopoverEntry: React.FC<{
           <div className="min-w-0">
             <div className="flex items-center gap-1.5">
               <span className="truncate text-[11.5px] font-semibold" style={{ color: "var(--motehalo-text-primary)" }}>
-                Codex 反代池
+                {t("codex:revproxy.card.compactTitle")}
               </span>
               <MoteHaloBadge tone={running ? "success" : "neutral"} dot>
-                {pq ? `${pq.healthyCount}/${pq.totalCount}号` : "0号"}
+                {pq ? t("codex:revproxy.card.poolBadgeCompact", { healthy: pq.healthyCount, total: pq.totalCount }) : t("codex:revproxy.card.poolBadgeCompactZero")}
               </MoteHaloBadge>
               {(snap?.active?.length ?? 0) > 0 && (
                 <MoteHaloBadge tone="accent" dot>
-                  {snap!.active.length} 活跃
+                  {t("codex:revproxy.card.activeCount", { count: snap!.active.length })}
                 </MoteHaloBadge>
               )}
             </div>
@@ -398,7 +403,7 @@ export const CodexRevProxyPopoverEntry: React.FC<{
           className="cursor-pointer text-[11px] text-accent-ink"
           onClick={() => void backend.call("host.serviceWindow", { action: "open" })}
         >
-          控制台
+          {t("codex:revproxy.host.popConsole")}
         </button>
         {running && activeMode ? (
           <MoteHaloButton
@@ -408,7 +413,7 @@ export const CodexRevProxyPopoverEntry: React.FC<{
             disabled={rev.busyAction === "stop"}
             onClick={() => void rev.stopProxy(true).then(() => ctx.onSwitched())}
           >
-            停用
+            {t("codex:revproxy.host.popStop")}
           </MoteHaloButton>
         ) : (
           <MoteHaloButton
@@ -419,14 +424,14 @@ export const CodexRevProxyPopoverEntry: React.FC<{
             onClick={() => {
               if (!snap?.boundOAuth || snap.boundOAuth.status !== "healthy") {
                 dispatchOpenCodexRevProxyOAuthBind();
-                showMoteHaloToast("请先在主窗口为反代池绑定 1 个健康 OAuth 账号");
+                showMoteHaloToast(t("codex:revproxy.host.popNeedBind"));
                 return;
               }
               if (noticeRead) void startFromPopover();
               else setRiskOpen(true);
             }}
           >
-            切入
+            {t("codex:revproxy.host.popStart")}
           </MoteHaloButton>
         )}
       </div>

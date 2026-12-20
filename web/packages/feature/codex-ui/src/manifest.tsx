@@ -1,4 +1,6 @@
+import "./locales/zh-CN";
 import React, { Suspense } from "react";
+import { t } from "@motehalo/core-i18n";
 import type { FeatureManifest } from "@motehalo/core-navigation";
 import { CodexIcon } from "./CodexIcon";
 const ServiceWindow = React.lazy(() => import("./revproxy/CodexRevProxyHost").then((m) => ({ default: m.ServiceWindow })));
@@ -14,7 +16,9 @@ export const codexFeatureManifest: FeatureManifest = {
     id: CODEX_ROUTE_ID,
     label: "Codex",
     shortLabel: "Codex",
-    description: "ChatGPT OAuth 与 API Key 5h / 7d 实时配额推算、WSL 同步与账号级代理隔离",
+    get description() {
+      return t("codex:manifest.description");
+    },
     phaseStatus: "live",
     keywords: ["codex", "chatgpt", "openai", "oauth", "apikey", "wsl"],
     pinEligible: true,

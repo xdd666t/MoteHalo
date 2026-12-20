@@ -1,6 +1,8 @@
+import "./locales/zh-CN";
 import React from "react";
 import { Clock, KeyRound } from "lucide-react";
 import { MoteHaloBadge, MoteHaloProgressBar } from "@motehalo/core-design-system";
+import { t, useAppLocale } from "@motehalo/core-i18n";
 import {
   formatRemainingDuration,
   maskIdentity,
@@ -19,6 +21,7 @@ function formatCents(cents?: number): string {
 export const GrokAccountCard: React.FC<{
   readonly ctx: PlatformCardRenderContext<GrokPayload, GrokQuota>;
 }> = ({ ctx }) => {
+  useAppLocale();
   const { account } = ctx;
   const p = account.payload ?? {};
   const q = account.quota;
@@ -67,7 +70,7 @@ export const GrokAccountCard: React.FC<{
         platform="grok"
         title={displayTitle}
         subtitle={subtitle || "Grok CLI"}
-        copyLabel="复制 Grok 标识"
+        copyLabel={t("grok:card.copyLabel")}
         errorReason={alertMessage && !hasReauthAction ? alertMessage : undefined}
         errorTestId={`grok-error-icon-${account.id}`}
         groupName={ctx.groupName}
@@ -79,7 +82,7 @@ export const GrokAccountCard: React.FC<{
             <MoteHaloBadge tone={isApiKey ? "neutral" : planBadgeTone(planBadge)}>{planBadge}</MoteHaloBadge>
             {ctx.isActive && (
               <MoteHaloBadge tone="success" dot>
-                当前
+                {t("grok:common.active")}
               </MoteHaloBadge>
             )}
           </>
@@ -94,30 +97,30 @@ export const GrokAccountCard: React.FC<{
           <div className="flex items-center justify-between gap-2 text-[11px]">
             <span className="flex items-center gap-1.5" style={{ color: "var(--motehalo-text-secondary)" }}>
               <KeyRound size={12} />
-              <span>通过 XAI_API_KEY 注入（不写入 config.toml）</span>
+              <span>{t("grok:card.apiKeyEnvHint")}</span>
             </span>
           </div>
         ) : (
           <>
             <div className="flex items-center justify-between gap-2 text-[11px]">
               <span style={{ color: "var(--motehalo-text-tertiary)" }}>
-                {q?.periodType?.toUpperCase().includes("WEEK") ? "周配额剩余" : "周期配额剩余"}
+                {q?.periodType?.toUpperCase().includes("WEEK") ? t("grok:card.weeklyQuotaLeft") : t("grok:card.cycleQuotaLeft")}
               </span>
               <span className="font-mono font-semibold tabular-nums" style={{ color: "var(--motehalo-text-primary)" }}>
-                {q?.hasUsage ? `${pct}%` : "待刷新"}
+                {q?.hasUsage ? `${pct}%` : t("grok:common.pendingRefresh")}
               </span>
             </div>
             {q?.hasUsage ? <MoteHaloProgressBar percent={pct} tone={tone} height={5} /> : null}
             <div className="flex flex-wrap items-center justify-between gap-1 text-[10px]" style={{ color: "var(--motehalo-text-tertiary)" }}>
               {q?.prepaidBalanceCents !== undefined ? (
-                <span className="font-mono tabular-nums">预付余额 {formatCents(q.prepaidBalanceCents)}</span>
+                <span className="font-mono tabular-nums">{t("grok:card.prepaidBalance", { amount: formatCents(q.prepaidBalanceCents) })}</span>
               ) : (
                 <span />
               )}
               {q?.periodEndMs && q.periodEndMs > nowMs ? (
                 <span className="flex items-center gap-1 font-mono tabular-nums">
                   <Clock size={9} />
-                  {formatRemainingDuration(q.periodEndMs, nowMs)}后重置
+                  {t("grok:common.resetIn", { wait: formatRemainingDuration(q.periodEndMs, nowMs) })}
                 </span>
               ) : null}
             </div>
@@ -137,7 +140,7 @@ export const GrokAccountCard: React.FC<{
               onClick={ctx.onReauth}
               className="shrink-0 font-semibold underline cursor-pointer"
             >
-              重新授权
+              {t("grok:common.reauthBtn")}
             </button>
           }
         />
@@ -147,7 +150,7 @@ export const GrokAccountCard: React.FC<{
         isActive={ctx.isActive}
         isSwitching={isSwitching}
         isRefreshing={isRefreshing}
-        switchTitle={isApiKey ? "设为当前 API Key（启动终端时自动注入环境变量）" : "切到此 Grok CLI 账号（写入 ~/.grok/auth.json）"}
+        switchTitle={isApiKey ? t("grok:card.switchApiKeyTitle") : t("grok:card.switchOidcTitle")}
         switchDisabled={isSwitching}
         onSwitch={ctx.onSwitch}
         onOpenLaunchOptions={() => ctx.onOpenLaunch(rawIdentity)}

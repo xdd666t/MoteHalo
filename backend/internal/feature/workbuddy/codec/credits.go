@@ -10,6 +10,7 @@ import (
 
 	"motehalo/backend/internal/ai/hostenv"
 	"motehalo/backend/internal/ai/spi"
+	"motehalo/backend/internal/core/i18n"
 )
 
 const (
@@ -56,9 +57,6 @@ var (
 		"benefit":   {PkgActivity, PkgBonus29, PkgBonus30},
 		"addon":     {PkgExtra, PkgExtra38, PkgExtraIntl},
 	}
-	wbGroupLabels = map[string]string{
-		"planBase": "套餐基础", "planBonus": "套餐赠送", "benefit": "奖励权益", "addon": "加量包",
-	}
 	wbBasePriority = map[string]int{
 		PkgEnterprise: 6, PkgBuddyOneVIP: 5, PkgFlagship: 4, PkgAdvanced: 3,
 		PkgProMon: 2, PkgProMonPlus: 2, PkgProYear: 2, PkgYouth: 1,
@@ -70,6 +68,21 @@ type wbCreditRes struct {
 	total, left         float64
 	expireAt, refreshAt int64
 	unlimited           bool
+}
+
+func wbGroupLabel(kind string) string {
+	switch kind {
+	case "planBase":
+		return i18n.T("workbuddy.groupPlanBase")
+	case "planBonus":
+		return i18n.T("workbuddy.groupPlanBonus")
+	case "benefit":
+		return i18n.T("workbuddy.groupBenefit")
+	case "addon":
+		return i18n.T("workbuddy.groupAddon")
+	default:
+		return kind
+	}
 }
 
 func MergeResourceV59(summary map[string]any, paid, free []any) map[string]any {
@@ -112,7 +125,7 @@ func WrapEnterpriseUsage(doc map[string]any) map[string]any {
 		remain = math.Max(0, limit-used)
 	}
 	acc := map[string]any{
-		"PackageCode": PkgEnterprise, "PackageName": "企业版",
+		"PackageCode": PkgEnterprise, "PackageName": i18n.T("workbuddy.planEnterprise"),
 		"CycleCapacitySizePrecise":   fmt.Sprintf("%g", limit),
 		"CycleCapacityRemainPrecise": fmt.Sprintf("%g", remain),
 		"CycleCapacityUsedPrecise":   fmt.Sprintf("%g", used),
@@ -149,7 +162,7 @@ func BuildQuotaFromRaw(quotaRaw, profileMap map[string]any, paymentType string, 
 }
 
 func BuildWorkBuddyQuota(resDoc, dosageDoc, paymentDoc, profileMap map[string]any, nowMs int64) *Quota {
-	q := &Quota{PlanBadge: "UNKNOWN", PlanLabel: "未知套餐", DosageNormal: true, UpdatedAt: nowMs}
+	q := &Quota{PlanBadge: "UNKNOWN", PlanLabel: i18n.T("workbuddy.planUnknown"), DosageNormal: true, UpdatedAt: nowMs}
 	applyWBDosageAndPayment(q, dosageDoc, paymentDoc)
 	active := collectActiveWBResources(extractWBResourceItems(resDoc))
 	summary := extractWBResourceSummary(resDoc)
@@ -221,7 +234,7 @@ func resolveQuotaPlanLabel(q *Quota, active []wbCreditRes, summary, profileMap m
 	if subCode := hostenv.FirstString(summary, "SubscriptionPackageCode"); subCode != "" {
 		q.PlanBadge, q.PlanLabel = resolveWBPlanBadge([]wbCreditRes{{code: subCode}}, profileMap, q.PaymentType)
 	} else if paid, _ := hostenv.ParseJSONBool(summary, "IsPaidUser", "isPaidUser"); !paid {
-		q.PlanBadge, q.PlanLabel = "FREE", "免费版"
+		q.PlanBadge, q.PlanLabel = "FREE", i18n.T("workbuddy.planFree")
 	}
 }
 
@@ -283,7 +296,7 @@ func appendWBCreditGroup(q *Quota, kind string, active []wbCreditRes, nowMs int6
 		}
 		q.Packages = append(q.Packages, CreditPackage{
 			ID: spi.NonEmptyOr(m.id, m.code), PackageCode: m.code, GroupKind: kind,
-			Name: spi.NonEmptyOr(m.name, wbGroupLabels[kind]), Total: m.total,
+			Name: spi.NonEmptyOr(m.name, wbGroupLabel(kind)), Total: m.total,
 			Used: math.Max(0, m.total-m.left), Left: m.left, ExpireAt: m.expireAt, RefreshAt: m.refreshAt, Unlimited: m.unlimited,
 		})
 	}
@@ -295,7 +308,7 @@ func appendWBCreditGroup(q *Quota, kind string, active []wbCreditRes, nowMs int6
 		usedPct = int(math.Round(math.Max(0, math.Min(100, used/total*100))))
 	}
 	q.Groups = append(q.Groups, CreditGroup{
-		Kind: kind, Label: wbGroupLabels[kind], Total: total, Used: used, Left: left,
+		Kind: kind, Label: wbGroupLabel(kind), Total: total, Used: used, Left: left,
 		RemainPct: remPct, UsedPct: usedPct, TimeMs: minTime, UsesExpiry: usesExpiry, Expiring: expiring3d, Unlimited: unlimited,
 	})
 }
@@ -353,38 +366,38 @@ func resolveWBPlanBadge(active []wbCreditRes, profileMap map[string]any, payment
 	if profileMap != nil {
 		t := strings.ToLower(hostenv.FirstString(profileMap, "type"))
 		if t == "ultimate" || t == "exclusive" || t == "premise" {
-			return "ENTERPRISE", "企业版"
+			return "ENTERPRISE", i18n.T("workbuddy.planEnterprise")
 		}
 	}
 	hasGift := false
 	for _, it := range active {
 		switch it.code {
 		case PkgEnterprise:
-			return "ENTERPRISE", "企业版"
+			return "ENTERPRISE", i18n.T("workbuddy.planEnterprise")
 		case PkgBuddyOneVIP, PkgFlagship, PkgAdvanced, PkgProMon, PkgProMonPlus, PkgProYear, PkgYouth:
-			return "PRO", "专业版"
+			return "PRO", i18n.T("workbuddy.planPro")
 		case PkgProTrialMon, PkgProTrialYr, PkgGift:
 			hasGift = true
 		}
 	}
 	if hasGift {
-		return "TRIAL", "体验版"
+		return "TRIAL", i18n.T("workbuddy.planTrial")
 	}
 	if len(active) > 0 {
-		return "FREE", "免费版"
+		return "FREE", i18n.T("workbuddy.planFree")
 	}
 	low := strings.ToLower(paymentType)
 	switch {
 	case strings.Contains(low, "enterprise"):
-		return "ENTERPRISE", "企业版"
+		return "ENTERPRISE", i18n.T("workbuddy.planEnterprise")
 	case strings.Contains(low, "pro"):
-		return "PRO", "专业版"
+		return "PRO", i18n.T("workbuddy.planPro")
 	case strings.Contains(low, "trial"):
-		return "TRIAL", "体验版"
+		return "TRIAL", i18n.T("workbuddy.planTrial")
 	case strings.Contains(low, "free"):
-		return "FREE", "免费版"
+		return "FREE", i18n.T("workbuddy.planFree")
 	}
-	return "UNKNOWN", "未知套餐"
+	return "UNKNOWN", i18n.T("workbuddy.planUnknown")
 }
 
 func extractWBResourceItems(doc map[string]any) []map[string]any {

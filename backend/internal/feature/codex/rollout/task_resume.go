@@ -4,6 +4,7 @@ import (
 	"bufio"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"io/fs"
@@ -13,7 +14,9 @@ import (
 	"time"
 
 	"motehalo/backend/internal/ai/spi"
+	"motehalo/backend/internal/core/i18n"
 	"motehalo/backend/internal/core/process"
+	_ "motehalo/backend/internal/feature/codex/locales"
 	"motehalo/backend/internal/feature/codex/proto"
 )
 
@@ -220,7 +223,7 @@ func (r *TaskResumer) ResumeInterruptedTask(ctx context.Context, prev *spi.TaskR
 	}
 	cli := r.deps.DetectCLI(ctx)
 	if !cli.Available || strings.TrimSpace(cli.BinaryPath) == "" {
-		return failedResumeResult(prev, "未检测到本机 Codex CLI，无法自动续跑中断任务", nowMs)
+		return failedResumeResult(prev, i18n.T("codex.resumeNoCLI"), nowMs)
 	}
 	mode := spi.NormalizeTaskResumeMode(opts.Mode)
 	runner := r.runCodexResumeCommand
@@ -246,22 +249,22 @@ func (r *TaskResumer) tryDirectResume(
 	if !tryDirect || strings.TrimSpace(prev.SessionID) == "" {
 		return spi.TaskResumeResult{}, false
 	}
-	directPrompt := spi.NonEmptyOr(strings.TrimSpace(opts.Prompt), spi.DefaultTaskResumePrompt)
+	directPrompt := spi.NonEmptyOr(strings.TrimSpace(opts.Prompt), spi.DefaultTaskResumePrompt())
 	args := []string{"queue", "--thread", prev.SessionID, "--message", directPrompt, "--resume"}
 	out, err := runner(ctx, binary, args, prev.WorkspaceDir, false)
 	if err == nil && hasCodexResumeFailureWarning(out) {
-		err = fmt.Errorf("codex queue 返回续跑告警: %s", truncateEllipsis(out, 160))
+		err = errors.New(i18n.T("codex.resumeQueueWarn", truncateEllipsis(out, 160)))
 	}
 	if err == nil {
 		return spi.TaskResumeResult{
 			Attempted: true, Succeeded: true, Mode: "direct_resume",
 			SessionID: prev.SessionID, WorkspaceDir: prev.WorkspaceDir,
-			Message:      fmt.Sprintf("已向原会话 %s 投递续跑指令并恢复执行", shortID(prev.SessionID)),
+			Message:      i18n.T("codex.resumeDirectOk", shortID(prev.SessionID)),
 			ExecutedAtMs: time.Now().UnixMilli(),
 		}, true
 	}
 	if mode == spi.TaskResumeModeDirectOnly {
-		return failedResumeResult(prev, "原会话续跑失败（可能因跨账号会话隔离受限）: "+err.Error(), time.Now().UnixMilli()), true
+		return failedResumeResult(prev, i18n.T("codex.resumeDirectFail", err.Error()), time.Now().UnixMilli()), true
 	}
 	return spi.TaskResumeResult{}, false
 }
@@ -285,11 +288,11 @@ func (r *TaskResumer) runHandoffRelay(
 	args = append(args, "--sandbox", "workspace-write", handoffPrompt)
 	detail, err := runner(ctx, binary, args, prev.WorkspaceDir, true)
 	if err != nil {
-		return failedResumeResult(prev, "新账号无损交接续跑启动失败: "+err.Error(), time.Now().UnixMilli())
+		return failedResumeResult(prev, i18n.T("codex.resumeHandoffFail", err.Error()), time.Now().UnixMilli())
 	}
-	msg := "已在新账号下合成无损交接上下文并拉起续跑"
+	msg := i18n.T("codex.resumeHandoffOk")
 	if prev.AccountScoped {
-		msg = "检测到跨账号会话隔离，已自动合成无损交接上下文并在新号无缝续跑"
+		msg = i18n.T("codex.resumeHandoffScopedOk")
 	}
 	if detail != "" {
 		msg += "（" + detail + "）"
@@ -312,7 +315,7 @@ func failedResumeResult(prev *spi.TaskResumeContext, errMsg string, nowMs int64)
 func (r *TaskResumer) runCodexResumeCommand(ctx context.Context, binary string, args []string, workDir string, detached bool) (string, error) {
 	if detached {
 		if r.deps.Svc.Host == nil || r.deps.Svc.Host.Launcher() == nil {
-			return "", fmt.Errorf("缺少进程启动器")
+			return "", errors.New(i18n.T("codex.resumeMissingLauncher"))
 		}
 		pid, err := r.deps.Svc.Host.Launcher().LaunchDetachedWithEnv(binary, args, nil, workDir)
 		if err != nil {

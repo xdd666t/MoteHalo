@@ -21,7 +21,9 @@ import (
 	_ "modernc.org/sqlite"
 
 	"motehalo/backend/internal/ai/hostenv"
+	"motehalo/backend/internal/core/i18n"
 	"motehalo/backend/internal/core/platform"
+	_ "motehalo/backend/internal/feature/workbuddy/locales"
 )
 
 const (
@@ -30,10 +32,11 @@ const (
 	KeyRetryCooldown   = 5 * time.Second
 	BindingMissingExit = 3
 	LegacySecretKey    = `secret://{"extensionId":"tencent-cloud.coding-copilot","key":"planning-genie.new.accessTokencn"}`
-	KeyMismatchMsg     = "WorkBuddy 官方加密密钥已变化，正在重新准备，请稍后重试"
-	CryptoInvalidMsg   = "WorkBuddy 官方加密字段校验失败，已停止覆盖，请更新或重新登录官方客户端后重试"
-	CryptoUnsupMsg     = "WorkBuddy 官方加密格式不受支持，已停止覆盖"
 )
+
+func KeyMismatchMsg() string   { return i18n.T("workbuddy.keyMismatchMsg") }
+func CryptoInvalidMsg() string { return i18n.T("workbuddy.cryptoInvalidMsg") }
+func CryptoUnsupMsg() string   { return i18n.T("workbuddy.cryptoUnsupMsg") }
 
 const OfficialKeyScript = `
 let storage;
@@ -108,11 +111,11 @@ func (k *OfficialKey) aad() []byte {
 
 func DecodeStrictBase64(encoded string) ([]byte, error) {
 	if len(encoded) > 16*1024*1024 {
-		return nil, errors.New(CryptoInvalidMsg)
+		return nil, errors.New(CryptoInvalidMsg())
 	}
 	raw, err := base64.StdEncoding.DecodeString(encoded)
 	if err != nil || base64.StdEncoding.EncodeToString(raw) != encoded {
-		return nil, errors.New(CryptoInvalidMsg)
+		return nil, errors.New(CryptoInvalidMsg())
 	}
 	return raw, nil
 }
@@ -120,15 +123,15 @@ func DecodeStrictBase64(encoded string) ([]byte, error) {
 func (k *OfficialKey) Open(wrapper any) (string, error) {
 	obj, ok := wrapper.(map[string]any)
 	if !ok {
-		return "", errors.New(CryptoInvalidMsg)
+		return "", errors.New(CryptoInvalidMsg())
 	}
 	ver, hasVer := obj["$wbEncrypted"]
 	if len(obj) != 2 || !hasVer || !isJSONIntOne(ver) {
-		return "", errors.New(CryptoUnsupMsg)
+		return "", errors.New(CryptoUnsupMsg())
 	}
 	envStr, _ := obj["envelope"].(string)
 	if envStr == "" {
-		return "", errors.New(CryptoInvalidMsg)
+		return "", errors.New(CryptoInvalidMsg())
 	}
 	envBytes, err := DecodeStrictBase64(envStr)
 	if err != nil {
@@ -138,37 +141,37 @@ func (k *OfficialKey) Open(wrapper any) (string, error) {
 	dec := json.NewDecoder(strings.NewReader(string(envBytes)))
 	dec.DisallowUnknownFields()
 	if err = dec.Decode(&env); err != nil {
-		return "", errors.New(CryptoInvalidMsg)
+		return "", errors.New(CryptoInvalidMsg())
 	}
 	if env.Suite != 1 {
-		return "", errors.New(CryptoUnsupMsg)
+		return "", errors.New(CryptoUnsupMsg())
 	}
 	if env.KeyID != k.id {
-		return "", errors.New(KeyMismatchMsg)
+		return "", errors.New(KeyMismatchMsg())
 	}
 	nonce, err := DecodeStrictBase64(env.Nonce)
 	if err != nil || len(nonce) != 12 {
-		return "", errors.New(CryptoInvalidMsg)
+		return "", errors.New(CryptoInvalidMsg())
 	}
 	tag, err := DecodeStrictBase64(env.AuthTag)
 	if err != nil || len(tag) != 16 {
-		return "", errors.New(CryptoInvalidMsg)
+		return "", errors.New(CryptoInvalidMsg())
 	}
 	ct, err := DecodeStrictBase64(env.Ciphertext)
 	if err != nil {
-		return "", errors.New(CryptoInvalidMsg)
+		return "", errors.New(CryptoInvalidMsg())
 	}
 	block, err := aes.NewCipher(k.bytes[:])
 	if err != nil {
-		return "", errors.New(CryptoInvalidMsg)
+		return "", errors.New(CryptoInvalidMsg())
 	}
 	gcm, err := cipher.NewGCM(block)
 	if err != nil {
-		return "", errors.New(CryptoInvalidMsg)
+		return "", errors.New(CryptoInvalidMsg())
 	}
 	plain, err := gcm.Open(nil, nonce, append(ct, tag...), k.aad())
 	if err != nil {
-		return "", errors.New(CryptoInvalidMsg)
+		return "", errors.New(CryptoInvalidMsg())
 	}
 	return string(plain), nil
 }
@@ -176,15 +179,15 @@ func (k *OfficialKey) Open(wrapper any) (string, error) {
 func (k *OfficialKey) Seal(plaintext string) (map[string]any, error) {
 	nonce := make([]byte, 12)
 	if _, err := rand.Read(nonce); err != nil {
-		return nil, errors.New(CryptoInvalidMsg)
+		return nil, errors.New(CryptoInvalidMsg())
 	}
 	block, err := aes.NewCipher(k.bytes[:])
 	if err != nil {
-		return nil, errors.New(CryptoInvalidMsg)
+		return nil, errors.New(CryptoInvalidMsg())
 	}
 	gcm, err := cipher.NewGCM(block)
 	if err != nil {
-		return nil, errors.New(CryptoInvalidMsg)
+		return nil, errors.New(CryptoInvalidMsg())
 	}
 	sealed := gcm.Seal(nil, nonce, []byte(plaintext), k.aad())
 	split := len(sealed) - 16
@@ -196,7 +199,7 @@ func (k *OfficialKey) Seal(plaintext string) (map[string]any, error) {
 	}
 	envBytes, err := json.Marshal(env)
 	if err != nil {
-		return nil, errors.New(CryptoInvalidMsg)
+		return nil, errors.New(CryptoInvalidMsg())
 	}
 	return map[string]any{"$wbEncrypted": 1, "envelope": base64.StdEncoding.EncodeToString(envBytes)}, nil
 }
@@ -300,7 +303,7 @@ func DecodeSessionWithKey(root map[string]any, key *OfficialKey) error {
 		}
 	}
 	if ContainsEncryptedWrapper(root) {
-		return errors.New(CryptoUnsupMsg)
+		return errors.New(CryptoUnsupMsg())
 	}
 	return nil
 }
@@ -312,7 +315,7 @@ func encodeWBField(obj map[string]any, field string, key *OfficialKey) error {
 	}
 	plain, ok := raw.(string)
 	if !ok {
-		return errors.New(CryptoInvalidMsg)
+		return errors.New(CryptoInvalidMsg())
 	}
 	wrapped, err := key.Seal(plain)
 	if err != nil {
@@ -346,7 +349,7 @@ func encodeAccountList(items []any, key *OfficialKey) error {
 
 func EncodeSessionWithKey(root map[string]any, key *OfficialKey) (map[string]any, error) {
 	if ContainsEncryptedWrapper(root) {
-		return nil, errors.New(CryptoInvalidMsg)
+		return nil, errors.New(CryptoInvalidMsg())
 	}
 	cloned := hostenv.DeepCloneJSONMap(root)
 	if auth, ok := cloned["auth"].(map[string]any); ok {

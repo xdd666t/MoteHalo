@@ -1,3 +1,4 @@
+import "./locales/zh-CN";
 import "./generated/rpcContract";
 export { minimaxcodeFeatureManifest, MINIMAXCODE_ROUTE_ID, MinimaxCodePage } from "./manifest";
 export { minimaxcodeAIPlugin } from "./plugin";

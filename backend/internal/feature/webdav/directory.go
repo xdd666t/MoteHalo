@@ -2,11 +2,12 @@ package webdav
 
 import (
 	"context"
-	"fmt"
 	"net/http"
 	"net/url"
 	"regexp"
 	"strings"
+
+	"motehalo/backend/internal/core/i18n"
 )
 
 var ancestorsNotFoundRe = regexp.MustCompile(`(?i)ancestors?[-_\s]?not[-_\s]?found`)
@@ -172,7 +173,7 @@ func verifyRootEndpoint(ctx context.Context, client *transportClient, user, pass
 
 func formatConnectionSuccessMessage(rawDir, effectiveDir, targetDirURL string) string {
 	if effectiveDir != rawDir {
-		return fmt.Sprintf("WebDAV 连接成功，已自动创建并使用目录「%s」", effectiveDir)
+		return i18n.T("webdav.connectedCreatedDir", effectiveDir)
 	}
-	return fmt.Sprintf("WebDAV 连接与目录校验成功：%s", targetDirURL)
+	return i18n.T("webdav.connectedOK", targetDirURL)
 }

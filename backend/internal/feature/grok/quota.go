@@ -14,6 +14,7 @@ import (
 
 	"motehalo/backend/internal/ai/hostenv"
 	"motehalo/backend/internal/ai/spi"
+	"motehalo/backend/internal/core/i18n"
 )
 
 func (p *Plugin) cliProxyGet(ctx context.Context, rawURL, accessToken string) (map[string]any, int, error) {
@@ -469,7 +470,7 @@ func extractGrokProductUsages(billing, cfg map[string]any) []ProductUsage {
 func (p *Plugin) fetchQuotaBundle(ctx context.Context, pl Payload, accessToken string) (Quota, error) {
 	billing, status, err := p.cliProxyGet(ctx, p.billingBase()+"/v1/billing?format=credits", accessToken)
 	if err != nil {
-		return Quota{}, &httpStatusErr{status: status, msg: "查询 Grok 账单额度失败: " + err.Error()}
+		return Quota{}, &httpStatusErr{status: status, msg: i18n.T("grok.queryBillingFailedPrefix") + err.Error()}
 	}
 	cliUser, _, _ := p.cliProxyGet(ctx, p.billingBase()+"/v1/user?include=subscription", accessToken)
 	subs, _, _ := p.webProxyGet(ctx, p.webBase()+"/rest/subscriptions", accessToken, pl.UserID, "grok-cli/"+p.resolvedClientVersion())
@@ -494,7 +495,7 @@ func (p *Plugin) ensureFreshOAuthForSwitch(ctx context.Context, acc spi.StoredAc
 		if strings.TrimSpace(creds.AccessToken) != "" && (pl.ExpiresAt == 0 || pl.ExpiresAt > nowSec+60) {
 			return pl, creds, nil
 		}
-		return pl, creds, fmt.Errorf("切号前刷新 Grok OIDC 令牌失败: %w", err)
+		return pl, creds, fmt.Errorf("%s: %w", i18n.T("grok.refreshBeforeSwitchFailed"), err)
 	}
 	if strings.TrimSpace(tr.AccessToken) != "" {
 		creds.AccessToken = strings.TrimSpace(tr.AccessToken)

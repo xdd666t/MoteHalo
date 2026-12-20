@@ -3,7 +3,6 @@ package telemetry
 import (
 	"context"
 	"encoding/json"
-	"fmt"
 	"math"
 	"strings"
 	"time"
@@ -11,6 +10,7 @@ import (
 	"motehalo/backend/internal/ai/hostenv"
 	"motehalo/backend/internal/ai/spi"
 	"motehalo/backend/internal/ai/usage"
+	"motehalo/backend/internal/core/i18n"
 	"motehalo/backend/internal/feature/codex/proto"
 )
 
@@ -168,7 +168,7 @@ func decodePrevQuota(prevQuotaRaw json.RawMessage, prevAnchorMs int64) (*proto.Q
 
 func buildHourlyObserveSpec(q, prevQ *proto.Quota) observeWindowSpec {
 	spec := observeWindowSpec{
-		bucketKey: "5h", period: "5h", label: "5 小时窗口",
+		bucketKey: "5h", period: "5h", label: i18n.T("codex.usageLabel5h"),
 		nextPct: q.HourlyPercentage, nextReset: q.HourlyResetAt,
 		winMins: q.HourlyWindowMinutes, defWinMs: proto.FiveHoursMs,
 	}
@@ -181,7 +181,7 @@ func buildHourlyObserveSpec(q, prevQ *proto.Quota) observeWindowSpec {
 
 func buildWeeklyObserveSpec(q, prevQ *proto.Quota) observeWindowSpec {
 	spec := observeWindowSpec{
-		bucketKey: "7d", period: "weekly", label: "7 天窗口",
+		bucketKey: "7d", period: "weekly", label: i18n.T("codex.usageLabel7d"),
 		nextPct: q.WeeklyPercentage, nextReset: q.WeeklyResetAt,
 		winMins: q.WeeklyWindowMinutes, defWinMs: proto.SevenDaysMs,
 	}
@@ -317,13 +317,13 @@ func (e *Engine) ProjectLiveQuota(ctx context.Context, acc spi.StoredAccount, no
 	nextResetAt := initialNextResetAt(q, nowMs)
 	changed := false
 	if q.HourlyPresent {
-		winIn := projectWindowInput{"5h", "5h", "5 小时窗口", &q.HourlyPercentage, &q.HourlyRemotePercentage, &q.HourlyLive, q.HourlyResetAt, q.HourlyWindowMinutes, proto.FiveHoursMs}
+		winIn := projectWindowInput{"5h", "5h", i18n.T("codex.usageLabel5h"), &q.HourlyPercentage, &q.HourlyRemotePercentage, &q.HourlyLive, q.HourlyResetAt, q.HourlyWindowMinutes, proto.FiveHoursMs}
 		if e.projectQuotaWindow(acc.ID, key, tier, pricingMode, strat, q, idx, mine, matcher, anchorAt, nowMs, &nextResetAt, winIn) {
 			changed = true
 		}
 	}
 	if q.WeeklyPresent {
-		winIn := projectWindowInput{"7d", "weekly", "7 天窗口", &q.WeeklyPercentage, &q.WeeklyRemotePercentage, &q.WeeklyLive, q.WeeklyResetAt, q.WeeklyWindowMinutes, proto.SevenDaysMs}
+		winIn := projectWindowInput{"7d", "weekly", i18n.T("codex.usageLabel7d"), &q.WeeklyPercentage, &q.WeeklyRemotePercentage, &q.WeeklyLive, q.WeeklyResetAt, q.WeeklyWindowMinutes, proto.SevenDaysMs}
 		if e.projectQuotaWindow(acc.ID, key, tier, pricingMode, strat, q, idx, mine, matcher, anchorAt, nowMs, &nextResetAt, winIn) {
 			changed = true
 		}
@@ -528,13 +528,13 @@ func (e *Engine) NeedsLowQuotaPreGuardVerify(ctx context.Context, acc spi.Stored
 	if q.HourlyPresent && q.HourlyLive != nil && q.HourlyLive.Projected && cfg.PrimaryThreshold > 0 {
 		rPct := proto.RemoteAnchorPct(q.HourlyPercentage, q.HourlyRemotePercentage, q.HourlyLive)
 		if rPct > cfg.PrimaryThreshold && q.HourlyPercentage <= cfg.PrimaryThreshold {
-			return fmt.Sprintf("Codex 5h 估算余量 %d%% ≤ 自动切号阈值 %d%%，触发远端核验", q.HourlyPercentage, cfg.PrimaryThreshold), true
+			return i18n.T("codex.liveVerify5h", q.HourlyPercentage, cfg.PrimaryThreshold), true
 		}
 	}
 	if q.WeeklyPresent && q.WeeklyLive != nil && q.WeeklyLive.Projected && cfg.SecondaryThreshold > 0 {
 		rPct := proto.RemoteAnchorPct(q.WeeklyPercentage, q.WeeklyRemotePercentage, q.WeeklyLive)
 		if rPct > cfg.SecondaryThreshold && q.WeeklyPercentage <= cfg.SecondaryThreshold {
-			return fmt.Sprintf("Codex 7d 估算余量 %d%% ≤ 自动切号阈值 %d%%，触发远端核验", q.WeeklyPercentage, cfg.SecondaryThreshold), true
+			return i18n.T("codex.liveVerify7d", q.WeeklyPercentage, cfg.SecondaryThreshold), true
 		}
 	}
 	return "", false

@@ -1,5 +1,6 @@
 import React from "react";
 import { Activity, CalendarCheck2, Info, ShieldAlert, SlidersHorizontal } from "lucide-react";
+import { t, useAppLocale } from "@motehalo/core-i18n";
 import type {
   AccountGroup,
   AIPlatformClientPlugin,
@@ -77,15 +78,17 @@ export const AutomationConfigBody: React.FC<AutomationConfigBodyProps> = ({
   onOpenRefreshStrategy,
   onOpenCheckinSettings,
   onToggleAdvanced,
-}) => (
+}) => {
+  useAppLocale();
+  return (
   <>
     {/* 核心切号策略与时机：三段等宽分层，杜绝左右高度失衡与大片留白 */}
     <AutoGuardSettingCard
-      title="切号策略与时机"
+      title={t("aiWorkbench:automation.cardTitle")}
       icon={<SlidersHorizontal size={14} style={{ color: "var(--motehalo-accent)" }} />}
       extra={
         <span className="text-[11px]" style={{ color: "var(--motehalo-text-tertiary)" }}>
-          修改即时自动保存
+          {t("aiWorkbench:automation.autoSaveHint")}
         </span>
       }
     >
@@ -108,7 +111,7 @@ export const AutomationConfigBody: React.FC<AutomationConfigBodyProps> = ({
             })
           ) : (
             <AutoGuardNumberField
-              label="剩余配额触发阈值 (%)"
+              label={t("aiWorkbench:automation.thresholdLabel")}
               value={config.threshold}
               min={1}
               max={90}
@@ -155,7 +158,7 @@ export const AutomationConfigBody: React.FC<AutomationConfigBodyProps> = ({
             }}
           >
             <Info size={14} className="shrink-0" style={{ color: "var(--motehalo-accent)" }} />
-            <span>只同步并核对 CLI 凭据，不重启客户端。</span>
+            <span>{t("aiWorkbench:automation.credentialsOnlyNotice")}</span>
           </div>
         ) : snapshot.autoSwitchView?.turnAware === false ? (
           <div
@@ -167,7 +170,7 @@ export const AutomationConfigBody: React.FC<AutomationConfigBodyProps> = ({
             }}
           >
             <ShieldAlert size={14} className="shrink-0" />
-            <span>此平台无法检测回合结束。验活通过后将自动重启正在运行的客户端，可能打断当前任务。</span>
+            <span>{t("aiWorkbench:automation.turnUnawareNotice")}</span>
           </div>
         ) : (
           <AutoGuardExecutionModeSelector
@@ -219,9 +222,9 @@ export const AutomationConfigBody: React.FC<AutomationConfigBodyProps> = ({
                   className="shrink-0"
                   style={{ color: isRealtimeWatcher ? "var(--motehalo-success)" : "var(--motehalo-text-tertiary)" }}
                 />
-                <span>监测通道：</span>
+                <span>{t("aiWorkbench:automation.channelLabel")}</span>
                 <span className="font-medium" style={{ color: "var(--motehalo-text-primary)" }}>
-                  {isRealtimeWatcher ? "内核文件实时监听 (<50ms)" : "自适应频率轮询"}
+                  {isRealtimeWatcher ? t("aiWorkbench:automation.channelRealtime") : t("aiWorkbench:automation.channelPoll")}
                 </span>
               </span>
               <button
@@ -230,7 +233,7 @@ export const AutomationConfigBody: React.FC<AutomationConfigBodyProps> = ({
                 className="motehalo-focus-ring rounded text-[11px] font-medium cursor-pointer hover:underline"
                 style={{ color: "var(--motehalo-accent)" }}
               >
-                调整频率 ›
+                {t("aiWorkbench:automation.adjustFreqBtn")}
               </button>
             </div>
 
@@ -244,9 +247,9 @@ export const AutomationConfigBody: React.FC<AutomationConfigBodyProps> = ({
                 <div className="flex items-center gap-2">
                   <span className="inline-flex items-center gap-1.5" style={{ color: "var(--motehalo-text-secondary)" }}>
                     <CalendarCheck2 size={13} className="shrink-0" />
-                    <span>错峰签到：</span>
+                    <span>{t("aiWorkbench:automation.checkinLabel")}</span>
                     <span className="font-mono font-medium tabular-nums" style={{ color: "var(--motehalo-text-primary)" }}>
-                      {autoCheckin.enabled ? `${autoCheckin.startTime} - ${autoCheckin.endTime}` : "未开启"}
+                      {autoCheckin.enabled ? `${autoCheckin.startTime} - ${autoCheckin.endTime}` : t("aiWorkbench:automation.checkinOff")}
                     </span>
                   </span>
                   <button
@@ -255,7 +258,7 @@ export const AutomationConfigBody: React.FC<AutomationConfigBodyProps> = ({
                     className="motehalo-focus-ring rounded text-[11px] font-medium cursor-pointer hover:underline"
                     style={{ color: "var(--motehalo-accent)" }}
                   >
-                    配置窗口 ›
+                    {t("aiWorkbench:automation.configWindowBtn")}
                   </button>
                 </div>
               </>
@@ -265,4 +268,5 @@ export const AutomationConfigBody: React.FC<AutomationConfigBodyProps> = ({
       />
     </section>
   </>
-);
+  );
+};

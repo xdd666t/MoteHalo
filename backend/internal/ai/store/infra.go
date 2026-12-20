@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"motehalo/backend/internal/ai/spi"
+	"motehalo/backend/internal/core/i18n"
 )
 
 const (
@@ -111,7 +112,7 @@ func (r *Repository) DeleteInstance(ctx context.Context, id string) (spi.Managed
 	var raw string
 	err := r.db.QueryRowContext(ctx, `SELECT config_json FROM ai_instances WHERE id = ?`, strings.TrimSpace(id)).Scan(&raw)
 	if err == sql.ErrNoRows {
-		return spi.ManagedInstance{}, fmt.Errorf("未找到多开实例: %s", id)
+		return spi.ManagedInstance{}, fmt.Errorf("%s", i18n.T("ai.store.instanceNotFound", i18n.Vars{"id": id}))
 	}
 	if err != nil {
 		return spi.ManagedInstance{}, err
@@ -189,7 +190,7 @@ func (r *Repository) DeleteProxyProfile(ctx context.Context, id string) error {
 		return err
 	}
 	if aff, _ := res.RowsAffected(); aff == 0 {
-		return fmt.Errorf("未找到代理档案: %s", pid)
+		return fmt.Errorf("%s", i18n.T("ai.store.proxyNotFound", i18n.Vars{"id": pid}))
 	}
 	// 级联清理引用此档案的绑定
 	rows, qErr := r.db.QueryContext(ctx, `SELECT scope_key, config_json FROM ai_proxy_bindings`)
@@ -340,7 +341,7 @@ func (r *Repository) DeleteFingerprintProfile(ctx context.Context, id string) er
 		return err
 	}
 	if aff, _ := res.RowsAffected(); aff == 0 {
-		return fmt.Errorf("未找到设备指纹档案: %s", fid)
+		return fmt.Errorf("%s", i18n.T("ai.store.fingerprintNotFound", i18n.Vars{"id": fid}))
 	}
 	_, _ = r.db.ExecContext(ctx, `DELETE FROM ai_fingerprint_bindings WHERE fingerprint_id = ?`, fid)
 	r.bumpRevisionLocked("")

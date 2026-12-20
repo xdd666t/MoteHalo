@@ -3,6 +3,8 @@ package schema
 import (
 	"database/sql"
 	"fmt"
+
+	"motehalo/backend/internal/core/i18n"
 )
 
 func coreTableDDL() []string {
@@ -126,16 +128,16 @@ func InitSchema(db *sql.DB) error {
 	stmts = append(stmts, automationAndUsageTableDDL()...)
 	for _, stmt := range stmts {
 		if _, err := db.Exec(stmt); err != nil {
-			return fmt.Errorf("初始化 AI SQLite 表失败: %w", err)
+			return fmt.Errorf("%s", i18n.T("ai.store.initSchemaErr", i18n.Vars{"err": err}))
 		}
 	}
 	var metadataColumn int
 	if err := db.QueryRow(`SELECT count(*) FROM pragma_table_info('ai_accounts') WHERE name = 'metadata_updated_at'`).Scan(&metadataColumn); err != nil {
-		return fmt.Errorf("检查账号数据表失败: %w", err)
+		return fmt.Errorf("%s", i18n.T("ai.store.checkAccountsTableErr", i18n.Vars{"err": err}))
 	}
 	if metadataColumn == 0 {
 		if _, err := db.Exec(`ALTER TABLE ai_accounts ADD COLUMN metadata_updated_at INTEGER NOT NULL DEFAULT 0`); err != nil {
-			return fmt.Errorf("迁移账号数据表失败: %w", err)
+			return fmt.Errorf("%s", i18n.T("ai.store.migrateAccountsTableErr", i18n.Vars{"err": err}))
 		}
 	}
 	var outcomeCol int
@@ -149,11 +151,11 @@ func InitSchema(db *sql.DB) error {
 	}
 	var historyReasonCol int
 	if err := db.QueryRow(`SELECT count(*) FROM pragma_table_info('ai_switch_history') WHERE name = 'reason'`).Scan(&historyReasonCol); err != nil {
-		return fmt.Errorf("检查切号历史表失败: %w", err)
+		return fmt.Errorf("%s", i18n.T("ai.store.checkHistoryTableErr", i18n.Vars{"err": err}))
 	}
 	if historyReasonCol == 0 {
 		if _, err := db.Exec(`ALTER TABLE ai_switch_history ADD COLUMN reason TEXT NOT NULL DEFAULT ''`); err != nil {
-			return fmt.Errorf("迁移切号历史表失败: %w", err)
+			return fmt.Errorf("%s", i18n.T("ai.store.migrateHistoryTableErr", i18n.Vars{"err": err}))
 		}
 	}
 	return nil

@@ -1,3 +1,5 @@
+import "./locales/zh-CN";
+import { t } from "@motehalo/core-i18n";
 import type { AIPlatformClientPlugin } from "@motehalo/ai-sdk";
 import { formatLiveQuotaTooltip, maskIdentity } from "@motehalo/ai-sdk";
 import { AntigravityAccountCard } from "./AntigravityAccountCard";
@@ -37,12 +39,21 @@ export const antigravityAIPlugin: AIPlatformClientPlugin<
   brandColorLight: "#2563EB",
   brandColorDark: "#60A5FA",
   brandSoftBg: "rgba(37, 99, 235, 0.12)",
-  usageMenuLabel: "Antigravity 用量与预算分析",
-  usagePeriodLabel: "周额",
-  usagePeriodPresetLabel: "本轮周额度周期用量",
-  usageQuotaSectionTitle: "周额校准与模型预算参考",
-  usageSmartRefreshNote:
-    "配合消费驱动智能主动刷新，仅在本地会话出现新增消耗时按套餐阈值触发官方 agy CLI 对齐。",
+  get usageMenuLabel() {
+    return t("antigravity:plugin.usageMenuLabel");
+  },
+  get usagePeriodLabel() {
+    return t("antigravity:plugin.usagePeriodLabel");
+  },
+  get usagePeriodPresetLabel() {
+    return t("antigravity:plugin.usagePeriodPresetLabel");
+  },
+  get usageQuotaSectionTitle() {
+    return t("antigravity:plugin.usageQuotaSectionTitle");
+  },
+  get usageSmartRefreshNote() {
+    return t("antigravity:plugin.usageSmartRefreshNote");
+  },
   hideUsageSourceBadge: true,
   usagePriorBudgetFallback: antigravityPriorBudgetFallback,
   tierFilterOptions: [
@@ -52,14 +63,22 @@ export const antigravityAIPlugin: AIPlatformClientPlugin<
     { value: "FREE", label: "FREE" },
   ],
   shortHint: "Google",
-  localImportDesc:
-    "自动读取系统凭据库 (Windows 凭据管理器 / macOS Keychain / Linux 密钥环)、~/.gemini 令牌或 IDE state.vscdb，导入后通过官方 agy CLI 同步配额。",
-  tokenImportPlaceholder: "粘贴 Google refresh_token (1//...) 或 JSON 对象/数组批量导入",
-  oauthButtonLabel: "Google OAuth 浏览器授权",
+  get localImportDesc() {
+    return t("antigravity:plugin.localImportDesc");
+  },
+  get tokenImportPlaceholder() {
+    return t("antigravity:plugin.tokenImportPlaceholder");
+  },
+  get oauthButtonLabel() {
+    return t("antigravity:plugin.oauthButtonLabel");
+  },
   supportsManualOAuthCallback: true,
-  oauthNote: "优先走本机 loopback 回调；如代理环境回调受阻，可粘贴回调 URL 手动完成绑定。",
-  isolationHint:
-    "支持 Desktop / IDE / CLI 三形态隔离多开 + 独立 user-data-dir + 粘性设备指纹 + 代理回环桥；停机自动回采最新令牌。",
+  get oauthNote() {
+    return t("antigravity:plugin.oauthNote");
+  },
+  get isolationHint() {
+    return t("antigravity:plugin.isolationHint");
+  },
   instanceVariantOptions: [
     { value: "desktop", label: "Antigravity Desktop" },
     { value: "ide", label: "Antigravity IDE" },
@@ -67,13 +86,23 @@ export const antigravityAIPlugin: AIPlatformClientPlugin<
   supportsCliInstance: true,
   cliInstanceLabel: "Antigravity CLI (agy)",
   supportsExtensionsIsolation: true,
-  launchRestartDesc: "切号并原子同步 Desktop / IDE / CLI 凭据后重启目标客户端",
+  get launchRestartDesc() {
+    return t("antigravity:plugin.launchRestartDesc");
+  },
   launchCliCommand: "agy",
-  refreshProfileTags: ["agy usage 只读查额", "默认关闭后台巡检", "本地消费实时推算"],
-  refreshTransportDesc:
-    "后台、前台、智能与全量刷新严格仅运行官方 agy usage --json 只读查额（零 ACP 会话、零模型列表探针）；仅单卡手动强刷按需同步套餐与模型。",
-  refreshSkipRuleDesc:
-    "默认关闭后台定时与切回前台巡检；如手动开启，串行巡检自动跳过已满 100% 闲置、禁用与需重登账号。",
+  get refreshProfileTags() {
+    return [
+      t("antigravity:plugin.tagReadonly"),
+      t("antigravity:plugin.tagNoBgPoll"),
+      t("antigravity:plugin.tagLocalEst"),
+    ];
+  },
+  get refreshTransportDesc() {
+    return t("antigravity:plugin.refreshTransportDesc");
+  },
+  get refreshSkipRuleDesc() {
+    return t("antigravity:plugin.refreshSkipRuleDesc");
+  },
   clientPathEntries: [
     { key: "antigravity", label: "Antigravity Desktop" },
     { key: "antigravity_ide", label: "Antigravity IDE" },
@@ -90,10 +119,10 @@ export const antigravityAIPlugin: AIPlatformClientPlugin<
     const eff = getEffectiveAntigravityQuota(q?.buckets, ctx.nowMs, { isForbidden: q?.isForbidden });
     const rawIdentity = acc.identity || acc.displayName || acc.id;
     const warning = disabled
-      ? p.disabledReason || "已失效"
+      ? p.disabledReason || t("antigravity:plugin.disabled")
       : acc.requiresReauth || q?.isForbidden
-        ? acc.quotaError || "需验证"
-        : acc.quotaError || (p.pendingOAuth ? "待 OAuth 授权" : undefined);
+        ? acc.quotaError || t("antigravity:plugin.verifyNeeded")
+        : acc.quotaError || (p.pendingOAuth ? t("antigravity:plugin.pendingOAuth") : undefined);
     return {
       platform: "antigravity",
       id: acc.id,
@@ -127,10 +156,10 @@ export const antigravityAIPlugin: AIPlatformClientPlugin<
             .map(({ bucket, effective }) => `${bucket.label} ${effective.percentage}%`)
             .join(" · ")
         : p.pendingOAuth
-          ? "待 OAuth 授权"
+          ? t("antigravity:plugin.pendingOAuth")
           : q?.isForbidden
-            ? "需账号验证"
-            : "待刷新";
+            ? t("antigravity:plugin.accountVerifyNeeded")
+            : t("antigravity:plugin.pendingRefresh");
     const agTips = eff.buckets
       .map(({ bucket, effective }) => {
         const tip = formatLiveQuotaTooltip(effective.live);
@@ -139,10 +168,10 @@ export const antigravityAIPlugin: AIPlatformClientPlugin<
       .filter(Boolean)
       .join("\n");
     const statusWarn = disabled
-      ? p.disabledReason || "已失效"
+      ? p.disabledReason || t("antigravity:plugin.disabled")
       : acc.requiresReauth || q?.isForbidden
-        ? acc.quotaError || "需验证"
-        : acc.quotaError || (p.pendingOAuth ? "待 OAuth 授权" : undefined);
+        ? acc.quotaError || t("antigravity:plugin.verifyNeeded")
+        : acc.quotaError || (p.pendingOAuth ? t("antigravity:plugin.pendingOAuth") : undefined);
     return {
       platform: "antigravity",
       id: acc.id,
@@ -176,10 +205,10 @@ export const antigravityAIPlugin: AIPlatformClientPlugin<
         style={{ backgroundColor: "var(--motehalo-surface-subtle)", border: "1px solid var(--motehalo-border)" }}
       >
         <div className="text-xs font-semibold" style={{ color: "var(--motehalo-text-primary)" }}>
-          Antigravity 仅使用官方 agy CLI 查额
+          {t("antigravity:plugin.cliOnlyTitle")}
         </div>
         <div className="text-[11px]" style={{ color: "var(--motehalo-text-tertiary)" }}>
-          已强制锁定通过官方 agy CLI 持久化隔离档案运行 agy usage --json 拉取配额，绝不直连 Cloud Code 内部接口，后台/全量路径零 ACP 模型探测
+          {t("antigravity:plugin.cliOnlyDesc")}
         </div>
       </div>
       <AntigravitySmartRefreshCard

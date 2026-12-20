@@ -12,6 +12,7 @@ import (
 	"motehalo/backend/internal/ai/runtime/accountdetail"
 	"motehalo/backend/internal/ai/spi"
 	"motehalo/backend/internal/core/contract"
+	"motehalo/backend/internal/core/i18n"
 )
 
 // RPCDeps 聚合 AI 微内核注册 RPC 时可选的桌面窗口宿主端口。
@@ -203,7 +204,7 @@ func (r *Runtime) registerAccountMutationRPC(reg contract.RPCRegistrar) {
 	}) (spi.PlatformSnapshot, error) {
 		plug, ok := r.Plugin(p.Platform)
 		if !ok {
-			return spi.PlatformSnapshot{}, fmt.Errorf("未注册的 AI 平台: %s", p.Platform)
+			return spi.PlatformSnapshot{}, fmt.Errorf("%s", i18n.T("ai.runtime.unregisteredPlatform", i18n.Vars{"platform": p.Platform}))
 		}
 		if _, err := r.Repo.DeleteAccountsToRecycle(ctx, p.Platform, p.IDs, func(a spi.StoredAccount) (string, string) {
 			proj := plug.ProjectAccount(a, 0)
@@ -261,7 +262,7 @@ func (r *Runtime) registerClientAndOAuthRPC(reg contract.RPCRegistrar) {
 	contract.Handle(reg, "ai.stopClient", func(ctx context.Context, p platformTargetParam) (spi.PlatformSnapshot, error) {
 		plug, ok := r.Plugin(p.Platform)
 		if !ok {
-			return spi.PlatformSnapshot{}, fmt.Errorf("未注册的 AI 平台: %s", p.Platform)
+			return spi.PlatformSnapshot{}, fmt.Errorf("%s", i18n.T("ai.runtime.unregisteredPlatform", i18n.Vars{"platform": p.Platform}))
 		}
 		if err := plug.StopClient(ctx, p.Target); err != nil {
 			return spi.PlatformSnapshot{}, err
@@ -272,7 +273,7 @@ func (r *Runtime) registerClientAndOAuthRPC(reg contract.RPCRegistrar) {
 	contract.Handle(reg, "ai.launchClient", func(ctx context.Context, p platformTargetParam) (spi.PlatformSnapshot, error) {
 		plug, ok := r.Plugin(p.Platform)
 		if !ok {
-			return spi.PlatformSnapshot{}, fmt.Errorf("未注册的 AI 平台: %s", p.Platform)
+			return spi.PlatformSnapshot{}, fmt.Errorf("%s", i18n.T("ai.runtime.unregisteredPlatform", i18n.Vars{"platform": p.Platform}))
 		}
 		if err := plug.LaunchClient(ctx, p.Target); err != nil {
 			return spi.PlatformSnapshot{}, err
@@ -283,7 +284,7 @@ func (r *Runtime) registerClientAndOAuthRPC(reg contract.RPCRegistrar) {
 	contract.Handle(reg, "ai.restartClient", func(ctx context.Context, p platformTargetParam) (spi.PlatformSnapshot, error) {
 		plug, ok := r.Plugin(p.Platform)
 		if !ok {
-			return spi.PlatformSnapshot{}, fmt.Errorf("未注册的 AI 平台: %s", p.Platform)
+			return spi.PlatformSnapshot{}, fmt.Errorf("%s", i18n.T("ai.runtime.unregisteredPlatform", i18n.Vars{"platform": p.Platform}))
 		}
 		_ = plug.StopClient(ctx, p.Target)
 		if err := plug.LaunchClient(ctx, p.Target); err != nil {
@@ -295,11 +296,11 @@ func (r *Runtime) registerClientAndOAuthRPC(reg contract.RPCRegistrar) {
 	contract.Handle(reg, "ai.startOAuth", func(ctx context.Context, req spi.StartOAuthReq) (spi.OAuthSessionView, error) {
 		plug, ok := r.Plugin(req.Platform)
 		if !ok {
-			return spi.OAuthSessionView{}, fmt.Errorf("未注册的 AI 平台: %s", req.Platform)
+			return spi.OAuthSessionView{}, fmt.Errorf("%s", i18n.T("ai.runtime.unregisteredPlatform", i18n.Vars{"platform": req.Platform}))
 		}
 		oc := spi.ResolveCapabilities(plug).Auth.OAuth
 		if oc == nil {
-			return spi.OAuthSessionView{}, fmt.Errorf("平台 %s 不支持 OAuth 登录", req.Platform)
+			return spi.OAuthSessionView{}, fmt.Errorf("%s", i18n.T("ai.runtime.platformNoOAuth", i18n.Vars{"platform": req.Platform}))
 		}
 		return oc.StartOAuth(ctx, req)
 	})
@@ -310,11 +311,11 @@ func (r *Runtime) registerClientAndOAuthRPC(reg contract.RPCRegistrar) {
 	}) (map[string]any, error) {
 		plug, ok := r.Plugin(p.Platform)
 		if !ok {
-			return nil, fmt.Errorf("未注册的 AI 平台: %s", p.Platform)
+			return nil, fmt.Errorf("%s", i18n.T("ai.runtime.unregisteredPlatform", i18n.Vars{"platform": p.Platform}))
 		}
 		oc := spi.ResolveCapabilities(plug).Auth.OAuth
 		if oc == nil {
-			return nil, fmt.Errorf("平台 %s 不支持 OAuth 回调", p.Platform)
+			return nil, fmt.Errorf("%s", i18n.T("ai.runtime.platformNoOAuthCallback", i18n.Vars{"platform": p.Platform}))
 		}
 		if err := oc.SubmitOAuthCallback(ctx, p.LoginID, p.CallbackURL); err != nil {
 			return nil, err
@@ -337,15 +338,15 @@ func (r *Runtime) registerClientAndOAuthRPC(reg contract.RPCRegistrar) {
 func (r *Runtime) resolveCheckinAccount(ctx context.Context, platform, id string) (spi.CheckinCapable, spi.StoredAccount, context.Context, error) {
 	plug, ok := r.Plugin(platform)
 	if !ok {
-		return nil, spi.StoredAccount{}, ctx, fmt.Errorf("未注册的 AI 平台: %s", platform)
+		return nil, spi.StoredAccount{}, ctx, fmt.Errorf("%s", i18n.T("ai.runtime.unregisteredPlatform", i18n.Vars{"platform": platform}))
 	}
 	cc := spi.ResolveCapabilities(plug).Checkin.Checkin
 	if cc == nil {
-		return nil, spi.StoredAccount{}, ctx, fmt.Errorf("平台 %s 不支持签到", platform)
+		return nil, spi.StoredAccount{}, ctx, fmt.Errorf("%s", i18n.T("ai.runtime.platformNoCheckin", i18n.Vars{"platform": platform}))
 	}
 	acc, found, err := r.Repo.GetAccount(ctx, platform, id)
 	if err != nil || !found {
-		return nil, spi.StoredAccount{}, ctx, errors.New("账号不存在")
+		return nil, spi.StoredAccount{}, ctx, errors.New(i18n.T("ai.runtime.accountNotFound"))
 	}
 	chkCtx := ctx
 	if r.Proxy != nil {
@@ -380,11 +381,11 @@ func (r *Runtime) registerCheckinAndTaxonomyRPC(reg contract.RPCRegistrar) {
 	}) (map[string]any, error) {
 		plug, ok := r.Plugin(p.Platform)
 		if !ok {
-			return nil, fmt.Errorf("未注册的 AI 平台: %s", p.Platform)
+			return nil, fmt.Errorf("%s", i18n.T("ai.runtime.unregisteredPlatform", i18n.Vars{"platform": p.Platform}))
 		}
 		cc := spi.ResolveCapabilities(plug).Checkin.Checkin
 		if cc == nil {
-			return nil, fmt.Errorf("平台 %s 不支持签到", p.Platform)
+			return nil, fmt.Errorf("%s", i18n.T("ai.runtime.platformNoCheckin", i18n.Vars{"platform": p.Platform}))
 		}
 		logRec, err := cc.PerformCheckinAll(ctx, spi.NonEmptyOr(p.Trigger, "manual"))
 		if err != nil {

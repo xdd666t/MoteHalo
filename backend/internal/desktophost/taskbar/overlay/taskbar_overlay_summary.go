@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"motehalo/backend/internal/core/contract"
+	"motehalo/backend/internal/core/i18n"
 )
 
 func formatCompactRateBytes(bps float64) string {
@@ -82,7 +83,7 @@ func FormatCompactMenuBarTitle(cfg contract.TaskbarMonitorConfig, sample contrac
 
 // FormatLinuxStatusTooltip 生成 Linux 托盘悬停多行实时监控摘要。
 func FormatLinuxStatusTooltip(cfg contract.TaskbarMonitorConfig, sample contract.SystemMetricsSample, snap contract.TaskbarAIQuotaSnapshot, selectedPlatform string) string {
-	lines := []string{"MoteHalo 实时监控"}
+	lines := []string{i18n.T("taskbar_overlay.linuxTooltipTitle")}
 	if cfg.EffectiveShowAiQuota() {
 		if item, ok := selectActiveQuotaItem(snap, selectedPlatform); ok {
 			label := strings.TrimSpace(item.ShortName)
@@ -97,10 +98,10 @@ func FormatLinuxStatusTooltip(cfg contract.TaskbarMonitorConfig, sample contract
 		}
 	}
 	if cfg.EffectiveShowNet() {
-		lines = append(lines, fmt.Sprintf("网络: ↑%s/s  ↓%s/s", formatCompactRateBytes(sample.UploadBps), formatCompactRateBytes(sample.DownloadBps)))
+		lines = append(lines, i18n.T("taskbar_overlay.linuxNet", formatCompactRateBytes(sample.UploadBps), formatCompactRateBytes(sample.DownloadBps)))
 	}
 	if cfg.EffectiveShowCpuRam() {
-		lines = append(lines, fmt.Sprintf("性能: CPU %.0f%%  内存 %.0f%%", sample.CPUPercent, sample.MemPercent))
+		lines = append(lines, i18n.T("taskbar_overlay.linuxPerf", sample.CPUPercent, sample.MemPercent))
 	}
 	return strings.Join(lines, "\n")
 }

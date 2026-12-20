@@ -8,6 +8,7 @@ import (
 
 	"motehalo/backend/internal/ai/spi"
 	"motehalo/backend/internal/ai/usage"
+	"motehalo/backend/internal/core/i18n"
 )
 
 func (p *Plugin) BuildAccountUsageSummary(_ context.Context, acc spi.StoredAccount, events []spi.UsageEvent, rates []spi.PricingRate, pricingMode string, nowMs int64) spi.AccountUsageSummary {
@@ -16,14 +17,14 @@ func (p *Plugin) BuildAccountUsageSummary(_ context.Context, acc spi.StoredAccou
 	q := decodeQuota(acc)
 	tier := spi.NonEmptyOr(pl.MembershipType, "FREE")
 	spanMs := usage.DefaultMonthSpanMs
-	periodLabel := "月额"
+	periodLabel := i18n.T("cursor.usageMonthlyLabel")
 	var resetAt int64
 	if q != nil {
 		tier = spi.NonEmptyOr(q.PlanLabel, tier)
 		resetAt = q.AllowanceResetAt
 		if strings.EqualFold(q.AllowancePeriod, "weekly") {
 			spanMs = cursorSevenDaysMs
-			periodLabel = "周额"
+			periodLabel = i18n.T("cursor.usageWeeklyLabel")
 		}
 	}
 	win := usage.ResolveResetWindow(resetAt, spanMs, nowMs, q != nil && q.RemainingPercent >= 100, acc.LastRefreshedAt)
@@ -64,7 +65,7 @@ func (p *Plugin) BuildAccountUsageSummary(_ context.Context, acc spi.StoredAccou
 		bucketPeriod = q.AllowancePeriod
 	}
 	bucket := spi.BucketEstimate{
-		BucketKey: "cursor:allowance", PoolKey: "cursor", Period: bucketPeriod, Label: "Cursor · " + periodLabel + "配额",
+		BucketKey: "cursor:allowance", PoolKey: "cursor", Period: bucketPeriod, Label: "Cursor · " + periodLabel + i18n.T("cursor.usageQuotaLabel"),
 		RemainingFraction: remFrac, CycleStartMs: win.StartMs, ResetTimeMs: win.ResetMs,
 		PredictedTotalUsd: predBudget, RemainingUsd: remUsd,
 		ObservedCostUsd: costDisplay, ObservedTokens: st.TotalTokens, ObservedRequests: st.RequestCount,

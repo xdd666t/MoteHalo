@@ -5,6 +5,7 @@ import (
 	"fmt"
 
 	"motehalo/backend/internal/ai/spi"
+	"motehalo/backend/internal/core/i18n"
 	"motehalo/backend/internal/feature/codex/proto"
 )
 
@@ -122,18 +123,18 @@ func (e *Engine) evaluateCandidateAccount(
 	if !proj.EligibleForAuto {
 		return autoGuardCandMeta{}, &spi.AutoSwitchSkippedAccount{
 			ID: a.ID, Title: title, Reason: "abnormal",
-			Detail: spi.NonEmptyOr(proj.StatusWarning, "账号异常、受限或需重新授权"),
+			Detail: spi.NonEmptyOr(proj.StatusWarning, i18n.T("codex.agAbnormal")),
 		}
 	}
 	if !matchCodexScope(a, cfg) {
 		return autoGuardCandMeta{}, &spi.AutoSwitchSkippedAccount{
-			ID: a.ID, Title: title, Reason: "out_of_scope", Detail: "不在指定候选池范围内",
+			ID: a.ID, Title: title, Reason: "out_of_scope", Detail: i18n.T("codex.agOutOfScope"),
 		}
 	}
 	qa := proto.DecodeQuota(a)
 	if qa == nil {
 		return autoGuardCandMeta{}, &spi.AutoSwitchSkippedAccount{
-			ID: a.ID, Title: title, Reason: "low_quota", Detail: "尚未拉取配额数据",
+			ID: a.ID, Title: title, Reason: "low_quota", Detail: i18n.T("codex.agNoQuota"),
 		}
 	}
 	chP, cwP := candidateEffectivePcts(qa, nowMs)
@@ -167,19 +168,19 @@ func candidateEffectivePcts(qa *proto.Quota, nowMs int64) (int, int) {
 
 func checkCandidateQuotaGates(qa *proto.Quota, chP, cwP int, cfg proto.AutoSwitchConfig, minCand int) string {
 	if qa.HourlyPresent && cfg.PrimaryThreshold > 0 && chP <= cfg.PrimaryThreshold {
-		return fmt.Sprintf("5h 余量 %d%% ≤ 触发阈值 %d%%", chP, cfg.PrimaryThreshold)
+		return i18n.T("codex.ag5hLE", chP, cfg.PrimaryThreshold)
 	}
 	if qa.WeeklyPresent && cfg.SecondaryThreshold > 0 && cwP <= cfg.SecondaryThreshold {
-		return fmt.Sprintf("7d 余量 %d%% ≤ 触发阈值 %d%%", cwP, cfg.SecondaryThreshold)
+		return i18n.T("codex.ag7dLE", cwP, cfg.SecondaryThreshold)
 	}
 	if minCand > 0 && ((qa.HourlyPresent && chP < minCand) || (qa.WeeklyPresent && cwP < minCand)) {
-		return fmt.Sprintf("窗口余量低于最低起跳要求 %d%%", minCand)
+		return i18n.T("codex.agMinCand", minCand)
 	}
 	if hFloor := codexCandidateHysteresisFloor(cfg.PrimaryThreshold); qa.HourlyPresent && hFloor > 0 && chP < hFloor {
-		return fmt.Sprintf("5h 余量 %d%% 接近触发阈值 %d%%（需 ≥ %d%% 防抖安全余量）", chP, cfg.PrimaryThreshold, hFloor)
+		return i18n.T("codex.ag5hNear", chP, cfg.PrimaryThreshold, hFloor)
 	}
 	if wFloor := codexCandidateHysteresisFloor(cfg.SecondaryThreshold); qa.WeeklyPresent && wFloor > 0 && cwP < wFloor {
-		return fmt.Sprintf("7d 余量 %d%% 接近触发阈值 %d%%（需 ≥ %d%% 防抖安全余量）", cwP, cfg.SecondaryThreshold, wFloor)
+		return i18n.T("codex.ag7dNear", cwP, cfg.SecondaryThreshold, wFloor)
 	}
 	return ""
 }
@@ -238,10 +239,10 @@ func resolveAutoGuardTrigger(cur spi.StoredAccount, cfg proto.AutoSwitchConfig, 
 	}
 	hPct, wPct := EffectiveAuthoritativePcts(qCur, nowMs)
 	if qCur.HourlyPresent && cfg.PrimaryThreshold > 0 && hPct <= cfg.PrimaryThreshold {
-		return fmt.Sprintf("Codex 5h 余量 %d%% ≤ %d%%", hPct, cfg.PrimaryThreshold), hPct <= 0, false
+		return i18n.T("codex.agTrigger5h", hPct, cfg.PrimaryThreshold), hPct <= 0, false
 	}
 	if qCur.WeeklyPresent && cfg.SecondaryThreshold > 0 && wPct <= cfg.SecondaryThreshold {
-		return fmt.Sprintf("Codex 7d 余量 %d%% ≤ %d%%", wPct, cfg.SecondaryThreshold), wPct <= 0, false
+		return i18n.T("codex.agTrigger7d", wPct, cfg.SecondaryThreshold), wPct <= 0, false
 	}
 	return "", false, false
 }

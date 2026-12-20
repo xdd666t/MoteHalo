@@ -1,7 +1,9 @@
 import React from "react";
 import { Cloud, CloudDownload, X } from "lucide-react";
 import { formatBytes } from "@motehalo/core-foundation";
+import { t, useAppLocale } from "@motehalo/core-i18n";
 import { formatWebdavDateTime } from "@motehalo/domain";
+import "../locales/zh-CN";
 import { MoteHaloBadge, MoteHaloButton, MoteHaloCard, MoteHaloSwitch } from "@motehalo/core-design-system";
 import { useWebdavController } from "./useWebdavController";
 import { WebdavBackupList } from "./WebdavBackupList";
@@ -13,23 +15,24 @@ export interface WebdavSyncSectionProps {
 }
 
 export const WebdavSyncSection: React.FC<WebdavSyncSectionProps> = ({ onRestored }) => {
+  useAppLocale();
   const ctrl = useWebdavController({ onRestored });
   const { snapshot } = ctrl;
   const notice = snapshot.remoteNotice;
 
   const statusBadge = !ctrl.enabled
-    ? { tone: "neutral" as const, label: "未启用" }
+    ? { tone: "neutral" as const, label: t("settings:webdav.statusDisabled") }
     : snapshot.operation === "uploading"
-      ? { tone: "accent" as const, label: "加密上传中..." }
+      ? { tone: "accent" as const, label: t("settings:webdav.statusUploading") }
       : snapshot.operation === "testing"
-        ? { tone: "accent" as const, label: "连接测试中..." }
+        ? { tone: "accent" as const, label: t("settings:webdav.statusTesting") }
         : snapshot.operation === "restoring"
-          ? { tone: "accent" as const, label: "拉取解析中..." }
+          ? { tone: "accent" as const, label: t("settings:webdav.statusRestoring") }
           : snapshot.lastSyncStatus === "error"
-            ? { tone: "danger" as const, label: "同步异常" }
+            ? { tone: "danger" as const, label: t("settings:webdav.statusError") }
             : snapshot.lastSyncAt
-              ? { tone: "success" as const, label: "已同步" }
-              : { tone: "accent" as const, label: "已就绪" };
+              ? { tone: "success" as const, label: t("settings:webdav.statusSynced") }
+              : { tone: "accent" as const, label: t("settings:webdav.statusReady") };
 
   return (
     <MoteHaloCard className="flex flex-col gap-3 p-4" data-testid="settings-webdav-card">
@@ -37,19 +40,19 @@ export const WebdavSyncSection: React.FC<WebdavSyncSectionProps> = ({ onRestored
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex min-w-0 items-center gap-2">
           <Cloud size={16} style={{ color: "var(--motehalo-accent)" }} />
-          <span className="text-[14px] font-semibold">WebDAV 云端加密同步</span>
+          <span className="text-[14px] font-semibold">{t("settings:webdav.title")}</span>
           <MoteHaloBadge tone={statusBadge.tone} dot={ctrl.enabled}>
             {statusBadge.label}
           </MoteHaloBadge>
           {snapshot.deviceName && ctrl.enabled && (
             <span className="hidden text-[11px] sm:inline" style={{ color: "var(--motehalo-text-tertiary)" }}>
-              · 设备 {snapshot.deviceName}
+              {t("settings:webdav.deviceLabel", { name: snapshot.deviceName })}
             </span>
           )}
         </div>
         <MoteHaloSwitch
           checked={ctrl.enabled}
-          ariaLabel="启用 WebDAV 云端加密同步"
+          ariaLabel={t("settings:webdav.ariaEnable")}
           onChange={(v) => void ctrl.handleToggleEnabled(v)}
         />
       </div>
@@ -57,7 +60,7 @@ export const WebdavSyncSection: React.FC<WebdavSyncSectionProps> = ({ onRestored
       {/* 未启用时 0px 收起表单，仅留 1 行精炼说明 */}
       {!ctrl.enabled ? (
         <p className="text-xs leading-5" style={{ color: "var(--motehalo-text-secondary)" }}>
-          开启后可接入坚果云、Nextcloud、自建局域网 NAS 等 WebDAV 服务（自动复用系统代理），全量同步外观与行为设置、任务栏监控配置、AI 全平台账号/策略/代理池/设备指纹/多开实例/签到计划、Hosts 方案与全部操作路径现场记忆（全程 PBKDF2 + AES-256-GCM 密文上云，支持 24h 指纹去重自动备份与差异预览恢复）。
+          {t("settings:webdav.disabledDesc")}
         </p>
       ) : (
         <div className="flex flex-col gap-3">
@@ -75,7 +78,7 @@ export const WebdavSyncSection: React.FC<WebdavSyncSectionProps> = ({ onRestored
               <div className="flex min-w-0 flex-1 items-center gap-2">
                 <CloudDownload size={15} style={{ color: "var(--motehalo-accent)" }} className="shrink-0" />
                 <span className="truncate">
-                  检测到其他设备上传的较新云端快照{" "}
+                  {t("settings:webdav.noticePrefix")}
                   <strong className="font-mono">{notice.fileName}</strong>（
                   {formatWebdavDateTime(notice.createdAt)} · {formatBytes(notice.sizeBytes)}）
                 </span>
@@ -87,11 +90,11 @@ export const WebdavSyncSection: React.FC<WebdavSyncSectionProps> = ({ onRestored
                   disabled={ctrl.busy}
                   onClick={() => void ctrl.handlePreviewRestore(notice.fileName)}
                 >
-                  预览合并
+                  {t("settings:webdav.previewMergeBtn")}
                 </MoteHaloButton>
                 <button
                   type="button"
-                  aria-label="忽略本次远端快照提醒"
+                  aria-label={t("settings:webdav.dismissNoticeAria")}
                   onClick={() => void ctrl.handleDismissNotice()}
                   className="rounded-md p-1 cursor-pointer hover:opacity-75"
                   style={{ color: "var(--motehalo-text-secondary)" }}

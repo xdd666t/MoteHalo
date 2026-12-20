@@ -16,7 +16,9 @@ import (
 	"time"
 
 	"motehalo/backend/internal/core/foundation"
+	"motehalo/backend/internal/core/i18n"
 	"motehalo/backend/internal/core/persistence"
+	_ "motehalo/backend/internal/feature/webdav/locales"
 )
 
 const (
@@ -56,10 +58,10 @@ type encryptedEnvelope struct {
 
 func encodeBinaryEnvelope(flags byte, iterations int, salt, nonce, ciphertext []byte) ([]byte, error) {
 	if len(salt) != binaryEnvelopeSaltLen || len(nonce) != binaryEnvelopeNonceLen {
-		return nil, errors.New("加密参数长度异常，无法封装二进制载荷")
+		return nil, errors.New(i18n.T("webdav.badCryptoParamsLen"))
 	}
 	if iterations <= 0 {
-		return nil, errors.New("PBKDF2 迭代次数无效")
+		return nil, errors.New(i18n.T("webdav.invalidIterations"))
 	}
 	out := make([]byte, binaryEnvelopeHeaderSize+len(ciphertext))
 	copy(out[0:8], binaryEnvelopeMagic)
@@ -74,19 +76,19 @@ func encodeBinaryEnvelope(flags byte, iterations int, salt, nonce, ciphertext []
 
 func decodeBinaryEnvelope(raw []byte) (flags byte, iterations int, salt, nonce, ciphertext []byte, err error) {
 	if len(raw) < binaryEnvelopeHeaderSize+16 {
-		return 0, 0, nil, nil, nil, errors.New("加密载荷不完整或已损坏")
+		return 0, 0, nil, nil, nil, errors.New(i18n.T("webdav.payloadIncomplete"))
 	}
 	magic := string(raw[0:8])
 	if magic != binaryEnvelopeMagic && magic != legacyBinaryEnvelopeMagic {
-		return 0, 0, nil, nil, nil, errors.New("不支持的加密载荷格式（魔数不匹配）")
+		return 0, 0, nil, nil, nil, errors.New(i18n.T("webdav.badPayloadMagic"))
 	}
 	if raw[8] != binaryEnvelopeVersion {
-		return 0, 0, nil, nil, nil, fmt.Errorf("不支持的加密载荷版本: %d", raw[8])
+		return 0, 0, nil, nil, nil, fmt.Errorf("%s", i18n.T("webdav.badPayloadVersion", raw[8]))
 	}
 	flags = raw[9]
 	iterations = int(binary.BigEndian.Uint32(raw[10:14]))
 	if iterations <= 0 {
-		return 0, 0, nil, nil, nil, errors.New("加密载荷 KDF 迭代次数非法")
+		return 0, 0, nil, nil, nil, errors.New(i18n.T("webdav.badPayloadKDF"))
 	}
 	salt = raw[14:30]
 	nonce = raw[30:42]
@@ -148,7 +150,7 @@ func ComputePortableFingerprint(data PortableData) (string, error) {
 // PackEncryptedArchive 先对紧凑 JSON 执行 gzip-9 压缩，再用 PBKDF2+AES-256-GCM 加密为紧凑二进制载荷，封装为受控 .enc.zip 归档。
 func PackEncryptedArchive(bundle SyncBundle, stats ManifestStats, passphrase string) ([]byte, error) {
 	if strings.TrimSpace(passphrase) == "" {
-		return nil, errors.New("未设置同步加密主密码，拒绝上传未加密云端备份")
+		return nil, errors.New(i18n.T("webdav.missingSyncPassphrase"))
 	}
 	if bundle.Format == "" {
 		bundle.Format = webdavBundleFormat
@@ -162,7 +164,7 @@ func PackEncryptedArchive(bundle SyncBundle, stats ManifestStats, passphrase str
 	}
 	compressed, err := persistence.GzipCompress(plainBytes)
 	if err != nil {
-		return nil, fmt.Errorf("压缩同步数据包失败: %w", err)
+		return nil, fmt.Errorf("%s: %w", i18n.T("webdav.compressFailed"), err)
 	}
 	salt, nonce, ct, iters, encErr := persistence.EncryptBytesWithPassphrase(passphrase, compressed)
 	if encErr != nil {
@@ -232,17 +234,17 @@ func PackEncryptedArchive(bundle SyncBundle, stats ManifestStats, passphrase str
 // InspectArchive 安全校验 ZIP 结构（防 Zip-Slip / Zip-Bomb），免密读取脱敏 Manifest 并提取加密信封。
 func InspectArchive(zipBytes []byte) (Manifest, []byte, error) {
 	if int64(len(zipBytes)) == 0 {
-		return Manifest{}, nil, errors.New("备份归档内容为空")
+		return Manifest{}, nil, errors.New(i18n.T("webdav.archiveEmpty"))
 	}
 	if int64(len(zipBytes)) > maxArchiveTotalBytes {
-		return Manifest{}, nil, errors.New("备份归档超出安全大小上限 (64 MB)")
+		return Manifest{}, nil, errors.New(i18n.T("webdav.archiveTooLarge"))
 	}
 	zr, err := zip.NewReader(bytes.NewReader(zipBytes), int64(len(zipBytes)))
 	if err != nil {
-		return Manifest{}, nil, fmt.Errorf("备份压缩包损坏或格式非法: %w", err)
+		return Manifest{}, nil, fmt.Errorf("%s: %w", i18n.T("webdav.archiveCorrupted"), err)
 	}
 	if len(zr.File) > maxArchiveEntries {
-		return Manifest{}, nil, errors.New("备份压缩包条目数超出安全上限")
+		return Manifest{}, nil, errors.New(i18n.T("webdav.archiveTooManyEntries"))
 	}
 
 	var (
@@ -253,7 +255,7 @@ func InspectArchive(zipBytes []byte) (Manifest, []byte, error) {
 	for _, f := range zr.File {
 		cleanName := filepath.ToSlash(filepath.Clean(f.Name))
 		if strings.HasPrefix(cleanName, "/") || strings.HasPrefix(cleanName, "..") || strings.Contains(cleanName, "/..") {
-			return Manifest{}, nil, fmt.Errorf("检测到非法归档路径: %s", f.Name)
+			return Manifest{}, nil, fmt.Errorf("%s", i18n.T("webdav.illegalArchivePath", f.Name))
 		}
 		if f.FileInfo().IsDir() {
 			continue
@@ -271,11 +273,11 @@ func InspectArchive(zipBytes []byte) (Manifest, []byte, error) {
 			return Manifest{}, nil, readErr
 		}
 		if int64(len(data)) > maxArchiveEntryBytes {
-			return Manifest{}, nil, fmt.Errorf("归档条目超出单文件上限: %s", cleanName)
+			return Manifest{}, nil, fmt.Errorf("%s", i18n.T("webdav.entryTooLarge", cleanName))
 		}
 		totalRead += int64(len(data))
 		if totalRead > maxArchiveTotalBytes {
-			return Manifest{}, nil, errors.New("归档解压总大小超出安全上限")
+			return Manifest{}, nil, errors.New(i18n.T("webdav.extractedTooLarge"))
 		}
 		if cleanName == manifestEntryName {
 			manifestRaw = data
@@ -285,14 +287,14 @@ func InspectArchive(zipBytes []byte) (Manifest, []byte, error) {
 	}
 
 	if len(manifestRaw) == 0 || len(envRaw) == 0 {
-		return Manifest{}, nil, errors.New("归档缺少 manifest.json 或加密载荷")
+		return Manifest{}, nil, errors.New(i18n.T("webdav.missingManifestOrPayload"))
 	}
 	var man Manifest
 	if err = json.Unmarshal(manifestRaw, &man); err != nil {
-		return Manifest{}, nil, fmt.Errorf("解析 manifest.json 失败: %w", err)
+		return Manifest{}, nil, fmt.Errorf("%s: %w", i18n.T("webdav.parseManifestFailed"), err)
 	}
 	if man.Format != webdavManifestFormat && man.Format != legacyWebdavManifestFormat {
-		return Manifest{}, nil, fmt.Errorf("不支持的云端快照格式: %s", man.Format)
+		return Manifest{}, nil, fmt.Errorf("%s", i18n.T("webdav.unsupportedSnapshotFormat", man.Format))
 	}
 	return man, envRaw, nil
 }
@@ -324,25 +326,25 @@ func BuildOfflineEnvelopeJSON(payloadRaw []byte, exportedAt string) ([]byte, err
 // DecryptArchivePayload 用主密码解密二进制归档载荷，自动执行 gzip 解压并还原 SyncBundle。
 func DecryptArchivePayload(payloadRaw []byte, passphrase string) (SyncBundle, error) {
 	if strings.TrimSpace(passphrase) == "" {
-		return SyncBundle{}, errors.New("请输入解密主密码")
+		return SyncBundle{}, errors.New(i18n.T("webdav.enterDecryptPassphrase"))
 	}
 	flags, iters, salt, nonce, ct, err := decodeBinaryEnvelope(payloadRaw)
 	if err != nil {
-		return SyncBundle{}, fmt.Errorf("解析加密载荷失败: %w", err)
+		return SyncBundle{}, fmt.Errorf("%s: %w", i18n.T("webdav.parsePayloadFailed"), err)
 	}
 	plain, err := persistence.DecryptBytesWithPassphrase(passphrase, salt, nonce, ct, iters)
 	if err != nil {
-		return SyncBundle{}, errors.New("同步主密码错误或密文已损坏，解密失败")
+		return SyncBundle{}, errors.New(i18n.T("webdav.decryptFailed"))
 	}
 	if flags&binaryEnvelopeFlagGzip != 0 {
 		plain, err = persistence.GzipDecompress(plain, maxArchiveEntryBytes)
 		if err != nil {
-			return SyncBundle{}, fmt.Errorf("解压同步数据包失败: %w", err)
+			return SyncBundle{}, fmt.Errorf("%s: %w", i18n.T("webdav.decompressFailed"), err)
 		}
 	}
 	var bundle SyncBundle
 	if err = json.Unmarshal(plain, &bundle); err != nil {
-		return SyncBundle{}, fmt.Errorf("解析同步数据包失败: %w", err)
+		return SyncBundle{}, fmt.Errorf("%s: %w", i18n.T("webdav.parseBundleFailed"), err)
 	}
 	return bundle, nil
 }

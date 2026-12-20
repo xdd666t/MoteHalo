@@ -1,6 +1,8 @@
+import "../locales/zh-CN";
 import React from "react";
 import { CalendarDays, RefreshCw } from "lucide-react";
 import { MoteHaloTooltip } from "@motehalo/core-design-system";
+import { t, useAppLocale } from "@motehalo/core-i18n";
 import type { CodexSubscriptionInfo } from "../codexHelpers";
 
 export interface CodexSubscriptionStripProps {
@@ -27,7 +29,7 @@ const TONE_STYLE: Record<
     border: "1px solid color-mix(in srgb, var(--motehalo-success) 20%, transparent)",
     accent: "var(--motehalo-success)",
     label: "color-mix(in srgb, var(--motehalo-success) 86%, var(--motehalo-text-primary))",
-    statusText: "有效期内",
+    get statusText() { return t("codex:sub.active"); },
     pillBg: "var(--motehalo-success-soft)",
   },
   warning: {
@@ -35,7 +37,7 @@ const TONE_STYLE: Record<
     border: "1px solid color-mix(in srgb, var(--motehalo-warning) 26%, transparent)",
     accent: "var(--motehalo-warning)",
     label: "color-mix(in srgb, var(--motehalo-warning) 86%, var(--motehalo-text-primary))",
-    statusText: "即将到期",
+    get statusText() { return t("codex:sub.warning"); },
     pillBg: "var(--motehalo-warning-soft)",
   },
   stale: {
@@ -43,7 +45,7 @@ const TONE_STYLE: Record<
     border: "1px solid var(--motehalo-border)",
     accent: "var(--motehalo-text-secondary)",
     label: "var(--motehalo-text-secondary)",
-    statusText: "待同步",
+    get statusText() { return t("codex:sub.stale"); },
     pillBg: "var(--motehalo-surface)",
   },
   expired: {
@@ -51,7 +53,7 @@ const TONE_STYLE: Record<
     border: "1px solid color-mix(in srgb, var(--motehalo-danger) 24%, transparent)",
     accent: "var(--motehalo-danger)",
     label: "var(--motehalo-danger)",
-    statusText: "已到期",
+    get statusText() { return t("codex:sub.expired"); },
     pillBg: "var(--motehalo-danger-soft)",
   },
 };
@@ -63,6 +65,7 @@ export const CodexSubscriptionStrip: React.FC<CodexSubscriptionStripProps> = ({
   isRefreshing = false,
   onRefresh,
 }) => {
+  useAppLocale();
   if (!info) {
     if (!showMissingHint) return null;
     return (
@@ -79,7 +82,7 @@ export const CodexSubscriptionStrip: React.FC<CodexSubscriptionStripProps> = ({
           style={{ color: "var(--motehalo-text-tertiary)" }}
         >
           <CalendarDays size={12} className="shrink-0 opacity-75" />
-          <span className="truncate">订阅有效期 · 暂未获取</span>
+          <span className="truncate">{t("codex:sub.missing")}</span>
         </span>
         {onRefresh && (
           <button
@@ -95,7 +98,7 @@ export const CodexSubscriptionStrip: React.FC<CodexSubscriptionStripProps> = ({
             style={{ color: "var(--motehalo-text-secondary)" }}
           >
             <RefreshCw size={10} className={isRefreshing ? "animate-spin" : undefined} />
-            刷新
+            {t("codex:sub.refresh")}
           </button>
         )}
       </div>
@@ -110,7 +113,7 @@ export const CodexSubscriptionStrip: React.FC<CodexSubscriptionStripProps> = ({
     <div className="flex min-w-[216px] flex-col gap-1.5">
       <div className="flex items-center justify-between gap-2">
         <span className="text-[11px] font-semibold" style={{ color: "var(--motehalo-text-primary)" }}>
-          Codex 订阅有效期
+          {t("codex:sub.title")}
         </span>
         <span
           className="rounded-[5px] px-1.5 py-[1px] text-[9.5px] font-semibold"
@@ -122,7 +125,7 @@ export const CodexSubscriptionStrip: React.FC<CodexSubscriptionStripProps> = ({
       <div className="flex flex-col gap-1">
         <div className="flex items-baseline justify-between gap-3">
           <span className="text-[10.5px]" style={{ color: "var(--motehalo-text-tertiary)" }}>
-            {isStale ? "上次记录到期" : "到期时间"}
+            {isStale ? t("codex:sub.lastRecordedExpiry") : t("codex:sub.expiryTime")}
           </span>
           <span
             className="font-mono text-[11px] font-semibold tabular-nums"
@@ -133,7 +136,7 @@ export const CodexSubscriptionStrip: React.FC<CodexSubscriptionStripProps> = ({
         </div>
         <div className="flex items-baseline justify-between gap-3">
           <span className="text-[10.5px]" style={{ color: "var(--motehalo-text-tertiary)" }}>
-            {isStale ? "当前状态" : "剩余时长"}
+            {isStale ? t("codex:sub.currentStatus") : t("codex:sub.remainingDuration")}
           </span>
           <span
             className="font-mono text-[11px] font-semibold tabular-nums"
@@ -148,8 +151,8 @@ export const CodexSubscriptionStrip: React.FC<CodexSubscriptionStripProps> = ({
         style={{ borderTop: "1px solid var(--motehalo-border)", color: "var(--motehalo-text-tertiary)" }}
       >
         {isStale
-          ? "当前付费套餐处于活跃状态，点击刷新可重新同步工作区最新订阅有效期"
-          : "点击卡片刷新按钮可同步最新工作区订阅状态"}
+          ? t("codex:sub.staleHint")
+          : t("codex:sub.activeHint")}
       </div>
     </div>
   );
@@ -174,16 +177,16 @@ export const CodexSubscriptionStrip: React.FC<CodexSubscriptionStripProps> = ({
           <CalendarDays size={12} className="shrink-0" style={{ color: palette.accent }} />
           {isExpired ? (
             <span className="text-[11px] font-semibold leading-none" style={{ color: palette.accent }}>
-              订阅已到期
+              {t("codex:sub.expiredLabel")}
             </span>
           ) : isStale ? (
             <span className="text-[11px] font-medium leading-none" style={{ color: palette.label }}>
-              套餐有效 · 待同步
+              {t("codex:sub.staleLabel")}
             </span>
           ) : (
             <>
               <span className="text-[11px] font-medium leading-none" style={{ color: palette.label }}>
-                订阅有效期
+                {t("codex:sub.validLabel")}
               </span>
               <span
                 className="font-mono text-[11.5px] font-bold leading-none tabular-nums"
@@ -208,7 +211,7 @@ export const CodexSubscriptionStrip: React.FC<CodexSubscriptionStripProps> = ({
             style={{ color: "var(--motehalo-text-secondary)" }}
           >
             <RefreshCw size={10} className={isRefreshing ? "animate-spin" : undefined} />
-            刷新
+            {t("codex:sub.refresh")}
           </button>
         ) : (
           <span

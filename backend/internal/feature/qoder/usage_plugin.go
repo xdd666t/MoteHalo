@@ -8,6 +8,7 @@ import (
 
 	"motehalo/backend/internal/ai/spi"
 	"motehalo/backend/internal/ai/usage"
+	"motehalo/backend/internal/core/i18n"
 )
 
 func (p *Plugin) usageSources() []qoderLocalSource {
@@ -39,9 +40,9 @@ func (p *Plugin) usageSources() []qoderLocalSource {
 
 func (p *Plugin) UsageCapabilities() spi.UsageCapabilities {
 	return spi.UsageCapabilities{
-		Platform: PlatformID, Mode: "token_session", SourceKind: "local_db", SourceLabel: "Qoder 本地会话数据库 + CLI JSONL",
+		Platform: PlatformID, Mode: "token_session", SourceKind: "local_db", SourceLabel: i18n.T("qoder.usageSourceLabel"),
 		HasCacheMetrics: true, HasBucketPrediction: true, HasPricingTable: true, CanManualSync: true,
-		DataSourceHint: "只读增量解析 Qoder/QoderCN local.db token_info 元数据（不读取正文）与 CLI projects JSONL",
+		DataSourceHint: i18n.T("qoder.usageSourceHint"),
 	}
 }
 

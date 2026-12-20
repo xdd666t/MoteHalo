@@ -18,6 +18,7 @@ import {
   Trash2,
   ZapOff,
 } from "lucide-react";
+import { t, useAppLocale } from "@motehalo/core-i18n";
 import { MoteHaloBadge, MoteHaloButton, MoteHaloIconButton } from "@motehalo/core-design-system";
 import type { ManagedInstance } from "@motehalo/ai-sdk";
 
@@ -56,6 +57,7 @@ export const InstanceCardItem: React.FC<InstanceCardItemProps> = ({
   onEdit,
   onDelete,
 }) => {
+  useAppLocale();
   const busyLifecycle =
     instBusyAction === "start" ||
     instBusyAction === "stop" ||
@@ -89,28 +91,28 @@ export const InstanceCardItem: React.FC<InstanceCardItemProps> = ({
             {variantLabel && <MoteHaloBadge tone="neutral">{variantLabel}</MoteHaloBadge>}
             {supportsLocalStateBootstrap && (
               <MoteHaloBadge tone={inst.localStateReady ? "success" : "warning"}>
-                {inst.localStateReady ? "加密存储就绪" : "待初始化"}
+                {inst.localStateReady ? t("aiWorkbench:instances.localReady") : t("aiWorkbench:instances.localPending")}
               </MoteHaloBadge>
             )}
           </div>
           <div className="mt-1 truncate text-[11px]" style={{ color: "var(--motehalo-text-secondary)" }}>
-            绑定账号：{boundLabel}
+            {t("aiWorkbench:instances.boundAccountPrefix", { label: boundLabel })}
           </div>
         </div>
         <MoteHaloBadge tone={inst.running ? "success" : "neutral"} dot>
-          {inst.running ? (inst.lastPid ? `PID ${inst.lastPid}` : "运行中") : "已停止"}
+          {inst.running ? (inst.lastPid ? `PID ${inst.lastPid}` : t("aiWorkbench:instances.running")) : t("aiWorkbench:instances.stopped")}
         </MoteHaloBadge>
       </div>
 
       <div className="flex flex-wrap items-center gap-1.5 text-[10px]">
         <MoteHaloBadge tone={inst.fingerprintMode === "system_default" ? "neutral" : "accent"}>
           <Fingerprint size={10} className="mr-0.5 inline" />
-          {inst.fingerprintLabel || "自动隔离指纹"}
+          {inst.fingerprintLabel || t("aiWorkbench:instances.defaultFpLabel")}
           {inst.fingerprintShort ? ` · ${inst.fingerprintShort}` : ""}
         </MoteHaloBadge>
         <MoteHaloBadge tone={inst.proxy?.failClosed ? "success" : "neutral"}>
           <Globe size={10} className="mr-0.5 inline" />
-          {inst.effectiveProxyLabel || "继承系统代理"}
+          {inst.effectiveProxyLabel || t("aiWorkbench:instances.defaultProxyLabel")}
           {inst.lastExitCountry ? ` [${inst.lastExitCountry}]` : ""}
         </MoteHaloBadge>
         {inst.proxy?.failClosed && (
@@ -119,10 +121,10 @@ export const InstanceCardItem: React.FC<InstanceCardItemProps> = ({
             Fail-Closed
           </MoteHaloBadge>
         )}
-        {inst.extensionsMode === "isolated" && <MoteHaloBadge tone="neutral">独立扩展</MoteHaloBadge>}
+        {inst.extensionsMode === "isolated" && <MoteHaloBadge tone="neutral">{t("aiWorkbench:instances.isolatedExtBadge")}</MoteHaloBadge>}
         {inst.lastExitIp && (
           <span className="font-mono text-[10px]" style={{ color: "var(--motehalo-text-tertiary)" }}>
-            出口 {inst.lastExitIp}
+            {t("aiWorkbench:instances.exitIpLabel", { ip: inst.lastExitIp })}
           </span>
         )}
       </div>
@@ -154,7 +156,7 @@ export const InstanceCardItem: React.FC<InstanceCardItemProps> = ({
         </span>
         <button
           type="button"
-          title="打开实例隔离目录"
+          title={t("aiWorkbench:instances.openDirTitle")}
           onClick={() => onOpenProfileDir(inst.profileDir)}
           className="shrink-0 cursor-pointer hover:text-[var(--motehalo-accent)]"
         >
@@ -173,7 +175,7 @@ export const InstanceCardItem: React.FC<InstanceCardItemProps> = ({
                   icon={<AppWindow size={11} />}
                   onClick={() => onFocus(inst.id)}
                 >
-                  聚焦
+                  {t("aiWorkbench:instances.focusBtn")}
                 </MoteHaloButton>
               )}
               <MoteHaloButton
@@ -183,13 +185,13 @@ export const InstanceCardItem: React.FC<InstanceCardItemProps> = ({
                 icon={instBusyAction === "stop" ? <Loader2 size={11} className="animate-spin" /> : <Square size={11} />}
                 onClick={() => onStop(inst.id, false)}
               >
-                停止
+                {t("aiWorkbench:instances.stopBtn")}
               </MoteHaloButton>
               <MoteHaloIconButton
                 size="sm"
                 variant="danger"
-                title="强制结束实例进程树"
-                aria-label="强制结束实例"
+                title={t("aiWorkbench:instances.forceStopTitle")}
+                aria-label={t("aiWorkbench:instances.forceStopAria")}
                 disabled={busyLifecycle}
                 onClick={() => onStop(inst.id, true)}
               >
@@ -206,7 +208,7 @@ export const InstanceCardItem: React.FC<InstanceCardItemProps> = ({
                   icon={instBusyAction === "start" ? <Loader2 size={11} className="animate-spin" /> : <Sparkles size={11} />}
                   onClick={() => onStart(inst.id, true)}
                 >
-                  一键初始化
+                  {t("aiWorkbench:instances.bootstrapBtn")}
                 </MoteHaloButton>
               ) : (
                 <MoteHaloButton
@@ -216,13 +218,13 @@ export const InstanceCardItem: React.FC<InstanceCardItemProps> = ({
                   icon={instBusyAction === "start" ? <Loader2 size={11} className="animate-spin" /> : <Play size={11} />}
                   onClick={() => onStart(inst.id, false)}
                 >
-                  启动实例
+                  {t("aiWorkbench:instances.startBtn")}
                 </MoteHaloButton>
               )}
               <MoteHaloIconButton
                 size="sm"
-                title="启动前 6 步合规与代理预检"
-                aria-label={`预检实例 ${inst.name}`}
+                title={t("aiWorkbench:instances.preflightTip")}
+                aria-label={t("aiWorkbench:instances.preflightAria", { name: inst.name })}
                 disabled={instBusyAction === "preflight"}
                 onClick={() => onPreflight(inst)}
               >
@@ -234,8 +236,8 @@ export const InstanceCardItem: React.FC<InstanceCardItemProps> = ({
         <div className="flex items-center gap-1">
           <MoteHaloIconButton
             size="sm"
-            title="克隆为新隔离实例（自动生成全新指纹）"
-            aria-label={`克隆实例 ${inst.name}`}
+            title={t("aiWorkbench:instances.cloneTip")}
+            aria-label={t("aiWorkbench:instances.cloneAria", { name: inst.name })}
             disabled={instBusyAction === "clone"}
             onClick={() => onClone(inst)}
           >
@@ -243,8 +245,8 @@ export const InstanceCardItem: React.FC<InstanceCardItemProps> = ({
           </MoteHaloIconButton>
           <MoteHaloIconButton
             size="sm"
-            title="重置实例隔离目录"
-            aria-label={`重置实例目录 ${inst.name}`}
+            title={t("aiWorkbench:instances.resetTip")}
+            aria-label={t("aiWorkbench:instances.resetAria", { name: inst.name })}
             disabled={busyLifecycle || inst.running}
             onClick={() => onRequestReset(inst)}
           >
@@ -252,8 +254,8 @@ export const InstanceCardItem: React.FC<InstanceCardItemProps> = ({
           </MoteHaloIconButton>
           <MoteHaloIconButton
             size="sm"
-            title="编辑实例"
-            aria-label="编辑实例"
+            title={t("aiWorkbench:instances.editTip")}
+            aria-label={t("aiWorkbench:instances.editTip")}
             disabled={busyLifecycle || inst.running}
             onClick={() => onEdit(inst)}
           >
@@ -263,8 +265,8 @@ export const InstanceCardItem: React.FC<InstanceCardItemProps> = ({
             <MoteHaloIconButton
               size="sm"
               variant="danger"
-              title="删除实例"
-              aria-label="删除实例"
+              title={t("aiWorkbench:instances.deleteTip")}
+              aria-label={t("aiWorkbench:instances.deleteTip")}
               disabled={busyLifecycle || inst.running}
               onClick={() => onDelete(inst)}
             >

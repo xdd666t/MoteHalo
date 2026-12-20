@@ -20,6 +20,9 @@
     },
     {
       "path": "../../core/foundation"
+    },
+    {
+      "path": "../../core/i18n"
     }
   ]
 }

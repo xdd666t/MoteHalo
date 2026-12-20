@@ -14,6 +14,7 @@ import (
 
 	"motehalo/backend/internal/ai/hostenv"
 	"motehalo/backend/internal/ai/spi"
+	"motehalo/backend/internal/core/i18n"
 )
 
 type ghUserResp struct {
@@ -86,17 +87,17 @@ func (p *Plugin) doJSONGet(ctx context.Context, endpoint, authHeader, accept str
 func (p *Plugin) fetchGitHubProfile(ctx context.Context, ghToken string) (ghUserResp, string, error) {
 	status, body, err := p.doJSONGet(ctx, p.apiBase()+"/user", "Bearer "+ghToken, "application/vnd.github+json")
 	if err != nil {
-		return ghUserResp{}, "", fmt.Errorf("请求 GitHub 用户资料失败: %w", err)
+		return ghUserResp{}, "", fmt.Errorf("%s: %w", i18n.T("copilot.reqProfileFailed"), err)
 	}
 	if status == http.StatusUnauthorized {
-		return ghUserResp{}, "", &copilotHTTPErr{status: status, msg: "REAUTH: GitHub Token 已失效 (HTTP 401)"}
+		return ghUserResp{}, "", &copilotHTTPErr{status: status, msg: i18n.T("copilot.reauthTokenExpired401")}
 	}
 	if status < 200 || status >= 300 {
-		return ghUserResp{}, "", &copilotHTTPErr{status: status, msg: fmt.Errorf("请求 GitHub 用户资料失败 (HTTP %d)", status).Error()}
+		return ghUserResp{}, "", &copilotHTTPErr{status: status, msg: i18n.T("copilot.reqProfileHTTP", status)}
 	}
 	var user ghUserResp
 	if err = json.Unmarshal(body, &user); err != nil || strings.TrimSpace(user.Login) == "" {
-		return ghUserResp{}, "", errors.New("解析 GitHub 用户资料失败")
+		return ghUserResp{}, "", errors.New(i18n.T("copilot.parseProfileFailed"))
 	}
 	email := strings.TrimSpace(user.Email)
 	if email == "" {
@@ -133,20 +134,20 @@ func (p *Plugin) fetchPrimaryGitHubEmail(ctx context.Context, ghToken string) st
 func (p *Plugin) fetchCopilotData(ctx context.Context, ghToken string) (copilotTokenResp, copilotUserInfoResp, error) {
 	status, body, err := p.doJSONGet(ctx, p.apiBase()+"/copilot_internal/v2/token", "token "+ghToken, "application/json")
 	if err != nil {
-		return copilotTokenResp{}, copilotUserInfoResp{}, fmt.Errorf("请求 Copilot 令牌失败: %w", err)
+		return copilotTokenResp{}, copilotUserInfoResp{}, fmt.Errorf("%s: %w", i18n.T("copilot.reqCopilotTokenFailed"), err)
 	}
 	if status == http.StatusUnauthorized {
-		return copilotTokenResp{}, copilotUserInfoResp{}, &copilotHTTPErr{status: status, msg: "REAUTH: GitHub 授权已失效，请重新登录"}
+		return copilotTokenResp{}, copilotUserInfoResp{}, &copilotHTTPErr{status: status, msg: i18n.T("copilot.reauthAuthExpired")}
 	}
 	if status == http.StatusForbidden {
-		return copilotTokenResp{}, copilotUserInfoResp{}, &copilotHTTPErr{status: status, msg: "当前 GitHub 账号未开通 Copilot 或缺少所需权限 (HTTP 403)"}
+		return copilotTokenResp{}, copilotUserInfoResp{}, &copilotHTTPErr{status: status, msg: i18n.T("copilot.copilotUnavailable403")}
 	}
 	if status < 200 || status >= 300 {
-		return copilotTokenResp{}, copilotUserInfoResp{}, &copilotHTTPErr{status: status, msg: fmt.Sprintf("请求 Copilot 令牌失败 (HTTP %d)", status)}
+		return copilotTokenResp{}, copilotUserInfoResp{}, &copilotHTTPErr{status: status, msg: i18n.T("copilot.reqCopilotTokenHTTP", status)}
 	}
 	var tok copilotTokenResp
 	if err = json.Unmarshal(body, &tok); err != nil {
-		return copilotTokenResp{}, copilotUserInfoResp{}, fmt.Errorf("解析 Copilot 令牌响应失败: %w", err)
+		return copilotTokenResp{}, copilotUserInfoResp{}, fmt.Errorf("%s: %w", i18n.T("copilot.parseCopilotTokenFailed"), err)
 	}
 
 	var uInfo copilotUserInfoResp
@@ -215,22 +216,22 @@ func buildCopilotQuota(tok copilotTokenResp, uInfo copilotUserInfoResp, nowMs in
 
 	if len(uInfo.QuotaSnapshots) > 0 {
 		if pm, ok := uInfo.QuotaSnapshots["premium_interactions"].(map[string]any); ok {
-			q.Premium = parseSnapshotMetric(pm, "premium", "高级模型")
+			q.Premium = parseSnapshotMetric(pm, "premium", i18n.T("copilot.labelPremiumModels"))
 		} else if pm, ok := uInfo.QuotaSnapshots["premium_models"].(map[string]any); ok {
-			q.Premium = parseSnapshotMetric(pm, "premium", "高级模型")
+			q.Premium = parseSnapshotMetric(pm, "premium", i18n.T("copilot.labelPremiumModels"))
 		}
 		if cm, ok := uInfo.QuotaSnapshots["chat"].(map[string]any); ok {
 			q.Chat = parseSnapshotMetric(cm, "chat", "Chat")
 		}
 		if im, ok := uInfo.QuotaSnapshots["completions"].(map[string]any); ok {
-			q.Inline = parseSnapshotMetric(im, "inline", "补全")
+			q.Inline = parseSnapshotMetric(im, "inline", i18n.T("copilot.labelCompletions"))
 		}
 	}
 
 	if len(tok.LimitedUserQuotas) > 0 {
 		kv := parseTokenKVMap(tok.Token)
 		if !q.Inline.HasData {
-			q.Inline = parseLimitedQuotaMetric(tok.LimitedUserQuotas["completions"], kv["cq"], "inline", "补全")
+			q.Inline = parseLimitedQuotaMetric(tok.LimitedUserQuotas["completions"], kv["cq"], "inline", i18n.T("copilot.labelCompletions"))
 		}
 		if !q.Chat.HasData {
 			q.Chat = parseLimitedQuotaMetric(tok.LimitedUserQuotas["chat"], kv["tq"], "chat", "Chat")
@@ -315,7 +316,7 @@ func (p *Plugin) findExistingCopilotAccountID(ctx context.Context, githubID int6
 func (p *Plugin) buildUpsertFromGitHubToken(ctx context.Context, ghToken, tokenType, scope string) (spi.UpsertAccountCmd, error) {
 	ghToken = strings.TrimSpace(ghToken)
 	if ghToken == "" {
-		return spi.UpsertAccountCmd{}, errors.New("GitHub Access Token 不能为空")
+		return spi.UpsertAccountCmd{}, errors.New(i18n.T("copilot.emptyToken"))
 	}
 	user, email, err := p.fetchGitHubProfile(ctx, ghToken)
 	if err != nil {
@@ -373,7 +374,7 @@ func (p *Plugin) RefreshAccount(ctx context.Context, acc spi.StoredAccount, _ bo
 	creds := p.openCredentials(acc)
 	if strings.TrimSpace(creds.GitHubAccessToken) == "" {
 		reauth := true
-		reason := "缺少 GitHub Access Token，请重新授权"
+		reason := i18n.T("copilot.missingTokenReauth")
 		return spi.AccountMutation{RequiresReauth: &reauth, ReauthReason: &reason}, errors.New(reason)
 	}
 	if p.svc.Proxy != nil {
@@ -454,19 +455,19 @@ func (p *Plugin) RefreshAccount(ctx context.Context, acc spi.StoredAccount, _ bo
 func (p *Plugin) ImportTokens(ctx context.Context, text string) (int, int, error) {
 	trimmed := strings.TrimSpace(text)
 	if trimmed == "" {
-		return 0, 0, errors.New("请输入 GitHub OAuth Token 或 JSON 内容")
+		return 0, 0, errors.New(i18n.T("copilot.pastePrompt"))
 	}
 	var cmds []spi.UpsertAccountCmd
 	if strings.HasPrefix(trimmed, "{") || strings.HasPrefix(trimmed, "[") {
 		var arr []map[string]any
 		if strings.HasPrefix(trimmed, "[") {
 			if err := json.Unmarshal([]byte(trimmed), &arr); err != nil {
-				return 0, 0, fmt.Errorf("JSON 数组解析失败: %w", err)
+				return 0, 0, fmt.Errorf("%s: %w", i18n.T("copilot.parseJSONArrayFailed"), err)
 			}
 		} else {
 			var obj map[string]any
 			if err := json.Unmarshal([]byte(trimmed), &obj); err != nil {
-				return 0, 0, fmt.Errorf("JSON 对象解析失败: %w", err)
+				return 0, 0, fmt.Errorf("%s: %w", i18n.T("copilot.parseJSONObjectFailed"), err)
 			}
 			arr = []map[string]any{obj}
 		}
@@ -490,7 +491,7 @@ func (p *Plugin) ImportTokens(ctx context.Context, text string) (int, int, error
 		}
 	}
 	if len(cmds) == 0 {
-		return 0, 0, errors.New("未识别到有效的 GitHub Copilot 凭据")
+		return 0, 0, errors.New(i18n.T("copilot.unrecognizedCred"))
 	}
 	added, updated := 0, 0
 	for _, cmd := range cmds {

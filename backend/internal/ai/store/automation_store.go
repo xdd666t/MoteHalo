@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"motehalo/backend/internal/ai/spi"
+	"motehalo/backend/internal/core/i18n"
 )
 
 const (
@@ -180,7 +181,7 @@ func (r *Repository) DeleteWakeupTask(ctx context.Context, id string) error {
 		return err
 	}
 	if aff, _ := res.RowsAffected(); aff == 0 {
-		return fmt.Errorf("未找到唤醒任务: %s", id)
+		return fmt.Errorf("%s", i18n.T("ai.store.wakeupNotFound", i18n.Vars{"id": id}))
 	}
 	r.bumpRevisionLocked(plat)
 	return nil

@@ -9,6 +9,7 @@ import (
 	"motehalo/backend/internal/ai/spi"
 	"motehalo/backend/internal/ai/store"
 	"motehalo/backend/internal/core/contract"
+	"motehalo/backend/internal/core/i18n"
 )
 
 const (
@@ -81,7 +82,7 @@ func (s *Service) HandleTrayAction(ctx context.Context, actionID string) (bool, 
 		rest := strings.TrimPrefix(actionID, ActionSwitchPrefix)
 		parts := strings.SplitN(rest, ":", 2)
 		if len(parts) != 2 || strings.TrimSpace(parts[0]) == "" || strings.TrimSpace(parts[1]) == "" {
-			return true, fmt.Errorf("无效的托盘切号指令: %s", actionID)
+			return true, fmt.Errorf("%s", i18n.T("ai.tray.invalidSwitchAction", i18n.Vars{"action": actionID}))
 		}
 		switchCtx, cancel := context.WithTimeout(ctx, 20*time.Second)
 		defer cancel()
@@ -282,9 +283,9 @@ func BuildTrayContributionWithPlatformOptions(
 		var sub []contract.TrayMenuItemSpec
 		if rec := pickRecommendedProjection(visible, card.ActiveAccountID); rec != nil {
 			recLbl := compactShortName(spi.NonEmptyOr(rec.Title, rec.Subtitle), privacy)
-			prefix := "一键切到推荐号"
+			prefix := i18n.T("ai.tray.switchRecommended")
 			if scoped {
-				prefix += " [按筛选范围]"
+				prefix += i18n.T("ai.tray.scopedSuffix")
 			}
 			reason := strings.TrimSpace(rec.RecommendReason)
 			if reason == "" {
@@ -302,7 +303,7 @@ func BuildTrayContributionWithPlatformOptions(
 		}
 		sub = append(sub, contract.TrayMenuItemSpec{
 			ID:       "tray_refresh_" + d.ID,
-			Label:    "刷新 " + d.DisplayName + " 配额",
+			Label:    i18n.T("ai.tray.refreshPlatformQuota", i18n.Vars{"name": d.DisplayName}),
 			ActionID: ActionRefreshPrefix + d.ID,
 		})
 
@@ -420,7 +421,7 @@ func formatHeaderCount(name string, vis, total int, scoped bool) string {
 func compactShortName(raw string, privacy bool) string {
 	s := strings.TrimSpace(raw)
 	if s == "" {
-		return "未命名"
+		return i18n.T("ai.tray.unnamed")
 	}
 	if privacy {
 		return maskEmailOrName(s)

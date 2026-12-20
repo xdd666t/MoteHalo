@@ -17,6 +17,7 @@ import (
 	"time"
 
 	"motehalo/backend/internal/ai/spi"
+	"motehalo/backend/internal/core/i18n"
 )
 
 type pendingOAuth struct {
@@ -29,11 +30,13 @@ type pendingOAuth struct {
 	Listener        net.Listener
 }
 
-const zedCallbackSuccessHTML = `<!doctype html><html><head><meta charset="utf-8"><title>Zed 登录成功</title></head>` +
-	`<body style="font-family:sans-serif;background:#0f172a;color:#e2e8f0;padding:36px;text-align:center;">` +
-	`<h2 style="color:#22c55e;">Zed 授权已完成</h2>` +
-	`<p>凭据已加密回传至 MoteHalo，您可以安全关闭此页面。</p>` +
-	`<script>setTimeout(function(){window.close();},1200);</script></body></html>`
+func zedCallbackSuccessHTML() string {
+	return `<!doctype html><html><head><meta charset="utf-8"><title>` + i18n.T("zed.htmlTitle") + `</title></head>` +
+		`<body style="font-family:sans-serif;background:#0f172a;color:#e2e8f0;padding:36px;text-align:center;">` +
+		`<h2 style="color:#22c55e;">` + i18n.T("zed.htmlHeading") + `</h2>` +
+		`<p>` + i18n.T("zed.htmlBody") + `</p>` +
+		`<script>setTimeout(function(){window.close();},1200);</script></body></html>`
+}
 
 func decodeURLSafeBase64(raw string) ([]byte, error) {
 	s := strings.TrimSpace(raw)
@@ -48,22 +51,22 @@ func decodeURLSafeBase64(raw string) ([]byte, error) {
 
 func decryptAccessToken(priv *rsa.PrivateKey, encryptedB64 string) (string, error) {
 	if priv == nil {
-		return "", errors.New("缺少 Zed OAuth RSA 私钥")
+		return "", errors.New(i18n.T("zed.missingRSAPrivateKey"))
 	}
 	ciphertext, err := decodeURLSafeBase64(encryptedB64)
 	if err != nil {
-		return "", fmt.Errorf("解析 Zed 加密令牌 Base64 失败: %w", err)
+		return "", fmt.Errorf("%s: %w", i18n.T("zed.parseBase64Failed"), err)
 	}
 	plain, err := rsa.DecryptOAEP(sha256.New(), rand.Reader, priv, ciphertext, nil)
 	if err != nil {
 		plain, err = rsa.DecryptPKCS1v15(rand.Reader, priv, ciphertext) //nolint:staticcheck // Zed OAuth protocol fallback compatibility
 		if err != nil {
-			return "", fmt.Errorf("解密 Zed access_token 失败: %w", err)
+			return "", fmt.Errorf("%s: %w", i18n.T("zed.decryptTokenFailed"), err)
 		}
 	}
 	tok := strings.TrimSpace(string(plain))
 	if tok == "" {
-		return "", errors.New("解密后的 Zed access_token 为空")
+		return "", errors.New(i18n.T("zed.decryptedTokenEmpty"))
 	}
 	return tok, nil
 }
@@ -74,13 +77,13 @@ func (p *Plugin) StartOAuth(_ context.Context, req spi.StartOAuthReq) (spi.OAuth
 
 	priv, err := rsa.GenerateKey(rand.Reader, 2048)
 	if err != nil {
-		return spi.OAuthSessionView{}, fmt.Errorf("生成 Zed RSA-2048 密钥对失败: %w", err)
+		return spi.OAuthSessionView{}, fmt.Errorf("%s: %w", i18n.T("zed.genRSAKeyFailed"), err)
 	}
 	pubB64 := base64.RawURLEncoding.EncodeToString(x509.MarshalPKCS1PublicKey(&priv.PublicKey))
 
 	ln, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
-		return spi.OAuthSessionView{}, fmt.Errorf("监听 Zed 本地回调端口失败: %w", err)
+		return spi.OAuthSessionView{}, fmt.Errorf("%s: %w", i18n.T("zed.listenCallbackFailed"), err)
 	}
 	port := ln.Addr().(*net.TCPAddr).Port
 	loginID := "zed_oauth_" + spi.RandomHex(6)
@@ -92,7 +95,7 @@ func (p *Plugin) StartOAuth(_ context.Context, req spi.StartOAuthReq) (spi.OAuth
 		Mode:            "browser",
 		LoginID:         loginID,
 		AuthURL:         authURL,
-		CallbackHint:    fmt.Sprintf("请在浏览器完成 Zed 授权登录，回调将自动发往 http://127.0.0.1:%d/；若浏览器未自动跳转，也可直接粘贴回调链接。", port),
+		CallbackHint:    i18n.T("zed.browserPrompt", port),
 		ReauthAccountID: strings.TrimSpace(req.ReauthAccountID),
 		Status:          "pending",
 		ExpiresAt:       expiresAt,
@@ -127,7 +130,7 @@ func (p *Plugin) newZedOAuthCallbackHandler(sessCtx context.Context, pend *pendi
 	return func(w http.ResponseWriter, r *http.Request) {
 		q := r.URL.Query()
 		if errCode := strings.TrimSpace(q.Get("error")); errCode != "" {
-			msg := "Zed 授权失败: " + errCode
+			msg := i18n.T("zed.authFailedPrefix") + errCode
 			if desc := strings.TrimSpace(q.Get("error_description")); desc != "" {
 				msg += " (" + desc + ")"
 			}
@@ -141,7 +144,7 @@ func (p *Plugin) newZedOAuthCallbackHandler(sessCtx context.Context, pend *pendi
 		encTok := strings.TrimSpace(q.Get("access_token"))
 		if userID == "" || encTok == "" {
 			w.WriteHeader(http.StatusBadRequest)
-			_, _ = w.Write([]byte("Zed OAuth 回调缺少 user_id 或 access_token"))
+			_, _ = w.Write([]byte(i18n.T("zed.callbackMissingParams")))
 			return
 		}
 		if err := p.completeOAuthCredentials(sessCtx, pend, userID, encTok); err != nil {
@@ -153,7 +156,7 @@ func (p *Plugin) newZedOAuthCallbackHandler(sessCtx context.Context, pend *pendi
 		}
 		w.Header().Set("Content-Type", "text/html; charset=utf-8")
 		w.WriteHeader(http.StatusOK)
-		_, _ = w.Write([]byte(zedCallbackSuccessHTML))
+		_, _ = w.Write([]byte(zedCallbackSuccessHTML()))
 		go p.ClearPendingOAuth()
 	}
 }
@@ -174,7 +177,7 @@ func (p *Plugin) startZedOAuthWorkers(sessCtx context.Context, loginID string, s
 		case <-sessCtx.Done():
 			p.closePendingIfMatch(loginID)
 		case <-timer.C:
-			p.svc.OAuth.Finish(loginID, "expired", "Zed 登录已超时")
+			p.svc.OAuth.Finish(loginID, "expired", i18n.T("zed.loginTimeout"))
 			p.closePendingIfMatch(loginID)
 		}
 	}()
@@ -224,17 +227,17 @@ func (p *Plugin) completeOAuthCredentials(ctx context.Context, pend *pendingOAut
 func (p *Plugin) SubmitOAuthCallback(ctx context.Context, loginID, callbackURL string) error {
 	raw := strings.TrimSpace(callbackURL)
 	if raw == "" {
-		return errors.New("回调链接不能为空")
+		return errors.New(i18n.T("zed.emptyCallbackURL"))
 	}
 	p.oauthMu.Lock()
 	pend := p.pending
 	p.oauthMu.Unlock()
 	if pend == nil || (loginID != "" && pend.LoginID != loginID) {
-		return errors.New("当前没有进行中的 Zed OAuth 登录会话，请重新发起")
+		return errors.New(i18n.T("zed.noActiveSession"))
 	}
 	if time.Now().UnixMilli() > pend.ExpiresAt {
 		p.ClearPendingOAuth()
-		return errors.New("Zed 登录会话已超时，请重新发起")
+		return errors.New(i18n.T("zed.sessionTimeout"))
 	}
 
 	normalized := raw
@@ -247,25 +250,25 @@ func (p *Plugin) SubmitOAuthCallback(ctx context.Context, loginID, callbackURL s
 	}
 	parsed, err := url.Parse(normalized)
 	if err != nil {
-		return fmt.Errorf("解析回调链接失败: %w", err)
+		return fmt.Errorf("%s: %w", i18n.T("zed.parseCallbackFailed"), err)
 	}
 	host := strings.ToLower(parsed.Hostname())
 	if host != "127.0.0.1" && host != "localhost" {
-		return errors.New("回调地址主机必须为 127.0.0.1 或 localhost")
+		return errors.New(i18n.T("zed.callbackHostInvalid"))
 	}
 	if portStr := parsed.Port(); portStr != "" {
 		if gotPort, convErr := strconv.Atoi(portStr); convErr != nil || gotPort != pend.Port {
-			return fmt.Errorf("回调端口不匹配，期望 %d", pend.Port)
+			return fmt.Errorf("%s", i18n.T("zed.callbackPortMismatch", pend.Port))
 		}
 	}
 	q := parsed.Query()
 	if errCode := strings.TrimSpace(q.Get("error")); errCode != "" {
-		return fmt.Errorf("授权失败: %s", errCode)
+		return fmt.Errorf("%s", i18n.T("zed.authFailedFmt", errCode))
 	}
 	userID := strings.TrimSpace(q.Get("user_id"))
 	encTok := strings.TrimSpace(q.Get("access_token"))
 	if userID == "" || encTok == "" {
-		return errors.New("回调链接缺少 user_id 或 access_token 参数")
+		return errors.New(i18n.T("zed.callbackMissingQueryParams"))
 	}
 	if err = p.completeOAuthCredentials(ctx, pend, userID, encTok); err != nil {
 		return err

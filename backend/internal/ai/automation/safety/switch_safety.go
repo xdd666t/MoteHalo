@@ -15,6 +15,7 @@ import (
 	"motehalo/backend/internal/ai/hostenv"
 	"motehalo/backend/internal/ai/spi"
 	"motehalo/backend/internal/ai/store"
+	"motehalo/backend/internal/core/i18n"
 	"motehalo/backend/internal/core/persistence"
 	"motehalo/backend/internal/core/platform"
 )
@@ -421,19 +422,19 @@ func (s *SwitchSafety) ListHistory(ctx context.Context, platformID string) ([]sp
 func (s *SwitchSafety) RollbackSnapshot(ctx context.Context, snapshotID string) (string, error) {
 	cleanID := filepath.Base(strings.TrimSpace(snapshotID))
 	if cleanID == "" || cleanID == "." || cleanID == ".." || strings.ContainsAny(cleanID, `/\`) {
-		return "", fmt.Errorf("无效的快照 ID")
+		return "", fmt.Errorf("%s", i18n.T("ai.automation.snapInvalidID"))
 	}
 	if err := s.waitPendingID(ctx, cleanID); err != nil {
-		return "", fmt.Errorf("等待切前快照落盘失败: %w", err)
+		return "", fmt.Errorf("%s", i18n.T("ai.automation.snapWaitErr", i18n.Vars{"err": err}))
 	}
 	snapDir := filepath.Join(s.SnapshotsDir(), cleanID)
 	raw, err := os.ReadFile(filepath.Join(snapDir, "manifest.json"))
 	if err != nil {
-		return "", fmt.Errorf("未找到切前快照 %s: %w", cleanID, err)
+		return "", fmt.Errorf("%s", i18n.T("ai.automation.snapNotFound", i18n.Vars{"id": cleanID, "err": err}))
 	}
 	var man switchSnapshotManifest
 	if err = json.Unmarshal(raw, &man); err != nil {
-		return "", fmt.Errorf("切前快照清单损坏: %w", err)
+		return "", fmt.Errorf("%s", i18n.T("ai.automation.snapManifestCorrupt", i18n.Vars{"err": err}))
 	}
 	if err := s.restoreSnapshotFiles(snapDir, man.Files); err != nil {
 		return "", err
@@ -446,10 +447,10 @@ func (s *SwitchSafety) RollbackSnapshot(ctx context.Context, snapshotID string) 
 	}
 	s.RecordHistory(ctx, spi.SwitchHistoryEntry{
 		Platform:      man.Platform,
-		AccountLabel:  "回滚快照 " + cleanID,
+		AccountLabel:  i18n.T("ai.automation.snapHistoryLabel", i18n.Vars{"id": cleanID}),
 		Trigger:       "rollback",
 		SnapshotID:    cleanID,
-		WrittenTarget: "已还原切前本机状态",
+		WrittenTarget: i18n.T("ai.automation.snapHistoryTarget"),
 		CreatedAt:     time.Now().UnixMilli(),
 	})
 	return man.Platform, nil
@@ -465,7 +466,7 @@ func (s *SwitchSafety) restoreSnapshotFiles(snapDir string, files []switchSnapsh
 		}
 		data, rErr := os.ReadFile(filepath.Join(snapDir, f.BackupName))
 		if rErr != nil {
-			return fmt.Errorf("读取快照文件 %s 失败: %w", f.BackupName, rErr)
+			return fmt.Errorf("%s", i18n.T("ai.automation.snapReadFileErr", i18n.Vars{"name": f.BackupName, "err": rErr}))
 		}
 		if f.Encrypted {
 			var decErr error
@@ -475,7 +476,7 @@ func (s *SwitchSafety) restoreSnapshotFiles(snapDir string, files []switchSnapsh
 			}
 		}
 		if wErr := persistence.AtomicWriteFile(f.TargetPath, data, 0o600); wErr != nil {
-			return fmt.Errorf("还原文件 %s 失败: %w", f.TargetPath, wErr)
+			return fmt.Errorf("%s", i18n.T("ai.automation.snapRestoreFileErr", i18n.Vars{"path": f.TargetPath, "err": wErr}))
 		}
 	}
 	return nil
@@ -483,15 +484,15 @@ func (s *SwitchSafety) restoreSnapshotFiles(snapDir string, files []switchSnapsh
 
 func (s *SwitchSafety) decryptSnapshotBlob(name string, data []byte) ([]byte, error) {
 	if s.env == nil || s.env.SecretVault == nil {
-		return nil, fmt.Errorf("缺少本机密钥库，无法解密快照文件 %s", name)
+		return nil, fmt.Errorf("%s", i18n.T("ai.automation.snapNoVaultForFile", i18n.Vars{"name": name}))
 	}
 	opened, oErr := s.env.SecretVault.Open(strings.TrimSpace(string(data)))
 	if oErr != nil {
-		return nil, fmt.Errorf("解密快照文件 %s 失败: %w", name, oErr)
+		return nil, fmt.Errorf("%s", i18n.T("ai.automation.snapDecryptFileErr", i18n.Vars{"name": name, "err": oErr}))
 	}
 	decoded, dErr := base64.StdEncoding.DecodeString(opened)
 	if dErr != nil {
-		return nil, fmt.Errorf("解析快照文件 %s 失败: %w", name, dErr)
+		return nil, fmt.Errorf("%s", i18n.T("ai.automation.snapParseFileErr", i18n.Vars{"name": name, "err": dErr}))
 	}
 	return decoded, nil
 }
@@ -513,14 +514,14 @@ func (s *SwitchSafety) restoreSnapshotCreds(creds []switchSnapshotCred) error {
 		}
 		opened, oErr := s.env.SecretVault.Open(cred.BlobSealed)
 		if oErr != nil {
-			return fmt.Errorf("解密系统凭据 %s 失败: %w", spec.DisplayLabel(), oErr)
+			return fmt.Errorf("%s", i18n.T("ai.automation.snapDecryptCredErr", i18n.Vars{"label": spec.DisplayLabel(), "err": oErr}))
 		}
 		blob, dErr := base64.StdEncoding.DecodeString(opened)
 		if dErr != nil {
 			continue
 		}
 		if wErr := s.env.CredStore.Write(spec, blob); wErr != nil {
-			return fmt.Errorf("还原系统凭据 %s 失败: %w", spec.DisplayLabel(), wErr)
+			return fmt.Errorf("%s", i18n.T("ai.automation.snapRestoreCredErr", i18n.Vars{"label": spec.DisplayLabel(), "err": wErr}))
 		}
 	}
 	return nil
@@ -532,15 +533,15 @@ func (s *SwitchSafety) restoreSnapshotSQLiteKeys(items []switchSnapshotSQLiteKey
 			continue
 		}
 		if s.env == nil || s.env.SecretVault == nil {
-			return fmt.Errorf("缺少本机密钥库，无法解密 SQLite 键值快照 %s", sq.DBPath)
+			return fmt.Errorf("%s", i18n.T("ai.automation.snapNoVaultForSQLite", i18n.Vars{"path": sq.DBPath}))
 		}
 		opened, oErr := s.env.SecretVault.Open(sq.ValuesSealed)
 		if oErr != nil {
-			return fmt.Errorf("解密 SQLite 键值快照 %s 失败: %w", sq.DBPath, oErr)
+			return fmt.Errorf("%s", i18n.T("ai.automation.snapDecryptSQLiteErr", i18n.Vars{"path": sq.DBPath, "err": oErr}))
 		}
 		var entries []capturedSQLiteKeyEntry
 		if uErr := json.Unmarshal([]byte(opened), &entries); uErr != nil {
-			return fmt.Errorf("解析 SQLite 键值快照 %s 失败: %w", sq.DBPath, uErr)
+			return fmt.Errorf("%s", i18n.T("ai.automation.snapParseSQLiteErr", i18n.Vars{"path": sq.DBPath, "err": uErr}))
 		}
 		updates := make(map[string]*string, len(entries))
 		for _, ent := range entries {
@@ -552,7 +553,7 @@ func (s *SwitchSafety) restoreSnapshotSQLiteKeys(items []switchSnapshotSQLiteKey
 			}
 		}
 		if wErr := hostenv.WriteSQLiteItemTable(sq.DBPath, updates); wErr != nil {
-			return fmt.Errorf("还原 SQLite 键值快照 %s 失败: %w", sq.DBPath, wErr)
+			return fmt.Errorf("%s", i18n.T("ai.automation.snapRestoreSQLiteErr", i18n.Vars{"path": sq.DBPath, "err": wErr}))
 		}
 	}
 	return nil

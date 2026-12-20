@@ -12,6 +12,7 @@ import (
 	"motehalo/backend/internal/ai/fingerprint"
 	"motehalo/backend/internal/ai/proxy"
 	"motehalo/backend/internal/ai/spi"
+	"motehalo/backend/internal/core/i18n"
 	"motehalo/backend/internal/core/process"
 )
 
@@ -55,7 +56,7 @@ func (s *Service) ValidateManagedDir(platformID, profileDir string) error {
 	}
 	cleanProfile, err := CanonicalizePathForOverlap(profileDir)
 	if err != nil {
-		return fmt.Errorf("解析多开实例目录失败: %w", err)
+		return fmt.Errorf("%s", i18n.T("ai.instances.errResolveDir", i18n.Vars{"err": err}))
 	}
 	for _, root := range ic.HostDataRoots() {
 		cleanRoot, rErr := CanonicalizePathForOverlap(root)
@@ -63,7 +64,7 @@ func (s *Service) ValidateManagedDir(platformID, profileDir string) error {
 			continue
 		}
 		if PathsOverlap(cleanProfile, cleanRoot) {
-			return fmt.Errorf("多开目录 %s 与宿主默认数据目录 %s 重叠，已阻止启动以防串号污染", profileDir, root)
+			return fmt.Errorf("%s", i18n.T("ai.instances.errDirOverlap", i18n.Vars{"profileDir": profileDir, "root": root}))
 		}
 	}
 	return nil
@@ -83,7 +84,7 @@ func (s *Service) CheckAccountConcurrency(ctx context.Context, inst spi.ManagedI
 			continue
 		}
 		if s.ResolveLivePID(other) != 0 {
-			return fmt.Errorf("该账号已在运行中的多开实例「%s」中使用，已阻止同号并发双开", other.Name)
+			return fmt.Errorf("%s", i18n.T("ai.instances.errAccountConcurrent", i18n.Vars{"name": other.Name}))
 		}
 	}
 	return nil
@@ -103,7 +104,7 @@ func (s *Service) StartWithOptions(ctx context.Context, instanceID string, unbou
 	}
 	extraArgs := SplitArgsLoose(inst.ExtraArgs)
 	if hasArgPrefix(extraArgs, "--user-data-dir") || hasArgPrefix(extraArgs, "--data-dir") {
-		return inst, errors.New("额外启动参数不能覆盖实例隔离目录")
+		return inst, errors.New(i18n.T("ai.instances.errOverrideDirArg"))
 	}
 	launchInst := inst
 	if unboundBootstrap {
@@ -112,10 +113,10 @@ func (s *Service) StartWithOptions(ctx context.Context, instanceID string, unbou
 	effProxy := s.proxy.ResolveEffectiveForInstance(ctx, launchInst)
 	preflight := s.RunPreflight(ctx, launchInst, effProxy.FailClosed)
 	if !preflight.CanStart {
-		return s.AnnotateForView(ctx, inst), errors.New(spi.NonEmptyOr(preflight.BlockingError, "启动前合规预检未通过"))
+		return s.AnnotateForView(ctx, inst), errors.New(spi.NonEmptyOr(preflight.BlockingError, i18n.T("ai.instances.errPreflightFailed")))
 	}
 	if err = os.MkdirAll(launchInst.ProfileDir, 0o700); err != nil {
-		return spi.ManagedInstance{}, fmt.Errorf("准备实例目录失败: %w", err)
+		return spi.ManagedInstance{}, fmt.Errorf("%s", i18n.T("ai.instances.errPrepDir", i18n.Vars{"err": err}))
 	}
 	boundAcc, err := s.resolveBoundLaunchAccount(ctx, ic, launchInst, unboundBootstrap)
 	if err != nil {
@@ -139,7 +140,7 @@ func (s *Service) StartWithOptions(ctx context.Context, instanceID string, unbou
 		return inst, err
 	}
 	if effProxy != s.proxy.ResolveEffectiveForInstance(ctx, launchInst) {
-		return inst, errors.New("代理配置已变化，请重新预检")
+		return inst, errors.New(i18n.T("ai.instances.errProxyChanged"))
 	}
 	if err = s.spawnAndFinalizeInstance(ctx, &inst, spec, preflight.ProxyProbe); err != nil {
 		return inst, err
@@ -154,7 +155,7 @@ func (s *Service) loadStartableInstance(ctx context.Context, instanceID string) 
 		return spi.ManagedInstance{}, nil, err
 	}
 	if !ok {
-		return spi.ManagedInstance{}, nil, fmt.Errorf("未找到多开实例: %s", instanceID)
+		return spi.ManagedInstance{}, nil, fmt.Errorf("%s", i18n.T("ai.instances.notFound", i18n.Vars{"id": instanceID}))
 	}
 	_, ic, err := s.instanceCapable(inst.Platform)
 	if err != nil {
@@ -164,10 +165,10 @@ func (s *Service) loadStartableInstance(ctx context.Context, instanceID string) 
 		return inst, nil, err
 	}
 	if s.ResolveLivePID(inst) != 0 {
-		return s.AnnotateForView(ctx, inst), nil, errors.New("该实例已在运行，请使用聚焦窗口")
+		return s.AnnotateForView(ctx, inst), nil, errors.New(i18n.T("ai.instances.errAlreadyRunning"))
 	}
 	if fingerprint.NormalizeMode(inst.FingerprintMode) == spi.FingerprintModeAutoIsolated && inst.InlineFingerprint == nil {
-		fp := fingerprint.NewGeneratedProfile(inst.Name+" 独立指纹", inst.Platform)
+		fp := fingerprint.NewGeneratedProfile(i18n.T("ai.instances.isolatedFpSuffix", i18n.Vars{"name": inst.Name}), inst.Platform)
 		inst.InlineFingerprint = &fp
 		if err = s.repo.SaveInstance(ctx, inst); err != nil {
 			return inst, nil, err
@@ -185,7 +186,7 @@ func (s *Service) resolveBoundLaunchAccount(ctx context.Context, ic spi.Instance
 		return nil, loadErr
 	}
 	if !found {
-		return nil, errors.New("绑定账号已不存在")
+		return nil, errors.New(i18n.T("ai.instances.errBoundAccountGone"))
 	}
 	if ic.ReconcileInstanceWriteback(ctx, launchInst.ProfileDir, acc) {
 		acc, found, loadErr = s.repo.GetAccount(ctx, launchInst.Platform, launchInst.BindAccountID)
@@ -193,7 +194,7 @@ func (s *Service) resolveBoundLaunchAccount(ctx context.Context, ic spi.Instance
 			return nil, loadErr
 		}
 		if !found {
-			return nil, errors.New("回写后绑定账号已不存在")
+			return nil, errors.New(i18n.T("ai.instances.errBoundAccountGoneAfterSync"))
 		}
 	}
 	return &acc, nil
@@ -206,7 +207,7 @@ func (s *Service) setupInstanceProxyBridge(instanceID string, effProxy spi.Resol
 	}
 	bridgeURL, err := s.proxy.EnsureBridge(instanceID, effProxy)
 	if err != nil {
-		return "", false, fmt.Errorf("启动实例本地代理桥失败: %w", err)
+		return "", false, fmt.Errorf("%s", i18n.T("ai.instances.errStartBridge", i18n.Vars{"err": err}))
 	}
 	return bridgeURL, true, nil
 }
@@ -306,7 +307,7 @@ func (s *Service) spawnAndFinalizeInstance(ctx context.Context, inst *spi.Manage
 		})
 	}
 	if err != nil {
-		return fmt.Errorf("启动多开实例失败: %w", err)
+		return fmt.Errorf("%s", i18n.T("ai.instances.errLaunchFailed", i18n.Vars{"err": err}))
 	}
 	inst.LastPID = uint32(pid)
 	if err = s.confirmLaunch(inst, spec); err != nil {
@@ -320,7 +321,7 @@ func (s *Service) spawnAndFinalizeInstance(ctx context.Context, inst *spi.Manage
 	saveCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
 	defer cancel()
 	if err = s.repo.SaveInstance(saveCtx, *inst); err != nil {
-		return fmt.Errorf("实例已启动，但保存状态失败: %w", err)
+		return fmt.Errorf("%s", i18n.T("ai.instances.errSaveStateAfterLaunch", i18n.Vars{"err": err}))
 	}
 	if s.resolver != nil {
 		s.resolver.NotifyChanged(inst.Platform)
@@ -339,7 +340,7 @@ func (s *Service) stopLocked(ctx context.Context, instanceID string, force bool)
 		return err
 	}
 	if !ok {
-		return fmt.Errorf("未找到多开实例: %s", instanceID)
+		return fmt.Errorf("%s", i18n.T("ai.instances.notFound", i18n.Vars{"id": instanceID}))
 	}
 	var stopErr error
 	if pids := s.collectLivePIDs(inst); len(pids) > 0 {
@@ -362,9 +363,9 @@ func (s *Service) stopLocked(ctx context.Context, instanceID string, force bool)
 				s.resolver.NotifyChanged(inst.Platform)
 			}
 			if stopErr != nil {
-				return fmt.Errorf("停止多开实例失败 (PID: %v): %w", still, stopErr)
+				return fmt.Errorf("%s", i18n.T("ai.instances.errStopFailed", i18n.Vars{"pids": fmt.Sprint(still), "err": stopErr}))
 			}
-			return fmt.Errorf("多开实例仍有进程运行中 (PID: %v)，请检查是否被系统权限保护", still)
+			return fmt.Errorf("%s", i18n.T("ai.instances.errStillRunning", i18n.Vars{"pids": fmt.Sprint(still)}))
 		}
 	}
 	if stopErr != nil {

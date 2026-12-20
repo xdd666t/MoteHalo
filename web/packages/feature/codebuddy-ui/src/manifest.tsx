@@ -1,3 +1,5 @@
+import "./locales/zh-CN";
+import { t } from "@motehalo/core-i18n";
 import { defineStandardPlatformFeature } from "@motehalo/ai-workbench";
 import { CodeBuddyIcon } from "./CodeBuddyIcon";
 
@@ -6,8 +8,11 @@ const feature = defineStandardPlatformFeature({
   order: 29,
   defaultPinned: false,
   label: "CodeBuddy",
-  description: "CodeBuddy 国内版 (CN) / 国际版 (Global) 严格双区隔离、资源包积分监控、CN 每日签到与加密多开",
-  keywords: ["codebuddy", "codebuddy cn", "tencent", "genie", "ide", "签到"],
+  get description() {
+    return t("codebuddy:manifest.description");
+  },
+  // @i18n-ignore: bilingual command palette search keywords
+  keywords: ["codebuddy", "codebuddy cn", "tencent", "genie", "ide", "签到", "checkin"],
   icon: ({ size }) => <CodeBuddyIcon size={size} />,
 });
 

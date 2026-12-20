@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"motehalo/backend/internal/ai/spi"
+	"motehalo/backend/internal/core/i18n"
 	"motehalo/backend/internal/core/persistence"
 )
 
@@ -348,14 +349,14 @@ func ReadJetBrainsSecret(configDir string) (string, bool, error) {
 func WriteJetBrainsSecret(configDir, value string) (string, error) {
 	configCanon, err := filepath.EvalSymlinks(configDir)
 	if err != nil {
-		return "", fmt.Errorf("无法解析 JetBrains 配置目录 (%s): %w", configDir, err)
+		return "", fmt.Errorf("%s: %w", i18n.T("codebuddy.resolveJetBrainsConfigFailed", configDir), err)
 	}
 	secretPath := filepath.Join(configCanon, filepath.FromSlash(JetBrainsSecretRelPath))
 	parentDir := filepath.Dir(secretPath)
 	if _, sErr := os.Stat(parentDir); sErr == nil {
 		parentCanon, cErr := filepath.EvalSymlinks(parentDir)
 		if cErr != nil || !isPathWithin(configCanon, parentCanon) {
-			return "", fmt.Errorf("JetBrains options 目录存在越界符号链接，已拒绝写入: %s", parentDir)
+			return "", errors.New(i18n.T("codebuddy.jetbrainsSymlinkEscape", parentDir))
 		}
 	}
 
@@ -365,11 +366,11 @@ func WriteJetBrainsSecret(configDir, value string) (string, error) {
 		parsed := ParseJetBrainsSecretEntries(content)
 		declared := strings.Count(content, "<Entry ")
 		if len(parsed) != declared {
-			return "", fmt.Errorf("secret-storage.xml 声明 %d 条 Entry 但仅解析出 %d 条，已拒绝覆盖以保护其他插件凭据", declared, len(parsed))
+			return "", errors.New(i18n.T("codebuddy.jetbrainsEntryCountMismatch", declared, len(parsed)))
 		}
 		entries = parsed
 	} else if !errors.Is(rErr, os.ErrNotExist) {
-		return "", fmt.Errorf("读取 JetBrains secret-storage.xml 失败: %w", rErr)
+		return "", fmt.Errorf("%s: %w", i18n.T("codebuddy.readJetBrainsSecretFailed"), rErr)
 	}
 
 	replaced := false
@@ -384,7 +385,7 @@ func WriteJetBrainsSecret(configDir, value string) (string, error) {
 		entries = append(entries, XMLSecretEntry{Key: ExtSecretKey, Value: value})
 	}
 	if err := persistence.AtomicWriteFile(secretPath, []byte(SerializeJetBrainsSecretEntries(entries)), 0o600); err != nil {
-		return "", fmt.Errorf("写入 JetBrains secret-storage.xml 失败: %w", err)
+		return "", fmt.Errorf("%s: %w", i18n.T("codebuddy.writeJetBrainsSecretFailed"), err)
 	}
 	return secretPath, nil
 }

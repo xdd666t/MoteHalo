@@ -16,6 +16,7 @@ import (
 	"motehalo/backend/internal/ai/fingerprint"
 	"motehalo/backend/internal/ai/hostenv"
 	"motehalo/backend/internal/ai/spi"
+	"motehalo/backend/internal/core/i18n"
 )
 
 type vscodeGitHubSession struct {
@@ -84,7 +85,7 @@ func (p *Plugin) readSessionsFromDataRoot(dataRoot string, includeShared bool) (
 		}
 		var sessions []vscodeGitHubSession
 		if err = json.Unmarshal([]byte(plain), &sessions); err != nil {
-			return nil, fmt.Errorf("解析 VS Code GitHub 会话失败: %w", err)
+			return nil, fmt.Errorf("%s: %w", i18n.T("copilot.parseSessionFailed"), err)
 		}
 		return sessions, nil
 	}
@@ -101,14 +102,14 @@ func (p *Plugin) ImportLocal(ctx context.Context, _ string) ([]spi.UpsertAccount
 		}
 	}
 	if !hasDB {
-		return nil, fmt.Errorf("未检测到本机 VS Code 数据库 (%s)", hostenv.VSCodeStateDBPath(root))
+		return nil, fmt.Errorf("%s", i18n.T("copilot.localDBNotFound", hostenv.VSCodeStateDBPath(root)))
 	}
 	sessions, err := p.readSessionsFromDataRoot(root, true)
 	if err != nil {
 		return nil, err
 	}
 	if len(sessions) == 0 {
-		return nil, errors.New("本机 VS Code 中未发现已登录的 GitHub 会话")
+		return nil, errors.New(i18n.T("copilot.noGitHubSession"))
 	}
 
 	targetLogin := p.readDiskActiveLogin()
@@ -145,7 +146,7 @@ func (p *Plugin) ImportLocal(ctx context.Context, _ string) ([]spi.UpsertAccount
 		out = append(out, cmd)
 	}
 	if len(out) == 0 {
-		return nil, errors.New("未能从本机 VS Code GitHub 会话中解析出有效 Copilot 账号")
+		return nil, errors.New(i18n.T("copilot.parseAccountFailed"))
 	}
 	return out, nil
 }
@@ -188,7 +189,7 @@ func mergeCopilotSessions(existing []vscodeGitHubSession, newSess vscodeGitHubSe
 func (p *Plugin) injectIntoDataRoot(dataRoot string, acc spi.StoredAccount, includeShared bool) error {
 	creds := p.openCredentials(acc)
 	if strings.TrimSpace(creds.GitHubAccessToken) == "" {
-		return errors.New("账号缺少 GitHub Access Token，无法切号")
+		return errors.New(i18n.T("copilot.missingTokenSwitch"))
 	}
 	pl := decodePayload(acc)
 	login := spi.NonEmptyOr(pl.GitHubLogin, acc.DisplayName)
@@ -223,7 +224,7 @@ func (p *Plugin) injectIntoDataRoot(dataRoot string, acc spi.StoredAccount, incl
 	}
 	secretBuf, err := hostenv.EncodeVSCodeSecretStorageForApp(dataRoot, copilotSafeStorageApps, string(encoded))
 	if err != nil {
-		return fmt.Errorf("加密写入 VS Code GitHub 会话失败: %w", err)
+		return fmt.Errorf("%s: %w", i18n.T("copilot.encryptWriteSessionFailed"), err)
 	}
 	items := map[string]string{
 		hostenv.VSCodeSecretStorageKey(vscodeGitHubAuthExtID, vscodeGitHubAuthSecretKey): secretBuf,
@@ -231,7 +232,7 @@ func (p *Plugin) injectIntoDataRoot(dataRoot string, acc spi.StoredAccount, incl
 	}
 	for _, dbPath := range p.stateDBWritePaths(dataRoot, includeShared) {
 		if err = hostenv.WriteVSCodeItems(dbPath, items); err != nil {
-			return fmt.Errorf("写入 VS Code state.vscdb (%s) 失败: %w", dbPath, err)
+			return fmt.Errorf("%s: %w", i18n.T("copilot.writeStateDBFailed", dbPath), err)
 		}
 	}
 	return nil
@@ -251,7 +252,7 @@ func (p *Plugin) SwitchAccount(ctx context.Context, acc spi.StoredAccount, opts 
 		}
 	}
 	taskID := opts.OperationID
-	p.svc.SwitchSafety.EmitStage(taskID, 1, 4, label, "留存 VS Code state.vscdb 键级快照")
+	p.svc.SwitchSafety.EmitStage(taskID, 1, 4, label, i18n.T("copilot.stageSnapshot"))
 	snapKeys := []string{
 		hostenv.VSCodeSecretStorageKey(vscodeGitHubAuthExtID, vscodeGitHubAuthSecretKey),
 		vscodeCopilotCurrentKey,
@@ -266,16 +267,16 @@ func (p *Plugin) SwitchAccount(ctx context.Context, acc spi.StoredAccount, opts 
 	}
 	snapID := p.svc.SwitchSafety.CaptureSnapshotEx(PlatformID, snapFiles, nil, sqlSpecs)
 	if restart {
-		p.svc.SwitchSafety.EmitStage(taskID, 2, 4, label, "正在关闭 VS Code")
+		p.svc.SwitchSafety.EmitStage(taskID, 2, 4, label, i18n.T("copilot.stageClosing"))
 		if stopErr := p.StopClient(ctx, ""); stopErr != nil {
-			return spi.SwitchResult{SnapshotID: snapID}, fmt.Errorf("关闭客户端失败，已取消写入: %w", stopErr)
+			return spi.SwitchResult{SnapshotID: snapID}, fmt.Errorf("%s: %w", i18n.T("copilot.closeClientFailed"), stopErr)
 		}
 	}
-	p.svc.SwitchSafety.EmitStage(taskID, 3, 4, label, "正在加密回写 VS Code GitHub Copilot 会话")
+	p.svc.SwitchSafety.EmitStage(taskID, 3, 4, label, i18n.T("copilot.stageWriting"))
 	if err := p.injectIntoDataRoot(root, acc, true); err != nil {
 		return spi.SwitchResult{SnapshotID: snapID, RollbackSafe: true}, err
 	}
-	writtenTarget := "已加密写入 VS Code state.vscdb (github.auth)"
+	writtenTarget := i18n.T("copilot.encryptedWrote")
 	var warns []string
 	if cfg.SyncOpenCodeOnSwitch && p.svc.Host != nil {
 		creds := p.openCredentials(acc)
@@ -293,14 +294,14 @@ func (p *Plugin) SwitchAccount(ctx context.Context, acc spi.StoredAccount, opts 
 			})
 			if usedV2 {
 				if v2Err != nil {
-					warns = append(warns, "同步 OpenCode V2 失败: "+v2Err.Error())
+					warns = append(warns, i18n.T("copilot.syncOpenCodeV2FailedPrefix")+v2Err.Error())
 				} else {
 					writtenTarget += " + " + v2Target
 				}
 			} else {
 				entry := map[string]any{"type": "oauth", "access": tok, "refresh": tok, "expires": int64(0)}
 				if _, ocErr := hostenv.UpsertOpenCodeAuthEntry(p.svc.Host.HomeDir(), p.svc.Host.AppDataDir(), p.svc.Host.IsolatedHost(), "github-copilot", entry); ocErr != nil {
-					warns = append(warns, "同步 OpenCode 失败: "+ocErr.Error())
+					warns = append(warns, i18n.T("copilot.syncOpenCodeFailedPrefix")+ocErr.Error())
 				} else {
 					writtenTarget += " + OpenCode (github-copilot)"
 				}
@@ -312,7 +313,7 @@ func (p *Plugin) SwitchAccount(ctx context.Context, acc spi.StoredAccount, opts 
 		if err := p.svc.SwitchSafety.WaitSwitchCooldown(ctx, taskID, label); err != nil {
 			return spi.SwitchResult{SnapshotID: snapID, RollbackSafe: true}, err
 		}
-		p.svc.SwitchSafety.EmitStage(taskID, 4, 4, label, "正在启动 VS Code")
+		p.svc.SwitchSafety.EmitStage(taskID, 4, 4, label, i18n.T("copilot.stageStarting"))
 		if err := p.LaunchClient(ctx, ""); err != nil {
 			warns = append(warns, err.Error())
 		} else {
@@ -355,7 +356,7 @@ func (p *Plugin) IsInstanceLocalStateReady(profileDir string) bool {
 func (p *Plugin) PreflightInstance(_ context.Context, _ spi.ManagedInstance, acc *spi.StoredAccount) []spi.InstancePreflightCheck {
 	if acc != nil && acc.RequiresReauth {
 		return []spi.InstancePreflightCheck{{
-			Key: "copilot_auth", Label: "GitHub 授权", Status: "block", Message: "账号授权已失效，请重新登录",
+			Key: "copilot_auth", Label: i18n.T("copilot.authTitle"), Status: "block", Message: i18n.T("copilot.authExpiredRelogin"),
 		}}
 	}
 	return nil
@@ -369,7 +370,7 @@ func (p *Plugin) PrepareInstanceLaunch(_ context.Context, req spi.InstanceLaunch
 	}
 	exe := p.ResolveExecutable(req.CustomPaths)
 	if exe.ExePath == "" {
-		return spi.InstanceLaunchSpec{}, errors.New("未检测到 VS Code 客户端可执行程序")
+		return spi.InstanceLaunchSpec{}, errors.New(i18n.T("copilot.exeNotDetected"))
 	}
 	_ = fingerprint.ApplyVSCodeProxySettings(req.Instance.ProfileDir, req.EffectiveProxyURL, req.EffectiveProxy.Mode)
 	args := append([]string{"--user-data-dir=" + req.Instance.ProfileDir}, req.ProxyFlags...)

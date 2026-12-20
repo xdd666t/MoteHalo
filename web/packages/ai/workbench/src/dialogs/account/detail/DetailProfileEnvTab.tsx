@@ -1,6 +1,7 @@
 import React from "react";
 import { Copy, Edit3, Fingerprint, Globe, KeyRound, Tag } from "lucide-react";
 import { MoteHaloBadge, MoteHaloButton } from "@motehalo/core-design-system";
+import { t, useAppLocale } from "@motehalo/core-i18n";
 import {
   maskIdentity,
   type DeviceFingerprintProfile,
@@ -28,31 +29,41 @@ function describeProxyBinding(
   profiles: readonly ProxyProfileView[],
 ): { readonly modeText: string; readonly detailText: string; readonly guardText: string } {
   if (!binding || !binding.mode || binding.mode === "inherit") {
-    return { modeText: "继承平台 / 全局设置", detailText: "未单独覆写", guardText: "--" };
+    return {
+      modeText: t("aiWorkbench:detail.proxyModeInherit"),
+      detailText: t("aiWorkbench:detail.proxyDetailInherit"),
+      guardText: "--",
+    };
   }
   if (binding.mode === "direct") {
-    return { modeText: "强制直连（绕过代理）", detailText: "直连本机网络", guardText: "--" };
+    return {
+      modeText: t("aiWorkbench:detail.proxyModeDirect"),
+      detailText: t("aiWorkbench:detail.proxyDetailDirect"),
+      guardText: "--",
+    };
   }
   const guards = [
     binding.failClosed ? "Fail-Closed" : "",
-    binding.strictDnsGuard ? "DNS 防泄漏" : "",
-    binding.webrtcLeakGuard ? "WebRTC 防护" : "",
+    binding.strictDnsGuard ? t("aiWorkbench:detail.proxyGuardDns") : "",
+    binding.webrtcLeakGuard ? t("aiWorkbench:detail.proxyGuardWebRtc") : "",
   ].filter(Boolean);
   if (binding.mode === "profile") {
     const matched = profiles.find((p) => p.id === binding.profileId);
     const detail = matched
       ? `${matched.name} (${matched.scheme}://${matched.host}:${matched.port})`
-      : binding.profileId || "未指定配置";
+      : binding.profileId || t("aiWorkbench:detail.proxyUnsetProfile");
     return {
-      modeText: "独立代理配置",
-      detailText: binding.expectedCountry ? `${detail} · 预期 ${binding.expectedCountry}` : detail,
-      guardText: guards.length > 0 ? guards.join(" / ") : "默认",
+      modeText: t("aiWorkbench:detail.proxyModeProfile"),
+      detailText: binding.expectedCountry
+        ? `${detail}${t("aiWorkbench:detail.proxyExpectedSuffix", { country: binding.expectedCountry })}`
+        : detail,
+      guardText: guards.length > 0 ? guards.join(" / ") : t("aiWorkbench:detail.proxyGuardDefault"),
     };
   }
   return {
-    modeText: "自定义代理地址",
-    detailText: binding.customUrlRedacted || binding.customUrl || "已配置",
-    guardText: guards.length > 0 ? guards.join(" / ") : "默认",
+    modeText: t("aiWorkbench:detail.proxyModeCustom"),
+    detailText: binding.customUrlRedacted || binding.customUrl || t("aiWorkbench:detail.proxyConfiguredFallback"),
+    guardText: guards.length > 0 ? guards.join(" / ") : t("aiWorkbench:detail.proxyGuardDefault"),
   };
 }
 
@@ -67,6 +78,7 @@ export const DetailProfileEnvTab: React.FC<DetailProfileEnvTabProps> = ({
   onCopyText,
   onOpenEdit,
 }) => {
+  useAppLocale();
   const rawIdentity = account.identity || account.projection.title || account.id;
   const proxyInfo = describeProxyBinding(proxyBinding, proxyProfiles);
   const fpProfile = fingerprintId
@@ -83,30 +95,30 @@ export const DetailProfileEnvTab: React.FC<DetailProfileEnvTabProps> = ({
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-1.5 text-xs font-semibold" style={{ color: "var(--motehalo-text-primary)" }}>
             <Tag size={13} />
-            <span>账号档案与归属</span>
+            <span>{t("aiWorkbench:detail.profileSectionTitle")}</span>
           </div>
           <div className="flex items-center gap-1.5">
             <MoteHaloButton
               size="sm"
               variant="ghost"
               icon={<Copy size={12} />}
-              onClick={() => onCopyText(account.id, "内部账号 ID")}
+              onClick={() => onCopyText(account.id, t("aiWorkbench:detail.copyIdLabel"))}
             >
-              复制 ID
+              {t("aiWorkbench:detail.copyIdBtn")}
             </MoteHaloButton>
             <MoteHaloButton size="sm" variant="secondary" icon={<Edit3 size={12} />} onClick={onOpenEdit}>
-              编辑资料
+              {t("aiWorkbench:detail.editProfileBtn")}
             </MoteHaloButton>
           </div>
         </div>
         <div className="flex flex-col gap-1.5">
-          <DetailMetaRow label="账号标识" value={maskIdentity(rawIdentity, privacyMode)} />
-          <DetailMetaRow label="显示名称" value={account.displayName ? maskIdentity(account.displayName, privacyMode) : undefined} />
-          <DetailMetaRow label="内部 ID" value={account.id} />
-          <DetailMetaRow label="账号分组" value={groupName || "未分组"} />
-          <DetailMetaRow label="分区" value={account.projection.partitionLabel || account.partitionKey} />
-          <DetailMetaRow label="账号状态" value={account.status || "active"} />
-          <DetailMetaRow label="排序优先级" value={String(account.priority)} />
+          <DetailMetaRow label={t("aiWorkbench:detail.rowIdentity")} value={maskIdentity(rawIdentity, privacyMode)} />
+          <DetailMetaRow label={t("aiWorkbench:detail.rowDisplayName")} value={account.displayName ? maskIdentity(account.displayName, privacyMode) : undefined} />
+          <DetailMetaRow label={t("aiWorkbench:detail.rowInternalId")} value={account.id} />
+          <DetailMetaRow label={t("aiWorkbench:detail.rowGroup")} value={groupName || t("aiWorkbench:detail.ungrouped")} />
+          <DetailMetaRow label={t("aiWorkbench:detail.rowPartition")} value={account.projection.partitionLabel || account.partitionKey} />
+          <DetailMetaRow label={t("aiWorkbench:detail.rowStatus")} value={account.status || "active"} />
+          <DetailMetaRow label={t("aiWorkbench:detail.rowPriority")} value={String(account.priority)} />
         </div>
         {(account.tags?.length ?? 0) > 0 && (
           <div className="flex flex-wrap items-center gap-1.5 pt-1">
@@ -125,7 +137,7 @@ export const DetailProfileEnvTab: React.FC<DetailProfileEnvTabProps> = ({
             border: "1px solid var(--motehalo-border)",
           }}
         >
-          {account.notes ? account.notes : "暂无备注（点击右上角「编辑资料」补充购买渠道、用途或风控说明）"}
+          {account.notes ? account.notes : t("aiWorkbench:detail.notesEmpty")}
         </div>
       </section>
 
@@ -136,19 +148,19 @@ export const DetailProfileEnvTab: React.FC<DetailProfileEnvTabProps> = ({
       >
         <div className="flex items-center gap-1.5 text-xs font-semibold" style={{ color: "var(--motehalo-text-primary)" }}>
           <Globe size={13} />
-          <span>代理与设备指纹隔离</span>
+          <span>{t("aiWorkbench:detail.netSectionTitle")}</span>
         </div>
         <div className="flex flex-col gap-1.5">
-          <DetailMetaRow label="代理模式" value={proxyInfo.modeText} />
-          <DetailMetaRow label="绑定节点" value={proxyInfo.detailText} />
-          <DetailMetaRow label="隔离防护" value={proxyInfo.guardText} />
+          <DetailMetaRow label={t("aiWorkbench:detail.rowProxyMode")} value={proxyInfo.modeText} />
+          <DetailMetaRow label={t("aiWorkbench:detail.rowProxyNode")} value={proxyInfo.detailText} />
+          <DetailMetaRow label={t("aiWorkbench:detail.rowGuards")} value={proxyInfo.guardText} />
           <DetailMetaRow
-            label="设备指纹"
-            value={fpProfile ? fpProfile.name : fingerprintId ? fingerprintId : "未绑定（使用宿主默认指纹）"}
+            label={t("aiWorkbench:detail.rowFp")}
+            value={fpProfile ? fpProfile.name : fingerprintId ? fingerprintId : t("aiWorkbench:detail.fpUnbound")}
           />
           <DetailMetaRow
-            label="本地凭据"
-            value={account.hasCredentials ? "已 AES-256-GCM 加密存储" : "缺失（需重新登录或导入）"}
+            label={t("aiWorkbench:detail.rowLocalCred")}
+            value={account.hasCredentials ? t("aiWorkbench:detail.credEncrypted") : t("aiWorkbench:detail.credMissing")}
           />
         </div>
       </section>
@@ -160,13 +172,13 @@ export const DetailProfileEnvTab: React.FC<DetailProfileEnvTabProps> = ({
       >
         <div className="flex items-center gap-1.5 text-xs font-semibold" style={{ color: "var(--motehalo-text-primary)" }}>
           <KeyRound size={13} />
-          <span>生命周期时间戳</span>
+          <span>{t("aiWorkbench:detail.lifecycleTitle")}</span>
         </div>
         <div className="grid grid-cols-2 gap-x-6 gap-y-1.5">
-          <DetailMetaRow label="首次导入" value={formatFullDateTime(account.createdAt)} />
-          <DetailMetaRow label="最近刷新" value={formatFullDateTime(account.lastRefreshedAt)} />
-          <DetailMetaRow label="最近切号" value={formatFullDateTime(account.lastSwitchedAt)} />
-          <DetailMetaRow label="最近使用" value={formatFullDateTime(account.lastUsedAt)} />
+          <DetailMetaRow label={t("aiWorkbench:detail.rowCreatedAt")} value={formatFullDateTime(account.createdAt)} />
+          <DetailMetaRow label={t("aiWorkbench:detail.rowLastRefreshed")} value={formatFullDateTime(account.lastRefreshedAt)} />
+          <DetailMetaRow label={t("aiWorkbench:detail.rowLastSwitched")} value={formatFullDateTime(account.lastSwitchedAt)} />
+          <DetailMetaRow label={t("aiWorkbench:detail.rowLastUsed")} value={formatFullDateTime(account.lastUsedAt)} />
         </div>
         {fpProfile?.machineId && (
           <div className="flex items-center gap-1.5 pt-1 font-mono text-[10.5px]" style={{ color: "var(--motehalo-text-tertiary)" }}>

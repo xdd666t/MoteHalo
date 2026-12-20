@@ -1,3 +1,5 @@
+import "./locales/zh-CN";
+import { t } from "@motehalo/core-i18n";
 import type { AIPlatformClientPlugin } from "@motehalo/ai-sdk";
 import { formatCredits, maskIdentity } from "@motehalo/ai-sdk";
 import { WorkBuddyAccountCard } from "./WorkBuddyAccountCard";
@@ -31,45 +33,72 @@ export const workbuddyAIPlugin: AIPlatformClientPlugin<
   brandColorLight: "#D97706",
   brandColorDark: "#FBBF24",
   brandSoftBg: "rgba(217, 119, 6, 0.12)",
-  usageMenuLabel: "WorkBuddy 用量分析",
+  get usageMenuLabel() {
+    return t("workbuddy:plugin.usageMenuLabel");
+  },
   usagePriorBudgetFallback: (tier) => {
     const up = tier.trim().toUpperCase();
+    // @i18n-ignore: matches backend localized tier names
     if (up.includes("ULTRA") || up.includes("旗舰") || up.includes("ENTERPRISE") || up.includes("企业")) {
       return 120;
     }
+    // @i18n-ignore: matches backend localized tier names
     if (up.includes("PRO") || up.includes("专业")) {
       return 45;
     }
     return 15;
   },
-  tierFilterOptions: [
-    { value: "ULTRA", label: "旗舰版 / ULTRA" },
-    { value: "PRO", label: "专业版 / PRO" },
-    { value: "ENTERPRISE", label: "企业版" },
-    { value: "TRIAL", label: "试用版" },
-    { value: "FREE", label: "免费版" },
-  ],
-  shortHint: "国内 / 国际双版",
-  localImportDesc:
-    "自动解密读取 workbuddy-desktop.info（国内版）与 workbuddy-desktop-ai.info（国际版），支持 5.6+ 字段加密与旧版 state.vscdb 回退。",
-  tokenImportPlaceholder: "粘贴 WorkBuddy Access Token 或 workbuddy-desktop(-ai).info JSON 内容",
-  oauthButtonLabel: "WorkBuddy 扫码 / 网页登录",
-  isolationHint:
-    "支持国内版与国际版（WorkBuddy AI）双区隔离多开 + 代理绑定 + 粘性设备指纹；停机自动回采最新 Token，严禁跨区混写。",
-  instanceVariantOptions: [
-    { value: "", label: "跟随绑定账号版本（默认）" },
-    { value: "cn", label: "WorkBuddy（国内版）" },
-    { value: "workbuddy_ai", label: "WorkBuddy AI（国际版）" },
-  ],
-  refreshProfileTags: ["国内/国际双版积分包", "24h 临期预警", "CN 每日错峰签到"],
-  refreshTransportDesc:
-    "按版本严格隔离拉取国内版（copilot.tencent.com）与国际版（workbuddy.ai）积分包明细；国内版同步每日签到状态。",
-  refreshSkipRuleDesc: "自动跳过需重新登录的失效账号。",
+  get tierFilterOptions() {
+    return [
+      { value: "ULTRA", label: t("workbuddy:tier.ultra") },
+      { value: "PRO", label: t("workbuddy:tier.pro") },
+      { value: "ENTERPRISE", label: t("workbuddy:tier.enterprise") },
+      { value: "TRIAL", label: t("workbuddy:tier.trial") },
+      { value: "FREE", label: t("workbuddy:tier.free") },
+    ];
+  },
+  get shortHint() {
+    return t("workbuddy:plugin.shortHint");
+  },
+  get localImportDesc() {
+    return t("workbuddy:plugin.localImportDesc");
+  },
+  get tokenImportPlaceholder() {
+    return t("workbuddy:plugin.tokenImportPlaceholder");
+  },
+  get oauthButtonLabel() {
+    return t("workbuddy:plugin.oauthButtonLabel");
+  },
+  get isolationHint() {
+    return t("workbuddy:plugin.isolationHint");
+  },
+  get instanceVariantOptions() {
+    return [
+      { value: "", label: t("workbuddy:partition.followAccount") },
+      { value: "cn", label: t("workbuddy:partition.cnOption") },
+      { value: "workbuddy_ai", label: t("workbuddy:partition.globalOption") },
+    ];
+  },
+  get refreshProfileTags() {
+    return [
+      t("workbuddy:plugin.tagPackages"),
+      t("workbuddy:plugin.tagExpiry"),
+      t("workbuddy:plugin.tagCheckin"),
+    ];
+  },
+  get refreshTransportDesc() {
+    return t("workbuddy:plugin.refreshTransportDesc");
+  },
+  get refreshSkipRuleDesc() {
+    return t("workbuddy:plugin.refreshSkipRuleDesc");
+  },
   checkinTabLabel: "WorkBuddy",
-  clientPathEntries: [
-    { key: "workbuddy", label: "WorkBuddy 国内版" },
-    { key: "workbuddy_ai", label: "WorkBuddy AI 国际版" },
-  ],
+  get clientPathEntries() {
+    return [
+      { key: "workbuddy", label: t("workbuddy:plugin.clientCn") },
+      { key: "workbuddy_ai", label: t("workbuddy:plugin.clientGlobal") },
+    ];
+  },
   order: 30,
   defaultPinned: true,
   renderIcon: (props) => <WorkBuddyIcon {...props} />,
@@ -78,10 +107,10 @@ export const workbuddyAIPlugin: AIPlatformClientPlugin<
     const p = acc.payload ?? {};
     const q = acc.quota;
     const creditsText = q?.unlimited
-      ? "无限制"
+      ? t("workbuddy:plugin.unlimited")
       : q?.hasTotalLeft
-        ? `${formatCredits(q.totalLeft)} 积分${(q.expiring24h ?? 0) > 0 ? ` · 临期 ${formatCredits(q.expiring24h)}` : ""}`
-        : "待刷新";
+        ? `${t("workbuddy:plugin.creditsValue", { value: formatCredits(q.totalLeft) })}${(q.expiring24h ?? 0) > 0 ? t("workbuddy:plugin.expiringSuffix", { value: formatCredits(q.expiring24h) }) : ""}`
+        : t("workbuddy:plugin.pendingRefresh");
     const rawIdentity = acc.identity || p.uid || p.nickname || acc.id;
     const isCN = isWorkBuddyCN(p.partition || acc.partitionKey, p.domain);
     return {
@@ -89,11 +118,11 @@ export const workbuddyAIPlugin: AIPlatformClientPlugin<
       id: acc.id,
       title: maskIdentity(p.nickname || acc.identity || p.uid, ctx.privacyMode),
       rawIdentity,
-      planLabel: q?.planLabel || "待刷新",
+      planLabel: q?.planLabel || t("workbuddy:plugin.pendingRefresh"),
       isActive: ctx.isActive,
       chips: [],
       creditsText,
-      warning: acc.requiresReauth ? acc.reauthReason || "需重登" : acc.quotaError,
+      warning: acc.requiresReauth ? acc.reauthReason || t("workbuddy:plugin.reauthNeeded") : acc.quotaError,
       canRefresh: true,
       canCheckin: isCN,
       checkedInToday: isCN ? p.checkin?.checkedInToday : undefined,
@@ -104,12 +133,14 @@ export const workbuddyAIPlugin: AIPlatformClientPlugin<
     const q = acc.quota;
     const isCN = isWorkBuddyCN(p.partition || acc.partitionKey, p.domain);
     const baseText = q?.unlimited
-      ? "无限制"
+      ? t("workbuddy:plugin.unlimited")
       : q?.hasTotalLeft
-        ? `剩余 ${formatCredits(q.totalLeft)} 积分`
-        : "待刷新";
+        ? t("workbuddy:plugin.remainingCredits", { value: formatCredits(q.totalLeft) })
+        : t("workbuddy:plugin.pendingRefresh");
     const expText =
-      q && (q.expiring24h ?? 0) > 0 ? ` · 24h到期 ${formatCredits(q.expiring24h)}` : "";
+      q && (q.expiring24h ?? 0) > 0
+        ? t("workbuddy:plugin.expiring24hSuffix", { value: formatCredits(q.expiring24h) })
+        : "";
     const rawIdentity = acc.identity || p.uid || p.nickname || acc.id;
     return {
       platform: "workbuddy",
@@ -118,9 +149,9 @@ export const workbuddyAIPlugin: AIPlatformClientPlugin<
       rawIdentity,
       groupName: ctx.groupName,
       tags: acc.tags,
-      planLabel: q?.planLabel || "待刷新",
+      planLabel: q?.planLabel || t("workbuddy:plugin.pendingRefresh"),
       quotaSummary: baseText + expText,
-      statusWarn: acc.requiresReauth ? acc.reauthReason || "需重登" : acc.quotaError,
+      statusWarn: acc.requiresReauth ? acc.reauthReason || t("workbuddy:plugin.reauthNeeded") : acc.quotaError,
       isActive: ctx.isActive,
       canRefresh: true,
       canCheckin: isCN,

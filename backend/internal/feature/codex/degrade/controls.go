@@ -3,6 +3,7 @@ package degrade
 import (
 	"context"
 	"errors"
+	"motehalo/backend/internal/core/i18n"
 )
 
 func (e *Engine) ActiveDegradeBatch() *DegradeBatch {
@@ -42,10 +43,10 @@ func (e *Engine) RetryDegradeItem(ctx context.Context, batchID, itemID string) (
 	job := e.active
 	e.mu.Unlock()
 	if job == nil {
-		return DegradeBatch{}, errors.New("仅当前活动批次支持单条重测，请从历史记录新建相同配置检测")
+		return DegradeBatch{}, errors.New(i18n.T("codex.degradeRetryActiveOnly"))
 	}
 	if e.deps.AppServer == nil {
-		return DegradeBatch{}, errors.New("Codex app-server 引擎未就绪")
+		return DegradeBatch{}, errors.New(i18n.T("codex.appServerNotReady"))
 	}
 	if _, err := e.deps.AppServer.RequireCompatibleCLI(ctx); err != nil {
 		return DegradeBatch{}, err
@@ -64,18 +65,18 @@ func (e *Engine) resetDegradeItemForRetry(job *degradeActiveJob, batchID, itemID
 	job.mu.Lock()
 	defer job.mu.Unlock()
 	if job.batch.ID != batchID || job.dismissed {
-		return DegradeBatch{}, nil, -1, errors.New("未找到对应活动检测批次")
+		return DegradeBatch{}, nil, -1, errors.New(i18n.T("codex.degradeBatchNotFoundActive"))
 	}
 	if job.batch.Status == DegradeStatusCancelling {
-		return DegradeBatch{}, nil, -1, errors.New("批次正在终止，请稍后再试")
+		return DegradeBatch{}, nil, -1, errors.New(i18n.T("codex.degradeBatchCancelling"))
 	}
 	idx := findDegradeItemIndex(job.batch.Items, itemID)
 	if idx < 0 {
-		return DegradeBatch{}, nil, -1, errors.New("未找到对应账号条目")
+		return DegradeBatch{}, nil, -1, errors.New(i18n.T("codex.degradeItemNotFound"))
 	}
 	st := job.batch.Items[idx].Status
 	if st != DegradeItemFailed && st != DegradeItemCancelled && st != DegradeItemInterrupted {
-		return DegradeBatch{}, nil, -1, errors.New("仅失败或已终止的条目可以重测")
+		return DegradeBatch{}, nil, -1, errors.New(i18n.T("codex.degradeRetryFailedOnly"))
 	}
 	if job.ctx == nil || job.ctx.Err() != nil || job.cancel == nil {
 		job.ctx, job.cancel = context.WithCancel(e.backgroundContext())
@@ -104,12 +105,12 @@ func (e *Engine) CancelDegradeBatch(batchID string) (DegradeBatch, error) {
 	job := e.active
 	e.mu.Unlock()
 	if job == nil {
-		return DegradeBatch{}, errors.New("当前没有运行中的检测任务")
+		return DegradeBatch{}, errors.New(i18n.T("codex.degradeNoRunningTask"))
 	}
 	job.mu.Lock()
 	if job.batch.ID != batchID {
 		job.mu.Unlock()
-		return DegradeBatch{}, errors.New("未找到对应检测批次")
+		return DegradeBatch{}, errors.New(i18n.T("codex.degradeBatchNotFound"))
 	}
 	if isDegradeBatchRunningStatus(job.batch.Status) {
 		job.batch.Status = DegradeStatusCancelling

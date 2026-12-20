@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"motehalo/backend/internal/ai/spi"
+	"motehalo/backend/internal/core/i18n"
 	"motehalo/backend/internal/core/persistence"
 	"motehalo/backend/internal/feature/workbuddy/codec"
 )
@@ -313,10 +314,10 @@ func (s *UsageScanner) flushCacheSnap(snap map[string]wbFileCacheEntry) {
 
 func DefaultUsageCapabilities() spi.UsageCapabilities {
 	return spi.UsageCapabilities{
-		Platform: codec.PlatformID, Mode: "token_full", SourceKind: "local", SourceLabel: "WorkBuddy 本地 JSONL 与限频日志",
+		Platform: codec.PlatformID, Mode: "token_full", SourceKind: "local", SourceLabel: i18n.T("workbuddy.usageSourceLabel"),
 		HasCacheMetrics: true, HasLatencyMetrics: true, HasErrorEvents: true, HasBucketPrediction: true,
 		HasPricingTable: true, CanManualSync: true,
-		DataSourceHint: "只读增量解析 ~/.workbuddy/projects/**/*.jsonl（含隔离多开实例）与严格 HTTP 429 API 限频日志",
+		DataSourceHint: i18n.T("workbuddy.usageSourceHint"),
 	}
 }
 
@@ -440,7 +441,7 @@ func TierPoolKey(planBadge string) string {
 }
 
 func ProbeLocalUsageDirs(ctx context.Context, jsonlDirs []string) spi.UsageSourceProbe {
-	probe := spi.UsageSourceProbe{SourceLabel: "WorkBuddy 本地 JSONL"}
+	probe := spi.UsageSourceProbe{SourceLabel: i18n.T("workbuddy.probeSourceLabel")}
 	for _, dir := range jsonlDirs {
 		if strings.TrimSpace(dir) == "" {
 			continue

@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"motehalo/backend/internal/ai/spi"
+	"motehalo/backend/internal/core/i18n"
 )
 
 // StoredRecycledEntry 包含回收站完整快照（仅后端内部与加密导出使用，严禁直接返回前端）。
@@ -175,7 +176,7 @@ func (r *Repository) RestoreRecycled(ctx context.Context, recycleID string) (spi
 	var snapRaw, plat string
 	err = tx.QueryRowContext(ctx, `SELECT platform, account_snapshot_json FROM ai_recycle_bin WHERE recycle_id = ?`, rid).Scan(&plat, &snapRaw)
 	if err == sql.ErrNoRows {
-		return spi.StoredAccount{}, fmt.Errorf("回收站记录不存在: %s", rid)
+		return spi.StoredAccount{}, fmt.Errorf("%s", i18n.T("ai.store.recycleNotFound", i18n.Vars{"id": rid}))
 	}
 	if err != nil {
 		return spi.StoredAccount{}, err

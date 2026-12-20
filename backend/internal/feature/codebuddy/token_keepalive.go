@@ -9,6 +9,7 @@ import (
 
 	"motehalo/backend/internal/ai/hostenv"
 	"motehalo/backend/internal/ai/spi"
+	"motehalo/backend/internal/core/i18n"
 )
 
 const codebuddyKeepaliveLeadMs = 15 * 60 * 1000
@@ -42,7 +43,7 @@ func (p *Plugin) KeepaliveToken(ctx context.Context, acc spi.StoredAccount, isAc
 		return spi.TokenKeepaliveResult{Status: spi.TokenKeepaliveUnchanged}, err
 	}
 	if strings.TrimSpace(newAT) == "" {
-		return spi.TokenKeepaliveResult{Status: spi.TokenKeepaliveUnchanged}, errors.New("CodeBuddy 刷新未返回有效 accessToken")
+		return spi.TokenKeepaliveResult{Status: spi.TokenKeepaliveUnchanged}, errors.New(i18n.T("codebuddy.refreshNoValidAccessToken"))
 	}
 	creds.AccessToken = strings.TrimSpace(newAT)
 	if strings.TrimSpace(newRT) != "" {

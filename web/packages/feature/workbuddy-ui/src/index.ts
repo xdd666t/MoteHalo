@@ -1,3 +1,4 @@
+import "./locales/zh-CN";
 export * from "./types";
 export { WorkBuddyIcon } from "./WorkBuddyIcon";
 export { WorkBuddyAccountCard } from "./WorkBuddyAccountCard";

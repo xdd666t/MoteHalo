@@ -11,6 +11,7 @@ import (
 
 	"motehalo/backend/internal/ai/spi"
 	"motehalo/backend/internal/ai/usage"
+	"motehalo/backend/internal/core/i18n"
 	"motehalo/backend/internal/feature/antigravity/convdb"
 	"motehalo/backend/internal/feature/antigravity/proto"
 )
@@ -70,7 +71,7 @@ func (e *Engine) boundInstanceScanDirs(ctx context.Context) []convdb.BoundConvDi
 
 // ProbeLocalUsageSources 仅执行目录项与 stat 轻量探测，供重装/首次启动弹窗判定。
 func (e *Engine) ProbeLocalUsageSources(ctx context.Context) spi.UsageSourceProbe {
-	probe := spi.UsageSourceProbe{SourceLabel: "Antigravity 会话库 (.db)"}
+	probe := spi.UsageSourceProbe{SourceLabel: i18n.T("antigravity.usageSourceLabel")}
 	if e.Scanner == nil {
 		return probe
 	}

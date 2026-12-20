@@ -1,0 +1,13 @@
+{
+  "backupNotFound": "Backup file not found: %s",
+  "invalidBackupJSON": "Not a valid MoteHalo JSON backup file",
+  "parseEnvelopeFailed": "Failed to parse encrypted envelope",
+  "decryptFailed": "Incorrect passphrase or corrupted ciphertext",
+  "decompressFailed": "Failed to decompress encrypted backup",
+  "unsupportedFormat": "Unsupported backup format: %s",
+  "parseBundleFailed": "Failed to parse backup data structure",
+  "startupHeadless": "Running in development or headless mode; install the desktop app to sync launch at login",
+  "syncStartupFailed": "Failed to sync launch-at-login state",
+  "startupCheckPerm": "Check OS startup permissions or security software restrictions",
+  "startupVerifyFailed": "Launch-at-login change did not take effect: %s"
+}

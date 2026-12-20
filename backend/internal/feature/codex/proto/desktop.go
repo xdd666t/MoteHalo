@@ -12,6 +12,7 @@ import (
 
 	"motehalo/backend/internal/ai/hostenv"
 	"motehalo/backend/internal/ai/spi"
+	"motehalo/backend/internal/core/i18n"
 	"motehalo/backend/internal/core/process"
 )
 
@@ -153,12 +154,12 @@ func desktopRoots(entries []process.ProcessSnapshotEntry, path string) ([]uint32
 			continue
 		}
 		if args == "" {
-			return nil, errors.New("无法识别客户端实例，请先手动退出客户端")
+			return nil, errors.New(i18n.T("codex.desktopUnidentifiable"))
 		}
 		out = append(out, e.PID)
 	}
 	if len(out) > 1 {
-		return nil, errors.New("存在多个主客户端，无法安全选择重启目标")
+		return nil, errors.New(i18n.T("codex.desktopMultipleRoots"))
 	}
 	return out, nil
 }
@@ -176,7 +177,7 @@ func StopDesktop(ctx context.Context, host spi.HostServices, target spi.Executab
 		return host.Launcher().StopProcessTree(ctx, ProcessNames(), MacAppPathFilters(), 14*time.Second)
 	}
 	if !desktopPath(target.ExePath) || !hostenv.AppTargetExists(target.ExePath) {
-		return errors.New("无法确认桌面应用启动路径，" + hostenv.ClientPathSettingsHint)
+		return errors.New(i18n.T("codex.desktopLaunchPathUnknown", hostenv.ClientPathSettingsHint()))
 	}
 	pids, err := desktopRoots(process.SnapshotProcesses(), target.ExePath)
 	if err != nil {
@@ -184,7 +185,7 @@ func StopDesktop(ctx context.Context, host spi.HostServices, target spi.Executab
 	}
 	if len(pids) == 0 {
 		if automatic {
-			return errors.New("主客户端已退出，已取消自动重启")
+			return errors.New(i18n.T("codex.desktopExitedCancelRestart"))
 		}
 		return nil
 	}
@@ -211,13 +212,13 @@ func waitDesktopExit(ctx context.Context, exe string, original uint32, snapshot 
 		if time.Now().After(deadline) {
 			switch {
 			case err != nil:
-				return fmt.Errorf("无法确认退出，已取消写入：%w", err)
+				return fmt.Errorf("%s: %w", i18n.T("codex.desktopConfirmExitFailed"), err)
 			case len(roots) == 0:
-				return errors.New("客户端退出状态尚未稳定，请重试")
+				return errors.New(i18n.T("codex.desktopExitUnstable"))
 			case roots[0] != original:
-				return fmt.Errorf("检测到客户端重新启动（PID %d），请退出后重试", roots[0])
+				return errors.New(i18n.T("codex.desktopRelaunchedPID", roots[0]))
 			default:
-				return fmt.Errorf("原客户端仍在运行（PID %d），请退出后重试", original)
+				return errors.New(i18n.T("codex.desktopStillRunningPID", original))
 			}
 		}
 		select {

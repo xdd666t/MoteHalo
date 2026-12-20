@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"motehalo/backend/internal/ai/spi"
+	"motehalo/backend/internal/core/i18n"
 )
 
 const (
@@ -38,12 +39,12 @@ func defaultSwitchSteps(expectRestart bool) []spi.SwitchProgressStep {
 		launchStatus = "skipped"
 	}
 	return []spi.SwitchProgressStep{
-		{Key: "prepare", Title: "校验与切前快照", Status: "running", Detail: "正在校验目标账号并留存安全快照"},
-		{Key: "stop_client", Title: "优雅退出客户端", Status: stopStatus},
-		{Key: "write_creds", Title: "同步账号凭据", Status: "pending"},
-		{Key: "cooldown", Title: "自然冷却等待", Status: cooldownStatus},
-		{Key: "launch_client", Title: "模拟桌面启动", Status: launchStatus},
-		{Key: "verify", Title: "核验状态就绪", Status: "pending"},
+		{Key: "prepare", Title: i18n.T("ai.automation.stepPrepare"), Status: "running", Detail: i18n.T("ai.automation.stepPrepareDetail")},
+		{Key: "stop_client", Title: i18n.T("ai.automation.stepStop"), Status: stopStatus},
+		{Key: "write_creds", Title: i18n.T("ai.automation.stepWrite"), Status: "pending"},
+		{Key: "cooldown", Title: i18n.T("ai.automation.stepCooldown"), Status: cooldownStatus},
+		{Key: "launch_client", Title: i18n.T("ai.automation.stepLaunch"), Status: launchStatus},
+		{Key: "verify", Title: i18n.T("ai.automation.stepVerify"), Status: "pending"},
 	}
 }
 
@@ -68,7 +69,7 @@ func (s *SwitchSafety) beginSwitchProgress(taskID, plat, accountID, label, trigg
 		s.runs = make(map[string]*switchProgressRun)
 	}
 	s.runs[taskID] = run
-	ev := run.buildEventLocked("running", "正在校验目标账号并留存安全快照", 0)
+	ev := run.buildEventLocked("running", i18n.T("ai.automation.stepPrepareDetail"), 0)
 	s.runsMu.Unlock()
 	s.env.Broadcast("ai.progress", ev)
 }
@@ -157,7 +158,7 @@ func (s *SwitchSafety) WaitSwitchCooldown(ctx context.Context, taskID, label str
 		return ctx.Err()
 	}
 	if s.env != nil && s.env.IsolatedHost() {
-		s.emitPhaseInternal(taskID, "cooldown", label, "自然冷却已完成", 0)
+		s.emitPhaseInternal(taskID, "cooldown", label, i18n.T("ai.automation.cooldownDoneInstant"), 0)
 		return nil
 	}
 	totalMs := randomRangeInt(switchCooldownMinMs, switchCooldownMaxMs)
@@ -168,10 +169,10 @@ func (s *SwitchSafety) WaitSwitchCooldown(ctx context.Context, taskID, label str
 	for {
 		rem := time.Until(deadline)
 		if rem <= 0 {
-			s.emitPhaseInternal(taskID, "cooldown", label, fmt.Sprintf("自然冷却完成（%.1fs）", totalDur.Seconds()), int64(totalMs))
+			s.emitPhaseInternal(taskID, "cooldown", label, i18n.T("ai.automation.cooldownDone", i18n.Vars{"sec": fmt.Sprintf("%.1f", totalDur.Seconds())}), int64(totalMs))
 			return nil
 		}
-		detail := fmt.Sprintf("贴近人工操作节奏，约 %.1fs 后模拟桌面启动", rem.Seconds())
+		detail := i18n.T("ai.automation.cooldownTick", i18n.Vars{"sec": fmt.Sprintf("%.1f", rem.Seconds())})
 		s.emitPhaseInternal(taskID, "cooldown", label, detail, int64(totalMs))
 		wait := min(rem, 250*time.Millisecond)
 		select {
@@ -360,14 +361,19 @@ func (r *switchProgressRun) buildEventLocked(status, message string, cooldownMs 
 func mapLegacyStageToPhase(step, total int, msg string) string {
 	low := strings.ToLower(strings.TrimSpace(msg))
 	switch {
+	// @i18n-ignore: legacy stage keyword matching
 	case strings.Contains(low, "冷却") || strings.Contains(low, "cooldown"):
 		return "cooldown"
+	// @i18n-ignore: legacy stage keyword matching
 	case strings.Contains(low, "核验") || strings.Contains(low, "verify"):
 		return "verify"
+	// @i18n-ignore: legacy stage keyword matching
 	case strings.Contains(low, "关闭") || strings.Contains(low, "退出") || strings.Contains(low, "停"):
 		return "stop_client"
+	// @i18n-ignore: legacy stage keyword matching
 	case strings.Contains(low, "启动") || strings.Contains(low, "重启") || strings.Contains(low, "拉起"):
 		return "launch_client"
+	// @i18n-ignore: legacy stage keyword matching
 	case strings.Contains(low, "写入") || strings.Contains(low, "注入") || strings.Contains(low, "同步") || strings.Contains(low, "回写"):
 		return "write_creds"
 	}

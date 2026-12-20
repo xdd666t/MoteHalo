@@ -3,6 +3,8 @@ package spi
 import (
 	"sort"
 	"strings"
+
+	"motehalo/backend/internal/core/i18n"
 )
 
 const (
@@ -116,45 +118,25 @@ func EffectiveTaskResumeIncludeGit(v *bool) bool {
 // BuildTaskHandoffPrompt 构造切号后新会话的无损交接指令（完全平台无关）。
 func BuildTaskHandoffPrompt(prev *TaskResumeContext, opts TaskResumeOptions, gitStatusShort string) string {
 	var b strings.Builder
-	b.WriteString("[MoteHalo 自动切号任务接力交接]\n")
+	b.WriteString(i18n.T("ai.spi.handoffHeader"))
+	writePart := func(key, val string) {
+		if val != "" {
+			b.WriteString(i18n.T(key) + val + "\n")
+		}
+	}
 	if prev != nil {
-		if prev.WorkspaceDir != "" {
-			b.WriteString("工作目录: ")
-			b.WriteString(prev.WorkspaceDir)
-			b.WriteString("\n")
-		}
-		if prev.SessionID != "" {
-			b.WriteString("原会话 ID: ")
-			b.WriteString(prev.SessionID)
-			b.WriteString("\n")
-		}
-		if prev.LastUserGoal != "" {
-			b.WriteString("\n【原始任务目标】\n")
-			b.WriteString(prev.LastUserGoal)
-			b.WriteString("\n")
-		}
-		if prev.LastProgress != "" {
-			b.WriteString("\n【切号前最新进展】\n")
-			b.WriteString(prev.LastProgress)
-			b.WriteString("\n")
-		}
-		if prev.InterruptedHint != "" {
-			b.WriteString("\n【中断信号】\n")
-			b.WriteString(prev.InterruptedHint)
-			b.WriteString("\n")
-		}
+		writePart("ai.spi.handoffWorkDir", prev.WorkspaceDir)
+		writePart("ai.spi.handoffSessionID", prev.SessionID)
+		writePart("ai.spi.handoffGoalSection", prev.LastUserGoal)
+		writePart("ai.spi.handoffProgressSection", prev.LastProgress)
+		writePart("ai.spi.handoffInterruptSection", prev.InterruptedHint)
 	}
-	if s := strings.TrimSpace(gitStatusShort); s != "" {
-		b.WriteString("\n【当前工作区变更 (git status --short)】\n")
-		b.WriteString(s)
-		b.WriteString("\n")
-	}
+	writePart("ai.spi.handoffGitSection", strings.TrimSpace(gitStatusShort))
 	prompt := strings.TrimSpace(opts.Prompt)
 	if prompt == "" {
-		prompt = DefaultTaskResumePrompt
+		prompt = DefaultTaskResumePrompt()
 	}
-	b.WriteString("\n【接力执行要求】\n")
-	b.WriteString(prompt)
+	b.WriteString(i18n.T("ai.spi.handoffPromptSection") + prompt)
 	return b.String()
 }
 

@@ -12,6 +12,8 @@ import (
 	"motehalo/backend/internal/ai/hostenv"
 	"motehalo/backend/internal/ai/spi"
 	"motehalo/backend/internal/core/contract"
+	"motehalo/backend/internal/core/i18n"
+	_ "motehalo/backend/internal/feature/minimaxcode/locales"
 )
 
 type Plugin struct {
@@ -169,7 +171,7 @@ func (p *Plugin) LaunchClient(ctx context.Context, _ string) error {
 	}
 	exe := p.ResolveExecutable(custom)
 	if exe.ExePath == "" {
-		return hostenv.MissingClientPathError("MiniMax Code 客户端")
+		return hostenv.MissingClientPathError(i18n.T("minimaxcode.clientLabel"))
 	}
 	_, err := p.svc.Host.Launcher().LaunchDetachedWithEnv(exe.ExePath, nil, nil, "")
 	return err

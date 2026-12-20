@@ -14,6 +14,7 @@
   "dependencies": {
     "@motehalo/app-desktop-ipc": "workspace:*",
     "@motehalo/core-foundation": "workspace:*",
+    "@motehalo/core-i18n": "workspace:*",
     "@motehalo/core-persistence": "workspace:*"
   },
   "peerDependencies": {

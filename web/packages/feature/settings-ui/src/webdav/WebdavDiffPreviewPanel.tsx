@@ -1,6 +1,8 @@
 import React, { useState } from "react";
 import { ChevronDown, ChevronRight } from "lucide-react";
+import { t, useAppLocale } from "@motehalo/core-i18n";
 import type { WebdavModuleDiff, WebdavSyncDiffPreview } from "@motehalo/domain";
+import "../locales/zh-CN";
 
 export interface WebdavDiffPreviewPanelProps {
   readonly diff: WebdavSyncDiffPreview | null | undefined;
@@ -10,17 +12,18 @@ function formatModuleSummary(m: WebdavModuleDiff, mode: "merge" | "replace"): st
   const parts: string[] = [];
   if (mode === "replace") {
     const writeCnt = m.added + m.updated;
-    if (writeCnt > 0) parts.push(`写入 ${writeCnt}`);
-    if (m.removed > 0) parts.push(`移除本地独有 ${m.removed}`);
-    return parts.join(" · ") || "无变化";
+    if (writeCnt > 0) parts.push(t("settings:webdav.diffWrite", { count: writeCnt }));
+    if (m.removed > 0) parts.push(t("settings:webdav.diffRemoveLocal", { count: m.removed }));
+    return parts.join(" · ") || t("settings:webdav.diffNoChange");
   }
-  if (m.added > 0) parts.push(`新增 +${m.added}`);
-  if (m.updated > 0) parts.push(`更新 ${m.updated}`);
-  if (m.keptLocal > 0) parts.push(`保留本地 ${m.keptLocal}`);
-  return parts.join(" · ") || "无变化";
+  if (m.added > 0) parts.push(t("settings:webdav.diffAdded", { count: m.added }));
+  if (m.updated > 0) parts.push(t("settings:webdav.diffUpdated", { count: m.updated }));
+  if (m.keptLocal > 0) parts.push(t("settings:webdav.diffKept", { count: m.keptLocal }));
+  return parts.join(" · ") || t("settings:webdav.diffNoChange");
 }
 
 export const WebdavDiffPreviewPanel: React.FC<WebdavDiffPreviewPanelProps> = ({ diff }) => {
+  useAppLocale();
   const [expanded, setExpanded] = useState(false);
   if (!diff) return null;
 
@@ -38,7 +41,7 @@ export const WebdavDiffPreviewPanel: React.FC<WebdavDiffPreviewPanelProps> = ({ 
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex flex-wrap items-center gap-1.5">
           <span className="font-semibold" style={{ color: "var(--motehalo-text-primary)" }}>
-            差异预览：
+            {t("settings:webdav.diffTitle")}
           </span>
           {isMerge ? (
             <>
@@ -46,13 +49,13 @@ export const WebdavDiffPreviewPanel: React.FC<WebdavDiffPreviewPanelProps> = ({ 
                 className="rounded-md px-2 py-0.5 text-[11px] font-semibold"
                 style={{ backgroundColor: "var(--motehalo-success-soft)", color: "var(--motehalo-success)" }}
               >
-                预计新增 +{diff.totalAdded}
+                {t("settings:webdav.diffTotalAdded", { count: diff.totalAdded })}
               </span>
               <span
                 className="rounded-md px-2 py-0.5 text-[11px] font-semibold"
                 style={{ backgroundColor: "var(--motehalo-accent-soft)", color: "var(--motehalo-accent)" }}
               >
-                更新 {diff.totalUpdated}
+                {t("settings:webdav.diffTotalUpdated", { count: diff.totalUpdated })}
               </span>
               <span
                 className="rounded-md px-2 py-0.5 text-[11px]"
@@ -61,11 +64,11 @@ export const WebdavDiffPreviewPanel: React.FC<WebdavDiffPreviewPanelProps> = ({ 
                   color: "var(--motehalo-text-secondary)",
                 }}
               >
-                保留本地 {diff.totalKept}
+                {t("settings:webdav.diffTotalKept", { count: diff.totalKept })}
               </span>
               {noEffectiveChanges && (
                 <span className="text-[11px]" style={{ color: "var(--motehalo-text-tertiary)" }}>
-                  （本地已包含全部最新配置）
+                  {t("settings:webdav.diffLocalUpToDate")}
                 </span>
               )}
             </>
@@ -75,14 +78,14 @@ export const WebdavDiffPreviewPanel: React.FC<WebdavDiffPreviewPanelProps> = ({ 
                 className="rounded-md px-2 py-0.5 text-[11px] font-semibold"
                 style={{ backgroundColor: "var(--motehalo-accent-soft)", color: "var(--motehalo-accent)" }}
               >
-                预计写入 {diff.totalAdded + diff.totalUpdated} 项
+                {t("settings:webdav.diffTotalWrite", { count: diff.totalAdded + diff.totalUpdated })}
               </span>
               {diff.totalRemoved > 0 && (
                 <span
                   className="rounded-md px-2 py-0.5 text-[11px] font-semibold"
                   style={{ backgroundColor: "var(--motehalo-danger-soft)", color: "var(--motehalo-danger)" }}
                 >
-                  移除本地独有 {diff.totalRemoved} 项
+                  {t("settings:webdav.diffTotalRemoved", { count: diff.totalRemoved })}
                 </span>
               )}
             </>
@@ -97,7 +100,7 @@ export const WebdavDiffPreviewPanel: React.FC<WebdavDiffPreviewPanelProps> = ({ 
             style={{ color: "var(--motehalo-text-secondary)" }}
           >
             {expanded ? <ChevronDown size={13} /> : <ChevronRight size={13} />}
-            {expanded ? "收起明细" : `模块明细 (${diff.modules.length})`}
+            {expanded ? t("settings:webdav.diffCollapse") : t("settings:webdav.diffExpand", { count: diff.modules.length })}
           </button>
         )}
       </div>

@@ -1,5 +1,7 @@
+import "./locales/zh-CN";
 import React, { Suspense } from "react";
 import type { FeatureManifest } from "@motehalo/core-navigation";
+import { t } from "@motehalo/core-i18n";
 import { AntigravityIcon } from "./AntigravityIcon";
 const LazyAntigravityPage = React.lazy(() => import("./AntigravityPage").then((m) => ({ default: m.AntigravityPage })));
 
@@ -13,7 +15,9 @@ export const antigravityFeatureManifest: FeatureManifest = {
     id: ANTIGRAVITY_ROUTE_ID,
     label: "Antigravity",
     shortLabel: "Antigravity",
-    description: "Gemini & Claude 5h / Weekly 多模型组实时配额、agy CLI 一键安装与双目标切号",
+    get description() {
+      return t("antigravity:manifest.description");
+    },
     phaseStatus: "live",
     keywords: ["antigravity", "ag", "agy", "gemini", "claude", "cloud code", "ultra"],
     pinEligible: true,

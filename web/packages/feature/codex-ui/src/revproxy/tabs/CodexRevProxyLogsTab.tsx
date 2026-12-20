@@ -1,8 +1,10 @@
+import "../../locales/zh-CN";
 import React, { useEffect, useRef, useState } from "react";
 import { Download, Pause, Play, RefreshCw, RotateCcw, Trash2 } from "lucide-react";
 import { maskIdentity } from "@motehalo/ai-sdk";
 import { MoteHaloBadge, MoteHaloButton, MoteHaloDialogFrame, MoteHaloDrawer, showMoteHaloToast } from "@motehalo/core-design-system";
 import { useTraceString } from "@motehalo/app-desktop-ipc";
+import { formatLocaleDateTime, t, useAppLocale } from "@motehalo/core-i18n";
 import { CODEXTraceKeys as K } from "../../generated/traceKeys";
 import { LatencyWaterfallBar, TokenBreakdownBar } from "../charts/LatencyWaterfallBar";
 import {
@@ -32,25 +34,25 @@ function parseQuery(text: string): Query {
 function buildFields(r: Row, s: Snapshot) {
   const speed = r.ttftMs && r.latencyMs > r.ttftMs && r.outputTokens > 0 ? (r.outputTokens * 1000) / (r.latencyMs - r.ttftMs) : 0;
   return {
-    时间: new Date(r.timestampMs).toLocaleString(),
-    状态: outcomes[r.outcome] ?? r.outcome,
+    [t("codex:revproxy.tabs.logs.fTime")]: formatLocaleDateTime(r.timestampMs),
+    [t("codex:revproxy.tabs.logs.fStatus")]: outcomes[r.outcome] ?? r.outcome,
     HTTP: r.statusCode || "—",
-    客户端: client(s, r),
-    请求模型: r.requestModel || r.model,
-    响应模型: r.responseModel || r.model || "—",
-    推理强度: r.reasoning || "—",
-    服务层级: r.tier || "—",
-    传输协议: transportLabel(r),
-    首字延迟: timing(r.ttftMs),
-    总耗时: timing(r.latencyMs),
-    生成速度: speed ? `${speed.toFixed(1)} tok/s` : "—",
-    输入Token: r.inputTokens,
-    缓存读取: r.cachedTokens,
-    缓存命中: r.inputTokens ? `${((100 * r.cachedTokens) / r.inputTokens).toFixed(1)}%` : "—",
-    输出Token: r.outputTokens,
-    推理Token: r.reasoningTokens ?? "—",
-    折算价值: formatUsd(r.estimatedCostUsd),
-    缓存节省: formatUsd(r.savedUsd ?? 0),
+    [t("codex:revproxy.tabs.logs.fClient")]: client(s, r),
+    [t("codex:revproxy.tabs.logs.fReqModel")]: r.requestModel || r.model,
+    [t("codex:revproxy.tabs.logs.fRespModel")]: r.responseModel || r.model || "—",
+    [t("codex:revproxy.tabs.logs.fReasoning")]: r.reasoning || "—",
+    [t("codex:revproxy.tabs.logs.fTier")]: r.tier || "—",
+    [t("codex:revproxy.tabs.logs.fProto")]: transportLabel(r),
+    [t("codex:revproxy.tabs.logs.fTtft")]: timing(r.ttftMs),
+    [t("codex:revproxy.tabs.logs.fLatency")]: timing(r.latencyMs),
+    [t("codex:revproxy.tabs.logs.fSpeed")]: speed ? `${speed.toFixed(1)} tok/s` : "—",
+    [t("codex:revproxy.tabs.logs.fInputTokens")]: r.inputTokens,
+    [t("codex:revproxy.tabs.logs.fCachedTokens")]: r.cachedTokens,
+    [t("codex:revproxy.tabs.logs.fCacheHit")]: r.inputTokens ? `${((100 * r.cachedTokens) / r.inputTokens).toFixed(1)}%` : "—",
+    [t("codex:revproxy.tabs.logs.fOutputTokens")]: r.outputTokens,
+    [t("codex:revproxy.tabs.logs.fReasoningTokens")]: r.reasoningTokens ?? "—",
+    [t("codex:revproxy.tabs.logs.fCost")]: formatUsd(r.estimatedCostUsd),
+    [t("codex:revproxy.tabs.logs.fSaved")]: formatUsd(r.savedUsd ?? 0),
   };
 }
 
@@ -73,7 +75,7 @@ async function exportCSV(q: Query, s: Snapshot, query: Props["onQueryLogs"]) {
     cursor = { ...cursor, before: last.timestampMs, beforeId: last.id };
   }
   if (parts.length === 1) {
-    showMoteHaloToast("没有匹配的请求记录");
+    showMoteHaloToast(t("codex:revproxy.tabs.logs.exportEmpty"));
     return;
   }
   const url = URL.createObjectURL(new Blob(parts, { type: "text/csv;charset=utf-8" }));
@@ -121,7 +123,7 @@ function usePages(s: Snapshot, raw: string, query: Props["onQueryLogs"], paused:
       setData(next);
       setDelta(0);
     } catch {
-      if (id === seq.current) setFailure("读取流水失败，请重试");
+      if (id === seq.current) setFailure(t("codex:revproxy.tabs.logs.readFailed"));
     } finally {
       if (id === seq.current) {
         pending.current = false;
@@ -147,6 +149,7 @@ function usePages(s: Snapshot, raw: string, query: Props["onQueryLogs"], paused:
 }
 
 export const CodexRevProxyLogsTab: React.FC<Props> = ({ snapshot: s, privacyMode: privacy, onQueryLogs, onClearLogs }) => {
+  useAppLocale();
   const [raw, setRaw] = useTraceString(K.codexRevproxyFilters);
   const [columns, setColumns] = useTraceString(K.codexRevproxyColumns);
   const q = parseQuery(raw);
@@ -206,14 +209,14 @@ export const CodexRevProxyLogsTab: React.FC<Props> = ({ snapshot: s, privacyMode
       <div className="flex flex-wrap gap-2">
         <input
           className="rp-input flex-1 !min-w-40"
-          aria-label="检索流水"
-          placeholder="搜索模型、账号或请求 ID..."
+          aria-label={t("codex:revproxy.tabs.logs.searchAria")}
+          placeholder={t("codex:revproxy.tabs.logs.searchPlaceholder")}
           value={q.search ?? ""}
           onChange={(e) => patch({ search: e.target.value })}
         />
-        <select className="rp-select" aria-label="结果" value={q.outcome ?? ""} onChange={(e) => patch({ outcome: e.target.value })}>
-          <option value="">全部状态</option>
-          <option value="failed">全部失败</option>
+        <select className="rp-select" aria-label={t("codex:revproxy.tabs.logs.outcomeAria")} value={q.outcome ?? ""} onChange={(e) => patch({ outcome: e.target.value })}>
+          <option value="">{t("codex:revproxy.tabs.logs.allStatus")}</option>
+          <option value="failed">{t("codex:revproxy.tabs.logs.allFailed")}</option>
           {Object.entries(outcomes)
             .filter(([k]) => k !== "active")
             .map(([k, v]) => (
@@ -222,44 +225,44 @@ export const CodexRevProxyLogsTab: React.FC<Props> = ({ snapshot: s, privacyMode
               </option>
             ))}
         </select>
-        <select className="rp-select max-w-36" aria-label="客户端" value={q.clientId ?? ""} onChange={(e) => patch({ clientId: e.target.value })}>
-          <option value="">全部客户端</option>
+        <select className="rp-select max-w-36" aria-label={t("codex:revproxy.tabs.logs.clientAria")} value={q.clientId ?? ""} onChange={(e) => patch({ clientId: e.target.value })}>
+          <option value="">{t("codex:revproxy.tabs.logs.allClients")}</option>
           {s.config.clients.map((c) => (
             <option key={c.id} value={c.id}>
               {c.name}
             </option>
           ))}
         </select>
-        <select className="rp-select max-w-40" aria-label="账号" value={q.accountId ?? ""} onChange={(e) => patch({ accountId: e.target.value })}>
-          <option value="">全部账号</option>
+        <select className="rp-select max-w-40" aria-label={t("codex:revproxy.tabs.logs.accountAria")} value={q.accountId ?? ""} onChange={(e) => patch({ accountId: e.target.value })}>
+          <option value="">{t("codex:revproxy.tabs.logs.allAccounts")}</option>
           {s.poolAccounts.map((a) => (
             <option key={a.accountId} value={a.accountId}>
               {maskIdentity(a.email, privacy)}
             </option>
           ))}
         </select>
-        <select className="rp-select max-w-40" aria-label="模型" value={q.model ?? ""} onChange={(e) => patch({ model: e.target.value })}>
-          <option value="">全部模型</option>
+        <select className="rp-select max-w-40" aria-label={t("codex:revproxy.tabs.logs.modelAria")} value={q.model ?? ""} onChange={(e) => patch({ model: e.target.value })}>
+          <option value="">{t("codex:revproxy.tabs.logs.allModels")}</option>
           {s.modelStats.map((a) => (
             <option key={a.model}>{a.model}</option>
           ))}
         </select>
         <button type="button" className="rp-pill" aria-pressed={Boolean(q.minLatency)} onClick={() => patch({ minLatency: q.minLatency ? 0 : 5000 })}>
-          ≥ 5s 慢请求
+          {t("codex:revproxy.tabs.logs.slowPill")}
         </button>
         <button type="button" className="rp-pill" aria-pressed={Boolean(q.missOnly)} onClick={() => patch({ missOnly: !q.missOnly })}>
-          未命中缓存
+          {t("codex:revproxy.tabs.logs.missPill")}
         </button>
         <MoteHaloButton size="sm" variant="secondary" icon={<RotateCcw size={11} />} onClick={() => patch({}, true)}>
-          重置
+          {t("codex:revproxy.tabs.logs.reset")}
         </MoteHaloButton>
       </div>
 
       <div className="rp-title">
         <div className="flex items-center gap-2">
-          <span className="font-medium">{failure || `${data.total} 条记录`}</span>
+          <span className="font-medium">{failure || t("codex:revproxy.tabs.logs.totalRecords", { count: data.total })}</span>
           <small>
-            {q.from ? `${new Date(q.from).toLocaleString()} – ${new Date(q.to ?? Date.now()).toLocaleString()}` : "最近 30 天明细"}
+            {q.from ? `${formatLocaleDateTime(q.from)} – ${formatLocaleDateTime(q.to ?? Date.now())}` : t("codex:revproxy.tabs.logs.recent30d")}
           </small>
         </div>
         <div className="flex flex-wrap items-center gap-1.5">
@@ -269,10 +272,10 @@ export const CodexRevProxyLogsTab: React.FC<Props> = ({ snapshot: s, privacyMode
             icon={paused || selected ? <Play size={11} /> : <Pause size={11} />}
             onClick={() => (paused || selected ? resume() : pause(true))}
           >
-            {paused || selected ? (delta ? `恢复 (+${delta})` : "恢复跟随") : "暂停跟随"}
+            {paused || selected ? (delta ? t("codex:revproxy.tabs.logs.resumeDelta", { delta }) : t("codex:revproxy.tabs.logs.resumeFollow")) : t("codex:revproxy.tabs.logs.pauseFollow")}
           </MoteHaloButton>
           <MoteHaloButton size="sm" variant="secondary" icon={<RefreshCw size={11} />} onClick={() => { resume(); void load(); }}>
-            刷新
+            {t("codex:revproxy.tabs.logs.refresh")}
           </MoteHaloButton>
           <button
             type="button"
@@ -280,7 +283,7 @@ export const CodexRevProxyLogsTab: React.FC<Props> = ({ snapshot: s, privacyMode
             aria-pressed={columns === "compact"}
             onClick={() => setColumns(columns === "compact" ? "default" : "compact")}
           >
-            精简列
+            {t("codex:revproxy.tabs.logs.compactCols")}
           </button>
           <MoteHaloButton
             size="sm"
@@ -290,14 +293,14 @@ export const CodexRevProxyLogsTab: React.FC<Props> = ({ snapshot: s, privacyMode
             onClick={() => {
               setExporting(true);
               void exportCSV(q, s, onQueryLogs)
-                .catch(() => showMoteHaloToast("导出失败"))
+                .catch(() => showMoteHaloToast(t("codex:revproxy.tabs.logs.exportFailed")))
                 .finally(() => setExporting(false));
             }}
           >
-            {exporting ? "导出中..." : "导出 CSV"}
+            {exporting ? t("codex:revproxy.tabs.logs.exporting") : t("codex:revproxy.tabs.logs.exportCsv")}
           </MoteHaloButton>
           <MoteHaloButton size="sm" variant="danger" icon={<Trash2 size={11} />} onClick={() => setConfirm(true)}>
-            清空
+            {t("codex:revproxy.tabs.logs.clear")}
           </MoteHaloButton>
         </div>
       </div>
@@ -318,7 +321,7 @@ export const CodexRevProxyLogsTab: React.FC<Props> = ({ snapshot: s, privacyMode
               <RequestRow key={r.id} row={r} s={s} privacy={privacy} nowMs={tickNow} onClick={() => select(r)} />
             ))}
           </div>
-          {!rows.length && <div className="py-12 text-center text-xs text-ink-muted">{busy ? "读取流水中..." : "没有匹配的请求"}</div>}
+          {!rows.length && <div className="py-12 text-center text-xs text-ink-muted">{busy ? t("codex:revproxy.tabs.logs.loadingLogs") : t("codex:revproxy.tabs.logs.emptyLogs")}</div>}
           {data.hasMore && (
             <MoteHaloButton
               size="sm"
@@ -330,7 +333,7 @@ export const CodexRevProxyLogsTab: React.FC<Props> = ({ snapshot: s, privacyMode
                 void load(true);
               }}
             >
-              加载更早记录
+              {t("codex:revproxy.tabs.logs.loadOlder")}
             </MoteHaloButton>
           )}
         </div>
@@ -339,7 +342,7 @@ export const CodexRevProxyLogsTab: React.FC<Props> = ({ snapshot: s, privacyMode
       <MoteHaloDrawer
         open={Boolean(selected)}
         onClose={() => select(null)}
-        title="请求诊断详情"
+        title={t("codex:revproxy.tabs.logs.drawerTitle")}
         badge={
           selected ? (
             <MoteHaloBadge tone={selected.outcome === "ok" ? "success" : selected.outcome === "active" ? "accent" : "danger"}>
@@ -356,7 +359,7 @@ export const CodexRevProxyLogsTab: React.FC<Props> = ({ snapshot: s, privacyMode
             <div className="rounded-[9px] px-3 py-2 text-xs" style={{ backgroundColor: "var(--motehalo-surface-subtle)", border: "1px solid var(--motehalo-border)" }}>
               <div className="font-mono text-[11px] text-ink-muted">{selected.method} {selected.path}</div>
               <div className="mt-0.5 break-all font-semibold">
-                {selected.accountLabel ? maskIdentity(selected.accountLabel, privacy) : "未归属账号"}
+                {selected.accountLabel ? maskIdentity(selected.accountLabel, privacy) : t("codex:revproxy.tabs.logs.unassignedAccount")}
               </div>
             </div>
 
@@ -391,12 +394,12 @@ export const CodexRevProxyLogsTab: React.FC<Props> = ({ snapshot: s, privacyMode
               variant="secondary"
               onClick={() =>
                 void navigator.clipboard.writeText(JSON.stringify(buildFields(selected, s), null, 2)).then(
-                  () => showMoteHaloToast("已复制脱敏诊断摘要"),
-                  () => showMoteHaloToast("复制失败"),
+                  () => showMoteHaloToast(t("codex:revproxy.tabs.logs.copiedDiag")),
+                  () => showMoteHaloToast(t("codex:revproxy.tabs.logs.copyFailed")),
                 )
               }
             >
-              复制脱敏诊断摘要
+              {t("codex:revproxy.tabs.logs.copyDiag")}
             </MoteHaloButton>
           </>
         )}
@@ -405,7 +408,7 @@ export const CodexRevProxyLogsTab: React.FC<Props> = ({ snapshot: s, privacyMode
       <MoteHaloDialogFrame
         open={confirm}
         onClose={() => setConfirm(false)}
-        title="清空反代统计与流水？"
+        title={t("codex:revproxy.tabs.logs.clearTitle")}
         tier="confirm"
         size="sm"
         footer={
@@ -418,11 +421,11 @@ export const CodexRevProxyLogsTab: React.FC<Props> = ({ snapshot: s, privacyMode
               setConfirm(false);
             }}
           >
-            确认清空
+            {t("codex:revproxy.tabs.logs.clearConfirm")}
           </MoteHaloButton>
         }
       >
-        将永久删除全部 30 天请求明细与 365 天汇总，无法撤销。
+        {t("codex:revproxy.tabs.logs.clearDesc")}
       </MoteHaloDialogFrame>
     </div>
   );

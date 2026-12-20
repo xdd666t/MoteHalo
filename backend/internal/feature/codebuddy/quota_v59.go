@@ -12,6 +12,7 @@ import (
 
 	"motehalo/backend/internal/ai/hostenv"
 	"motehalo/backend/internal/ai/spi"
+	"motehalo/backend/internal/core/i18n"
 	"motehalo/backend/internal/feature/codebuddy/wxide"
 )
 
@@ -236,7 +237,7 @@ func (p *Plugin) fetchQuotaV59(ctx context.Context, pl Payload, accessToken stri
 		if firstStatus == http.StatusNotFound || firstStatus == http.StatusMethodNotAllowed || firstStatus == http.StatusNotImplemented {
 			return Quota{}, true, nil
 		}
-		return Quota{}, false, &statusErr{status: firstStatus, msg: "查询 CodeBuddy v5.9 资源包失败: " + firstErr.Error()}
+		return Quota{}, false, &statusErr{status: firstStatus, msg: i18n.T("codebuddy.fetchV59QuotaFailed", firstErr.Error())}
 	}
 
 	seen := make(map[string]struct{}, len(paidItems)+len(freeItems))

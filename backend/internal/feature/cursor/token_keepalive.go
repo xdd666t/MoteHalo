@@ -8,6 +8,7 @@ import (
 
 	"motehalo/backend/internal/ai/hostenv"
 	"motehalo/backend/internal/ai/spi"
+	"motehalo/backend/internal/core/i18n"
 )
 
 const cursorKeepaliveLead = 15 * time.Minute
@@ -37,7 +38,7 @@ func (p *Plugin) KeepaliveToken(ctx context.Context, acc spi.StoredAccount, isAc
 	}
 	newAT, newRT, shouldLogout, err := p.refreshOAuthToken(ctx, refreshTok)
 	if shouldLogout {
-		reason := "Cursor 会话已登出，请重新登录"
+		reason := i18n.T("cursor.sessionLoggedOut")
 		return spi.TokenKeepaliveResult{
 			Status:      spi.TokenKeepaliveUnchanged,
 			HasMutation: true,
@@ -51,7 +52,7 @@ func (p *Plugin) KeepaliveToken(ctx context.Context, acc spi.StoredAccount, isAc
 		return spi.TokenKeepaliveResult{Status: spi.TokenKeepaliveUnchanged}, err
 	}
 	if newAT == "" {
-		return spi.TokenKeepaliveResult{Status: spi.TokenKeepaliveUnchanged}, errors.New("Cursor 刷新未返回有效 accessToken")
+		return spi.TokenKeepaliveResult{Status: spi.TokenKeepaliveUnchanged}, errors.New(i18n.T("cursor.refreshNoAccessToken"))
 	}
 	creds.AccessToken = newAT
 	if newRT != "" {

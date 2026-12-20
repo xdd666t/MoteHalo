@@ -1,6 +1,7 @@
 import React, { useMemo } from "react";
 import { AlertTriangle, ShieldCheck } from "lucide-react";
 import { MoteHaloBadge, MoteHaloSelect } from "@motehalo/core-design-system";
+import { t, useAppLocale } from "@motehalo/core-i18n";
 import {
   formatCreditUnitRate,
   formatUsageMoney,
@@ -37,6 +38,7 @@ export const UsageWeeklyHistoryTab: React.FC<UsageWeeklyHistoryTabProps> = ({
   loading = false,
   onChangeAccount,
 }) => {
+  useAppLocale();
   const chronological = useMemo(
     () => [...entries].sort((a, b) => a.resetTimeMs - b.resetTimeMs),
     [entries],
@@ -106,31 +108,33 @@ export const UsageWeeklyHistoryTab: React.FC<UsageWeeklyHistoryTabProps> = ({
         <div className="flex flex-wrap items-center gap-2.5">
           <MoteHaloSelect
             compact
-            aria-label="周额走势筛选账号"
+            aria-label={t("aiUsage:weeklyHistory.accountFilterAria")}
             data-testid="weekly-history-account-select"
             value={accountEmail || "all"}
             onValueChange={onChangeAccount}
             className="h-[34px] w-auto min-w-[148px] max-w-[260px] rounded-full pl-3.5 pr-3 text-[13px] font-normal"
             style={cardStyle}
           >
-            <option value="all">全部账号</option>
+            <option value="all">{t("aiUsage:weeklyHistory.allAccounts")}</option>
             {availableAccounts.map((email) => (
               <option key={email} value={email}>{maskIdentity(email, privacyMode)}</option>
             ))}
           </MoteHaloSelect>
           <span className="text-[12px]" style={{ color: "var(--motehalo-text-tertiary)" }}>
-            按自然重置周期归档最近 52 周实测记录，支持 WebDAV / 备份轻量跨机同步
+            {t("aiUsage:weeklyHistory.syncSubtitle")}
           </span>
         </div>
         <MoteHaloBadge tone={officialShifts.length > 0 ? "warning" : "success"}>
-          {officialShifts.length > 0 ? `检测到 ${officialShifts.length} 次疑似官方额度变动` : "同套餐口径暂未检测到官方暗改"}
+          {officialShifts.length > 0
+            ? t("aiUsage:weeklyHistory.detectedShiftsBadge", { count: officialShifts.length })
+            : t("aiUsage:weeklyHistory.noShiftsBadge")}
         </MoteHaloBadge>
       </div>
 
       <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
         <div className="flex flex-col gap-1 rounded-[12px] px-3.5 py-3" style={cardStyle}>
           <span className="text-[11.5px]" style={{ color: "var(--motehalo-text-tertiary)" }}>
-            {hasCreditUnit ? "最新每 100 积分折算价" : "最新稳态周额"}
+            {hasCreditUnit ? t("aiUsage:weeklyHistory.kpiLatestCredits") : t("aiUsage:weeklyHistory.kpiLatestBudget")}
           </span>
           <span data-testid="weekly-history-latest-budget" className="text-[20px] font-semibold tabular-nums" style={{ color: "var(--motehalo-text-primary)" }}>
             {stats.latest > 0 ? `≈${formatMetricVal(stats.latest)}` : "--"}
@@ -138,26 +142,34 @@ export const UsageWeeklyHistoryTab: React.FC<UsageWeeklyHistoryTabProps> = ({
         </div>
         <div className="flex flex-col gap-1 rounded-[12px] px-3.5 py-3" style={cardStyle}>
           <span className="text-[11.5px]" style={{ color: "var(--motehalo-text-tertiary)" }}>
-            {hasCreditUnit ? "每 100 积分历史区间" : "历史实测区间"}
+            {hasCreditUnit ? t("aiUsage:weeklyHistory.kpiRangeCredits") : t("aiUsage:weeklyHistory.kpiRangeBudget")}
           </span>
           <span className="text-[16px] font-semibold tabular-nums" style={{ color: "var(--motehalo-text-primary)" }}>
             {stats.max > 0 ? `${formatMetricVal(stats.min)} ~ ${formatMetricVal(stats.max)}` : "--"}
           </span>
         </div>
         <div className="flex flex-col gap-1 rounded-[12px] px-3.5 py-3" style={cardStyle}>
-          <span className="text-[11.5px]" style={{ color: "var(--motehalo-text-tertiary)" }}>已归档周期 / 累计纯净样本</span>
+          <span className="text-[11.5px]" style={{ color: "var(--motehalo-text-tertiary)" }}>
+            {t("aiUsage:weeklyHistory.kpiArchivedLabel")}
+          </span>
           <span className="text-[16px] font-semibold tabular-nums" style={{ color: "var(--motehalo-text-primary)" }}>
-            {entries.length} 周 · {stats.totalCoveragePct.toFixed(0)}%
+            {t("aiUsage:weeklyHistory.kpiArchivedVal", { weeks: entries.length, pct: stats.totalCoveragePct.toFixed(0) })}
           </span>
         </div>
         <div className="flex flex-col gap-1 rounded-[12px] px-3.5 py-3" style={cardStyle}>
-          <span className="text-[11.5px]" style={{ color: "var(--motehalo-text-tertiary)" }}>疑似官方暗改留痕</span>
+          <span className="text-[11.5px]" style={{ color: "var(--motehalo-text-tertiary)" }}>
+            {t("aiUsage:weeklyHistory.kpiShiftLabel")}
+          </span>
           <span
             className="inline-flex items-center gap-1.5 text-[16px] font-semibold tabular-nums"
             style={{ color: officialShifts.length > 0 ? "var(--motehalo-warning)" : "var(--usage-success-text, var(--motehalo-success))" }}
           >
             {officialShifts.length > 0 ? <AlertTriangle size={15} /> : <ShieldCheck size={15} />}
-            <span>{officialShifts.length > 0 ? `${officialShifts.length} 次变动` : "保持稳定"}</span>
+            <span>
+              {officialShifts.length > 0
+                ? t("aiUsage:weeklyHistory.kpiShiftCount", { count: officialShifts.length })
+                : t("aiUsage:weeklyHistory.kpiShiftStable")}
+            </span>
           </span>
         </div>
       </div>

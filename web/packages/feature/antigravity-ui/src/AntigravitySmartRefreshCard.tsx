@@ -1,6 +1,8 @@
+import "./locales/zh-CN";
 import React from "react";
 import { Gauge } from "lucide-react";
 import { MoteHaloSwitch } from "@motehalo/core-design-system";
+import { t, useAppLocale } from "@motehalo/core-i18n";
 import {
   AntigravitySmartRefreshMinCooldownSeconds,
   AntigravitySmartRefreshPresets,
@@ -19,6 +21,7 @@ export const AntigravitySmartRefreshCard: React.FC<AntigravitySmartRefreshCardPr
   disabled = false,
   onChange,
 }) => {
+  useAppLocale();
   const selectProfile = (profile: AntigravitySmartRefreshProfile) => {
     if (disabled) return;
     if (profile === "custom") {
@@ -44,10 +47,10 @@ export const AntigravitySmartRefreshCard: React.FC<AntigravitySmartRefreshCardPr
           <Gauge size={14} className="mt-0.5 shrink-0" style={{ color: "var(--motehalo-accent)" }} />
           <div>
             <div className="text-xs font-semibold" style={{ color: "var(--motehalo-text-primary)" }}>
-              Antigravity 消费驱动智能主动刷新
+              {t("antigravity:smartRefresh.title")}
             </div>
             <div className="text-[11px]" style={{ color: "var(--motehalo-text-tertiary)" }}>
-              只读监测本地会话消耗，达标时自动走官方 agy CLI 刷新当前活跃号（无消费零请求）
+              {t("antigravity:smartRefresh.desc")}
             </div>
           </div>
         </div>
@@ -55,7 +58,7 @@ export const AntigravitySmartRefreshCard: React.FC<AntigravitySmartRefreshCardPr
           checked={value.enabled}
           disabled={disabled}
           onChange={(enabled) => onChange({ ...value, enabled })}
-          ariaLabel="启用 Antigravity 消费驱动智能刷新"
+          ariaLabel={t("antigravity:smartRefresh.enableAria")}
         />
       </div>
 
@@ -66,20 +69,20 @@ export const AntigravitySmartRefreshCard: React.FC<AntigravitySmartRefreshCardPr
             style={{ borderTop: "1px solid var(--motehalo-border)" }}
           >
             <span className="text-[11px] font-medium" style={{ color: "var(--motehalo-text-secondary)" }}>
-              触发灵敏度档位
+              {t("antigravity:smartRefresh.sensitivityLabel")}
             </span>
             <div
               role="radiogroup"
-              aria-label="智能刷新灵敏度档位"
+              aria-label={t("antigravity:smartRefresh.sensitivityAria")}
               className="inline-flex items-center gap-0.5 rounded-full p-0.5"
               style={{ backgroundColor: "var(--motehalo-surface)", border: "1px solid var(--motehalo-border)" }}
             >
               {(
                 [
-                  { id: "balanced", label: "均衡 (推荐)" },
-                  { id: "sensitive", label: "灵敏" },
-                  { id: "conservative", label: "保守" },
-                  { id: "custom", label: "自定义" },
+                  { id: "balanced", label: t("antigravity:smartRefresh.profileBalanced") },
+                  { id: "sensitive", label: t("antigravity:smartRefresh.profileSensitive") },
+                  { id: "conservative", label: t("antigravity:smartRefresh.profileConservative") },
+                  { id: "custom", label: t("antigravity:smartRefresh.profileCustom") },
                 ] as const
               ).map((opt) => (
                 <button
@@ -132,7 +135,7 @@ export const AntigravitySmartRefreshCard: React.FC<AntigravitySmartRefreshCardPr
               style={{ backgroundColor: "var(--motehalo-surface)", border: "1px solid var(--motehalo-border)" }}
             >
               <span className="font-medium" style={{ color: "var(--motehalo-text-secondary)" }}>
-                安全硬冷却（≥ {AntigravitySmartRefreshMinCooldownSeconds} 秒）
+                {t("antigravity:smartRefresh.cooldownLabel", { seconds: AntigravitySmartRefreshMinCooldownSeconds })}
               </span>
               <div className="flex items-center gap-1.5">
                 <input
@@ -157,12 +160,12 @@ export const AntigravitySmartRefreshCard: React.FC<AntigravitySmartRefreshCardPr
                     border: "1px solid var(--motehalo-border)",
                   }}
                 />
-                <span style={{ color: "var(--motehalo-text-tertiary)" }}>秒 · 低额自动加速</span>
+                <span style={{ color: "var(--motehalo-text-tertiary)" }}>{t("antigravity:smartRefresh.cooldownSuffix")}</span>
                 <MoteHaloSwitch
                   checked={value.lowQuotaAccelerate}
                   disabled={disabled}
                   onChange={(lowQuotaAccelerate) => patchCustom({ lowQuotaAccelerate }, false)}
-                  ariaLabel="低额自动加速触发"
+                  ariaLabel={t("antigravity:smartRefresh.lowQuotaAria")}
                 />
               </div>
             </div>
@@ -209,7 +212,7 @@ const ThresholdPair: React.FC<{
         %
       </label>
       <label className="inline-flex items-center gap-1" style={{ color: "var(--motehalo-text-tertiary)" }}>
-        周
+        {t("antigravity:smartRefresh.weeklyLabel")}
         <input
           type="number"
           min={0.5}

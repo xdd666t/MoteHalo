@@ -11,13 +11,14 @@ import (
 	"time"
 
 	"motehalo/backend/internal/core/foundation"
+	"motehalo/backend/internal/core/i18n"
 	"motehalo/backend/internal/core/persistence"
 )
 
 // TestConnection 校验连接可达性并自动建立远端目录（含坚果云根目录自适应）。
 func (r *Runtime) TestConnection(ctx context.Context, override *ConfigInput) (TestConnectionResult, error) {
 	if !r.beginOperation("testing") {
-		return TestConnectionResult{}, errors.New("当前已有 WebDAV 同步任务正在执行，请稍候")
+		return TestConnectionResult{}, errors.New(i18n.T("webdav.taskBusy"))
 	}
 	defer r.endOperation()
 
@@ -87,7 +88,7 @@ func (r *Runtime) listBackupsInternal(ctx context.Context, cfg persistedConfig, 
 // ListBackups 列举远端目录中的全部 MoteHalo 加密快照。
 func (r *Runtime) ListBackups(ctx context.Context) ([]RemoteBackupItem, error) {
 	if !r.beginOperation("listing") {
-		return nil, errors.New("当前已有 WebDAV 同步任务正在执行，请稍候")
+		return nil, errors.New(i18n.T("webdav.taskBusy"))
 	}
 	defer r.endOperation()
 
@@ -102,7 +103,7 @@ func (r *Runtime) ListBackups(ctx context.Context) ([]RemoteBackupItem, error) {
 // UploadNow 立即打包加密并上传当前全量数据快照；若 force=false 且指纹未变化则智能跳过。
 func (r *Runtime) UploadNow(ctx context.Context, force bool) (UploadResult, error) {
 	if !r.beginOperation("uploading") {
-		return UploadResult{}, errors.New("当前已有 WebDAV 同步任务正在执行，请稍候")
+		return UploadResult{}, errors.New(i18n.T("webdav.taskBusy"))
 	}
 	defer r.endOperation()
 	return r.uploadInternal(ctx, force, time.Now())
@@ -121,7 +122,7 @@ func (r *Runtime) uploadInternal(ctx context.Context, force bool, now time.Time)
 	if skipped {
 		return UploadResult{
 			Skipped: true,
-			Message: "本地核心数据指纹未变化，已智能跳过重复云端备份",
+			Message: i18n.T("webdav.skippedUnchanged"),
 		}, nil
 	}
 	fileName := BuildBackupFileName(now)
@@ -140,12 +141,12 @@ func (r *Runtime) resolveUploadCredentials(ctx context.Context) (persistedConfig
 		return persistedConfig{}, "", "", err
 	}
 	if strings.TrimSpace(syncPass) == "" {
-		err = errors.New("请先设置「同步加密主密码」后再执行云端上传（MoteHalo 严禁明文凭据上云）")
+		err = errors.New(i18n.T("webdav.setSyncPassphraseFirst"))
 		r.recordSyncError(ctx, err)
 		return persistedConfig{}, "", "", err
 	}
 	if r.dataPort == nil {
-		return persistedConfig{}, "", "", errors.New("同步数据桥接未就绪")
+		return persistedConfig{}, "", "", errors.New(i18n.T("webdav.bridgeNotReady"))
 	}
 	return cfg, pass, syncPass, nil
 }
@@ -240,9 +241,9 @@ func (r *Runtime) finalizeUploadSuccess(ctx context.Context, cfg persistedConfig
 	_ = r.saveSyncStateLocked(ctx)
 	r.mu.Unlock()
 
-	msg := fmt.Sprintf("已加密同步至云端：%s", fileName)
+	msg := i18n.T("webdav.uploaded", fileName)
 	if len(deletedExpired) > 0 {
-		msg = fmt.Sprintf("%s（已自动清理 %d 份过期快照）", msg, len(deletedExpired))
+		msg = i18n.T("webdav.prunedSuffix", msg, len(deletedExpired))
 	}
 	if r.logger != nil {
 		r.logger.Info("webdav", "%s", msg)
@@ -296,7 +297,7 @@ func (r *Runtime) cleanupExpiredRemoteBackups(ctx context.Context, cfg persisted
 
 func (r *Runtime) downloadBackupBytes(ctx context.Context, cfg persistedConfig, pass, fileName string) ([]byte, error) {
 	if !IsBackupFileName(fileName) {
-		return nil, fmt.Errorf("非法的备份文件名，拒绝下载: %s", fileName)
+		return nil, fmt.Errorf("%s", i18n.T("webdav.illegalBackupFileDownload", fileName))
 	}
 	_, _, targetDirURL, err := resolveTargetURLs(cfg.URL, cfg.RemoteDir)
 	if err != nil {
@@ -320,7 +321,7 @@ func (r *Runtime) downloadBackupBytes(ctx context.Context, cfg persistedConfig, 
 // PreviewRemoteBackup 下载云端快照、校验 manifest，并尝试用托管主密码或传入自定义密码解密预测差异。
 func (r *Runtime) PreviewRemoteBackup(ctx context.Context, fileName, customPassphrase string) (RestorePreviewResult, error) {
 	if !r.beginOperation("restoring") {
-		return RestorePreviewResult{}, errors.New("当前已有 WebDAV 同步任务正在执行，请稍候")
+		return RestorePreviewResult{}, errors.New(i18n.T("webdav.taskBusy"))
 	}
 	defer r.endOperation()
 
@@ -379,7 +380,7 @@ func (r *Runtime) PreviewRemoteBackup(ctx context.Context, fileName, customPassp
 // ApplyRemoteRestore 下载、解密并将指定快照按 merge 或 replace 模式原子还原至本机。
 func (r *Runtime) ApplyRemoteRestore(ctx context.Context, fileName, mode, customPassphrase string) (RestoreApplyResult, error) {
 	if !r.beginOperation("restoring") {
-		return RestoreApplyResult{}, errors.New("当前已有 WebDAV 同步任务正在执行，请稍候")
+		return RestoreApplyResult{}, errors.New(i18n.T("webdav.taskBusy"))
 	}
 	defer r.endOperation()
 
@@ -391,7 +392,7 @@ func (r *Runtime) ApplyRemoteRestore(ctx context.Context, fileName, mode, custom
 		return RestoreApplyResult{}, err
 	}
 	if r.dataPort == nil {
-		return RestoreApplyResult{}, errors.New("同步数据桥接未就绪")
+		return RestoreApplyResult{}, errors.New(i18n.T("webdav.bridgeNotReady"))
 	}
 	rawBytes, err := r.downloadBackupBytes(ctx, cfg, pass, fileName)
 	if err != nil {
@@ -425,7 +426,7 @@ func (r *Runtime) ApplyRemoteRestore(ctx context.Context, fileName, mode, custom
 	r.mu.Unlock()
 
 	if r.logger != nil {
-		r.logger.Info("webdav", "已从云端快照恢复（%s）: %s", mode, fileName)
+		r.logger.Info("webdav", "%s", i18n.T("webdav.restored", mode, fileName))
 	}
 	return RestoreApplyResult{
 		FileName: fileName,
@@ -437,12 +438,12 @@ func (r *Runtime) ApplyRemoteRestore(ctx context.Context, fileName, mode, custom
 // DeleteBackup 删除远端指定备份文件。
 func (r *Runtime) DeleteBackup(ctx context.Context, fileName string) error {
 	if !r.beginOperation("deleting") {
-		return errors.New("当前已有 WebDAV 同步任务正在执行，请稍候")
+		return errors.New(i18n.T("webdav.taskBusy"))
 	}
 	defer r.endOperation()
 
 	if !IsBackupFileName(fileName) {
-		return fmt.Errorf("非法的备份文件名，拒绝删除: %s", fileName)
+		return fmt.Errorf("%s", i18n.T("webdav.illegalBackupFileDelete", fileName))
 	}
 	cfg, pass, _, err := r.resolveCredentials(nil)
 	if err != nil {
@@ -468,7 +469,7 @@ func (r *Runtime) DeleteBackup(ctx context.Context, fileName string) error {
 // ExportOfflineDecryptor 下载指定云端快照的加密信封并在本地备份目录生成单文件零 CDN HTML 解密器。
 func (r *Runtime) ExportOfflineDecryptor(ctx context.Context, fileName string) (string, error) {
 	if !r.beginOperation("listing") {
-		return "", errors.New("当前已有 WebDAV 同步任务正在执行，请稍候")
+		return "", errors.New(i18n.T("webdav.taskBusy"))
 	}
 	defer r.endOperation()
 

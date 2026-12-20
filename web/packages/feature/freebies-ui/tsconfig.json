@@ -10,6 +10,7 @@
     { "path": "../../core/foundation" },
     { "path": "../../core/persistence" },
     { "path": "../../core/navigation" },
+    { "path": "../../core/i18n" },
     { "path": "../../core/design-system" },
     { "path": "../../app/desktop-ipc" }
   ]

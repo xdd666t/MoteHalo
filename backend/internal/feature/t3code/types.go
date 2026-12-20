@@ -9,6 +9,7 @@ import (
 	"motehalo/backend/internal/ai/hostenv"
 	"motehalo/backend/internal/ai/spi"
 	"motehalo/backend/internal/core/contract"
+	"motehalo/backend/internal/core/i18n"
 )
 
 const (
@@ -127,7 +128,7 @@ func (p *Plugin) Descriptor() spi.PlatformDescriptor {
 		GlyphKind:       PlatformID,
 		GlyphLayers:     []contract.GlyphLayerSpec{{Path: t3codeBrandSVG, Opacity: 1.0}},
 		GlyphScale:      2.1,
-		Subtitle:        "T3 Code Clerk 会话切号、Codex/Antigravity Provider 账号绑定、只读用量快照与 T3CODE_HOME 多开",
+		Subtitle:        i18n.T("t3code.manifestDescription"),
 		Order:           115,
 		DefaultPinned:   false,
 		SupportsOAuth:   false,
@@ -135,7 +136,7 @@ func (p *Plugin) Descriptor() spi.PlatformDescriptor {
 		SupportsMulti:         true,
 		AutoSwitchUnsupported: true,
 		PathKeys: []spi.PathKeySpec{
-			{Key: PlatformID, Label: "T3 Code 客户端路径"},
+			{Key: PlatformID, Label: i18n.T("t3code.clientPathLabel")},
 		},
 	}
 }
@@ -174,7 +175,7 @@ func (p *Plugin) ProjectAccount(acc spi.StoredAccount, nowMs int64) spi.AccountP
 	title := spi.NonEmptyOr(pl.Name, spi.NonEmptyOr(pl.Email, spi.NonEmptyOr(acc.DisplayName, acc.Identity)))
 	subtitle := pl.Email
 	if subtitle == title {
-		subtitle = spi.NonEmptyOr(pl.UserID, "Clerk 会话")
+		subtitle = spi.NonEmptyOr(pl.UserID, i18n.T("t3code.clerkSessionLabel"))
 	}
 	plan := strings.ToUpper(strings.TrimSpace(spi.NonEmptyOr(pl.PlanType, "LOCAL")))
 	if q != nil && strings.TrimSpace(q.Plan) != "" {
@@ -190,7 +191,7 @@ func (p *Plugin) ProjectAccount(acc spi.StoredAccount, nowMs int64) spi.AccountP
 		TierKey:         spi.NormalizeTierKey(plan),
 		Health:          "healthy",
 		Score:           60,
-		PrimaryMetric:   "就绪",
+		PrimaryMetric:   i18n.T("t3code.statusReady"),
 		CanRefresh:      true,
 		CanSwitch:       !acc.RequiresReauth && acc.Status != "banned",
 		EligibleForAuto: false,
@@ -201,12 +202,12 @@ func (p *Plugin) ProjectAccount(acc spi.StoredAccount, nowMs int64) spi.AccountP
 	if pl.ExpiresAt > 0 && pl.ExpiresAt < nowMs {
 		proj.Health = "abnormal"
 		proj.Score = -100
-		proj.StatusWarning = "Clerk 会话 JWT 已过期，请在 T3 Code 重新登录后导入"
+		proj.StatusWarning = i18n.T("t3code.sessionJWTExpired")
 	}
 	if acc.RequiresReauth {
 		proj.Health = "abnormal"
 		proj.Score = -100
-		proj.StatusWarning = spi.NonEmptyOr(acc.ReauthReason, "T3 Code 会话需重新导入")
+		proj.StatusWarning = spi.NonEmptyOr(acc.ReauthReason, i18n.T("t3code.sessionNeedsReimport"))
 	} else if acc.QuotaError != "" {
 		proj.StatusWarning = acc.QuotaError
 	}
@@ -228,7 +229,7 @@ func (p *Plugin) FormatTaskbarQuota(base contract.TaskbarAIPlatformQuota, active
 	item.ShortName = "T3 Code"
 	item.PrimaryLabel = "Provider"
 	item.PrimaryPct = -1
-	item.PrimaryText = spi.NonEmptyOr(proj.PrimaryMetric, "就绪")
+	item.PrimaryText = spi.NonEmptyOr(proj.PrimaryMetric, i18n.T("t3code.statusReady"))
 	if q != nil && q.TotalProviders > 0 {
 		item.PrimaryText = fmt.Sprintf("%d/%d", q.BoundProviders, q.TotalProviders)
 	}

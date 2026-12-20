@@ -9,6 +9,7 @@ import (
 
 	"motehalo/backend/internal/ai/hostenv"
 	"motehalo/backend/internal/ai/spi"
+	"motehalo/backend/internal/core/i18n"
 	"motehalo/backend/internal/core/platform"
 )
 
@@ -17,14 +18,14 @@ func (p *Plugin) SwitchAccount(ctx context.Context, acc spi.StoredAccount, opts 
 	pl := decodePayload(acc)
 	userID := spi.NonEmptyOr(creds.UserID, pl.UserID)
 	if userID == "" || creds.AccessToken == "" {
-		return spi.SwitchResult{}, errors.New("该 Zed 账号缺少有效凭据，请先重新登录")
+		return spi.SwitchResult{}, errors.New(i18n.T("zed.missingCredRelogin"))
 	}
 	label := spi.NonEmptyOr(pl.GitHubLogin, spi.NonEmptyOr(acc.DisplayName, acc.Identity))
 
 	restart := opts.ShouldRestartClient()
 	taskID := opts.OperationID
 	credTarget := zedCredTarget()
-	p.svc.SwitchSafety.EmitStage(taskID, 1, 4, label, "留存本机 Zed 系统凭据快照")
+	p.svc.SwitchSafety.EmitStage(taskID, 1, 4, label, i18n.T("zed.stageSnapshot"))
 	snapID := p.svc.SwitchSafety.CaptureSnapshot(PlatformID, nil, []platform.CredentialSpec{zedCredSpec("")})
 
 	var custom map[string]string
@@ -33,15 +34,15 @@ func (p *Plugin) SwitchAccount(ctx context.Context, acc spi.StoredAccount, opts 
 	}
 	exe := p.ResolveExecutable(custom)
 	if restart && exe.ExePath != "" {
-		p.svc.SwitchSafety.EmitStage(taskID, 2, 4, label, "正在关闭 Zed 客户端")
+		p.svc.SwitchSafety.EmitStage(taskID, 2, 4, label, i18n.T("zed.stageClosing"))
 		if stopErr := p.StopClient(ctx, ""); stopErr != nil {
-			return spi.SwitchResult{SnapshotID: snapID}, fmt.Errorf("关闭客户端失败，已取消写入: %w", stopErr)
+			return spi.SwitchResult{SnapshotID: snapID}, fmt.Errorf("%s: %w", i18n.T("zed.closeClientFailed"), stopErr)
 		}
 	}
 
-	p.svc.SwitchSafety.EmitStage(taskID, 3, 4, label, "正在写入"+hostenv.OSCredentialStoreLabel())
+	p.svc.SwitchSafety.EmitStage(taskID, 3, 4, label, i18n.T("zed.stageWriting")+hostenv.OSCredentialStoreLabel())
 	if err := p.svc.Host.Creds().Write(zedCredSpec(userID), []byte(creds.AccessToken)); err != nil {
-		return spi.SwitchResult{SnapshotID: snapID, RollbackSafe: true}, fmt.Errorf("写入 Zed 系统凭据失败: %w", err)
+		return spi.SwitchResult{SnapshotID: snapID, RollbackSafe: true}, fmt.Errorf("%s: %w", i18n.T("zed.writeCredFailed"), err)
 	}
 
 	var warn string
@@ -50,7 +51,7 @@ func (p *Plugin) SwitchAccount(ctx context.Context, acc spi.StoredAccount, opts 
 		if err := p.svc.SwitchSafety.WaitSwitchCooldown(ctx, taskID, label); err != nil {
 			return spi.SwitchResult{SnapshotID: snapID, RollbackSafe: true}, err
 		}
-		p.svc.SwitchSafety.EmitStage(taskID, 4, 4, label, "正在重启 Zed")
+		p.svc.SwitchSafety.EmitStage(taskID, 4, 4, label, i18n.T("zed.stageRestarting"))
 		if err := p.LaunchClient(ctx, ""); err != nil {
 			warn = err.Error()
 		} else {
@@ -63,7 +64,7 @@ func (p *Plugin) SwitchAccount(ctx context.Context, acc spi.StoredAccount, opts 
 		AccountID:     acc.ID,
 		AccountLabel:  label,
 		SnapshotID:    snapID,
-		WrittenTarget: fmt.Sprintf("已写入 %s (%s)", hostenv.OSCredentialStoreLabel(), credTarget),
+		WrittenTarget: i18n.T("zed.wroteCred", hostenv.OSCredentialStoreLabel(), credTarget),
 		Restarted:     restarted,
 		RestartWarn:   warn,
 	}, nil
@@ -71,20 +72,20 @@ func (p *Plugin) SwitchAccount(ctx context.Context, acc spi.StoredAccount, opts 
 
 func (p *Plugin) ImportLocal(ctx context.Context, _ string) ([]spi.UpsertAccountCmd, error) {
 	if p.svc.Host == nil || p.svc.Host.Creds() == nil {
-		return nil, errors.New("系统凭据服务不可用")
+		return nil, errors.New(i18n.T("zed.credServiceUnavailable"))
 	}
 	credTarget := zedCredTarget()
 	userID, accessTokenBytes, found, err := p.svc.Host.Creds().ReadWithUser(zedCredSpec(""))
 	if err != nil {
-		return nil, fmt.Errorf("读取本机 Zed 系统凭据失败: %w", err)
+		return nil, fmt.Errorf("%s: %w", i18n.T("zed.readCredFailed"), err)
 	}
 	if !found {
-		return nil, fmt.Errorf("未在本机系统凭据库（%s）中找到 Zed 登录态", credTarget)
+		return nil, fmt.Errorf("%s", i18n.T("zed.localCredNotFound", credTarget))
 	}
 	userID = strings.TrimSpace(userID)
 	accessToken := strings.TrimSpace(string(accessTokenBytes))
 	if userID == "" || accessToken == "" {
-		return nil, fmt.Errorf("未在本机系统凭据库（%s）中找到 Zed 登录态", credTarget)
+		return nil, fmt.Errorf("%s", i18n.T("zed.localCredNotFound", credTarget))
 	}
 	cmd, err := p.buildUpsertFromCredentials(ctx, userID, accessToken, "")
 	if err != nil {
@@ -175,14 +176,14 @@ func (p *Plugin) ClaimImportItem(raw map[string]any, sourceHint string) (spi.Ups
 func (p *Plugin) ImportTokens(ctx context.Context, text string) (int, int, error) {
 	trimmed := strings.TrimSpace(text)
 	if trimmed == "" {
-		return 0, 0, errors.New("请输入 Zed 导出 JSON 或 user_id:access_token")
+		return 0, 0, errors.New(i18n.T("zed.pastePrompt"))
 	}
 	cmds := p.parseZedJSONImportCmds(trimmed)
 	if len(cmds) == 0 {
 		cmds = p.parseZedLineImportCmds(ctx, trimmed)
 	}
 	if len(cmds) == 0 {
-		return 0, 0, errors.New("未识别到有效的 Zed 账号凭据（支持 Cockpit 导出 JSON 或 user_id:access_token）")
+		return 0, 0, errors.New(i18n.T("zed.unrecognizedCred"))
 	}
 	var added, updated int
 	for _, cmd := range cmds {

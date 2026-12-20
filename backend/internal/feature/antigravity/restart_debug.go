@@ -17,6 +17,7 @@ import (
 
 	"motehalo/backend/internal/ai/hostenv"
 	"motehalo/backend/internal/ai/spi"
+	"motehalo/backend/internal/core/i18n"
 	"motehalo/backend/internal/core/persistence"
 	"motehalo/backend/internal/core/process"
 	"motehalo/backend/internal/feature/antigravity/hub"
@@ -101,21 +102,21 @@ func (p *Plugin) stopTargetsForSwitch(ctx context.Context, taskID, identity, tar
 		case "graceful_wait":
 			p.emitSwitchPhase(taskID, "stop_client", identity, formatGracefulStopDetail(ev))
 		case "force_fallback":
-			p.emitSwitchPhase(taskID, "stop_client", identity, fmt.Sprintf("优雅退出超时，正在逐级清理残余 %d 个进程", ev.RemainingTotal))
+			p.emitSwitchPhase(taskID, "stop_client", identity, i18n.T("antigravity.forceFallbackCleanup", ev.RemainingTotal))
 		}
 	})
 
 	if len(stopTargets) > 0 {
-		p.emitSwitchPhase(taskID, "stop_client", identity, "正在发送正常关闭信号并等待伴生进程退出")
+		p.emitSwitchPhase(taskID, "stop_client", identity, i18n.T("antigravity.sendingGracefulClose"))
 		stopTarget := stopTargets[0]
 		if len(stopTargets) > 1 {
 			stopTarget = ""
 		}
 		if stopErr := p.StopClient(stopCtx, stopTarget); stopErr != nil {
-			warns = append(warns, "关闭客户端未完全成功: "+stopErr.Error())
+			warns = append(warns, i18n.T("antigravity.closePartialFailPrefix")+stopErr.Error())
 		}
 	} else {
-		p.emitSwitchPhase(taskID, "stop_client", identity, "目标客户端未运行，跳过退出步骤")
+		p.emitSwitchPhase(taskID, "stop_client", identity, i18n.T("antigravity.clientNotRunningSkipStop"))
 	}
 
 	// 清理任何历史残留的孤儿 language_server / agy --hub 及外部共享凭据的 ACP/CLI 进程，防止后台旧会话反写凭据导致账号回弹。
@@ -140,7 +141,7 @@ func (p *Plugin) cleanupOrphanAndExternalProcesses(ctx context.Context, taskID, 
 	stopExt := cfg.ShouldStopExternalACP()
 	stopped, summary, orphanWarns := hub.StopOrphanAntigravityServers(ctx, stopExt)
 	if stopped > 0 {
-		detail := fmt.Sprintf("已清理 %d 个后台残留服务/外部 ACP 进程", stopped)
+		detail := i18n.T("antigravity.cleanedOrphans", stopped)
 		if summary != "" {
 			detail += "（" + summary + "）"
 		}
@@ -149,7 +150,7 @@ func (p *Plugin) cleanupOrphanAndExternalProcesses(ctx context.Context, taskID, 
 	if !stopExt {
 		if ext := hub.FindRunningExternalACPProcesses(); len(ext) > 0 {
 			plan.postSwitchWarns = append(plan.postSwitchWarns,
-				fmt.Sprintf("检测到外部 ACP/CLI 进程仍在运行（%s），未自动清理，可能定时刷新并覆盖凭据", hub.FormatExternalSharedSummary(ext)))
+				i18n.T("antigravity.externalACPStillRunning", hub.FormatExternalSharedSummary(ext)))
 		}
 	}
 	return orphanWarns
@@ -157,16 +158,16 @@ func (p *Plugin) cleanupOrphanAndExternalProcesses(ctx context.Context, taskID, 
 
 func formatGracefulStopDetail(ev process.StopProgress) string {
 	if ev.RemainingChildren > 0 {
-		return fmt.Sprintf("等待客户端与 %d 个伴生子进程优雅退出（%.1fs）", ev.RemainingChildren, ev.Elapsed.Seconds())
+		return i18n.T("antigravity.waitingGracefulWithChildren", ev.RemainingChildren, ev.Elapsed.Seconds())
 	}
-	return fmt.Sprintf("等待客户端完成优雅退出与刷盘（%.1fs）", ev.Elapsed.Seconds())
+	return i18n.T("antigravity.waitingGraceful", ev.Elapsed.Seconds())
 }
 
 func (p *Plugin) restartTargetsAfterSwitch(ctx context.Context, taskID, identity, target, workDir string, plan agSwitchRestorePlan, restartClient bool) (bool, []string) {
 	var warns []string
 	restarted := false
 	if restartClient {
-		p.emitSwitchPhase(taskID, "launch_client", identity, "正在通过系统桌面方式启动客户端")
+		p.emitSwitchPhase(taskID, "launch_client", identity, i18n.T("antigravity.launchingClient"))
 		if target == "cli" {
 			if lErr := p.launchCLI(workDir); lErr != nil {
 				warns = append(warns, lErr.Error())
@@ -352,9 +353,9 @@ func (p *Plugin) writeSwitchTargetsConcurrent(
 		defer wg.Done()
 		if err := p.svc.Host.Creds().Write(agCredSpec(), credPayload); err != nil {
 			if runtime.GOOS == "windows" {
-				setFatal(fmt.Errorf("写入 Antigravity 系统凭据失败: %w", err))
+				setFatal(fmt.Errorf("%s: %w", i18n.T("antigravity.writeKeyringFailed"), err))
 			} else {
-				addWarn(fmt.Sprintf("写入 %s 失败（已回退磁盘凭据文件）: %v", hostenv.OSCredentialStoreLabel(), err))
+				addWarn(i18n.T("antigravity.writeKeyringFallbackWarn", hostenv.OSCredentialStoreLabel(), err))
 			}
 			return
 		}
@@ -363,7 +364,7 @@ func (p *Plugin) writeSwitchTargetsConcurrent(
 	go func() {
 		defer wg.Done()
 		if err := persistence.AtomicWriteFile(fbPath, payloadBytes, 0o600); err != nil {
-			setFatal(fmt.Errorf("写入 Antigravity 桌面回退凭据失败: %w", err))
+			setFatal(fmt.Errorf("%s: %w", i18n.T("antigravity.writeFallbackFailed"), err))
 			return
 		}
 		addTarget(fbPath)
@@ -375,9 +376,9 @@ func (p *Plugin) writeSwitchTargetsConcurrent(
 			defer wg.Done()
 			if cliErr := writeCLISessionWithRetry(cliDir, cliPath, payloadBytes); cliErr != nil {
 				if target == "cli" {
-					setFatal(fmt.Errorf("写入 agy CLI 会话凭据失败: %w", cliErr))
+					setFatal(fmt.Errorf("%s: %w", i18n.T("antigravity.writeCLISessionFailed"), cliErr))
 				} else {
-					addWarn(fmt.Sprintf("同步 agy CLI 会话凭据失败: %v", cliErr))
+					addWarn(i18n.T("antigravity.syncCLISessionWarn", cliErr))
 				}
 				return
 			}
@@ -391,7 +392,7 @@ func (p *Plugin) writeSwitchTargetsConcurrent(
 			go func() {
 				defer wg.Done()
 				if dbErr := injectStateDB(ctx, targetDB, identity, pl, access, refresh, idTok, expSec); dbErr != nil {
-					addWarn(fmt.Sprintf("同步 IDE state.vscdb 失败: %v", dbErr))
+					addWarn(i18n.T("antigravity.syncIDEDBWarn", dbErr))
 				} else {
 					addTarget(targetDB)
 				}
@@ -451,7 +452,7 @@ func verifyDesktopIsolationSupport(exePath string) error {
 			return nil
 		}
 	}
-	return errors.New("当前安装的 Antigravity Desktop 不支持 AGY_CLI_FORCE_FILE_TOKEN_STORAGE 文件隔离，已阻止多开以防覆盖全局凭据")
+	return errors.New(i18n.T("antigravity.isolationUnsupported"))
 }
 
 func findLanguageServerCandidates(dirs []string) []string {

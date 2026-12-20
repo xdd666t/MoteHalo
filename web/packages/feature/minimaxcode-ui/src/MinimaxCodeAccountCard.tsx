@@ -1,6 +1,8 @@
+import "./locales/zh-CN";
 import React from "react";
 import { CalendarCheck2, Clock } from "lucide-react";
 import { MoteHaloBadge, MoteHaloProgressBar } from "@motehalo/core-design-system";
+import { t, useAppLocale } from "@motehalo/core-i18n";
 import {
   formatRemainingDuration,
   maskIdentity,
@@ -19,6 +21,7 @@ import {
 export const MinimaxCodeAccountCard: React.FC<{
   readonly ctx: PlatformCardRenderContext<MinimaxCodePayload, MinimaxCodeQuota>;
 }> = ({ ctx }) => {
+  useAppLocale();
   const { account } = ctx;
   const p = account.payload ?? { region: account.partitionKey || "cn" };
   const q = account.quota;
@@ -63,7 +66,7 @@ export const MinimaxCodeAccountCard: React.FC<{
         platform="minimaxcode"
         title={displayTitle}
         subtitle={subtitle || `MiniMax Code ${regLabel}`}
-        copyLabel="复制 MiniMax Code 账号"
+        copyLabel={t("minimaxcode:card.copyLabel")}
         errorReason={alertMessage && !hasReauthAction ? alertMessage : undefined}
         errorTestId={`minimaxcode-error-icon-${account.id}`}
         groupName={ctx.groupName}
@@ -76,7 +79,7 @@ export const MinimaxCodeAccountCard: React.FC<{
             <MoteHaloBadge tone={planBadgeTone(planBadge)}>{planBadge}</MoteHaloBadge>
             {ctx.isActive && (
               <MoteHaloBadge tone="success" dot>
-                当前
+                {t("minimaxcode:common.active")}
               </MoteHaloBadge>
             )}
           </>
@@ -88,9 +91,9 @@ export const MinimaxCodeAccountCard: React.FC<{
         style={{ backgroundColor: "var(--motehalo-surface-subtle)" }}
       >
         <div className="flex items-center justify-between gap-2 text-[11px]">
-          <span style={{ color: "var(--motehalo-text-tertiary)" }}>套餐积分余额</span>
+          <span style={{ color: "var(--motehalo-text-tertiary)" }}>{t("minimaxcode:card.creditsBalance")}</span>
           <span className="font-mono font-semibold tabular-nums" style={{ color: "var(--motehalo-text-primary)" }}>
-            {q?.hasUsage ? `${Math.round(q.remainingCredits)} / ${Math.round(q.totalCredits)} (${pct}%)` : "待刷新"}
+            {q?.hasUsage ? `${Math.round(q.remainingCredits)} / ${Math.round(q.totalCredits)} (${pct}%)` : t("minimaxcode:common.pendingRefresh")}
           </span>
         </div>
         {q?.hasUsage ? <MoteHaloProgressBar percent={pct} tone={tone} height={5} /> : null}
@@ -101,13 +104,15 @@ export const MinimaxCodeAccountCard: React.FC<{
           <span className="flex items-center gap-1">
             <CalendarCheck2 size={10} />
             {p.checkin?.checkedInToday
-              ? `今日已签${p.checkin.streakDays ? ` · 连签 ${p.checkin.streakDays} 天` : ""}`
-              : "今日未签"}
+              ? p.checkin.streakDays
+                ? t("minimaxcode:card.checkedInStreak", { days: p.checkin.streakDays })
+                : t("minimaxcode:card.checkedInToday")
+              : t("minimaxcode:card.notCheckedIn")}
           </span>
           {q?.resetAtMs && q.resetAtMs > nowMs ? (
             <span className="flex items-center gap-1 font-mono tabular-nums">
               <Clock size={9} />
-              {formatRemainingDuration(q.resetAtMs, nowMs)}后重置
+              {t("minimaxcode:common.resetIn", { wait: formatRemainingDuration(q.resetAtMs, nowMs) })}
             </span>
           ) : null}
         </div>
@@ -125,7 +130,7 @@ export const MinimaxCodeAccountCard: React.FC<{
               onClick={ctx.onReauth}
               className="shrink-0 font-semibold underline cursor-pointer"
             >
-              重新授权
+              {t("minimaxcode:common.reauthBtn")}
             </button>
           }
         />
@@ -135,7 +140,7 @@ export const MinimaxCodeAccountCard: React.FC<{
         isActive={ctx.isActive}
         isSwitching={isSwitching}
         isRefreshing={isRefreshing}
-        switchTitle={`切到此 ${regLabel} 账号并重启 MiniMax Code`}
+        switchTitle={t("minimaxcode:card.switchTitle", { region: regLabel })}
         switchDisabled={isSwitching}
         onSwitch={ctx.onSwitch}
         onOpenLaunchOptions={() => ctx.onOpenLaunch(rawIdentity)}

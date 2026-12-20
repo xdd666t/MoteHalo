@@ -1,5 +1,7 @@
 import React from "react";
 import { Copy, FileText, FolderOpen, Info, Loader2, RotateCcw, ShieldAlert } from "lucide-react";
+import { t, useAppLocale } from "@motehalo/core-i18n";
+import "../../locales/zh-CN";
 import { MoteHaloBadge, MoteHaloButton, MoteHaloSwitch, showMoteHaloToast } from "@motehalo/core-design-system";
 import { useAppEnvironment } from "@motehalo/app-desktop-ipc";
 import {
@@ -29,17 +31,17 @@ function eventToneAndLabel(kind: AutoSwitchEventSummary["kind"]): {
 } {
   switch (kind) {
     case "reset":
-      return { tone: "neutral", label: "已重置" };
+      return { tone: "neutral", label: t("aiWorkbench:automation.eventReset") };
     case "switched":
-      return { tone: "success", label: "已切号" };
+      return { tone: "success", label: t("aiWorkbench:automation.eventSwitched") };
     case "storm_tripped":
-      return { tone: "danger", label: "熔断退避" };
+      return { tone: "danger", label: t("aiWorkbench:automation.eventStormTripped") };
     case "verify_failed":
-      return { tone: "warning", label: "验活跳过" };
+      return { tone: "warning", label: t("aiWorkbench:automation.eventVerifyFailed") };
     case "deferred":
-      return { tone: "warning", label: "已暂缓" };
+      return { tone: "warning", label: t("aiWorkbench:automation.eventDeferred") };
     default:
-      return { tone: "neutral", label: "已拦截" };
+      return { tone: "neutral", label: t("aiWorkbench:automation.eventBlocked") };
   }
 }
 
@@ -48,6 +50,7 @@ export const AutoSwitchStormBanner: React.FC<{
   readonly resetting: boolean;
   readonly onReset: () => void;
 }> = ({ view, resetting, onReset }) => {
+  useAppLocale();
   if (!view?.enabled) return null;
   const paused = view.state === "paused";
   const retry = view.state === "retry_wait";
@@ -69,21 +72,22 @@ export const AutoSwitchStormBanner: React.FC<{
           <div className="flex flex-wrap items-center gap-1.5 font-semibold">
             <span>
               {paused
-                ? "自动切号已暂停"
+                ? t("aiWorkbench:automation.stormPausedTitle")
                 : retry
-                  ? "操作未确认，冷却后至多重试一次"
+                  ? t("aiWorkbench:automation.stormRetryTitle")
                   : view.state === "refresh_blocked"
-                    ? "暂缓自动切号"
-                    : "防重启风暴熔断退避中"}
+                    ? t("aiWorkbench:automation.stormRefreshBlockedTitle")
+                    : t("aiWorkbench:automation.stormActiveTitle")}
             </span>
             {(retry || view.stormActive) && !paused && (
               <MoteHaloBadge tone="warning">
-                {retry ? "复查" : `第 ${level} 档`} · 剩 {formatCompactDuration(view.cooldownRemainingSec)}
+                {retry ? t("aiWorkbench:automation.stormBadgeRetry") : t("aiWorkbench:automation.stormBadgeLevel", { level })}
+                {t("aiWorkbench:automation.stormBadgeRemaining", { time: formatCompactDuration(view.cooldownRemainingSec) })}
               </MoteHaloBadge>
             )}
           </div>
           <div className="mt-0.5 text-[11px]" style={{ color: "var(--motehalo-text-secondary)" }}>
-            {view.guardDetail || view.stormReason || "短时连续自动重启已达阈值，已自动拉长冷却以保护客户端；可排查后手动解除。"}
+            {view.guardDetail || view.stormReason || t("aiWorkbench:automation.stormFallbackDetail")}
           </div>
         </div>
       </div>
@@ -96,7 +100,7 @@ export const AutoSwitchStormBanner: React.FC<{
           icon={resetting ? <Loader2 size={11} className="animate-spin" /> : <RotateCcw size={11} />}
           onClick={onReset}
         >
-          {paused ? "检查后重置保护" : "立即解除熔断"}
+          {paused ? t("aiWorkbench:automation.stormResetPausedBtn") : t("aiWorkbench:automation.stormResetActiveBtn")}
         </MoteHaloButton>
       )}
     </div>
@@ -107,6 +111,7 @@ export const AutoSwitchLastEventStrip: React.FC<{
   readonly view?: AutoSwitchRuntimeView;
   readonly privacy: boolean;
 }> = ({ view, privacy }) => {
+  useAppLocale();
   const ev = view?.lastEvent;
   if (!ev || (view?.stormActive && ev.kind === "storm_tripped")) return null;
   const meta = eventToneAndLabel(ev.kind);
@@ -145,6 +150,7 @@ export const AutoSwitchDebugLogRow: React.FC<{
   readonly leading?: React.ReactNode;
   readonly onToggle: (next: boolean) => void;
 }> = ({ enabled, logPath, leading, onToggle }) => {
+  useAppLocale();
   const env = useAppEnvironment();
   const logDir = logPath ? parentDirOf(logPath) : "";
 
@@ -152,13 +158,13 @@ export const AutoSwitchDebugLogRow: React.FC<{
     if (!logPath) return;
     try {
       await env.backend.call("host.writeClipboard", { text: logPath });
-      showMoteHaloToast("已复制排障日志路径");
+      showMoteHaloToast(t("aiWorkbench:automation.copiedLogPath"));
     } catch {
       try {
         await navigator.clipboard?.writeText(logPath);
-        showMoteHaloToast("已复制排障日志路径");
+        showMoteHaloToast(t("aiWorkbench:automation.copiedLogPath"));
       } catch {
-        showMoteHaloToast("复制路径失败");
+        showMoteHaloToast(t("aiWorkbench:automation.copyPathFailed"));
       }
     }
   };
@@ -166,7 +172,7 @@ export const AutoSwitchDebugLogRow: React.FC<{
   const handleOpenDir = () => {
     if (!logDir) return;
     void env.backend.call("host.openPath", { path: logDir }).catch(() => {
-      showMoteHaloToast("无法打开日志目录");
+      showMoteHaloToast(t("aiWorkbench:automation.openLogDirFailed"));
     });
   };
 
@@ -182,13 +188,13 @@ export const AutoSwitchDebugLogRow: React.FC<{
               style={{ color: enabled ? "var(--motehalo-accent)" : "var(--motehalo-text-tertiary)" }}
             />
             <span className="whitespace-nowrap" style={{ color: "var(--motehalo-text-secondary)" }}>
-              排障日志收集
+              {t("aiWorkbench:automation.debugLogLabel")}
             </span>
-            <MoteHaloBadge tone={enabled ? "accent" : "neutral"}>{enabled ? "记录中" : "默认关闭"}</MoteHaloBadge>
+            <MoteHaloBadge tone={enabled ? "accent" : "neutral"}>{enabled ? t("aiWorkbench:automation.debugLogOn") : t("aiWorkbench:automation.debugLogOff")}</MoteHaloBadge>
           </div>
           <MoteHaloSwitch
             checked={enabled}
-            ariaLabel="开启自动切号排障日志收集"
+            ariaLabel={t("aiWorkbench:automation.debugLogAria")}
             onChange={onToggle}
           />
         </div>
@@ -218,7 +224,7 @@ export const AutoSwitchDebugLogRow: React.FC<{
               icon={<Copy size={11} />}
               onClick={() => void handleCopyPath()}
             >
-              复制
+              {t("aiWorkbench:automation.copyBtn")}
             </MoteHaloButton>
             <MoteHaloButton
               size="sm"
@@ -227,7 +233,7 @@ export const AutoSwitchDebugLogRow: React.FC<{
               icon={<FolderOpen size={11} />}
               onClick={handleOpenDir}
             >
-              打开目录
+              {t("aiWorkbench:automation.openDirBtn")}
             </MoteHaloButton>
           </div>
         </div>

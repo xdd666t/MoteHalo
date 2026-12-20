@@ -3,7 +3,6 @@ package tasks
 import (
 	"context"
 	"errors"
-	"fmt"
 	"slices"
 	"strings"
 	"sync"
@@ -12,6 +11,7 @@ import (
 	"motehalo/backend/internal/ai/hostenv"
 	"motehalo/backend/internal/ai/spi"
 	"motehalo/backend/internal/ai/store"
+	"motehalo/backend/internal/core/i18n"
 )
 
 // WakeupRunner 负责通用定时唤醒任务的持久化管理、定时巡检与并发执行。
@@ -90,7 +90,7 @@ func (w *WakeupRunner) UpsertWakeupTask(ctx context.Context, in spi.WakeupTaskIn
 	defer w.mu.Unlock()
 	plat := strings.ToLower(strings.TrimSpace(in.Platform))
 	if plat == "" {
-		return spi.WakeupTask{}, errors.New("平台标识不能为空")
+		return spi.WakeupTask{}, errors.New(i18n.T("ai.automation.wkPlatformRequired"))
 	}
 	mode := strings.ToLower(strings.TrimSpace(in.Mode))
 	if mode != "on_reset" {
@@ -115,7 +115,7 @@ func (w *WakeupRunner) UpsertWakeupTask(ctx context.Context, in spi.WakeupTaskIn
 			return task, err
 		}
 		if old.Platform != plat {
-			return task, errors.New("不能更改唤醒任务平台")
+			return task, errors.New(i18n.T("ai.automation.wkCannotChangePlatform"))
 		}
 		task.CreatedAt, task.LastRunAt, task.LastStatus, task.LastSummary = old.CreatedAt, old.LastRunAt, old.LastStatus, old.LastSummary
 	}
@@ -127,7 +127,7 @@ func (w *WakeupRunner) UpsertWakeupTask(ctx context.Context, in spi.WakeupTaskIn
 		task.Times = normalized
 	}
 	if task.Name == "" {
-		task.Name = plat + " 定时唤醒"
+		task.Name = i18n.T("ai.automation.wkDefaultName", i18n.Vars{"plat": plat})
 	}
 	if err := w.repo.SaveWakeupTask(ctx, task); err != nil {
 		return spi.WakeupTask{}, err
@@ -141,7 +141,7 @@ func normalizeWakeupScheduleTimes(rawTimes []string, enabled bool) ([]string, er
 	for _, raw := range rawTimes {
 		tm, err := time.Parse("15:04", strings.TrimSpace(raw))
 		if err != nil {
-			return nil, fmt.Errorf("无效的唤醒时间 %q", raw)
+			return nil, errors.New(i18n.T("ai.automation.wkInvalidTime", i18n.Vars{"raw": raw}))
 		}
 		normalized := tm.Format("15:04")
 		if !slices.Contains(times, normalized) {
@@ -149,7 +149,7 @@ func normalizeWakeupScheduleTimes(rawTimes []string, enabled bool) ([]string, er
 		}
 	}
 	if enabled && len(times) == 0 {
-		return nil, errors.New("请至少设置一个唤醒时间")
+		return nil, errors.New(i18n.T("ai.automation.wkNeedTime"))
 	}
 	return times, nil
 }
@@ -174,7 +174,7 @@ func (w *WakeupRunner) lookupWakeup(ctx context.Context, id string) (spi.WakeupT
 			return t, nil
 		}
 	}
-	return spi.WakeupTask{}, errors.New("未找到指定的唤醒任务")
+	return spi.WakeupTask{}, errors.New(i18n.T("ai.automation.wkNotFound"))
 }
 
 func (w *WakeupRunner) RunWakeupTaskNow(ctx context.Context, id string) (spi.WakeupHistoryEntry, error) {
@@ -222,7 +222,7 @@ func (w *WakeupRunner) TickWakeupTasks(ctx context.Context, dispatch func(string
 		taskID := t.ID
 		dispatch(taskID, func() {
 			if _, err := w.executeWakeupTask(ctx, taskID, "scheduled", now); err != nil && ctx.Err() == nil && w.env != nil && w.env.Log != nil {
-				w.env.Log.Warn("ai.wakeup", "定时任务 %s 执行失败: %v", taskID, err)
+				w.env.Log.Warn("ai.wakeup", "%s", i18n.T("ai.automation.wkRunFailLog", i18n.Vars{"id": taskID, "err": err}))
 			}
 		})
 	}
@@ -274,7 +274,7 @@ func (w *WakeupRunner) prepareWakeupPlan(ctx context.Context, id, trigger string
 
 	var plan wakeupPlan
 	if w.running[id] {
-		return plan, errors.New("该任务正在唤醒中")
+		return plan, errors.New(i18n.T("ai.automation.wkAlreadyRunning"))
 	}
 	task, err := w.lookupWakeup(ctx, id)
 	if err != nil {
@@ -287,7 +287,7 @@ func (w *WakeupRunner) prepareWakeupPlan(ctx context.Context, id, trigger string
 	}
 	host := w.currentHost()
 	if host == nil {
-		return plan, errors.New("唤醒服务不可用")
+		return plan, errors.New(i18n.T("ai.automation.wkServiceUnavailable"))
 	}
 	startMs := time.Now().UnixMilli()
 	entry := spi.WakeupHistoryEntry{
@@ -318,7 +318,7 @@ func (w *WakeupRunner) prepareWakeupPlan(ctx context.Context, id, trigger string
 		task.LastRunAt = resetCutoff
 	}
 	task.LastStatus = "running"
-	task.LastSummary = "唤醒中"
+	task.LastSummary = i18n.T("ai.automation.wkRunning")
 	if err := w.repo.SaveWakeupTask(ctx, task); err != nil {
 		plan.entry = entry
 		return plan, err
@@ -355,13 +355,13 @@ func (w *WakeupRunner) resolveWakeupPlugin(
 ) (spi.PlatformPlugin, spi.WakeupCapable, error) {
 	plug, ok := host.Plugin(platform)
 	if !ok {
-		entry.Summary = "平台未注册"
+		entry.Summary = i18n.T("ai.automation.wkPlatformUnregistered")
 		entry.DurationMs = time.Now().UnixMilli() - startMs
 		return nil, nil, errors.Join(errors.New(entry.Summary), w.repo.AppendWakeupHistory(ctx, *entry))
 	}
 	wc := spi.ResolveCapabilities(plug).AutoGuard.Wakeup
 	if wc == nil {
-		entry.Summary = "当前平台不支持唤醒请求"
+		entry.Summary = i18n.T("ai.automation.wkUnsupported")
 		entry.DurationMs = time.Now().UnixMilli() - startMs
 		return nil, nil, errors.Join(errors.New(entry.Summary), w.repo.AppendWakeupHistory(ctx, *entry))
 	}
@@ -438,12 +438,12 @@ func (w *WakeupRunner) finishWakeupPlan(ctx context.Context, plan wakeupPlan) (s
 	entry := plan.entry
 	task := plan.task
 	entry.DurationMs = time.Now().UnixMilli() - plan.startMs
-	entry.Summary = fmt.Sprintf("成功 %d / 失败 %d", entry.Succeeded, entry.Failed)
+	entry.Summary = i18n.T("ai.automation.wkResultSummary", i18n.Vars{"ok": entry.Succeeded, "fail": entry.Failed})
 
 	task.LastStatus = "ok"
 	if entry.Total == 0 {
 		task.LastStatus = "failed"
-		entry.Summary = "没有可唤醒的目标账号"
+		entry.Summary = i18n.T("ai.automation.wkNoTargets")
 	} else if entry.Failed > 0 && entry.Succeeded == 0 {
 		task.LastStatus = "failed"
 	} else if entry.Failed > 0 {

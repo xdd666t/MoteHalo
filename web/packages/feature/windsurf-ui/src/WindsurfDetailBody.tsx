@@ -1,11 +1,14 @@
+import "./locales/zh-CN";
 import React from "react";
 import { MoteHaloBadge, MoteHaloProgressBar } from "@motehalo/core-design-system";
+import { t, useAppLocale } from "@motehalo/core-i18n";
 import { formatShortDateTime, maskIdentity, planBadgeTone, quotaTone, type PlatformDetailRenderContext } from "@motehalo/ai-sdk";
 import type { WindsurfPayload, WindsurfQuota } from "./types";
 
 export const WindsurfDetailBody: React.FC<{
   readonly ctx: PlatformDetailRenderContext<WindsurfPayload, WindsurfQuota>;
 }> = ({ ctx }) => {
+  useAppLocale();
   const { account, privacyMode } = ctx;
   const p = account.payload ?? {};
   const q = account.quota;
@@ -19,7 +22,7 @@ export const WindsurfDetailBody: React.FC<{
       >
         <div>
           <div className="text-[10px]" style={{ color: "var(--motehalo-text-tertiary)" }}>
-            账号标识
+            {t("windsurf:detail.identity")}
           </div>
           <div className="mt-0.5 truncate font-semibold">
             {maskIdentity(account.identity || p.email || p.name, privacyMode)}
@@ -27,7 +30,7 @@ export const WindsurfDetailBody: React.FC<{
         </div>
         <div>
           <div className="text-[10px]" style={{ color: "var(--motehalo-text-tertiary)" }}>
-            订阅计划
+            {t("windsurf:detail.plan")}
           </div>
           <div className="mt-0.5">
             <MoteHaloBadge tone={planBadgeTone(plan)}>{plan}</MoteHaloBadge>
@@ -35,7 +38,7 @@ export const WindsurfDetailBody: React.FC<{
         </div>
         <div>
           <div className="text-[10px]" style={{ color: "var(--motehalo-text-tertiary)" }}>
-            认证体系
+            {t("windsurf:detail.authSystem")}
           </div>
           <div className="mt-0.5 font-mono text-[11px]">
             {p.tokenType === "devin-session" ? "Devin Auth (2026-04+)" : "Firebase (sk-ws-)"}
@@ -43,7 +46,7 @@ export const WindsurfDetailBody: React.FC<{
         </div>
         <div>
           <div className="text-[10px]" style={{ color: "var(--motehalo-text-tertiary)" }}>
-            周期重置
+            {t("windsurf:detail.resetAt")}
           </div>
           <div className="mt-0.5 font-mono text-[11px]">
             {q?.resetAtMs ? formatShortDateTime(q.resetAtMs) : "--"}

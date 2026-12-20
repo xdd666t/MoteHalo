@@ -8,6 +8,7 @@ import (
 
 	"motehalo/backend/internal/ai/hostenv"
 	"motehalo/backend/internal/ai/spi"
+	"motehalo/backend/internal/core/i18n"
 )
 
 // RefreshRunner 统一管理批量/后台/分阶段配额刷新任务、防风控并发限速与任务取消。
@@ -58,9 +59,9 @@ func (r *RefreshRunner) broadcastRefreshCancelled(taskID, kind string, completed
 		return
 	}
 	host.BroadcastProgress(spi.ProgressEvent{
-		TaskID: taskID, Kind: kind, Label: "已终止刷新",
+		TaskID: taskID, Kind: kind, Label: i18n.T("ai.automation.rfCancelledLabel"),
 		Done: completed, Completed: completed, Total: total, Succeeded: succeeded, Failed: failed,
-		Message: fmt.Sprintf("已终止刷新（完成 %d/%d）", completed, total), Status: "cancelled",
+		Message: i18n.T("ai.automation.rfCancelledMsg", i18n.Vars{"done": completed, "total": total}), Status: "cancelled",
 	})
 }
 
@@ -73,7 +74,7 @@ func (r *RefreshRunner) LaunchAsyncRefreshTargets(kind string, targets []Refresh
 			host.BroadcastProgress(spi.ProgressEvent{
 				TaskID: taskID, Kind: kind,
 				Done: 0, Completed: 0, Total: 0,
-				Status: "completed", Message: "当前无可刷新账号",
+				Status: "completed", Message: i18n.T("ai.automation.rfNoTargets"),
 			})
 		}
 		return taskID
@@ -171,9 +172,9 @@ func (r *RefreshRunner) RunRefreshTargetsSync(ctx context.Context, taskID, kind 
 	}
 	if taskID != "" {
 		host.BroadcastProgress(spi.ProgressEvent{
-			TaskID: taskID, Kind: kind, Label: "刷新完成",
+			TaskID: taskID, Kind: kind, Label: i18n.T("ai.automation.rfCompletedLabel"),
 			Done: total, Completed: total, Total: total, Succeeded: tracker.succeeded, Failed: tracker.failed,
-			Message: fmt.Sprintf("已完成 %d 个账号配额刷新", total), Status: "completed",
+			Message: i18n.T("ai.automation.rfCompletedMsg", i18n.Vars{"total": total}), Status: "completed",
 		})
 	}
 }

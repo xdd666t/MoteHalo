@@ -1,0 +1,33 @@
+{
+  "win": {
+    "showNet": "Show: Network Speed",
+    "showCpuRam": "Show: CPU & RAM (Minimal)",
+    "showAiQuota": "Show: AI Quota Meter",
+    "surfaceSeamless": "Surface: Native Seamless",
+    "surfaceGlass": "Surface: Translucent Glass",
+    "aiModeCompact": "Quota Style: Compact Dot",
+    "aiModeRing": "Quota Style: Micro Ring",
+    "dockLeft": "Dock: Taskbar Left",
+    "dockTrayLeft": "Dock: Left of System Tray",
+    "dockFloating": "Dock: Floating on Desktop",
+    "lock": "Lock Position",
+    "clickThrough": "Click-Through",
+    "openSettings": "Open SysTools Settings...",
+    "hideOverlay": "Hide Taskbar Monitor",
+    "createOverlayFailed": "Failed to create taskbar overlay window: %v",
+    "createSentinelFailed": "Failed to create taskbar sentinel window: %v"
+  },
+  "mac": {
+    "openAI": "Open AI Quick Switcher",
+    "openNet": "Open Network Radar",
+    "openPerf": "Open Performance & Processes",
+    "platformSubmenu": "Menu Bar Platform",
+    "settings": "Monitor & Capsule Settings"
+  },
+  "linux": {
+    "openAI": "Open AI Quick Switcher Card",
+    "openNet": "Open Network Radar Card",
+    "openPerf": "Open Performance & Processes Card",
+    "settings": "Monitor Settings"
+  }
+}

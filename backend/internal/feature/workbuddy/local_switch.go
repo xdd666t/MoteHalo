@@ -14,6 +14,7 @@ import (
 	"motehalo/backend/internal/ai/fingerprint"
 	"motehalo/backend/internal/ai/hostenv"
 	"motehalo/backend/internal/ai/spi"
+	"motehalo/backend/internal/core/i18n"
 	"motehalo/backend/internal/core/persistence"
 	"motehalo/backend/internal/feature/workbuddy/codec"
 )
@@ -45,7 +46,7 @@ func (p *Plugin) ImportLocal(ctx context.Context, target string) ([]spi.UpsertAc
 		if hostenv.FileExistsRegular(authFile) && !hostenv.FileExistsRegular(logoutMarkerPath(authFile)) {
 			raw, err := os.ReadFile(authFile)
 			if err != nil {
-				lastErr = fmt.Errorf("读取本机 %s 登录文件失败: %w", specForPartition(part).DisplayName, err)
+				lastErr = fmt.Errorf("%s: %w", i18n.T("workbuddy.readLocalAuthFailed", specForPartition(part).DisplayName), err)
 				continue
 			}
 			secret = string(raw)
@@ -84,7 +85,7 @@ func (p *Plugin) ImportLocal(ctx context.Context, target string) ([]spi.UpsertAc
 		if lastErr != nil {
 			return nil, lastErr
 		}
-		return nil, fmt.Errorf("未在本机检测到 WorkBuddy 登录态 (%s)", p.authFilePath())
+		return nil, errors.New(i18n.T("workbuddy.localAuthNotFound", p.authFilePath()))
 	}
 	return out, nil
 }
@@ -99,7 +100,7 @@ func (p *Plugin) parseLocalSecretFor(ctx context.Context, partition, secret stri
 				return wbUpsertInput{}, kErr
 			}
 			if dErr := decodeWBSessionWithKey(parsed, key); dErr != nil {
-				if dErr.Error() == wbKeyMismatchMsg {
+				if dErr.Error() == wbKeyMismatchMsg() {
 					p.invalidateOfficialKey(partition)
 				}
 				return wbUpsertInput{}, dErr
@@ -107,7 +108,7 @@ func (p *Plugin) parseLocalSecretFor(ctx context.Context, partition, secret stri
 		}
 		rawTok := extractWBJSONAccessToken(parsed)
 		if rawTok == "" {
-			return wbUpsertInput{}, errors.New("WorkBuddy 登录信息缺少 accessToken")
+			return wbUpsertInput{}, errors.New(i18n.T("workbuddy.loginInfoMissingAccessToken"))
 		}
 		uidFromTok, cleanTok := extractWBTokenParts(rawTok)
 		accObj, _ := parsed["account"].(map[string]any)
@@ -134,7 +135,7 @@ func (p *Plugin) parseLocalSecretFor(ctx context.Context, partition, secret stri
 	}
 	uidFromTok, cleanTok := extractWBTokenParts(trimmed)
 	if cleanTok == "" {
-		return wbUpsertInput{}, errors.New("无法解析 WorkBuddy 登录凭据")
+		return wbUpsertInput{}, errors.New(i18n.T("workbuddy.parseLoginCredFailed"))
 	}
 	return wbUpsertInput{Email: spi.NonEmptyOr(uidFromTok, "unknown"), UID: uidFromTok, AccessToken: cleanTok, TokenType: "Bearer"}, nil
 }
@@ -142,24 +143,24 @@ func (p *Plugin) parseLocalSecretFor(ctx context.Context, partition, secret stri
 func (p *Plugin) SwitchAccount(ctx context.Context, acc spi.StoredAccount, opts spi.SwitchOptions) (spi.SwitchResult, error) {
 	creds := p.openCredentials(acc)
 	if strings.TrimSpace(creds.AccessToken) == "" {
-		return spi.SwitchResult{}, errors.New("WorkBuddy 账号缺少有效 accessToken")
+		return spi.SwitchResult{}, errors.New(i18n.T("workbuddy.accountMissingAccessToken"))
 	}
 	pl := decodePayload(acc)
 	label := spi.NonEmptyOr(pl.Nickname, spi.NonEmptyOr(acc.DisplayName, spi.NonEmptyOr(acc.Identity, pl.UID)))
 	restart := opts.ShouldRestartClient()
 	taskID := opts.OperationID
 	spec := specForPartition(pl.Partition)
-	p.svc.SwitchSafety.EmitStage(taskID, 1, 4, label, "准备切号并留存快照")
+	p.svc.SwitchSafety.EmitStage(taskID, 1, 4, label, i18n.T("workbuddy.stageSnapshot"))
 	authFile := p.authFilePathFor(pl.Partition)
 	snapID := p.svc.SwitchSafety.CaptureSnapshot(PlatformID, []string{authFile, logoutMarkerPath(authFile)}, nil)
 
 	if restart {
-		p.svc.SwitchSafety.EmitStage(taskID, 2, 4, label, "正在完整关闭 "+spec.DisplayName+" 客户端")
+		p.svc.SwitchSafety.EmitStage(taskID, 2, 4, label, i18n.T("workbuddy.stageClosingPrefix")+spec.DisplayName+i18n.T("workbuddy.clientSuffix"))
 		if stopErr := p.StopClient(ctx, pl.Partition); stopErr != nil {
-			return spi.SwitchResult{SnapshotID: snapID}, fmt.Errorf("关闭客户端失败，已取消写入: %w", stopErr)
+			return spi.SwitchResult{SnapshotID: snapID}, fmt.Errorf("%s: %w", i18n.T("workbuddy.closeClientFailed"), stopErr)
 		}
 	}
-	p.svc.SwitchSafety.EmitStage(taskID, 3, 4, label, "正在原子写入 "+spec.DisplayName+" 登录态")
+	p.svc.SwitchSafety.EmitStage(taskID, 3, 4, label, i18n.T("workbuddy.stageWritingPrefix")+spec.DisplayName+i18n.T("workbuddy.stageWritingSuffix"))
 	prevUID, prevEnt := p.captureSourceUIDBeforeSwitch(ctx, authFile, pl.Partition, pl.UID)
 	if err := p.writeSessionToFile(ctx, authFile, acc, true); err != nil {
 		return spi.SwitchResult{SnapshotID: snapID, RollbackSafe: true}, err
@@ -174,7 +175,7 @@ func (p *Plugin) SwitchAccount(ctx context.Context, acc spi.StoredAccount, opts 
 		if err := p.svc.SwitchSafety.WaitSwitchCooldown(ctx, taskID, label); err != nil {
 			return spi.SwitchResult{SnapshotID: snapID, RollbackSafe: true}, err
 		}
-		p.svc.SwitchSafety.EmitStage(taskID, 4, 4, label, "正在重新启动 "+spec.DisplayName)
+		p.svc.SwitchSafety.EmitStage(taskID, 4, 4, label, i18n.T("workbuddy.stageStartingPrefix")+spec.DisplayName)
 		if err := p.LaunchClient(ctx, pl.Partition); err != nil {
 			warns = append(warns, err.Error())
 		} else {
@@ -196,10 +197,10 @@ func (p *Plugin) writeSessionToFile(ctx context.Context, authFile string, acc sp
 	creds := p.openCredentials(acc)
 	accessToken := strings.TrimSpace(creds.AccessToken)
 	if accessToken == "" {
-		return errors.New("WorkBuddy 账号缺少有效 accessToken")
+		return errors.New(i18n.T("workbuddy.accountMissingAccessToken"))
 	}
 	if err := os.MkdirAll(filepath.Dir(authFile), 0o700); err != nil {
-		return fmt.Errorf("准备 WorkBuddy 凭据目录失败: %w", err)
+		return fmt.Errorf("%s: %w", i18n.T("workbuddy.prepareCredDirFailed"), err)
 	}
 	markerPath := logoutMarkerPath(authFile)
 	markerHashBefore, hasMarkerBefore := codec.ReadFileSHA256(markerPath)
@@ -227,11 +228,11 @@ func (p *Plugin) writeSessionToFile(ctx context.Context, authFile string, acc sp
 	}
 	if checkConcurrent && hasExisting {
 		if curBytes, rErr := os.ReadFile(authFile); rErr == nil && !bytes.Equal(existingBytes, curBytes) && sha256.Sum256(curBytes) != existingHash {
-			return errors.New("WorkBuddy 登录信息在切号期间被官方客户端更新，已停止覆盖，请重试")
+			return errors.New(i18n.T("workbuddy.concurrentUpdateAborted"))
 		}
 	}
 	if err = persistence.AtomicWriteFile(authFile, append(encoded, '\n'), 0o600); err != nil {
-		return fmt.Errorf("写入 WorkBuddy 登录文件失败: %w", err)
+		return fmt.Errorf("%s: %w", i18n.T("workbuddy.writeLoginFileFailed"), err)
 	}
 	if hasMarkerBefore {
 		if curHash, ok := codec.ReadFileSHA256(markerPath); ok && curHash == markerHashBefore {
@@ -297,7 +298,7 @@ func (p *Plugin) IsInstanceLocalStateReady(profileDir string) bool {
 
 func (p *Plugin) PreflightInstance(_ context.Context, _ spi.ManagedInstance, acc *spi.StoredAccount) []spi.InstancePreflightCheck {
 	if acc != nil && acc.RequiresReauth {
-		return []spi.InstancePreflightCheck{{Key: "wb_auth", Label: "WorkBuddy 凭据", Status: "block", Message: "账号需要重新授权"}}
+		return []spi.InstancePreflightCheck{{Key: "wb_auth", Label: i18n.T("workbuddy.credLabel"), Status: "block", Message: i18n.T("workbuddy.reauthRequired")}}
 	}
 	return nil
 }
@@ -311,16 +312,16 @@ func (p *Plugin) PrepareInstanceLaunch(ctx context.Context, req spi.InstanceLaun
 	}
 	exe := p.resolveExecutableForPartition(req.CustomPaths, part)
 	if exe.ExePath == "" {
-		return spi.InstanceLaunchSpec{}, fmt.Errorf("未检测到本机 %s 可执行程序", specForPartition(part).DisplayName)
+		return spi.InstanceLaunchSpec{}, errors.New(i18n.T("workbuddy.clientExeNotDetected", specForPartition(part).DisplayName))
 	}
 	prof := req.Instance.ProfileDir
 	if req.BoundAccount != nil && !req.UnboundBootstrap {
 		if req.BoundAccount.RequiresReauth {
-			return spi.InstanceLaunchSpec{}, errors.New("该 WorkBuddy 账号需要重新授权，已阻止启动多开实例")
+			return spi.InstanceLaunchSpec{}, errors.New(i18n.T("workbuddy.instanceReauthBlocked"))
 		}
 		accPart := decodePayload(*req.BoundAccount).Partition
 		if accPart != part {
-			return spi.InstanceLaunchSpec{}, fmt.Errorf("实例分区 (%s) 与绑定账号分区 (%s) 不一致，禁止跨区混写", part, accPart)
+			return spi.InstanceLaunchSpec{}, errors.New(i18n.T("workbuddy.instancePartitionMismatch", part, accPart))
 		}
 		if err := p.writeSessionToFile(ctx, instanceAuthFilePathFor(prof, part), *req.BoundAccount, false); err != nil {
 			return spi.InstanceLaunchSpec{}, err

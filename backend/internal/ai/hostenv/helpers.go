@@ -20,6 +20,7 @@ import (
 	_ "modernc.org/sqlite"
 
 	"motehalo/backend/internal/ai/spi"
+	"motehalo/backend/internal/core/i18n"
 )
 
 func FirstString(m map[string]any, keys ...string) string {
@@ -501,7 +502,7 @@ func WriteSQLiteItemTable(dbPath string, updates map[string]*string) error {
 // FormatShortResetDuration 格式化剩余重置倒计时（如 "2h15m" / "3d" / "45m"）。
 func FormatShortResetDuration(deltaMs int64) string {
 	if deltaMs <= 0 {
-		return "已重置"
+		return i18n.T("ai.hostenv.resetDone")
 	}
 	mins := deltaMs / 60_000
 	if mins < 60 {

@@ -7,6 +7,7 @@ import (
 	"runtime"
 
 	"motehalo/backend/internal/core/contract"
+	"motehalo/backend/internal/core/i18n"
 	"motehalo/backend/internal/feature/systools/radar"
 )
 
@@ -289,7 +290,7 @@ func (r *Runtime) registerRadarRPC(reg contract.RPCRegistrar) {
 	})
 	bind("systools.trimMemory", func(_ context.Context, _ json.RawMessage) (any, error) {
 		if runtime.GOOS != "windows" {
-			return MemoryTrimResult{}, errors.New("当前操作系统由内核自动管理内存页缓存，无需手动整理工作集")
+			return MemoryTrimResult{}, errors.New(i18n.T("systools.trimMemUnsupported"))
 		}
 		return TrimUserWorkingSets(), nil
 	})

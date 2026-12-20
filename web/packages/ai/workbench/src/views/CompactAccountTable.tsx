@@ -35,6 +35,7 @@ import {
   type UnifiedTableRow,
 } from "@motehalo/ai-sdk";
 import { MoteHaloBadge, MoteHaloIconButton, MoteHaloProgressBar, MoteHaloTooltip } from "@motehalo/core-design-system";
+import { t, useAppLocale } from "@motehalo/core-i18n";
 import { AccountOverflowMenu } from "../cards/AccountCardFooter";
 import { shouldIgnoreCardSelectClick } from "../cards/CardSelectionSupport";
 
@@ -87,6 +88,7 @@ export const CompactAccountTable: React.FC<CompactAccountTableProps> = ({
   onCheckin,
   onDelete,
 }) => {
+  useAppLocale();
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 6 } }));
   const rowSelectionMode = !hideSelection && selectedKeys.size > 0;
   const dndEnabled = Boolean(canDragSort && singlePlatform && onReorder && rows.length > 1);
@@ -119,16 +121,16 @@ export const CompactAccountTable: React.FC<CompactAccountTableProps> = ({
                 <input
                   type="checkbox"
                   checked={allSelected}
-                  aria-label="全选当前列表"
+                  aria-label={t("aiWorkbench:views.selectAllListAria")}
                   onChange={onToggleSelectAll}
                   className="h-3.5 w-3.5 cursor-pointer accent-[var(--motehalo-accent)]"
                 />
               </th>
             )}
-            <th className="px-3 py-2.5 font-medium">平台 / 账号</th>
-            <th className="px-3 py-2.5 font-medium">套餐 / 分组</th>
-            <th className="px-3 py-2.5 font-medium">真实配额 / 积分</th>
-            <th className="px-4 py-2.5 text-right font-medium">操作</th>
+            <th className="px-3 py-2.5 font-medium">{t("aiWorkbench:views.colPlatformAccount")}</th>
+            <th className="px-3 py-2.5 font-medium">{t("aiWorkbench:views.colPlanGroup")}</th>
+            <th className="px-3 py-2.5 font-medium">{t("aiWorkbench:views.colQuotaCredits")}</th>
+            <th className="px-4 py-2.5 text-right font-medium">{t("aiWorkbench:views.colActions")}</th>
           </tr>
         </thead>
         <tbody>
@@ -165,7 +167,7 @@ export const CompactAccountTable: React.FC<CompactAccountTableProps> = ({
                       <input
                         type="checkbox"
                         checked={checked}
-                        aria-label={`选择 ${row.title}`}
+                        aria-label={t("aiWorkbench:views.selectRowAria", { title: row.title })}
                         onChange={() => onToggleSelect(row.platform, row.id)}
                         className="h-3.5 w-3.5 cursor-pointer accent-[var(--motehalo-accent)]"
                       />
@@ -187,15 +189,15 @@ export const CompactAccountTable: React.FC<CompactAccountTableProps> = ({
                         </span>
                         <button
                           type="button"
-                          title="复制账号"
-                          aria-label="复制账号"
+                          title={t("aiWorkbench:views.copyAccount")}
+                          aria-label={t("aiWorkbench:views.copyAccount")}
                           onClick={() => onCopyIdentity(row.rawIdentity)}
                           className="rounded p-0.5 opacity-55 cursor-pointer hover:opacity-100"
                           style={{ color: "var(--motehalo-text-tertiary)" }}
                         >
                           <Copy size={11} />
                         </button>
-                        {row.isActive && <MoteHaloBadge tone="success" dot>当前</MoteHaloBadge>}
+                        {row.isActive && <MoteHaloBadge tone="success" dot>{t("aiWorkbench:views.currentBadge")}</MoteHaloBadge>}
                       </div>
                       <div className="flex items-center gap-1.5 text-[11px]" style={{ color: "var(--motehalo-text-tertiary)" }}>
                         <span>{platformLabel}</span>
@@ -207,7 +209,7 @@ export const CompactAccountTable: React.FC<CompactAccountTableProps> = ({
                             className="inline-flex items-center gap-0.5 font-medium cursor-pointer hover:underline"
                             style={{ color: "var(--motehalo-accent)" }}
                           >
-                            <span>进入平台</span>
+                            <span>{t("aiWorkbench:views.enterPlatform")}</span>
                             <ArrowUpRight size={10} />
                           </button>
                         )}
@@ -254,13 +256,13 @@ export const CompactAccountTable: React.FC<CompactAccountTableProps> = ({
                         content={
                           <div className="flex max-w-[320px] flex-col gap-1">
                             <div className="text-[11px] font-semibold" style={{ color: "var(--motehalo-danger)" }}>
-                              风控 / 异常详情
+                              {t("aiWorkbench:cards.riskDetailTitle")}
                             </div>
                             <div className="whitespace-pre-wrap break-words text-[11.5px] leading-[1.45]" style={{ color: "var(--motehalo-text-primary)" }}>
                               {warnText}
                             </div>
                             <div className="text-[10.5px]" style={{ color: "var(--motehalo-text-tertiary)" }}>
-                              点击查看完整风控时间线
+                              {t("aiWorkbench:cards.openRiskTimelineHint")}
                             </div>
                           </div>
                         }
@@ -294,8 +296,8 @@ export const CompactAccountTable: React.FC<CompactAccountTableProps> = ({
                         type="button"
                         title={
                           row.isActive
-                            ? "当前已是此账号，点击可再次切号并重启客户端"
-                            : "切到此账号并重启客户端"
+                            ? t("aiWorkbench:views.switchActiveTitle")
+                            : t("aiWorkbench:views.switchTitle")
                         }
                         disabled={switching}
                         onClick={() => onSwitch(row.platform, row.id)}
@@ -310,13 +312,13 @@ export const CompactAccountTable: React.FC<CompactAccountTableProps> = ({
                         ) : (
                           <Play size={11} />
                         )}
-                        切号
+                        {t("aiWorkbench:cards.switchBtn")}
                       </button>
                       {onOpenLaunchOptions && (
                         <button
                           type="button"
-                          title="切号与启动选项"
-                          aria-label="切号与启动选项"
+                          title={t("aiWorkbench:views.launchOptions")}
+                          aria-label={t("aiWorkbench:views.launchOptions")}
                           disabled={switching}
                           onClick={() => onOpenLaunchOptions(row.platform, row.id, row.title)}
                           className={`motehalo-focus-ring motehalo-card-switch-trigger inline-flex h-7 w-6 items-center justify-center ${
@@ -331,8 +333,8 @@ export const CompactAccountTable: React.FC<CompactAccountTableProps> = ({
                       <MoteHaloIconButton
                         size="sm"
                         variant="ghost"
-                        title="导出此账号"
-                        aria-label="导出账号"
+                        title={t("aiWorkbench:views.exportThisAccount")}
+                        aria-label={t("aiWorkbench:cards.exportAccount")}
                         onClick={() => onExport(row.platform, row.id, row.rawIdentity)}
                       >
                         <Download size={13} />
@@ -342,8 +344,8 @@ export const CompactAccountTable: React.FC<CompactAccountTableProps> = ({
                       <MoteHaloIconButton
                         size="sm"
                         variant="ghost"
-                        title="刷新配额"
-                        aria-label="刷新配额"
+                        title={t("aiWorkbench:cards.refreshQuotaDefault")}
+                        aria-label={t("aiWorkbench:cards.refreshQuotaDefault")}
                         disabled={refreshing}
                         onClick={() => onRefresh(row.platform, row.id)}
                       >
@@ -354,8 +356,8 @@ export const CompactAccountTable: React.FC<CompactAccountTableProps> = ({
                       <MoteHaloIconButton
                         size="sm"
                         variant="ghost"
-                        title="编辑备注与标签"
-                        aria-label="编辑备注与标签"
+                        title={t("aiWorkbench:cards.editMetaDefault")}
+                        aria-label={t("aiWorkbench:cards.editMetaDefault")}
                         onClick={() => onEdit(row.platform, row.id)}
                       >
                         <Edit3 size={13} />

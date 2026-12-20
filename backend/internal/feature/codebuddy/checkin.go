@@ -10,6 +10,7 @@ import (
 
 	"motehalo/backend/internal/ai/hostenv"
 	"motehalo/backend/internal/ai/spi"
+	"motehalo/backend/internal/core/i18n"
 	"motehalo/backend/internal/feature/codebuddy/wxide"
 )
 
@@ -45,11 +46,11 @@ func (p *Plugin) fetchCheckinStatus(ctx context.Context, pl Payload, accessToken
 func (p *Plugin) GetCheckinStatus(ctx context.Context, acc spi.StoredAccount) (spi.CheckinState, error) {
 	pl := decodePayload(acc)
 	if !specForPartition(pl.Partition).IsCN {
-		return spi.CheckinState{Active: false, LastMessage: "CodeBuddy 国际版不支持每日签到"}, nil
+		return spi.CheckinState{Active: false, LastMessage: i18n.T("codebuddy.globalNoCheckin")}, nil
 	}
 	creds := p.openCredentials(acc)
 	if creds.AccessToken == "" {
-		return spi.CheckinState{}, errors.New("缺少 CodeBuddy CN 令牌")
+		return spi.CheckinState{}, errors.New(i18n.T("codebuddy.missingCNToken"))
 	}
 	info, err := p.fetchCheckinStatus(ctx, pl, creds.AccessToken)
 	if err != nil {
@@ -66,16 +67,17 @@ func (p *Plugin) PerformCheckin(ctx context.Context, acc spi.StoredAccount) (spi
 	}
 	pl := decodePayload(acc)
 	if !specForPartition(pl.Partition).IsCN {
-		return spi.CheckinState{}, errors.New("仅 CodeBuddy CN（国内版）支持每日签到")
+		return spi.CheckinState{}, errors.New(i18n.T("codebuddy.cnOnlyCheckin"))
 	}
 	creds := p.openCredentials(acc)
 	if creds.AccessToken == "" {
-		return spi.CheckinState{}, errors.New("缺少 CodeBuddy CN 令牌，请先重新登录")
+		return spi.CheckinState{}, errors.New(i18n.T("codebuddy.missingCNTokenRelogin"))
 	}
 	body, _, err := p.postBillingMeter(ctx, pl, creds.AccessToken, "/v2/billing/meter/daily-checkin", map[string]any{})
 	nowMs := time.Now().UnixMilli()
 	if err != nil {
 		msg := err.Error()
+		// @i18n-ignore: upstream Chinese check-in message matcher
 		if strings.Contains(msg, "已签到") || strings.Contains(strings.ToLower(msg), "already") {
 			info := CheckinInfo{CheckedInToday: true, Active: true, LastCheckinAt: nowMs, LastMessage: msg}
 			pl.Checkin = &info
@@ -92,9 +94,9 @@ func (p *Plugin) PerformCheckin(ctx context.Context, acc spi.StoredAccount) (spi
 	msg := hostenv.FirstString(data, "message")
 	if msg == "" {
 		if credit > 0 {
-			msg = fmt.Sprintf("签到成功，获得 %d 积分", credit)
+			msg = i18n.T("codebuddy.checkinSuccessCredits", credit)
 		} else {
-			msg = "签到成功"
+			msg = i18n.T("codebuddy.checkinSuccess")
 		}
 	}
 	info := CheckinInfo{
@@ -151,7 +153,7 @@ func (p *Plugin) PerformCheckinAll(ctx context.Context, trigger string) (spi.Che
 		}
 		// 以服务端状态为准：已签则不再请求签到接口（本地缓存的已签标记可能是昨天的）。
 		if cur, sErr := p.GetCheckinStatus(accCtx, acc); sErr == nil && cur.CheckedInToday {
-			rec.AppendAlready(acc.ID, label, "今日已签到")
+			rec.AppendAlready(acc.ID, label, i18n.T("codebuddy.checkedInToday"))
 		} else {
 			st, cErr := p.PerformCheckin(accCtx, acc)
 			if cErr != nil && ctx.Err() != nil {

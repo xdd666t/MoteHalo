@@ -21,6 +21,7 @@ import {
 } from "@motehalo/ai-sdk";
 import { ToolbarMenuItem, ToolbarSearchInput } from "@motehalo/ai-workbench";
 import { MoteHaloButton, MoteHaloIconButton, MoteHaloPopover } from "@motehalo/core-design-system";
+import { t, useAppLocale } from "@motehalo/core-i18n";
 
 export interface AIOverviewToolbarProps {
   readonly overview: OverviewSnapshot | null;
@@ -67,6 +68,7 @@ export const AIOverviewToolbar: React.FC<AIOverviewToolbarProps> = ({
   onOpenSettings,
   onCheckinAllPlatform,
 }) => {
+  useAppLocale();
   const [menuOpen, setMenuOpen] = useState(false);
   const recycledCount = overview?.recycledCount ?? 0;
 
@@ -118,11 +120,11 @@ export const AIOverviewToolbar: React.FC<AIOverviewToolbarProps> = ({
           className="flex flex-wrap items-center gap-3 text-xs"
           data-testid="ai-overview-summary-pills"
         >
-          <SummaryStat label="纳管账号" value={String(overview?.totalAccounts ?? 0)} />
-          <SummaryStat label="健康" value={String(overview?.healthyAccounts ?? 0)} tone="success" />
+          <SummaryStat label={t("aiOverview:toolbar.managedAccounts")} value={String(overview?.totalAccounts ?? 0)} />
+          <SummaryStat label={t("aiOverview:toolbar.healthy")} value={String(overview?.healthyAccounts ?? 0)} tone="success" />
           {(overview?.abnormalAccounts ?? 0) > 0 && (
             <SummaryStat
-              label="异常"
+              label={t("aiOverview:toolbar.abnormal")}
               value={String(overview?.abnormalAccounts ?? 0)}
               tone="danger"
             />
@@ -152,7 +154,7 @@ export const AIOverviewToolbar: React.FC<AIOverviewToolbarProps> = ({
             icon={<CalendarCheck2 size={12} />}
             onClick={() => onCheckinAllPlatform(btn.platform)}
           >
-            {btn.label} 全签 ({btn.done}/{btn.total})
+            {t("aiOverview:toolbar.checkinAllBtn", { label: btn.label, done: btn.done, total: btn.total })}
           </MoteHaloButton>
         ))}
 
@@ -162,8 +164,8 @@ export const AIOverviewToolbar: React.FC<AIOverviewToolbarProps> = ({
             data-testid="aihub-toolbar-utility-actions"
           >
             <MoteHaloIconButton
-              title={privacyMode ? "关闭隐私脱敏" : "开启隐私脱敏"}
-              aria-label="切换隐私脱敏模式"
+              title={privacyMode ? t("aiOverview:toolbar.privacyOff") : t("aiOverview:toolbar.privacyOn")}
+              aria-label={t("aiOverview:toolbar.privacyAria")}
               data-testid="ai-toggle-privacy"
               active={privacyMode}
               onClick={onTogglePrivacy}
@@ -171,8 +173,8 @@ export const AIOverviewToolbar: React.FC<AIOverviewToolbarProps> = ({
               {privacyMode ? <EyeOff size={14} /> : <Eye size={14} />}
             </MoteHaloIconButton>
             <MoteHaloIconButton
-              title="手动刷新全部平台配额"
-              aria-label="刷新全部平台配额"
+              title={t("aiOverview:toolbar.refreshAllTitle")}
+              aria-label={t("aiOverview:toolbar.refreshAllAria")}
               data-testid="ai-refresh-all"
               disabled={refreshingAll}
               onClick={onRefreshAll}
@@ -188,8 +190,8 @@ export const AIOverviewToolbar: React.FC<AIOverviewToolbarProps> = ({
             icon={<Plus size={14} />}
             onClick={onOpenImport}
           >
-            <span>导入</span>
-            <span className="hidden xl:inline"> / 添加</span>
+            <span>{t("aiOverview:toolbar.importShort")}</span>
+            <span className="hidden xl:inline">{t("aiOverview:toolbar.importSuffix")}</span>
           </MoteHaloButton>
 
           <MoteHaloPopover
@@ -199,7 +201,7 @@ export const AIOverviewToolbar: React.FC<AIOverviewToolbarProps> = ({
             align="end"
             sideOffset={8}
             role="menu"
-            ariaLabel="更多操作与设置"
+            ariaLabel={t("aiOverview:toolbar.moreMenuAria")}
             testId="ai-more-dropdown"
             contentClassName="flex w-[224px] flex-col gap-0.5 rounded-[12px] p-1.5"
             contentStyle={{
@@ -209,8 +211,8 @@ export const AIOverviewToolbar: React.FC<AIOverviewToolbarProps> = ({
             }}
             trigger={
               <MoteHaloIconButton
-                title="更多操作与全局设置"
-                aria-label="更多操作与设置"
+                title={t("aiOverview:toolbar.moreMenuTitle")}
+                aria-label={t("aiOverview:toolbar.moreMenuAria")}
                 data-testid="ai-more-menu"
                 active={menuOpen}
               >
@@ -220,7 +222,7 @@ export const AIOverviewToolbar: React.FC<AIOverviewToolbarProps> = ({
           >
             <ToolbarMenuItem
               icon={<Database size={13} />}
-              label="全平台扫描本地记录与校准"
+              label={t("aiOverview:toolbar.menuUsageRecovery")}
               testId="ai-open-usage-recovery-all"
               onClick={() => {
                 setMenuOpen(false);
@@ -229,7 +231,7 @@ export const AIOverviewToolbar: React.FC<AIOverviewToolbarProps> = ({
             />
             <ToolbarMenuItem
               icon={<SlidersHorizontal size={13} />}
-              label="额度刷新与本地计算"
+              label={t("aiOverview:toolbar.menuRefreshStrategy")}
               badge={refreshStrategyBadge}
               testId="ai-open-refresh-strategy"
               onClick={() => {
@@ -240,7 +242,7 @@ export const AIOverviewToolbar: React.FC<AIOverviewToolbarProps> = ({
             <div className="my-0.5" style={{ borderTop: "1px solid var(--motehalo-border)" }} />
             <ToolbarMenuItem
               icon={<ScanSearch size={13} />}
-              label={reconciling ? "正在重新对账本机..." : "重新对账本机登录态"}
+              label={reconciling ? t("aiOverview:toolbar.menuReconciling") : t("aiOverview:toolbar.menuReconcile")}
               onClick={() => {
                 setMenuOpen(false);
                 onReconcileLocal();
@@ -248,7 +250,7 @@ export const AIOverviewToolbar: React.FC<AIOverviewToolbarProps> = ({
             />
             <ToolbarMenuItem
               icon={<FolderKanban size={13} />}
-              label="分组与标签管理"
+              label={t("aiOverview:toolbar.menuGroupTags")}
               testId="ai-menu-group-tags"
               onClick={() => {
                 setMenuOpen(false);
@@ -257,7 +259,7 @@ export const AIOverviewToolbar: React.FC<AIOverviewToolbarProps> = ({
             />
             <ToolbarMenuItem
               icon={<Archive size={13} />}
-              label="备份管理与安全导出"
+              label={t("aiOverview:toolbar.menuBackup")}
               testId="ai-menu-backup"
               onClick={() => {
                 setMenuOpen(false);
@@ -266,7 +268,7 @@ export const AIOverviewToolbar: React.FC<AIOverviewToolbarProps> = ({
             />
             <ToolbarMenuItem
               icon={<Trash2 size={13} />}
-              label="加密回收站"
+              label={t("aiOverview:toolbar.menuRecycle")}
               badge={recycledCount > 0 ? String(recycledCount) : undefined}
               testId="ai-menu-recycle"
               onClick={() => {
@@ -276,7 +278,7 @@ export const AIOverviewToolbar: React.FC<AIOverviewToolbarProps> = ({
             />
             <ToolbarMenuItem
               icon={<History size={13} />}
-              label="切号审计与快照回滚"
+              label={t("aiOverview:toolbar.menuHistory")}
               testId="ai-menu-history"
               onClick={() => {
                 setMenuOpen(false);
@@ -286,7 +288,7 @@ export const AIOverviewToolbar: React.FC<AIOverviewToolbarProps> = ({
             <div className="my-0.5" style={{ borderTop: "1px solid var(--motehalo-border)" }} />
             <ToolbarMenuItem
               icon={<Settings2 size={13} />}
-              label="AI 中心设置"
+              label={t("aiOverview:toolbar.menuSettings")}
               testId="ai-open-settings"
               onClick={() => {
                 setMenuOpen(false);

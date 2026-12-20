@@ -16,6 +16,7 @@ import (
 	"motehalo/backend/internal/ai/hostenv"
 	"motehalo/backend/internal/ai/oauth"
 	"motehalo/backend/internal/ai/spi"
+	"motehalo/backend/internal/core/i18n"
 )
 
 const (
@@ -100,7 +101,7 @@ func (p *Plugin) startSocialOAuth(reauthAccountID string) (spi.OAuthSessionView,
 	if ln == nil {
 		ln, err = net.Listen("tcp", "127.0.0.1:0")
 		if err != nil {
-			return spi.OAuthSessionView{}, fmt.Errorf("监听 Kiro OAuth 本地回调端口失败: %w", err)
+			return spi.OAuthSessionView{}, fmt.Errorf("%s: %w", i18n.T("kiro.listenCallbackFailed"), err)
 		}
 	}
 	port := ln.Addr().(*net.TCPAddr).Port
@@ -138,11 +139,11 @@ func (p *Plugin) SubmitOAuthCallback(ctx context.Context, loginID, rawCallback s
 	pending := p.pending
 	p.oauthMu.Unlock()
 	if pending == nil || pending.Flow != "social" || (loginID != "" && pending.LoginID != loginID) {
-		return errors.New("当前没有进行中的 Kiro 社交授权会话")
+		return errors.New(i18n.T("kiro.noActiveSocialSession"))
 	}
 	u, err := url.Parse(strings.TrimSpace(rawCallback))
 	if err != nil {
-		return fmt.Errorf("回调链接无效: %w", err)
+		return fmt.Errorf("%s: %w", i18n.T("kiro.invalidCallbackURL"), err)
 	}
 	_, err = p.completeSocialCallback(ctx, pending, u)
 	return err
@@ -156,12 +157,12 @@ func (p *Plugin) completeSocialCallback(ctx context.Context, pending *pendingOAu
 	}
 	code := strings.TrimSpace(q.Get("code"))
 	if code == "" {
-		err := errors.New("Kiro 回调缺少 code 参数")
+		err := errors.New(i18n.T("kiro.callbackMissingCode"))
 		p.svc.OAuth.Finish(pending.LoginID, "failed", err.Error())
 		return "", err
 	}
 	if st := strings.TrimSpace(q.Get("state")); st != "" && st != pending.StateToken {
-		err := errors.New("Kiro 回调 state 校验不匹配")
+		err := errors.New(i18n.T("kiro.callbackStateMismatch"))
 		p.svc.OAuth.Finish(pending.LoginID, "failed", err.Error())
 		return "", err
 	}
@@ -184,7 +185,7 @@ func (p *Plugin) completeSocialCallback(ctx context.Context, pending *pendingOAu
 	accessTok := hostenv.FirstString(tokObj, "accessToken", "access_token")
 	refreshTok := hostenv.FirstString(tokObj, "refreshToken", "refresh_token")
 	if accessTok == "" {
-		err := errors.New("Kiro Token 响应缺少 accessToken")
+		err := errors.New(i18n.T("kiro.tokenMissingAccessToken"))
 		p.svc.OAuth.Finish(pending.LoginID, "failed", err.Error())
 		return "", err
 	}
@@ -226,7 +227,7 @@ func (p *Plugin) startIDCOAuth(ctx context.Context, mode, rawStartURL, rawRegion
 		host := strings.ToLower(strings.TrimSpace(parsed.Hostname()))
 		validHost := host != "" && (p.OIDCBaseURL != "" || host == "awsapps.com" || strings.HasSuffix(host, ".awsapps.com"))
 		if err != nil || !strings.EqualFold(parsed.Scheme, "https") || !validHost {
-			return spi.OAuthSessionView{}, errors.New("IAM Identity Center Start URL 必须为有效的 https://*.awsapps.com 地址")
+			return spi.OAuthSessionView{}, errors.New(i18n.T("kiro.invalidIdCStartURL"))
 		}
 		startURL = u
 	}
@@ -246,24 +247,24 @@ func (p *Plugin) startIDCOAuth(ctx context.Context, mode, rawStartURL, rawRegion
 	})
 	regResp, _, err := hostenv.PostJSONSimple(ctx, p.svc.Host.HTTPClient(), oidcBase+"/client/register", regBody, nil)
 	if err != nil {
-		return spi.OAuthSessionView{}, fmt.Errorf("注册 AWS OIDC 客户端失败: %w", err)
+		return spi.OAuthSessionView{}, fmt.Errorf("%s: %w", i18n.T("kiro.registerOIDCFailed"), err)
 	}
 	clientID := hostenv.FirstString(regResp, "clientId")
 	clientSecret := hostenv.FirstString(regResp, "clientSecret")
 	if clientID == "" || clientSecret == "" {
-		return spi.OAuthSessionView{}, errors.New("AWS OIDC 客户端注册响应缺少 clientId/clientSecret")
+		return spi.OAuthSessionView{}, errors.New(i18n.T("kiro.registerOIDCMissingCred"))
 	}
 
 	devBody, _ := json.Marshal(map[string]any{"clientId": clientID, "clientSecret": clientSecret, "startUrl": startURL})
 	devResp, _, err := hostenv.PostJSONSimple(ctx, p.svc.Host.HTTPClient(), oidcBase+"/device_authorization", devBody, nil)
 	if err != nil {
-		return spi.OAuthSessionView{}, fmt.Errorf("发起 AWS 设备授权失败: %w", err)
+		return spi.OAuthSessionView{}, fmt.Errorf("%s: %w", i18n.T("kiro.startDeviceAuthFailed"), err)
 	}
 	deviceCode := hostenv.FirstString(devResp, "deviceCode")
 	userCode := hostenv.FirstString(devResp, "userCode")
 	verifyComplete := spi.NonEmptyOr(hostenv.FirstString(devResp, "verificationUriComplete"), hostenv.FirstString(devResp, "verificationUri"))
 	if deviceCode == "" || userCode == "" {
-		return spi.OAuthSessionView{}, errors.New("AWS 设备授权响应缺少 deviceCode/userCode")
+		return spi.OAuthSessionView{}, errors.New(i18n.T("kiro.deviceAuthMissingCode"))
 	}
 	expiresIn := oauth.ParseIntervalSeconds(devResp["expiresIn"], 600)
 	interval := oauth.ParseIntervalSeconds(devResp["interval"], 5)
@@ -308,7 +309,7 @@ func (p *Plugin) pollIDCLoop(ctx context.Context, pending *pendingOAuth) {
 			return
 		case <-ticker.C:
 			if time.Now().UnixMilli() > pending.ExpiresAt {
-				p.svc.OAuth.Finish(pending.LoginID, "failed", "AWS 设备码授权超时，请重试")
+				p.svc.OAuth.Finish(pending.LoginID, "failed", i18n.T("kiro.deviceAuthTimeout"))
 				return
 			}
 			body, _ := json.Marshal(map[string]any{
@@ -331,7 +332,7 @@ func (p *Plugin) pollIDCLoop(ctx context.Context, pending *pendingOAuth) {
 				if errCode == "authorization_pending" || errCode == "slow_down" {
 					continue
 				}
-				p.svc.OAuth.Finish(pending.LoginID, "failed", "AWS 设备授权失败: "+spi.NonEmptyOr(errCode, string(raw)))
+				p.svc.OAuth.Finish(pending.LoginID, "failed", i18n.T("kiro.deviceAuthFailedPrefix")+spi.NonEmptyOr(errCode, string(raw)))
 				return
 			}
 			if resp.StatusCode < 200 || resp.StatusCode >= 300 {

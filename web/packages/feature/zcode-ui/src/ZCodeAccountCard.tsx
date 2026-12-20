@@ -1,6 +1,8 @@
+import "./locales/zh-CN";
 import React from "react";
 import { Clock, KeyRound, ShieldCheck } from "lucide-react";
 import { MoteHaloBadge, MoteHaloProgressBar } from "@motehalo/core-design-system";
+import { t, useAppLocale } from "@motehalo/core-i18n";
 import {
   formatRemainingDuration,
   maskIdentity,
@@ -15,6 +17,7 @@ import { formatZCodeProviderLabel, type ZCodePayload, type ZCodeQuota } from "./
 export const ZCodeAccountCard: React.FC<{
   readonly ctx: PlatformCardRenderContext<ZCodePayload, ZCodeQuota>;
 }> = ({ ctx }) => {
+  useAppLocale();
   const { account } = ctx;
   const p = account.payload ?? { provider: account.partitionKey || "bigmodel" };
   const q = account.quota;
@@ -30,7 +33,7 @@ export const ZCodeAccountCard: React.FC<{
     : (account.projection?.planLabel || q?.plan || p.planType || "FREE").toUpperCase();
   const subtitle = [
     p.email && p.email !== rawIdentity ? maskIdentity(p.email, ctx.privacyMode) : undefined,
-    p.teamPlan ? "Team 计划" : undefined,
+    p.teamPlan ? t("zcode:card.teamPlan") : undefined,
     account.notes,
   ]
     .filter(Boolean)
@@ -68,7 +71,7 @@ export const ZCodeAccountCard: React.FC<{
         platform="zcode"
         title={displayTitle}
         subtitle={subtitle || `${provLabel} · ${isApiKey ? "API Key" : "OAuth"}`}
-        copyLabel="复制 ZCode 账号"
+        copyLabel={t("zcode:card.copyLabel")}
         errorReason={alertMessage && !hasReauthAction ? alertMessage : undefined}
         errorTestId={`zcode-error-icon-${account.id}`}
         groupName={ctx.groupName}
@@ -81,7 +84,7 @@ export const ZCodeAccountCard: React.FC<{
             <MoteHaloBadge tone={isApiKey ? "neutral" : planBadgeTone(planBadge)}>{planBadge}</MoteHaloBadge>
             {ctx.isActive && (
               <MoteHaloBadge tone="success" dot>
-                当前
+                {t("zcode:common.active")}
               </MoteHaloBadge>
             )}
           </>
@@ -96,20 +99,20 @@ export const ZCodeAccountCard: React.FC<{
           <div className="flex items-center justify-between gap-2 text-[11px]">
             <span className="flex items-center gap-1" style={{ color: "var(--motehalo-text-tertiary)" }}>
               <KeyRound size={11} />
-              config.json API Key 模式
+              {t("zcode:card.apiKeyMode")}
             </span>
             <span className="font-mono font-semibold" style={{ color: "var(--motehalo-text-primary)" }}>
-              {p.apiKeyHint || "已托管"}
+              {p.apiKeyHint || t("zcode:card.managed")}
             </span>
           </div>
         ) : (
           <>
             <div className="flex items-center justify-between gap-2 text-[11px]">
               <span style={{ color: "var(--motehalo-text-tertiary)" }}>
-                {q?.isTeam ? "团队周期额度" : "账单余额配额"}
+                {q?.isTeam ? t("zcode:card.teamQuota") : t("zcode:card.billingQuota")}
               </span>
               <span className="font-mono font-semibold tabular-nums" style={{ color: "var(--motehalo-text-primary)" }}>
-                {q?.hasUsage ? `${Math.round(q.remaining)} / ${Math.round(q.total)} (${pct}%)` : "待刷新"}
+                {q?.hasUsage ? `${Math.round(q.remaining)} / ${Math.round(q.total)} (${pct}%)` : t("zcode:common.pendingRefresh")}
               </span>
             </div>
             {q?.hasUsage ? <MoteHaloProgressBar percent={pct} tone={tone} height={5} /> : null}
@@ -119,12 +122,12 @@ export const ZCodeAccountCard: React.FC<{
             >
               <span className="flex items-center gap-1">
                 <ShieldCheck size={10} />
-                AES-256-GCM 凭据隔离
+                {t("zcode:card.cryptoIsolated")}
               </span>
               {q?.resetAt && q.resetAt * 1000 > nowMs ? (
                 <span className="flex items-center gap-1 font-mono tabular-nums">
                   <Clock size={9} />
-                  {formatRemainingDuration(q.resetAt * 1000, nowMs)}后重置
+                  {t("zcode:common.resetIn", { wait: formatRemainingDuration(q.resetAt * 1000, nowMs) })}
                 </span>
               ) : null}
             </div>
@@ -144,7 +147,7 @@ export const ZCodeAccountCard: React.FC<{
               onClick={ctx.onReauth}
               className="shrink-0 font-semibold underline cursor-pointer"
             >
-              重新授权
+              {t("zcode:common.reauthBtn")}
             </button>
           }
         />
@@ -154,7 +157,7 @@ export const ZCodeAccountCard: React.FC<{
         isActive={ctx.isActive}
         isSwitching={isSwitching}
         isRefreshing={isRefreshing}
-        switchTitle={`切到此 ${provLabel} 账号并重启 ZCode`}
+        switchTitle={t("zcode:card.switchTitle", { provider: provLabel })}
         switchDisabled={isSwitching}
         onSwitch={ctx.onSwitch}
         onOpenLaunchOptions={() => ctx.onOpenLaunch(rawIdentity)}

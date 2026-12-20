@@ -1,3 +1,5 @@
+import "./locales/zh-CN";
+import { t } from "@motehalo/core-i18n";
 import {
   formatRemainingDuration,
   formatShortDateTime,
@@ -62,20 +64,20 @@ export function getCodexSubscriptionInfo(
       return {
         tone: "stale",
         daysLeft: 0,
-        shortLabel: "待同步",
-        badgeLabel: "有效",
+        shortLabel: t("codex:helpers.pendingSync"),
+        badgeLabel: t("codex:helpers.active"),
         dateText,
-        exactRemaining: "套餐有效 · 到期日待同步",
+        exactRemaining: t("codex:helpers.activePendingSync"),
         timestampMs: ts,
       };
     }
     return {
       tone: "expired",
       daysLeft: 0,
-      shortLabel: "已到期",
-      badgeLabel: "已到期",
+      shortLabel: t("codex:helpers.expired"),
+      badgeLabel: t("codex:helpers.expired"),
       dateText,
-      exactRemaining: "已到期",
+      exactRemaining: t("codex:helpers.expired"),
       timestampMs: ts,
     };
   }
@@ -84,7 +86,7 @@ export function getCodexSubscriptionInfo(
     return {
       tone: "warning",
       daysLeft: 0,
-      shortLabel: `${hours}小时`,
+      shortLabel: t("codex:helpers.hoursShort", { hours }),
       badgeLabel: `${hours}h`,
       dateText,
       exactRemaining: formatRemainingDuration(ts, nowMs),
@@ -92,7 +94,7 @@ export function getCodexSubscriptionInfo(
     };
   }
   const days = Math.ceil(diffMs / DAY_MS);
-  const label = days > 99 ? "99+天" : `${days}天`;
+  const label = days > 99 ? t("codex:helpers.daysOverflow") : t("codex:helpers.daysShort", { days });
   return {
     tone: days <= 7 ? "warning" : "active",
     daysLeft: days,
@@ -219,11 +221,11 @@ export function formatCodexWindowShortLabel(minutes: number): string {
 
 export function formatCodexWindowFullLabel(minutes: number, isPrimary: boolean): string {
   const short = formatCodexWindowShortLabel(minutes);
-  if (minutes >= 28 * 1440 && minutes <= 31 * 1440) return `${short} 月窗口`;
-  if (minutes >= 6 * 1440 && minutes <= 8 * 1440) return `${short} 周窗口`;
-  if (minutes === 1440) return `${short} 日窗口`;
-  if (isPrimary && minutes === 300) return `${short} 主窗口`;
-  return `${short} 窗口`;
+  if (minutes >= 28 * 1440 && minutes <= 31 * 1440) return t("codex:helpers.windowMonth", { short });
+  if (minutes >= 6 * 1440 && minutes <= 8 * 1440) return t("codex:helpers.windowWeek", { short });
+  if (minutes === 1440) return t("codex:helpers.windowDay", { short });
+  if (isPrimary && minutes === 300) return t("codex:helpers.windowPrimary", { short });
+  return t("codex:helpers.windowGeneric", { short });
 }
 
 export function getCodexWindowLabels(

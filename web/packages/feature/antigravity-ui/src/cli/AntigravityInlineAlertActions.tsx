@@ -1,5 +1,7 @@
+import "../locales/zh-CN";
 import React from "react";
 import { Copy, ExternalLink } from "lucide-react";
+import { t, useAppLocale } from "@motehalo/core-i18n";
 import type { PlatformRowAdapterContext } from "@motehalo/ai-sdk";
 import { AntigravityCliActionButton } from "./AntigravityCliActionButton";
 import { isAntigravityCliSignInError, resolveAntigravityAlertAction, type AntigravityEnvelope } from "../antigravityHelpers";
@@ -19,6 +21,7 @@ export const AntigravityInlineAlertActions: React.FC<AntigravityInlineAlertActio
   ctx,
   testIdPrefix,
 }) => {
+  useAppLocale();
   const agyCli = useOptionalAgyCliController();
   const validationUrl = isAntigravityCliSignInError(account) ? "" : (account.payload?.validationUrl ?? "").trim();
   const alertAction = resolveAntigravityAlertAction(account, {
@@ -45,12 +48,12 @@ export const AntigravityInlineAlertActions: React.FC<AntigravityInlineAlertActio
         <button
           type="button"
           data-testid={`${testIdPrefix}-copy-validation-${account.id}`}
-          title="复制验证链接，可粘贴到其他浏览器打开"
-          onClick={() => ctx.onCopyText?.(validationUrl, "验证链接（可粘贴到其他浏览器打开）")}
+          title={t("antigravity:cli.copyValidationTitle")}
+          onClick={() => ctx.onCopyText?.(validationUrl, t("antigravity:cli.validationLinkLabel"))}
           className="inline-flex items-center gap-0.5 font-semibold underline cursor-pointer"
         >
           <Copy size={9.5} />
-          复制链接
+          {t("antigravity:cli.copyLink")}
         </button>
       )}
       {validationUrl && ctx.onOpenExternal && (
@@ -60,7 +63,7 @@ export const AntigravityInlineAlertActions: React.FC<AntigravityInlineAlertActio
           onClick={() => ctx.onOpenExternal?.(validationUrl)}
           className="inline-flex items-center gap-0.5 font-semibold underline cursor-pointer"
         >
-          去验证
+          {t("antigravity:cli.verifyNow")}
           <ExternalLink size={9.5} />
         </button>
       )}

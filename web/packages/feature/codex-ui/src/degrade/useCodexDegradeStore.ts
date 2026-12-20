@@ -1,3 +1,5 @@
+import "../locales/zh-CN";
+import { t } from "@motehalo/core-i18n";
 import { useSyncExternalStore } from "react";
 import type { BackendClient } from "@motehalo/app-desktop-ipc";
 import {
@@ -221,7 +223,7 @@ export async function startDegradeBatch(
   },
 ): Promise<CodexDegradeBatch> {
   if (state.starting) {
-    throw new Error("正在提交检测任务，请稍候");
+    throw new Error(t("codex:degrade.store.submitting"));
   }
   setState({ starting: true });
   try {
@@ -329,7 +331,7 @@ export async function loadDegradeArtifact(
       setState({
         artifactErrors: {
           ...state.artifactErrors,
-          [key]: err instanceof Error ? err.message : "读取结果明细失败",
+          [key]: err instanceof Error ? err.message : t("codex:degrade.store.readArtifactFailed"),
         },
       });
       return null;

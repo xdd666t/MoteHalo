@@ -4,7 +4,6 @@ import (
 	"database/sql"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"io"
 	"os"
 	"path/filepath"
@@ -16,6 +15,7 @@ import (
 	_ "modernc.org/sqlite"
 
 	"motehalo/backend/internal/ai/hostenv"
+	"motehalo/backend/internal/core/i18n"
 	"motehalo/backend/internal/core/persistence"
 )
 
@@ -33,10 +33,10 @@ type SessionTransferReport struct {
 func validateCBUID(uid string) error {
 	trimmed := strings.TrimSpace(uid)
 	if trimmed == "" || trimmed != uid || len(uid) > 128 {
-		return errors.New("CodeBuddy UID 为空、过长或包含首尾空白")
+		return errors.New(i18n.T("codebuddy.invalidUID"))
 	}
 	if strings.ContainsAny(uid, `/\`) || strings.Contains(uid, "..") || strings.ContainsRune(uid, 0) {
-		return errors.New("CodeBuddy UID 包含不安全的路径字符")
+		return errors.New(i18n.T("codebuddy.invalidUIDPathChars"))
 	}
 	return nil
 }
@@ -50,7 +50,7 @@ func rejectCBSymlink(path string) error {
 		return err
 	}
 	if fi.Mode()&os.ModeSymlink != 0 {
-		return fmt.Errorf("拒绝通过符号链接读写 CodeBuddy 会话: %s", path)
+		return errors.New(i18n.T("codebuddy.refuseSymlinkSession", path))
 	}
 	return nil
 }
@@ -396,7 +396,7 @@ func copyCBDir(src, dst string) error {
 		return err
 	}
 	if fi.Mode()&os.ModeSymlink != 0 {
-		return fmt.Errorf("拒绝复制符号链接: %s", src)
+		return errors.New(i18n.T("codebuddy.refuseCopySymlink", src))
 	}
 	if !fi.IsDir() {
 		return copyCBFile(src, dst)

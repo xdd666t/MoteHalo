@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"motehalo/backend/internal/ai/spi"
+	"motehalo/backend/internal/core/i18n"
 )
 
 type cleanSummaryMetrics struct {
@@ -448,15 +449,15 @@ func (c *QuotaCalibrator) persistCalibrationResultLocked(
 		c.updateTierPoolMemoryLocked(tk, predictedRounded, clean.delta, clean.reqs, budget.confidence, normalizeTierTag(in.Tier), normalizePricingTag(in.PricingMode), nowMs)
 	}
 	if (shift.shiftKind == "shrink" || shift.shiftKind == "expand") && !strings.EqualFold(in.Period, "5h") && in.ResetTimeMs > 0 {
-		actionText := "缩水"
+		actionText := i18n.T("ai.usage.shiftShrink")
 		if shift.shiftKind == "expand" {
-			actionText = "扩容"
+			actionText = i18n.T("ai.usage.shiftExpand")
 		}
 		unitKind, baseBefore, newVal := "", round2(shift.baselineBefore), curImplied
-		evidence := fmt.Sprintf("同套餐实测疑似%s（纯净覆盖 %.1f%% · %d 次请求）", actionText, clean.delta*100.0, clean.reqs)
+		evidence := i18n.T("ai.usage.shiftEvidence", i18n.Vars{"action": actionText, "pct": fmt.Sprintf("%.1f", clean.delta*100.0), "reqs": clean.reqs})
 		if shift.isCreditUnitShift && curUsdPer100 > 0 {
 			unitKind, baseBefore, newVal = "per_100_credits", round4(shift.baselineBefore), round4(curUsdPer100)
-			evidence = fmt.Sprintf("每 100 积分等效价值实测疑似%s（实耗 %.1f 积分 · %d 次请求）", actionText, cleanDeltaCr, clean.reqs)
+			evidence = i18n.T("ai.usage.shiftEvidenceCredits", i18n.Vars{"action": actionText, "credits": fmt.Sprintf("%.1f", cleanDeltaCr), "reqs": clean.reqs})
 		}
 		c.upsertOfficialShiftLocked(spi.OfficialQuotaShiftEvent{
 			ID: fmt.Sprintf("shift|%s|%d", scopedID, in.ResetTimeMs),

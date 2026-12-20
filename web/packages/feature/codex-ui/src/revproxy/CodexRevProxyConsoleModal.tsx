@@ -1,5 +1,7 @@
+import "../locales/zh-CN";
 import "./tabs/console.css";
 import React from "react";
+import { t, useAppLocale } from "@motehalo/core-i18n";
 import {
   Activity,
   BarChart3,
@@ -45,12 +47,12 @@ const RAIL_TABS: readonly {
   readonly label: string;
   readonly icon: React.ReactNode;
 }[] = [
-  { id: "overview", label: "概览", icon: <Activity size={15} /> },
-  { id: "pool", label: "号池", icon: <Layers size={15} /> },
-  { id: "routing", label: "调度", icon: <Route size={15} /> },
-  { id: "logs", label: "请求", icon: <ScrollText size={15} /> },
-  { id: "analysis", label: "分析", icon: <BarChart3 size={15} /> },
-  { id: "settings", label: "接入", icon: <Settings2 size={15} /> },
+  { id: "overview", get label() { return t("codex:revproxy.console.tabOverview"); }, icon: <Activity size={15} /> },
+  { id: "pool", get label() { return t("codex:revproxy.console.tabPool"); }, icon: <Layers size={15} /> },
+  { id: "routing", get label() { return t("codex:revproxy.console.tabRouting"); }, icon: <Route size={15} /> },
+  { id: "logs", get label() { return t("codex:revproxy.console.tabLogs"); }, icon: <ScrollText size={15} /> },
+  { id: "analysis", get label() { return t("codex:revproxy.console.tabAnalysis"); }, icon: <BarChart3 size={15} /> },
+  { id: "settings", get label() { return t("codex:revproxy.console.tabSettings"); }, icon: <Settings2 size={15} /> },
 ];
 
 const ConsoleHeaderEndpointPill: React.FC<{
@@ -66,8 +68,8 @@ const ConsoleHeaderEndpointPill: React.FC<{
     <button
       type="button"
       onClick={onCopyEndpoint}
-      title={`复制反代端点 ${baseUrl}`}
-      aria-label="复制反代端点"
+      title={t("codex:revproxy.console.copyEndpointTitle", { url: baseUrl })}
+      aria-label={t("codex:revproxy.console.copyEndpointAria")}
       className="motehalo-focus-ring inline-flex h-full cursor-pointer items-center gap-1.5 px-2.5 font-mono text-[11px] transition-colors hover:bg-[var(--motehalo-surface)]"
       style={{ color: "var(--motehalo-text-primary)" }}
     >
@@ -78,8 +80,8 @@ const ConsoleHeaderEndpointPill: React.FC<{
     <button
       type="button"
       onClick={onCopyApiKey}
-      title="点击复制本机随机 API Key"
-      aria-label="复制本机 API Key"
+      title={t("codex:revproxy.console.copyKeyTitle")}
+      aria-label={t("codex:revproxy.console.copyKeyAria")}
       className="motehalo-focus-ring inline-flex h-full cursor-pointer items-center gap-1 px-2.5 font-mono text-[11px] transition-colors hover:bg-[var(--motehalo-surface)]"
       style={{ color: "var(--motehalo-text-secondary)" }}
     >
@@ -145,14 +147,14 @@ const ConsoleCustomHeader: React.FC<{
           <Network size={15} />
         </span>
         <h2 className="truncate text-sm font-semibold tracking-tight" style={{ color: "var(--motehalo-text-primary)" }}>
-          Codex 反代控制台
+          {t("codex:revproxy.console.title")}
         </h2>
         <MoteHaloBadge tone={running ? "success" : activeMode ? "warning" : "neutral"} dot>
-          {running ? (activeMode ? "已接管" : "运行中") : activeMode ? "待修复" : "待机"}
+          {running ? (activeMode ? t("codex:revproxy.console.stActive") : t("codex:revproxy.console.stRunning")) : activeMode ? t("codex:revproxy.console.stNeedsFix") : t("codex:revproxy.console.stIdle")}
         </MoteHaloBadge>
         {snapshot && snapshot.active.length > 0 && (
           <MoteHaloBadge tone="accent" dot>
-            {snapshot.active.length} 活跃
+            {t("codex:revproxy.console.activeCount", { count: snapshot.active.length })}
           </MoteHaloBadge>
         )}
       </div>
@@ -162,7 +164,7 @@ const ConsoleCustomHeader: React.FC<{
           <>
             {!running && (
               <MoteHaloButton size="sm" variant="secondary" disabled={Boolean(busyAction)} onClick={onService}>
-                {activeMode ? "修复服务" : "仅启动服务"}
+                {activeMode ? t("codex:revproxy.console.fixService") : t("codex:revproxy.console.startServiceOnly")}
               </MoteHaloButton>
             )}
             {activeMode ? (
@@ -171,10 +173,10 @@ const ConsoleCustomHeader: React.FC<{
                 variant="danger"
                 icon={busyAction === "stop" ? <Loader2 size={11} className="animate-spin" /> : <Square size={11} />}
                 disabled={busyAction === "stop"}
-                title="恢复直连"
+                title={t("codex:revproxy.console.restoreDirect")}
                 onClick={onStopProxy}
               >
-                <span className="max-[639px]:sr-only">恢复直连</span>
+                <span className="max-[639px]:sr-only">{t("codex:revproxy.console.restoreDirect")}</span>
               </MoteHaloButton>
             ) : (
               <MoteHaloButton
@@ -183,10 +185,10 @@ const ConsoleCustomHeader: React.FC<{
                 data-testid="codex-revproxy-console-start"
                 icon={busyAction === "start" ? <Loader2 size={12} className="animate-spin" /> : <Play size={12} />}
                 disabled={busyAction === "start"}
-                title="切换反代并打开 Codex"
+                title={t("codex:revproxy.console.connectCodexTitle")}
                 onClick={() => onRequestStart(true)}
               >
-                <span className="max-[639px]:sr-only">接入 Codex</span>
+                <span className="max-[639px]:sr-only">{t("codex:revproxy.console.connectCodex")}</span>
               </MoteHaloButton>
             )}
             <ConsoleHeaderEndpointPill
@@ -202,7 +204,7 @@ const ConsoleCustomHeader: React.FC<{
         ) : (
           <button
             type="button"
-            aria-label="关闭控制台"
+            aria-label={t("codex:revproxy.console.closeConsoleAria")}
             onClick={onClose}
             className="motehalo-focus-ring inline-flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-[8px] transition-colors hover:bg-[var(--motehalo-surface-subtle)]"
             style={{ color: "var(--motehalo-text-secondary)" }}
@@ -225,6 +227,7 @@ export const CodexRevProxyConsoleModal: React.FC<CodexRevProxyConsoleModalProps>
   onRequestStart,
   onOpenOAuthBind,
 }) => {
+  useAppLocale();
   const { snapshot, busyAction, modalTab, setModalTab } = controller;
   const [collapsed, setCollapsed] = useTraceBool(K.codexRevproxySidebarCollapsed);
   const [, setPoolFilter] = useTraceString(K.codexRevproxyPoolFilter);
@@ -259,12 +262,12 @@ export const CodexRevProxyConsoleModal: React.FC<CodexRevProxyConsoleModalProps>
     <div className="rp-console flex min-h-0 flex-1 flex-col">
       {!snapshot ? (
         <div className="flex h-48 items-center justify-center text-xs" style={{ color: "var(--motehalo-text-tertiary)" }}>
-          正在读取反代网关状态...
+          {t("codex:revproxy.console.loadingState")}
         </div>
       ) : (
         <div className="rp-shell">
-          <aside className="rp-rail" data-collapsed={collapsed ? "true" : "false"} aria-label="控制台侧边导航">
-            <nav className="rp-rail-list flex flex-col gap-1" aria-label="控制台页面">
+          <aside className="rp-rail" data-collapsed={collapsed ? "true" : "false"} aria-label={t("codex:revproxy.console.navAria")}>
+            <nav className="rp-rail-list flex flex-col gap-1" aria-label={t("codex:revproxy.console.pagesAria")}>
               {RAIL_TABS.map((t) => {
                 const active = modalTab === t.id;
                 const badge =
@@ -305,21 +308,21 @@ export const CodexRevProxyConsoleModal: React.FC<CodexRevProxyConsoleModalProps>
             <div className="rp-rail-footer flex flex-col gap-1.5 pt-2" style={{ borderTop: "1px solid var(--motehalo-border)" }}>
               {!collapsed && (
                 <div className="px-2 text-[10.5px]" style={{ color: "var(--motehalo-text-tertiary)" }}>
-                  <div className="truncate font-mono">{snapshot.engine.version || (snapshot.engine.installed ? "已就绪" : "未安装引擎")}</div>
+                  <div className="truncate font-mono">{snapshot.engine.version || (snapshot.engine.installed ? t("codex:revproxy.console.engineReady") : t("codex:revproxy.console.engineMissing"))}</div>
                   <div className="truncate">
-                    {snapshot.config.options.quotaAware ? "配额感知已开" : "静态路由模式"}
+                    {snapshot.config.options.quotaAware ? t("codex:revproxy.console.quotaAwareOn") : t("codex:revproxy.console.staticMode")}
                   </div>
                 </div>
               )}
               <button
                 type="button"
-                aria-label={collapsed ? "展开侧栏" : "收起侧栏"}
-                title={collapsed ? "展开侧栏" : "收起侧栏"}
+                aria-label={collapsed ? t("codex:revproxy.console.expandSidebar") : t("codex:revproxy.console.collapseSidebar")}
+                title={collapsed ? t("codex:revproxy.console.expandSidebar") : t("codex:revproxy.console.collapseSidebar")}
                 onClick={() => setCollapsed(!collapsed)}
                 className="rp-rail-item"
               >
                 {collapsed ? <PanelLeftOpen size={15} /> : <PanelLeftClose size={15} />}
-                {!collapsed && <span>收起侧栏</span>}
+                {!collapsed && <span>{t("codex:revproxy.console.collapseSidebar")}</span>}
               </button>
             </div>
           </aside>
@@ -334,7 +337,7 @@ export const CodexRevProxyConsoleModal: React.FC<CodexRevProxyConsoleModalProps>
                   color: "var(--motehalo-danger)",
                 }}
               >
-                {snapshot.lastError || `计量中断 · ${snapshot.meterError}`}
+                {snapshot.lastError || t("codex:revproxy.console.meterError", { error: snapshot.meterError })}
               </div>
             )}
 
@@ -413,7 +416,7 @@ export const CodexRevProxyConsoleModal: React.FC<CodexRevProxyConsoleModalProps>
       scrollable={false}
       bodyClassName="!p-0"
       testId="codex-revproxy-console-modal"
-      title="Codex 反代控制台"
+      title={t("codex:revproxy.console.title")}
       customHeader={header}
     >
       {content}

@@ -10,6 +10,7 @@ import (
 	"motehalo/backend/internal/ai/hostenv"
 	"motehalo/backend/internal/ai/spi"
 	"motehalo/backend/internal/core/contract"
+	"motehalo/backend/internal/core/i18n"
 	"motehalo/backend/internal/feature/trae/codec"
 )
 
@@ -135,7 +136,7 @@ func (p *Plugin) Descriptor() spi.PlatformDescriptor {
 		GlyphKind:   "trae",
 		GlyphLayers: []contract.GlyphLayerSpec{{Path: traeBrandSVG, Opacity: 1.0}},
 		GlyphScale:  2.18,
-		Subtitle:    "Trae CN / Global / SOLO 四变体隔离、ByteCrypto 切号、国内签到与云端账单分析",
+		Subtitle:    i18n.T("trae.manifestDescription"),
 		Order:       40, DefaultPinned: true,
 		SupportsOAuth: true, SupportsCheckin: true, SupportsUsage: true, SupportsMulti: true, SupportsTokenKeepalive: true,
 		DefaultCurrency: "CNY",
@@ -146,10 +147,10 @@ func (p *Plugin) Descriptor() spi.PlatformDescriptor {
 			{Key: VariantSolo, Label: "SOLO Global"},
 		},
 		PathKeys: []spi.PathKeySpec{
-			{Key: VariantCN, Label: "Trae CN 客户端路径"},
-			{Key: VariantGlobal, Label: "Trae 国际版路径"},
-			{Key: VariantSoloCN, Label: "TRAE SOLO CN 路径"},
-			{Key: VariantSolo, Label: "TRAE SOLO 国际版路径"},
+			{Key: VariantCN, Label: i18n.T("trae.pathCN")},
+			{Key: VariantGlobal, Label: i18n.T("trae.pathGlobal")},
+			{Key: VariantSoloCN, Label: i18n.T("trae.pathSoloCN")},
+			{Key: VariantSolo, Label: i18n.T("trae.pathSoloGlobal")},
 		},
 	}
 }
@@ -217,7 +218,7 @@ func (p *Plugin) ProjectAccount(acc spi.StoredAccount, nowMs int64) spi.AccountP
 	}
 	if acc.RequiresReauth {
 		proj.Health, proj.Score = "abnormal", -100
-		proj.StatusWarning = spi.NonEmptyOr(acc.ReauthReason, "登录态失效，请重新登录")
+		proj.StatusWarning = spi.NonEmptyOr(acc.ReauthReason, i18n.T("trae.reloginHint"))
 	} else if acc.QuotaError != "" {
 		proj.StatusWarning = acc.QuotaError
 	}
@@ -234,21 +235,21 @@ func (p *Plugin) ProjectAccount(acc spi.StoredAccount, nowMs int64) spi.AccountP
 		switch q.UsageModel {
 		case "credits":
 			if q.CreditsUnlimited {
-				proj.PrimaryMetric = "无限积分"
+				proj.PrimaryMetric = i18n.T("trae.unlimitedCredits")
 			} else {
 				proj.PrimaryMetric = fmt.Sprintf("%s/%s", hostenv.FormatCompactCredits(q.CreditsRemaining), hostenv.FormatCompactCredits(q.CreditsLimit))
 			}
-			proj.QuotaChips = append(proj.QuotaChips, spi.QuotaChip{Key: "credits", Label: "积分", Percentage: rem, ValueText: proj.PrimaryMetric, Tone: tone})
+			proj.QuotaChips = append(proj.QuotaChips, spi.QuotaChip{Key: "credits", Label: i18n.T("trae.labelCredits"), Percentage: rem, ValueText: proj.PrimaryMetric, Tone: tone})
 		case "fast_request":
 			if q.FastRequestLimit < 0 {
-				proj.PrimaryMetric = "无限速通"
+				proj.PrimaryMetric = i18n.T("trae.unlimitedFast")
 			} else {
 				proj.PrimaryMetric = fmt.Sprintf("%.0f/%.0f", q.FastRequestAvailable, q.FastRequestLimit)
 			}
-			proj.QuotaChips = append(proj.QuotaChips, spi.QuotaChip{Key: "fast", Label: "速通", Percentage: rem, ValueText: proj.PrimaryMetric, Tone: tone})
+			proj.QuotaChips = append(proj.QuotaChips, spi.QuotaChip{Key: "fast", Label: i18n.T("trae.labelFast"), Percentage: rem, ValueText: proj.PrimaryMetric, Tone: tone})
 		default:
 			proj.PrimaryMetric = fmt.Sprintf("%d%%", rem)
-			proj.QuotaChips = append(proj.QuotaChips, spi.QuotaChip{Key: "usd", Label: "额度", Percentage: rem, ValueText: fmt.Sprintf("$%.1f/$%.0f", q.SpentUSD, q.TotalUSD), Tone: tone})
+			proj.QuotaChips = append(proj.QuotaChips, spi.QuotaChip{Key: "usd", Label: i18n.T("trae.labelQuota"), Percentage: rem, ValueText: fmt.Sprintf("$%.1f/$%.0f", q.SpentUSD, q.TotalUSD), Tone: tone})
 		}
 		if q.ResetAt > nowMs {
 			proj.ResetAtMs = q.ResetAt

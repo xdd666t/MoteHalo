@@ -10,6 +10,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"motehalo/backend/internal/core/i18n"
 )
 
 type autoVerifyRefreshCtxKey struct{}
@@ -92,9 +94,12 @@ const (
 	TaskResumeModeAuto        = "auto"
 	TaskResumeModeDirectOnly  = "direct_only"
 	TaskResumeModeHandoffOnly = "handoff_only"
-
-	DefaultTaskResumePrompt = "账号已由 MoteHalo 自动切换至新可用账号。请严格基于当前工作区现状与上述交接上下文，无缝继续完成尚未结束的任务，切勿重复已完成步骤。"
 )
+
+// DefaultTaskResumePrompt 返回当前语言下的默认切号后任务续跑提示词。
+func DefaultTaskResumePrompt() string {
+	return i18n.T("ai.spi.defaultTaskResumePrompt")
+}
 
 // TaskResumeContext 描述自动切号前捕获的活跃任务上下文（用于切号后无缝续跑）。
 type TaskResumeContext struct {
@@ -536,18 +541,23 @@ func NormalizeTierKey(raw string) string {
 	if (strings.Contains(u, "ULTRA") && strings.Contains(u, "LITE")) || strings.Contains(u, "5X") {
 		return "ULTRA_LITE"
 	}
+	// @i18n-ignore: 匹配上游中文套餐关键字
 	if strings.Contains(u, "ULTRA") || strings.Contains(u, "FLAGSHIP") || strings.Contains(u, "旗舰") {
 		return "ULTRA"
 	}
+	// @i18n-ignore: 匹配上游中文套餐关键字
 	if strings.Contains(u, "ENTERPRISE") || strings.Contains(u, "TEAM") || strings.Contains(u, "BUSINESS") || strings.Contains(u, "POWER") || strings.Contains(u, "企业") {
 		return "ENTERPRISE"
 	}
+	// @i18n-ignore: 匹配上游中文套餐关键字
 	if strings.Contains(u, "PRO") || strings.Contains(u, "PLUS") || strings.Contains(u, "专业") {
 		return "PRO"
 	}
+	// @i18n-ignore: 匹配上游中文套餐关键字
 	if strings.Contains(u, "TRIAL") || strings.Contains(u, "试用") {
 		return "TRIAL"
 	}
+	// @i18n-ignore: 匹配上游中文套餐关键字
 	if strings.Contains(u, "FREE") || strings.Contains(u, "免费") {
 		return "FREE"
 	}

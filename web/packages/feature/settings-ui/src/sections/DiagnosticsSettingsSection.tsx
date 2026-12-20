@@ -3,7 +3,9 @@ import { Copy, RefreshCw, Trash2 } from "lucide-react";
 import { useTraceState, useTraceString } from "@motehalo/app-desktop-ipc";
 import { formatTimeShort } from "@motehalo/core-foundation";
 import { OperationTraceKeys } from "@motehalo/core-persistence";
+import { t, useAppLocale } from "@motehalo/core-i18n";
 import type { LogEntry } from "@motehalo/domain";
+import "../locales/zh-CN";
 import {
   MoteHaloBadge,
   MoteHaloCard,
@@ -22,8 +24,8 @@ export interface DiagnosticsSettingsSectionProps {
 
 type LogLevelFilter = "ALL" | "INFO" | "WARN" | "ERROR";
 
-const LEVEL_FILTERS: readonly { id: LogLevelFilter; label: string }[] = [
-  { id: "ALL", label: "全部" },
+const LEVEL_FILTERS: readonly { id: LogLevelFilter; labelKey?: string; label?: string }[] = [
+  { id: "ALL", labelKey: "settings:diagnostics.all" },
   { id: "INFO", label: "INFO" },
   { id: "WARN", label: "WARN" },
   { id: "ERROR", label: "ERROR" },
@@ -39,6 +41,7 @@ export const DiagnosticsSettingsSection: React.FC<DiagnosticsSettingsSectionProp
   onClear,
   onCopyText,
 }) => {
+  useAppLocale();
   const [levelFilter, setLevelFilter] = useTraceState<LogLevelFilter>(
     OperationTraceKeys.settingsDiagnosticsLevel,
     normalizeLogLevelFilter,
@@ -62,7 +65,7 @@ export const DiagnosticsSettingsSection: React.FC<DiagnosticsSettingsSectionProp
 
   const handleCopyLogs = async () => {
     if (filteredLogs.length === 0) {
-      showMoteHaloToast("当前没有可复制的日志");
+      showMoteHaloToast(t("settings:diagnostics.noLogsToCopy"));
       return;
     }
     const text = filteredLogs
@@ -90,11 +93,11 @@ export const DiagnosticsSettingsSection: React.FC<DiagnosticsSettingsSectionProp
                   border: active ? "1px solid var(--motehalo-accent-ring)" : "1px solid transparent",
                 }}
               >
-                {item.label}
+                {item.labelKey ? t(item.labelKey) : item.label}
               </button>
             );
           })}
-          <MoteHaloBadge tone="neutral">{filteredLogs.length} 条</MoteHaloBadge>
+          <MoteHaloBadge tone="neutral">{t("settings:diagnostics.count", { count: filteredLogs.length })}</MoteHaloBadge>
         </div>
 
         <div className="flex items-center gap-1.5">
@@ -103,16 +106,16 @@ export const DiagnosticsSettingsSection: React.FC<DiagnosticsSettingsSectionProp
               className="h-8 text-xs"
               value={keyword}
               onChange={(e) => setKeyword(e.target.value)}
-              placeholder="筛选模块或关键字..."
+              placeholder={t("settings:diagnostics.searchPlaceholder")}
             />
           </div>
-          <MoteHaloIconButton title="复制当前日志" onClick={() => void handleCopyLogs()}>
+          <MoteHaloIconButton title={t("settings:diagnostics.copyTitle")} onClick={() => void handleCopyLogs()}>
             <Copy size={13} />
           </MoteHaloIconButton>
-          <MoteHaloIconButton title="刷新日志" onClick={onRefresh}>
+          <MoteHaloIconButton title={t("settings:diagnostics.refreshTitle")} onClick={onRefresh}>
             <RefreshCw size={13} className={refreshing ? "animate-spin" : ""} />
           </MoteHaloIconButton>
-          <MoteHaloIconButton variant="danger" title="清空日志" onClick={() => void onClear()}>
+          <MoteHaloIconButton variant="danger" title={t("settings:diagnostics.clearTitle")} onClick={() => void onClear()}>
             <Trash2 size={13} />
           </MoteHaloIconButton>
         </div>
@@ -124,7 +127,7 @@ export const DiagnosticsSettingsSection: React.FC<DiagnosticsSettingsSectionProp
       >
         {filteredLogs.length === 0 ? (
           <div className="py-10 text-center" style={{ color: "var(--motehalo-text-tertiary)" }}>
-            {logs.length === 0 ? "暂无运行日志" : "没有匹配的日志记录"}
+            {logs.length === 0 ? t("settings:diagnostics.empty") : t("settings:diagnostics.noMatch")}
           </div>
         ) : (
           filteredLogs.map((entry) => (

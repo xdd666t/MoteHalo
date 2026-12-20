@@ -1,6 +1,7 @@
 import React from "react";
 import { BarChart3, Minus, RefreshCw, Square, X } from "lucide-react";
 import { MoteHaloIconButton } from "@motehalo/core-design-system";
+import { t, useAppLocale } from "@motehalo/core-i18n";
 
 const DragRegionStyle = { WebkitAppRegion: "drag" } as React.CSSProperties;
 const NoDragStyle = { WebkitAppRegion: "no-drag" } as React.CSSProperties;
@@ -43,7 +44,9 @@ export const PlatformUsageHeader: React.FC<PlatformUsageHeaderProps> = ({
   onMinimize,
   onMaximize,
   onClose,
-}) => (
+}) => {
+  useAppLocale();
+  return (
   <header
     data-testid="platform-usage-header"
     onMouseDown={
@@ -77,7 +80,7 @@ export const PlatformUsageHeader: React.FC<PlatformUsageHeaderProps> = ({
         className="truncate text-[15px] font-semibold tracking-[-0.02em]"
         style={{ color: "var(--motehalo-text-primary)" }}
       >
-        {platformLabel} 用量统计
+        {t("aiUsage:header.title", { name: platformLabel })}
       </h2>
     </div>
 
@@ -85,7 +88,7 @@ export const PlatformUsageHeader: React.FC<PlatformUsageHeaderProps> = ({
       {visibleTabs.length > 0 && (
         <div
           role="tablist"
-          aria-label="统计视图切换"
+          aria-label={t("aiUsage:header.tablistAria")}
           data-no-drag="true"
           style={{
             ...(standaloneWindow ? NoDragStyle : undefined),
@@ -94,16 +97,16 @@ export const PlatformUsageHeader: React.FC<PlatformUsageHeaderProps> = ({
           }}
           className="inline-flex items-center gap-0.5 rounded-full p-[3px]"
         >
-          {visibleTabs.map((t) => {
-            const active = activeTab === t.id;
+          {visibleTabs.map((tab) => {
+            const active = activeTab === tab.id;
             return (
               <button
-                key={t.id}
+                key={tab.id}
                 type="button"
                 role="tab"
                 aria-selected={active}
-                data-testid={`platform-usage-tab-${t.id}`}
-                onClick={() => onSelectTab(t.id)}
+                data-testid={`platform-usage-tab-${tab.id}`}
+                onClick={() => onSelectTab(tab.id)}
                 className="motehalo-focus-ring inline-flex h-[28px] items-center justify-center rounded-full px-3.5 text-[13px] whitespace-nowrap cursor-pointer transition-colors"
                 style={{
                   fontWeight: active ? 500 : 400,
@@ -112,12 +115,12 @@ export const PlatformUsageHeader: React.FC<PlatformUsageHeaderProps> = ({
                   boxShadow: active ? "var(--motehalo-shadow-pill)" : "none",
                 }}
               >
-                {t.label}
-                {t.id === "weekly_history" && officialShiftCount > 0 && (
+                {tab.label}
+                {tab.id === "weekly_history" && officialShiftCount > 0 && (
                   <span
                     className="ml-1.5 inline-block h-1.5 w-1.5 rounded-full"
                     style={{ backgroundColor: "var(--motehalo-warning)" }}
-                    title={`检测到 ${officialShiftCount} 次疑似官方额度变动`}
+                    title={t("aiUsage:header.shiftBadgeTitle", { count: officialShiftCount })}
                   />
                 )}
               </button>
@@ -137,7 +140,7 @@ export const PlatformUsageHeader: React.FC<PlatformUsageHeaderProps> = ({
           <button
             type="button"
             data-testid="platform-usage-toggle-currency"
-            title="切换参考费用显示币种 (USD / CNY)"
+            title={t("aiUsage:header.currencyTitle")}
             onClick={onToggleCurrency}
             className="motehalo-focus-ring inline-flex h-8 items-center rounded-full px-3 text-[12px] font-medium tabular-nums cursor-pointer transition-colors hover:bg-[var(--motehalo-surface-subtle)]"
             style={{
@@ -151,7 +154,7 @@ export const PlatformUsageHeader: React.FC<PlatformUsageHeaderProps> = ({
         )}
         <MoteHaloIconButton
           title={scanTitle}
-          aria-label="刷新用量统计"
+          aria-label={t("aiUsage:header.rescanAria")}
           data-testid="platform-usage-rescan"
           disabled={scanning}
           onClick={onManualScan}
@@ -167,8 +170,8 @@ export const PlatformUsageHeader: React.FC<PlatformUsageHeaderProps> = ({
         {standaloneWindow && onMinimize && (
           <button
             type="button"
-            aria-label="最小化统计窗口"
-            title="最小化"
+            aria-label={t("aiUsage:header.minimizeAria")}
+            title={t("aiUsage:header.minimizeTitle")}
             data-testid="platform-usage-minimize"
             onClick={onMinimize}
             className="motehalo-focus-ring inline-flex h-8 w-8 items-center justify-center rounded-full cursor-pointer transition-colors hover:bg-[var(--motehalo-surface-subtle)]"
@@ -180,8 +183,8 @@ export const PlatformUsageHeader: React.FC<PlatformUsageHeaderProps> = ({
         {standaloneWindow && onMaximize && (
           <button
             type="button"
-            aria-label="最大化或还原统计窗口"
-            title="最大化 / 还原"
+            aria-label={t("aiUsage:header.maximizeAria")}
+            title={t("aiUsage:header.maximizeTitle")}
             data-testid="platform-usage-maximize"
             onClick={onMaximize}
             className="motehalo-focus-ring inline-flex h-8 w-8 items-center justify-center rounded-full cursor-pointer transition-colors hover:bg-[var(--motehalo-surface-subtle)]"
@@ -193,8 +196,8 @@ export const PlatformUsageHeader: React.FC<PlatformUsageHeaderProps> = ({
 
         <button
           type="button"
-          aria-label="关闭统计窗口"
-          title="关闭窗口 (Esc)"
+          aria-label={t("aiUsage:header.closeAria")}
+          title={t("aiUsage:header.closeTitle")}
           data-testid="platform-usage-close"
           onClick={onClose}
           className={`motehalo-focus-ring inline-flex h-8 w-8 items-center justify-center rounded-full cursor-pointer transition-colors ${
@@ -209,4 +212,5 @@ export const PlatformUsageHeader: React.FC<PlatformUsageHeaderProps> = ({
       </div>
     </div>
   </header>
-);
+  );
+};

@@ -1,6 +1,8 @@
 import React, { useState } from "react";
 import { MoteHaloTooltip } from "@motehalo/core-design-system";
+import { t, useAppLocale } from "@motehalo/core-i18n";
 import { MainRouteIds } from "@motehalo/core-navigation";
+import "./locales/zh-CN";
 import { RouteGlyph } from "./sidebar/NavIcons";
 import { ShellTestTags } from "./ShellContracts";
 import { formatShellVersion, ShellFooterPixelSpec } from "./ShellSpecs";
@@ -20,6 +22,7 @@ export const ShellFooter: React.FC<ShellFooterProps> = ({
   iconOnly = false,
   onSelectSettings,
 }) => {
+  useAppLocale();
   const [settingsHovered, setSettingsHovered] = useState(false);
   const paddingLeft = iconOnly
     ? 0
@@ -54,9 +57,9 @@ export const ShellFooter: React.FC<ShellFooterProps> = ({
     <button
       type="button"
       data-testid={ShellTestTags.settingsButton}
-      aria-label="设置"
+      aria-label={t("shell:common.settings")}
       aria-pressed={settingsSelected}
-      title={iconOnly ? undefined : "设置"}
+      title={iconOnly ? undefined : t("shell:common.settings")}
       onMouseEnter={() => setSettingsHovered(true)}
       onMouseLeave={() => setSettingsHovered(false)}
       onClick={onSelectSettings}
@@ -119,7 +122,7 @@ export const ShellFooter: React.FC<ShellFooterProps> = ({
       )}
 
       {iconOnly ? (
-        <MoteHaloTooltip content={`设置 · ${versionText}`} side="right" delayMs={200}>
+        <MoteHaloTooltip content={t("shell:common.settingsWithVersion", { version: versionText })} side="right" delayMs={200}>
           {settingsBtn}
         </MoteHaloTooltip>
       ) : (

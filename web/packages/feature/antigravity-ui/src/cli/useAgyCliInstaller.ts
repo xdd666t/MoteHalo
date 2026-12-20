@@ -1,6 +1,8 @@
+import "../locales/zh-CN";
 import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
 import { useAppEnvironment, type AppEnvironment } from "@motehalo/app-desktop-ipc";
 import { showMoteHaloToast } from "@motehalo/core-design-system";
+import { t } from "@motehalo/core-i18n";
 import { ANTIGRAVITYTraceKeys } from "../generated/traceKeys";
 import type { AgyCLIInstallStatus } from "../types";
 
@@ -123,7 +125,7 @@ export function useAgyCliController(
       wasBusyRef.current = false;
       setJustInstalled(true);
       showMoteHaloToast(
-        `官方 agy CLI ${next.installedVersion ? `v${next.installedVersion} ` : ""}已安装就绪`,
+        t("antigravity:cli.toastReady", { version: next.installedVersion ? `v${next.installedVersion} ` : "" }),
       );
       if (hideTimerRef.current) clearTimeout(hideTimerRef.current);
       hideTimerRef.current = setTimeout(() => {
@@ -164,7 +166,7 @@ export function useAgyCliController(
       if (next && typeof next === "object") setStatus(next);
     } catch (err) {
       wasBusyRef.current = false;
-      showMoteHaloToast(err instanceof Error ? err.message : "启动 agy CLI 安装失败");
+      showMoteHaloToast(err instanceof Error ? err.message : t("antigravity:cli.toastStartFailed"));
       void fetchStatus(true);
     } finally {
       setStarting(false);

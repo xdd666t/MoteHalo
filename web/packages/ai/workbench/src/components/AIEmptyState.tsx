@@ -1,6 +1,7 @@
 import React from "react";
 import { FolderInput, Globe, Upload } from "lucide-react";
 import { MoteHaloButton } from "@motehalo/core-design-system";
+import { t, useAppLocale } from "@motehalo/core-i18n";
 import { getAIPlatformPlugin, getAllAIPlatformPlugins } from "@motehalo/ai-sdk";
 
 export interface AIEmptyStateProps {
@@ -22,12 +23,13 @@ export const AIEmptyState: React.FC<AIEmptyStateProps> = ({
   onOpenImportOAuth,
   onImportLocal,
 }) => {
+  useAppLocale();
   const singleLabel = singlePlatform ? (getAIPlatformPlugin(singlePlatform)?.displayName ?? singlePlatform) : "";
   const registeredNames = getAllAIPlatformPlugins()
     .map((p) => p.displayName)
     .filter(Boolean)
     .join(" / ");
-  const platformSummary = registeredNames ? ` ${registeredNames} ` : "多 AI 编程平台";
+  const platformSummary = registeredNames ? ` ${registeredNames} ` : t("aiWorkbench:empty.multiPlatformsFallback");
 
   return (
     <div
@@ -37,31 +39,31 @@ export const AIEmptyState: React.FC<AIEmptyStateProps> = ({
     >
       <div className="text-[14px] font-semibold" style={{ color: "var(--motehalo-text-primary)" }}>
         {hasActiveFilter
-          ? "未找到符合筛选条件的账号"
+          ? t("aiWorkbench:empty.noMatchTitle")
           : singlePlatform
-            ? `尚未添加 ${singleLabel} 账号`
-            : "尚未导入 AI 平台账号"}
+            ? t("aiWorkbench:empty.noPlatformAccountTitle", { name: singleLabel })
+            : t("aiWorkbench:empty.noAnyAccountTitle")}
       </div>
       <p className="max-w-[420px] text-xs leading-5" style={{ color: "var(--motehalo-text-tertiary)" }}>
         {hasActiveFilter
-          ? "尝试清空搜索关键字或重置筛选条件。"
-          : `支持直接导入 cockpit-tools 全量 ZIP/JSON 备份、读取本机客户端登录态，或通过浏览器 OAuth 同步${platformSummary}真实配额。`}
+          ? t("aiWorkbench:empty.noMatchDesc")
+          : t("aiWorkbench:empty.emptyDesc", { platforms: platformSummary })}
       </p>
       <div className="flex flex-wrap items-center justify-center gap-2 pt-1">
         {hasActiveFilter ? (
           <MoteHaloButton variant="secondary" onClick={onResetFilters}>
-            重置筛选条件
+            {t("aiWorkbench:empty.resetFilters")}
           </MoteHaloButton>
         ) : (
           <>
             <MoteHaloButton variant="primary" icon={<Upload size={14} />} onClick={() => onOpenImportFile(defaultPlatform)}>
-              导入 cockpit-tools 备份 (.zip / .json)
+              {t("aiWorkbench:empty.importBackupBtn")}
             </MoteHaloButton>
             <MoteHaloButton variant="secondary" icon={<FolderInput size={14} />} onClick={onImportLocal}>
-              {singlePlatform ? `读取本机 ${singleLabel}` : "一键读取本机客户端"}
+              {singlePlatform ? t("aiWorkbench:empty.importLocalPlatform", { name: singleLabel }) : t("aiWorkbench:empty.importLocalAll")}
             </MoteHaloButton>
             <MoteHaloButton variant="ghost" icon={<Globe size={14} />} onClick={() => onOpenImportOAuth(defaultPlatform)}>
-              OAuth 登录
+              {t("aiWorkbench:empty.oauthLogin")}
             </MoteHaloButton>
           </>
         )}

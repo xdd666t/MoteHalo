@@ -1,6 +1,8 @@
+import "../locales/zh-CN";
 import React from "react";
 import { AlertCircle, CheckCircle2, RefreshCw, Search } from "lucide-react";
 import { MoteHaloBadge, MoteHaloInput } from "@motehalo/core-design-system";
+import { t, useAppLocale } from "@motehalo/core-i18n";
 import { maskIdentity, planBadgeTone, quotaTone, type PublicAccountEnvelope } from "@motehalo/ai-sdk";
 import { codexPlanLabel, getCodexWindowLabels, getEffectiveCodexQuota } from "../codexHelpers";
 import type { CodexModelOption, CodexPayload, CodexQuota, CodexWakeupRecord } from "../types";
@@ -8,13 +10,13 @@ import type { CodexModelOption, CodexPayload, CodexQuota, CodexWakeupRecord } fr
 type CodexAccount = PublicAccountEnvelope<CodexPayload, CodexQuota>;
 export type WakeupSortBy = "hourly" | "weekly" | "email";
 
-const EFFORT_LABELS: Record<string, string> = {
-  low: "低 (low)",
-  medium: "中 (medium)",
-  high: "高 (high)",
-  xhigh: "超高 (xhigh)",
-  max: "最大 (max)",
-  ultra: "极致 (ultra)",
+const EFFORT_LABEL_KEYS: Record<string, string> = {
+  low: "codex:wakeup.effortLow",
+  medium: "codex:wakeup.effortMedium",
+  high: "codex:wakeup.effortHigh",
+  xhigh: "codex:wakeup.effortXhigh",
+  max: "codex:wakeup.effortMax",
+  ultra: "codex:wakeup.effortUltra",
 };
 
 export function resolveHourlyPct(acc: CodexAccount, nowMs: number): number {
@@ -55,24 +57,26 @@ export const CodexWakeupModelConfigBar: React.FC<{
   onSelectModel,
   onSelectEffort,
   onChangePrompt,
-}) => (
+}) => {
+  useAppLocale();
+  return (
   <div
     className="grid grid-cols-1 gap-2.5 rounded-[11px] p-2.5 sm:grid-cols-3"
     style={{ backgroundColor: "var(--motehalo-surface-subtle)", border: "1px solid var(--motehalo-border)" }}
   >
     <label className="flex flex-col gap-1">
       <div className="flex items-center justify-between gap-1">
-        <span className="text-[11px] font-medium" style={{ color: "var(--motehalo-text-secondary)" }}>唤醒模型</span>
+        <span className="text-[11px] font-medium" style={{ color: "var(--motehalo-text-secondary)" }}>{t("codex:wakeup.modelLabel")}</span>
         <button
           type="button"
           disabled={loadingModels || running}
           onClick={onRefreshModels}
-          title="从官方 Codex CLI 刷新最新可用模型列表"
+          title={t("codex:wakeup.refreshModelsTitle")}
           className="inline-flex cursor-pointer items-center gap-0.5 text-[10px] hover:underline disabled:opacity-50"
           style={{ color: "var(--motehalo-accent)" }}
         >
           <RefreshCw size={9} className={loadingModels ? "animate-spin" : ""} />
-          刷新
+          {t("codex:wakeup.refreshBtn")}
         </button>
       </div>
       <select
@@ -91,7 +95,7 @@ export const CodexWakeupModelConfigBar: React.FC<{
     </label>
 
     <label className="flex flex-col gap-1">
-      <span className="text-[11px] font-medium" style={{ color: "var(--motehalo-text-secondary)" }}>推理强度</span>
+      <span className="text-[11px] font-medium" style={{ color: "var(--motehalo-text-secondary)" }}>{t("codex:wakeup.effortLabel")}</span>
       <select
         data-testid="codex-wakeup-effort-select"
         value={effort}
@@ -101,23 +105,24 @@ export const CodexWakeupModelConfigBar: React.FC<{
         style={{ backgroundColor: "var(--motehalo-surface)", color: "var(--motehalo-text-primary)", border: "1px solid var(--motehalo-border)" }}
       >
         {availableEfforts.map((item) => (
-          <option key={item} value={item}>{EFFORT_LABELS[item] ?? item}</option>
+          <option key={item} value={item}>{EFFORT_LABEL_KEYS[item] ? t(EFFORT_LABEL_KEYS[item]) : item}</option>
         ))}
       </select>
     </label>
 
     <label className="flex flex-col gap-1">
-      <span className="text-[11px] font-medium" style={{ color: "var(--motehalo-text-secondary)" }}>唤醒提示词</span>
+      <span className="text-[11px] font-medium" style={{ color: "var(--motehalo-text-secondary)" }}>{t("codex:wakeup.promptLabel")}</span>
       <MoteHaloInput
         data-testid="codex-wakeup-prompt-input"
         value={prompt}
         disabled={running}
         onChange={(e) => onChangePrompt(e.target.value)}
-        placeholder="留空默认发送：hi"
+        placeholder={t("codex:wakeup.promptPlaceholder")}
       />
     </label>
   </div>
-);
+  );
+};
 
 export const CodexWakeupAccountSection: React.FC<{
   readonly accountSearch: string;
@@ -151,7 +156,9 @@ export const CodexWakeupAccountSection: React.FC<{
   onSelectFullQuota,
   onToggleSelectAll,
   onToggleAccount,
-}) => (
+}) => {
+  useAppLocale();
+  return (
   <>
     <div className="flex flex-wrap items-center justify-between gap-2">
       <div
@@ -164,7 +171,7 @@ export const CodexWakeupAccountSection: React.FC<{
           data-testid="codex-wakeup-search"
           value={accountSearch}
           onChange={(e) => onSearchChange(e.target.value)}
-          placeholder="搜索邮箱、工作区或备注..."
+          placeholder={t("codex:wakeup.searchPlaceholder")}
           className="h-full min-w-0 flex-1 bg-transparent text-xs outline-none placeholder:text-[var(--motehalo-text-tertiary)]"
           style={{ color: "var(--motehalo-text-primary)" }}
         />
@@ -173,9 +180,9 @@ export const CodexWakeupAccountSection: React.FC<{
       <div className="flex flex-wrap items-center gap-1">
         {(
           [
-            { id: "hourly", label: "按 5h 额度" },
-            { id: "weekly", label: "按 7d 额度" },
-            { id: "email", label: "按邮箱" },
+            { id: "hourly", label: t("codex:wakeup.sortHourly") },
+            { id: "weekly", label: t("codex:wakeup.sortWeekly") },
+            { id: "email", label: t("codex:wakeup.sortEmail") },
           ] as const
         ).map((opt) => (
           <button
@@ -203,7 +210,7 @@ export const CodexWakeupAccountSection: React.FC<{
             className="h-7 rounded-[7px] px-2 text-[11px] font-medium cursor-pointer transition-colors hover:bg-[var(--motehalo-surface-subtle)] disabled:opacity-50"
             style={{ color: "var(--motehalo-success)", border: "1px solid var(--motehalo-border)" }}
           >
-            仅选满额 ({fullQuotaIds.length})
+            {t("codex:wakeup.selectFull", { count: fullQuotaIds.length })}
           </button>
         )}
 
@@ -215,7 +222,7 @@ export const CodexWakeupAccountSection: React.FC<{
           className="h-7 rounded-[7px] px-2 text-[11px] font-medium cursor-pointer transition-colors hover:bg-[var(--motehalo-surface-subtle)] disabled:opacity-50"
           style={{ color: "var(--motehalo-text-secondary)", border: "1px solid var(--motehalo-border)" }}
         >
-          {allFilteredSelected ? "取消全选" : "全选"}
+          {allFilteredSelected ? t("codex:wakeup.unselectAll") : t("codex:wakeup.selectAll")}
         </button>
       </div>
     </div>
@@ -226,7 +233,7 @@ export const CodexWakeupAccountSection: React.FC<{
     >
       {filteredAccounts.length === 0 ? (
         <div className="py-10 text-center text-xs" style={{ color: "var(--motehalo-text-tertiary)" }}>
-          没有匹配的可唤醒 Codex OAuth 账号
+          {t("codex:wakeup.empty")}
         </div>
       ) : (
         filteredAccounts.map((acc) => {
@@ -273,7 +280,7 @@ export const CodexWakeupAccountSection: React.FC<{
                     <MoteHaloBadge tone={quotaTone(wPct)}>{winLabels.weeklyShort} {wPct}%</MoteHaloBadge>
                   )}
                   {hPct < 0 && wPct < 0 && (
-                    <MoteHaloBadge tone="neutral">待刷新</MoteHaloBadge>
+                    <MoteHaloBadge tone="neutral">{t("codex:wakeup.pendingRefresh")}</MoteHaloBadge>
                   )}
                 </div>
               </div>
@@ -287,8 +294,12 @@ export const CodexWakeupAccountSection: React.FC<{
                   {rec.success ? <CheckCircle2 size={12} className="mt-0.5 shrink-0" /> : <AlertCircle size={12} className="mt-0.5 shrink-0" />}
                   <span className="min-w-0 break-all">
                     {rec.success
-                      ? `成功 (${(rec.durationMs / 1000).toFixed(1)}s)${rec.reply ? ` · 回复：${rec.reply}` : ""}${rec.quotaRefreshError ? ` · 配额刷新提示：${rec.quotaRefreshError}` : ""}`
-                      : `失败：${rec.error || "未知错误"}`}
+                      ? t("codex:wakeup.recSuccess", {
+                          sec: (rec.durationMs / 1000).toFixed(1),
+                          reply: rec.reply ? t("codex:wakeup.recReplySuffix", { reply: rec.reply }) : "",
+                          err: rec.quotaRefreshError ? t("codex:wakeup.recQuotaErrSuffix", { err: rec.quotaRefreshError }) : "",
+                        })
+                      : t("codex:wakeup.recFail", { error: rec.error || t("codex:wakeup.unknownError") })}
                   </span>
                 </div>
               )}
@@ -298,4 +309,5 @@ export const CodexWakeupAccountSection: React.FC<{
       )}
     </div>
   </>
-);
+  );
+};

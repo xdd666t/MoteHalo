@@ -12,6 +12,7 @@ import (
 	_ "modernc.org/sqlite"
 
 	"motehalo/backend/internal/core/contract"
+	"motehalo/backend/internal/core/i18n"
 )
 
 // Store 封装纯 Go 嵌入式 SQLite (WAL 模式) 持久化与 OperationTrace 内存投影。
@@ -58,7 +59,7 @@ func OpenStore(dbPath string) (*Store, error) {
 	dsn := fmt.Sprintf("file:%s?_pragma=journal_mode(WAL)&_pragma=synchronous(NORMAL)&_pragma=busy_timeout(5000)&_pragma=foreign_keys(ON)&_pragma=cache_size(-16000)", filepath.ToSlash(dbPath))
 	db, err := sql.Open("sqlite", dsn)
 	if err != nil {
-		return nil, fmt.Errorf("打开 SQLite 失败: %w", err)
+		return nil, fmt.Errorf("%s: %w", i18n.T("core.persistence.openSQLiteFailed"), err)
 	}
 	db.SetMaxOpenConns(1)
 	db.SetMaxIdleConns(1)
@@ -129,7 +130,7 @@ func initSchema(db *sql.DB) error {
 	}
 	for _, stmt := range stmts {
 		if _, err := db.Exec(stmt); err != nil {
-			return fmt.Errorf("初始化 SQLite 表结构失败: %w", err)
+			return fmt.Errorf("%s: %w", i18n.T("core.persistence.initSQLiteSchemaFailed"), err)
 		}
 	}
 	return nil
@@ -190,7 +191,7 @@ func (s *Store) loadTraceSnapshot() error {
 func (s *Store) RegisterTraceNamespace(ns contract.TraceNamespace) error {
 	prefix := strings.TrimSpace(ns.Prefix)
 	if prefix == "" {
-		return fmt.Errorf("TraceNamespace 缺少前缀")
+		return fmt.Errorf("%s", i18n.T("core.persistence.traceNamespaceMissingPrefix"))
 	}
 	wantPrefix := prefix + "."
 
@@ -199,10 +200,10 @@ func (s *Store) RegisterTraceNamespace(ns contract.TraceNamespace) error {
 
 	for k, defVal := range ns.Defaults {
 		if !strings.HasPrefix(k, wantPrefix) {
-			return fmt.Errorf("OperationTrace 键 %q 不符合命名空间前缀 %q", k, wantPrefix)
+			return fmt.Errorf("%s", i18n.T("core.persistence.traceKeyPrefixMismatch", k, wantPrefix))
 		}
 		if _, dup := s.allowed[k]; dup {
-			return fmt.Errorf("OperationTrace 键重复注册: %s", k)
+			return fmt.Errorf("%s", i18n.T("core.persistence.traceKeyDuplicate", k))
 		}
 		s.allowed[k] = defVal
 		if rawVal, exists := s.rawTrace[k]; exists {
@@ -217,7 +218,7 @@ func (s *Store) RegisterTraceNamespace(ns contract.TraceNamespace) error {
 			continue
 		}
 		if !strings.HasPrefix(cleanDP, wantPrefix) {
-			return fmt.Errorf("OperationTrace 动态前缀 %q 不符合命名空间前缀 %q", cleanDP, wantPrefix)
+			return fmt.Errorf("%s", i18n.T("core.persistence.traceDynPrefixMismatch", cleanDP, wantPrefix))
 		}
 		s.dynamicPrefixes = append(s.dynamicPrefixes, cleanDP)
 		for k, rawVal := range s.rawTrace {
@@ -237,7 +238,7 @@ func (s *Store) RegisterTraceNamespace(ns contract.TraceNamespace) error {
 			continue
 		}
 		if !strings.HasPrefix(clean, wantPrefix) {
-			return fmt.Errorf("OperationTrace 非便携动态前缀 %q 不符合命名空间前缀 %q", clean, wantPrefix)
+			return fmt.Errorf("%s", i18n.T("core.persistence.traceNonPortablePrefixMismatch", clean, wantPrefix))
 		}
 		s.nonPortablePrefixes = append(s.nonPortablePrefixes, clean)
 	}
@@ -309,7 +310,7 @@ func (s *Store) WriteTraceBatch(ctx context.Context, updates map[string]string, 
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if s.db == nil {
-		return nil, fmt.Errorf("数据库已关闭")
+		return nil, fmt.Errorf("%s", i18n.T("core.persistence.dbClosed"))
 	}
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
@@ -353,7 +354,7 @@ func (s *Store) ReplacePortableTrace(ctx context.Context, incoming map[string]st
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if s.db == nil {
-		return nil, fmt.Errorf("数据库已关闭")
+		return nil, fmt.Errorf("%s", i18n.T("core.persistence.dbClosed"))
 	}
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
@@ -435,7 +436,7 @@ func (s *Store) PutDocument(ctx context.Context, namespace, key, payload string,
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if s.db == nil {
-		return fmt.Errorf("数据库已关闭")
+		return fmt.Errorf("%s", i18n.T("core.persistence.dbClosed"))
 	}
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
@@ -459,7 +460,7 @@ func (s *Store) GetDocument(ctx context.Context, namespace, key string) (string,
 	rdb := s.ReadDB()
 	s.mu.RUnlock()
 	if rdb == nil {
-		return "", false, fmt.Errorf("数据库已关闭")
+		return "", false, fmt.Errorf("%s", i18n.T("core.persistence.dbClosed"))
 	}
 	var payload string
 	err := rdb.QueryRowContext(ctx, `SELECT payload FROM kv_documents WHERE namespace = ? AND key = ?`, namespace, key).Scan(&payload)
@@ -477,7 +478,7 @@ func (s *Store) DeleteDocument(ctx context.Context, namespace, key string) error
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if s.db == nil {
-		return fmt.Errorf("数据库已关闭")
+		return fmt.Errorf("%s", i18n.T("core.persistence.dbClosed"))
 	}
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
@@ -503,7 +504,7 @@ func (s *Store) ListDocuments(ctx context.Context, namespace, keyPrefix string) 
 	rdb := s.ReadDB()
 	s.mu.RUnlock()
 	if rdb == nil {
-		return nil, fmt.Errorf("数据库已关闭")
+		return nil, fmt.Errorf("%s", i18n.T("core.persistence.dbClosed"))
 	}
 	var (
 		rows *sql.Rows

@@ -2,10 +2,10 @@ package tasks
 
 import (
 	"context"
-	"fmt"
 	"sync"
 
 	"motehalo/backend/internal/ai/spi"
+	"motehalo/backend/internal/core/i18n"
 )
 
 // LaunchPhasedRefresh 异步启动双轨分阶段批量刷新：先按序刷新当前筛选可见项，再按序刷新已筛选隐藏项。
@@ -22,10 +22,10 @@ func (r *RefreshRunner) LaunchPhasedRefresh(kind string, visibleTargets, hiddenT
 				Completed: 0,
 				Total:     0,
 				Status:    "completed",
-				Message:   "当前无可刷新账号",
+				Message:   i18n.T("ai.automation.rfNoTargets"),
 				Tracks: []spi.ProgressTrack{
-					{Key: "visible", Label: "当前筛选可见", Status: "skipped", Total: 0},
-					{Key: "hidden", Label: "已筛选隐藏", Status: "skipped", Total: 0},
+					{Key: "visible", Label: i18n.T("ai.automation.rfTrackVisible"), Status: "skipped", Total: 0},
+					{Key: "hidden", Label: i18n.T("ai.automation.rfTrackHidden"), Status: "skipped", Total: 0},
 				},
 			})
 		}
@@ -77,8 +77,8 @@ func newPhasedRefreshState(runner *RefreshRunner, host HostPort, taskID, kind st
 		taskID:       taskID,
 		kind:         kind,
 		total:        visCount + hidCount,
-		visibleTrack: spi.ProgressTrack{Key: "visible", Label: "当前筛选可见", Status: visStatus, Total: visCount},
-		hiddenTrack:  spi.ProgressTrack{Key: "hidden", Label: "已筛选隐藏", Status: hidStatus, Total: hidCount},
+		visibleTrack: spi.ProgressTrack{Key: "visible", Label: i18n.T("ai.automation.rfTrackVisible"), Status: visStatus, Total: visCount},
+		hiddenTrack:  spi.ProgressTrack{Key: "hidden", Label: i18n.T("ai.automation.rfTrackHidden"), Status: hidStatus, Total: hidCount},
 		touched:      make(map[string]bool),
 	}
 }
@@ -108,7 +108,7 @@ func (s *phasedRefreshState) cancelLocked() {
 			t.CurrentKey, t.CurrentLabel = "", ""
 		}
 	}
-	s.emitLocked("cancelled", "", "", "已终止刷新")
+	s.emitLocked("cancelled", "", "", i18n.T("ai.automation.rfCancelledLabel"))
 }
 
 func (s *phasedRefreshState) runPhase(ctx context.Context, track *spi.ProgressTrack, phaseTargets []RefreshTarget, force bool) bool {
@@ -239,6 +239,6 @@ func (r *RefreshRunner) runPhasedOrderedRefreshSync(
 		}
 	}
 	state.mu.Lock()
-	state.emitLocked("completed", "", "", fmt.Sprintf("已完成 %d 个账号配额刷新", total))
+	state.emitLocked("completed", "", "", i18n.T("ai.automation.rfCompletedMsg", i18n.Vars{"total": total}))
 	state.mu.Unlock()
 }

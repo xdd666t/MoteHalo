@@ -1,5 +1,6 @@
 import React from "react";
 import { Copy, FileText, FolderOpen } from "lucide-react";
+import { t, useAppLocale } from "@motehalo/core-i18n";
 import { MoteHaloBadge, MoteHaloButton, MoteHaloSwitch } from "@motehalo/core-design-system";
 import type { PlatformDescriptor, QuotaRefreshStrategySettings } from "@motehalo/ai-sdk";
 
@@ -30,15 +31,16 @@ export const LocalCalcStrategySection: React.FC<LocalCalcStrategySectionProps> =
   onOpenPath,
   onCopyText,
 }) => {
+  useAppLocale();
   const logDir = liveQuotaLogPath ? parentDirOf(liveQuotaLogPath) : "";
   const pricing = (
     <PillRow<"standard" | "promo">
-      title="本地费用估算计价口径"
-      desc="选择标准官方价或限时促销价进行用量估算。"
-      ariaLabel="本地费用估算计价口径"
+      title={t("aiWorkbench:localCalc.pricingTitle")}
+      desc={t("aiWorkbench:localCalc.pricingDesc")}
+      ariaLabel={t("aiWorkbench:localCalc.pricingTitle")}
       options={[
-        { val: "standard", label: "标准官方价" },
-        { val: "promo", label: "促销口径" },
+        { val: "standard", label: t("aiWorkbench:localCalc.pricingStandard") },
+        { val: "promo", label: t("aiWorkbench:localCalc.pricingPromo") },
       ]}
       value={pricingMode}
       testIdPrefix="qrs-pricing"
@@ -54,8 +56,8 @@ export const LocalCalcStrategySection: React.FC<LocalCalcStrategySectionProps> =
           style={{ color: "var(--motehalo-text-secondary)" }}
         >
           {descriptor.supportsUsage
-            ? `${descriptor.displayName} 的额度来自远端，可在此调整本地用量估算口径。`
-            : `${descriptor.displayName} 仅支持远端配额刷新，无本地推算或计费设置。`}
+            ? t("aiWorkbench:localCalc.noLiveWithUsage", { name: descriptor.displayName })
+            : t("aiWorkbench:localCalc.noLiveWithoutUsage", { name: descriptor.displayName })}
         </div>
         {descriptor.supportsUsage && (
           <div className="rounded-[12px] border border-[var(--motehalo-border)] bg-[var(--motehalo-surface-subtle)] p-3.5">
@@ -76,25 +78,25 @@ export const LocalCalcStrategySection: React.FC<LocalCalcStrategySectionProps> =
         style={{ backgroundColor: "var(--motehalo-surface-subtle)", border: "1px solid var(--motehalo-border)" }}
       >
         <ToggleRow
-          title={`${descriptor.displayName} 本地消费实时推算余量`}
+          title={t("aiWorkbench:localCalc.liveToggleTitle", { name: descriptor.displayName })}
           desc={
             liveOn
-              ? "以远端额度为锚点，按本地新增消费推算窗口余量。"
-              : "已关闭本地实时推算；调整下方推算参数将自动切为自定义并重新启用。"
+              ? t("aiWorkbench:localCalc.liveToggleDescOn")
+              : t("aiWorkbench:localCalc.liveToggleDescOff")
           }
           checked={liveOn}
           onChange={(enabled) => onPatchStrategy({ platformLiveProjection: { [descriptor.id]: enabled } })}
-          ariaLabel={`启用 ${descriptor.displayName} 本地实时推算`}
+          ariaLabel={t("aiWorkbench:localCalc.liveToggleAria", { name: descriptor.displayName })}
         />
 
         <div className={`flex flex-col gap-3 ${dimWhenLiveOff}`} data-testid="qrs-live-projection-dependents">
           <PillRow
-            title="本地消费扫描周期"
-            desc="仅在会话文件指纹变动时解析（无变更零 CPU）；10s 响应最快，60s 最省电"
-            ariaLabel="本地消费扫描周期"
+            title={t("aiWorkbench:localCalc.pollTitle")}
+            desc={t("aiWorkbench:localCalc.pollDesc")}
+            ariaLabel={t("aiWorkbench:localCalc.pollTitle")}
             options={[
               { val: 10, label: "10s" },
-              { val: 20, label: "20s (推荐)" },
+              { val: 20, label: t("aiWorkbench:localCalc.pollRecommended20") },
               { val: 30, label: "30s" },
               { val: 60, label: "60s" },
             ]}
@@ -104,13 +106,13 @@ export const LocalCalcStrategySection: React.FC<LocalCalcStrategySectionProps> =
           />
 
           <PillRow<QuotaRefreshStrategySettings["budgetSourceMode"]>
-            title="周期 100% 容量基准口径"
-            desc="决定每消耗 $1 对应扣除多少百分比；智能分层优先本周期实测校准，其次 EWMA，最后套餐先验"
-            ariaLabel="周期容量基准口径"
+            title={t("aiWorkbench:localCalc.budgetTitle")}
+            desc={t("aiWorkbench:localCalc.budgetDesc")}
+            ariaLabel={t("aiWorkbench:localCalc.budgetAria")}
             options={[
-              { val: "auto", label: "智能分层" },
-              { val: "ewma_prior", label: "EWMA+先验" },
-              { val: "prior_only", label: "仅套餐先验" },
+              { val: "auto", label: t("aiWorkbench:localCalc.budgetAuto") },
+              { val: "ewma_prior", label: t("aiWorkbench:localCalc.budgetEwma") },
+              { val: "prior_only", label: t("aiWorkbench:localCalc.budgetPriorOnly") },
             ]}
             value={strategy.budgetSourceMode}
             testIdPrefix="qrs-budget"
@@ -118,12 +120,12 @@ export const LocalCalcStrategySection: React.FC<LocalCalcStrategySectionProps> =
           />
 
           <PillRow
-            title="防误判耗尽安全封底"
-            desc="远端未返回 0% 前，本地扣减最低封底值（防止估算偏差将可用账号误标 0%）"
-            ariaLabel="防误判耗尽安全封底"
+            title={t("aiWorkbench:localCalc.floorTitle")}
+            desc={t("aiWorkbench:localCalc.floorDesc")}
+            ariaLabel={t("aiWorkbench:localCalc.floorTitle")}
             options={[
-              { val: 0, label: "不封底 (0%)" },
-              { val: 1, label: "1% (推荐)" },
+              { val: 0, label: t("aiWorkbench:localCalc.floorNone") },
+              { val: 1, label: t("aiWorkbench:localCalc.floorRec1") },
               { val: 2, label: "2%" },
               { val: 5, label: "5%" },
             ]}
@@ -138,30 +140,30 @@ export const LocalCalcStrategySection: React.FC<LocalCalcStrategySectionProps> =
         <div className={`flex flex-col gap-3 ${dimWhenLiveOff}`}>
           <ToggleRow
             borderTop
-            title="跨过重置时间后从 100% 虚拟满血续算"
-            desc="当窗口跨过 ResetAt 但尚未拉取远端时，以 ResetAt 为新起点从 100% 开始扣除本机新消费"
+            title={t("aiWorkbench:localCalc.crossResetTitle")}
+            desc={t("aiWorkbench:localCalc.crossResetDesc")}
             checked={strategy.crossResetVirtualAnchor}
             onChange={(v) => onPatchStrategy({ crossResetVirtualAnchor: v })}
-            ariaLabel="跨过重置时间后从 100% 虚拟满血续算"
+            ariaLabel={t("aiWorkbench:localCalc.crossResetTitle")}
           />
 
           <ToggleRow
             borderTop
-            title="跨设备消耗断层防污染保护"
-            desc="远端校验发现本机无消费或真实跌幅远超推算时标记为跨端断层，阻断污染 EWMA 容量记忆"
+            title={t("aiWorkbench:localCalc.antiPollutionTitle")}
+            desc={t("aiWorkbench:localCalc.antiPollutionDesc")}
             checked={strategy.remoteGapAntiPollution}
             onChange={(v) => onPatchStrategy({ remoteGapAntiPollution: v })}
-            ariaLabel="跨设备消耗断层防污染保护"
+            ariaLabel={t("aiWorkbench:localCalc.antiPollutionTitle")}
           />
 
           {!descriptor.autoSwitchUnsupported && (
             <ToggleRow
               borderTop
-              title="推算跌破自动切号/预警阈值时提前远端核验"
-              desc="推算跌破阈值时触发受冷却保护的远端核验。"
+              title={t("aiWorkbench:localCalc.preGuardTitle")}
+              desc={t("aiWorkbench:localCalc.preGuardDesc")}
               checked={strategy.lowQuotaPreGuardVerify}
               onChange={(v) => onPatchStrategy({ lowQuotaPreGuardVerify: v })}
-              ariaLabel="推算跌破自动切号阈值时提前远端核验"
+              ariaLabel={t("aiWorkbench:localCalc.preGuardAria")}
             />
           )}
         </div>
@@ -178,20 +180,20 @@ export const LocalCalcStrategySection: React.FC<LocalCalcStrategySectionProps> =
             <FileText size={14} className="mt-0.5 shrink-0" style={{ color: "var(--motehalo-accent)" }} />
             <div>
               <div className="flex items-center gap-1.5 text-xs font-semibold" style={{ color: "var(--motehalo-text-primary)" }}>
-                <span>本地计算调试日志（算法分析与调优）</span>
+                <span>{t("aiWorkbench:localCalc.debugLogTitle")}</span>
                 <MoteHaloBadge tone={strategy.localCalcDebugLog ? "accent" : "neutral"}>
-                  {strategy.localCalcDebugLog ? "记录中" : "默认关闭"}
+                  {strategy.localCalcDebugLog ? t("aiWorkbench:localCalc.debugLogOn") : t("aiWorkbench:localCalc.debugLogOff")}
                 </MoteHaloBadge>
               </div>
               <div className="mt-0.5 text-[11px]" style={{ color: "var(--motehalo-text-tertiary)" }}>
-                默认关闭（零磁盘写入）。开启后将每次本地外推、远端校验误差（含隐含容量与偏差 Δ%）及触发决策写入结构化 JSONL 日志（满 10MB 自动轮转），便于后续离线分析优化算法。
+                {t("aiWorkbench:localCalc.debugLogDesc")}
               </div>
             </div>
           </div>
           <MoteHaloSwitch
             checked={strategy.localCalcDebugLog}
               onChange={(v) => onPatchStrategy({ localCalcDebugLog: v })}
-            ariaLabel="开启本地计算调试日志"
+            ariaLabel={t("aiWorkbench:localCalc.debugLogAria")}
           />
         </div>
 
@@ -214,9 +216,9 @@ export const LocalCalcStrategySection: React.FC<LocalCalcStrategySectionProps> =
                   variant="ghost"
                   data-testid="qrs-copy-log-path"
                   icon={<Copy size={11} />}
-                  onClick={() => onCopyText(liveQuotaLogPath, "调试日志路径")}
+                  onClick={() => onCopyText(liveQuotaLogPath, t("aiWorkbench:localCalc.debugLogCopyLabel"))}
                 >
-                  复制路径
+                  {t("aiWorkbench:localCalc.copyPathBtn")}
                 </MoteHaloButton>
               )}
               {onOpenPath && logDir && (
@@ -227,7 +229,7 @@ export const LocalCalcStrategySection: React.FC<LocalCalcStrategySectionProps> =
                   icon={<FolderOpen size={11} />}
                   onClick={() => onOpenPath(logDir)}
                 >
-                  打开日志目录
+                  {t("aiWorkbench:localCalc.openLogDirBtn")}
                 </MoteHaloButton>
               )}
             </div>

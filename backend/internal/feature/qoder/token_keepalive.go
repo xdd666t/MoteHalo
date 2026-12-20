@@ -8,6 +8,7 @@ import (
 
 	"motehalo/backend/internal/ai/hostenv"
 	"motehalo/backend/internal/ai/spi"
+	"motehalo/backend/internal/core/i18n"
 )
 
 func (p *Plugin) IsTokenKeepaliveDue(_ context.Context, acc spi.StoredAccount, nowMs int64) bool {
@@ -37,7 +38,7 @@ func (p *Plugin) KeepaliveToken(ctx context.Context, acc spi.StoredAccount, _ bo
 	newAT, newRT, newExp, err := p.renewDeviceToken(ctx, p.openAPIBase(pl.Channel), strings.TrimSpace(creds.AccessToken), strings.TrimSpace(creds.RefreshToken))
 	if err != nil {
 		if strings.Contains(err.Error(), "QODER_REAUTH_REQUIRED") {
-			reason := "Qoder RefreshToken 已失效，请重新登录"
+			reason := i18n.T("qoder.refreshTokenInvalid")
 			return spi.TokenKeepaliveResult{
 				Status:      spi.TokenKeepaliveUnchanged,
 				HasMutation: true,
@@ -50,7 +51,7 @@ func (p *Plugin) KeepaliveToken(ctx context.Context, acc spi.StoredAccount, _ bo
 		return spi.TokenKeepaliveResult{Status: spi.TokenKeepaliveUnchanged}, err
 	}
 	if strings.TrimSpace(newAT) == "" {
-		return spi.TokenKeepaliveResult{Status: spi.TokenKeepaliveUnchanged}, errors.New("Qoder 续期未返回有效 accessToken")
+		return spi.TokenKeepaliveResult{Status: spi.TokenKeepaliveUnchanged}, errors.New(i18n.T("qoder.renewMissingAccessToken"))
 	}
 	creds.AccessToken = strings.TrimSpace(newAT)
 	if strings.TrimSpace(newRT) != "" {

@@ -1,6 +1,8 @@
+import "./locales/zh-CN";
 import React from "react";
 import { Clock, Loader2 } from "lucide-react";
 import { MoteHaloBadge, MoteHaloProgressBar } from "@motehalo/core-design-system";
+import { t, useAppLocale } from "@motehalo/core-i18n";
 import {
   formatRemainingDuration,
   maskIdentity,
@@ -51,14 +53,15 @@ const MiniCell: React.FC<{
 export const ActiveZedSummary: React.FC<{
   readonly ctx: PlatformOverviewBodyContext<ZedPayload, ZedQuota>;
 }> = ({ ctx }) => {
+  useAppLocale();
   const { account, privacyMode, nowMs } = ctx;
   const p = account.payload ?? {};
   const q = account.quota;
   const plan = (account.projection?.planLabel || q?.plan || p.planRaw || "FREE").toUpperCase();
   const hint =
     q?.billingPeriodEndMs && q.billingPeriodEndMs > nowMs
-      ? `${formatRemainingDuration(q.billingPeriodEndMs, nowMs)}后重置`
-      : "正常";
+      ? t("zed:common.resetIn", { wait: formatRemainingDuration(q.billingPeriodEndMs, nowMs) })
+      : t("zed:common.normal");
 
   return (
     <div className="flex flex-col gap-2">
@@ -76,7 +79,7 @@ export const ActiveZedSummary: React.FC<{
         />
       ) : (
         <div className="text-[11px]" style={{ color: "var(--motehalo-text-tertiary)" }}>
-          尚未拉取配额，点击右上角刷新
+          {t("zed:overview.noQuotaHint")}
         </div>
       )}
     </div>
@@ -86,14 +89,15 @@ export const ActiveZedSummary: React.FC<{
 export const FloatingZedBody: React.FC<{
   readonly ctx: PlatformOverviewBodyContext<ZedPayload, ZedQuota>;
 }> = ({ ctx }) => {
+  useAppLocale();
   const { account, privacyMode, nowMs, refreshing } = ctx;
   const p = account.payload ?? {};
   const q = account.quota;
   const plan = (account.projection?.planLabel || q?.plan || p.planRaw || "FREE").toUpperCase();
   const hint =
     q?.billingPeriodEndMs && q.billingPeriodEndMs > nowMs
-      ? `${formatRemainingDuration(q.billingPeriodEndMs, nowMs)}后重置`
-      : "正常";
+      ? t("zed:common.resetIn", { wait: formatRemainingDuration(q.billingPeriodEndMs, nowMs) })
+      : t("zed:common.normal");
 
   return (
     <>
@@ -105,8 +109,8 @@ export const FloatingZedBody: React.FC<{
           {refreshing && (
             <span
               role="status"
-              title="正在刷新配额"
-              aria-label="正在刷新配额"
+              title={t("zed:common.refreshingQuota")}
+              aria-label={t("zed:common.refreshingQuota")}
               data-testid="popover-active-refresh-spinner"
               className="inline-flex shrink-0 items-center"
             >
@@ -118,14 +122,14 @@ export const FloatingZedBody: React.FC<{
       </div>
       {q?.hasUsage || q?.isUnlimited ? (
         <MiniCell
-          label={q.hasTokenSpend ? "Spend" : "补全"}
+          label={q.hasTokenSpend ? "Spend" : t("zed:common.completion")}
           pct={q.isUnlimited ? 100 : q.remainingPercent}
           hint={hint}
           compact
         />
       ) : (
         <div className="text-[11px]" style={{ color: "var(--motehalo-text-tertiary)" }}>
-          待刷新配额
+          {t("zed:common.pendingRefreshQuota")}
         </div>
       )}
     </>

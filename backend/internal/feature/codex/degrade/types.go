@@ -3,12 +3,15 @@ package degrade
 import (
 	"context"
 	"crypto/rand"
+	"errors"
 	"fmt"
 	"strings"
 	"sync"
 
 	"motehalo/backend/internal/ai/spi"
+	"motehalo/backend/internal/core/i18n"
 	"motehalo/backend/internal/feature/codex/appserver"
+	_ "motehalo/backend/internal/feature/codex/locales"
 	"motehalo/backend/internal/feature/codex/proto"
 )
 
@@ -225,6 +228,6 @@ func normalizeDegradeConcurrency(v int) (int, error) {
 	case 1, 2, 3, MaxDegradeConcurrency:
 		return v, nil
 	default:
-		return 0, fmt.Errorf("并发数仅支持 1、2、3 或 %d", MaxDegradeConcurrency)
+		return 0, errors.New(i18n.T("codex.degradeConcurrencyOptions", MaxDegradeConcurrency))
 	}
 }

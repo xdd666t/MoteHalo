@@ -10,6 +10,8 @@ import (
 	"os/exec"
 	"strings"
 	"time"
+
+	"motehalo/backend/internal/core/i18n"
 )
 
 // RunCaptureWithEnv 在隐藏无窗子进程中执行命令并有界采集 stdout，不将敏感输出写入共享日志环。
@@ -22,7 +24,7 @@ func RunCaptureWithEnv(
 	maxStdout int,
 ) ([]byte, int, error) {
 	if strings.TrimSpace(executable) == "" {
-		return nil, -1, errors.New("可执行文件路径为空")
+		return nil, -1, errors.New(i18n.T("core.process.emptyExePath"))
 	}
 	if maxStdout <= 0 {
 		maxStdout = 64 * 1024
@@ -125,7 +127,7 @@ func LaunchDetachedWithEnv(executable string, args []string, extraEnv []string, 
 // LaunchDetachedWithOptions 以可剥离宿主环境变量的选项启动独立 GUI 应用（严禁附加 CREATE_NO_WINDOW）。
 func LaunchDetachedWithOptions(opts LaunchDetachedOptions) (int, error) {
 	if strings.TrimSpace(opts.Executable) == "" {
-		return 0, errors.New("目标应用可执行文件路径为空")
+		return 0, errors.New(i18n.T("core.process.emptyTargetExePath"))
 	}
 	exe, args := resolveLaunchCommandPlatform(opts)
 	beforePIDs := prepareLaunchPIDTrackPlatform(opts, exe)
@@ -148,7 +150,7 @@ func LaunchDetachedWithOptions(opts LaunchDetachedOptions) (int, error) {
 	cmd.Stdout = nil
 	cmd.Stderr = nil
 	if err := cmd.Start(); err != nil {
-		return 0, fmt.Errorf("启动应用失败: %w", err)
+		return 0, fmt.Errorf("%s: %w", i18n.T("core.process.launchAppFailed"), err)
 	}
 	pid := cmd.Process.Pid
 	_ = cmd.Process.Release()
@@ -170,7 +172,7 @@ func DetectStoreApp(packageNames []string, appIDPrefixes []string, subExeNames [
 // LaunchStoreApp 通过 Windows 系统入口 shell:AppsFolder\<AUMID> 激活 MSIX 应用，避免裸启 WindowsApps 崩溃。
 func LaunchStoreApp(ctx context.Context, aumid string) error {
 	if strings.TrimSpace(aumid) == "" {
-		return errors.New("Store AppUserModelId 为空")
+		return errors.New(i18n.T("core.process.emptyStoreAppID"))
 	}
 	return launchStoreAppPlatform(ctx, strings.TrimSpace(aumid))
 }
@@ -183,7 +185,7 @@ func LaunchCommandInTerminal(workDir string, command string, extraEnv []string) 
 // LaunchCommandInTerminalWithRemoveEnv 在交互式终端中启动 CLI 命令，并可显式清除宿主继承的环境变量（如代理变量）。
 func LaunchCommandInTerminalWithRemoveEnv(workDir string, command string, extraEnv []string, removeEnv []string) error {
 	if strings.TrimSpace(command) == "" {
-		return errors.New("终端启动命令为空")
+		return errors.New(i18n.T("core.process.emptyTerminalCommand"))
 	}
 	return launchCommandInTerminalPlatform(strings.TrimSpace(workDir), strings.TrimSpace(command), extraEnv, removeEnv)
 }

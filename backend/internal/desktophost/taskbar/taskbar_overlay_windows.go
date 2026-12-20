@@ -13,6 +13,7 @@ import (
 
 	"motehalo/backend/internal/core/contract"
 	"motehalo/backend/internal/core/foundation"
+	"motehalo/backend/internal/core/i18n"
 	"motehalo/backend/internal/desktophost/taskbar/overlay"
 )
 
@@ -383,7 +384,7 @@ func (m *TaskbarOverlayManager) initOverlayWindowClassesAndSentinel() (uintptr, 
 		0, 0, hInst, 0,
 	)
 	if sentHwnd == 0 {
-		return 0, fmt.Errorf("创建任务栏哨兵窗失败: %v", err)
+		return 0, fmt.Errorf("%s", i18n.T("taskbar.win.createSentinelFailed", err))
 	}
 	return sentHwnd, nil
 }

@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"motehalo/backend/internal/core/foundation"
+	"motehalo/backend/internal/core/i18n"
 )
 
 // WindowsBuildOptions 定义桌面端 EXE 与安装包构建选项。
@@ -61,9 +62,9 @@ func StopMoteHaloProcesses(targetRoot string) int {
 		if killed > 0 {
 			time.Sleep(200 * time.Millisecond)
 			if cleanedTarget != "" {
-				fmt.Printf("[windows] 已清理目录 %s 下的 %d 个 MoteHalo 进程\n", cleanedTarget, killed)
+				fmt.Print(i18n.T("cliRelease.pkgbuild.winStopKilledDir", cleanedTarget, killed))
 			} else {
-				fmt.Printf("[windows] 已清理 %d 个运行中的 MoteHalo.exe 进程\n", killed)
+				fmt.Print(i18n.T("cliRelease.pkgbuild.winStopKilledCount", killed))
 			}
 		}
 		return 0
@@ -72,7 +73,7 @@ func StopMoteHaloProcesses(targetRoot string) int {
 		psScript := buildStopProcessesInRootScript(cleanedTarget)
 		_, _ = cliutil.RunCapture("", nil, "powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-Command", psScript)
 		time.Sleep(200 * time.Millisecond)
-		fmt.Printf("[windows] 已清理目录 %s 下的 MoteHalo 进程\n", cleanedTarget)
+		fmt.Print(i18n.T("cliRelease.pkgbuild.winStopKilledDirSimple", cleanedTarget))
 		return 0
 	}
 	_, _ = cliutil.RunCapture("", nil, "taskkill", "/F", "/IM", "MoteHalo.exe", "/T")
@@ -84,7 +85,7 @@ func StopMoteHaloProcesses(targetRoot string) int {
 func GenerateAppIcon(repoRoot string) int {
 	assetsDir := filepath.Join(repoRoot, "docs", "installer", "assets")
 	if err := os.MkdirAll(assetsDir, 0o755); err != nil {
-		fmt.Fprintf(os.Stderr, "[generate-icon] 创建目录失败: %v\n", err)
+		fmt.Fprint(os.Stderr, i18n.T("cliRelease.pkgbuild.iconMkdirFailed", err))
 		return 1
 	}
 
@@ -92,16 +93,16 @@ func GenerateAppIcon(repoRoot string) int {
 	icoPath := filepath.Join(assetsDir, "MoteHalo.ico")
 
 	if _, err := WriteFileIfChanged(pngPath, foundation.BuildAppIconPNG(256), 0o644); err != nil {
-		fmt.Fprintf(os.Stderr, "[generate-icon] 写入 PNG 失败: %v\n", err)
+		fmt.Fprint(os.Stderr, i18n.T("cliRelease.pkgbuild.iconWritePngFailed", err))
 		return 1
 	}
 	icoBytes, err := foundation.EncodeAppIconICO(foundation.DefaultWindowsIconSizes)
 	if err != nil {
-		fmt.Fprintf(os.Stderr, "[generate-icon] ICO 编码失败: %v\n", err)
+		fmt.Fprint(os.Stderr, i18n.T("cliRelease.pkgbuild.iconEncodeIcoFailed", err))
 		return 1
 	}
 	if _, err := WriteFileIfChanged(icoPath, icoBytes, 0o644); err != nil {
-		fmt.Fprintf(os.Stderr, "[generate-icon] 写入 ICO 失败: %v\n", err)
+		fmt.Fprint(os.Stderr, i18n.T("cliRelease.pkgbuild.iconWriteIcoFailed", err))
 		return 1
 	}
 
@@ -112,15 +113,15 @@ func GenerateAppIcon(repoRoot string) int {
 	sysoPath := filepath.Join(repoRoot, "backend", "cmd", "motehalo-desktop", "rsrc_windows_amd64.syso")
 	sysoBytes, err := foundation.BuildWindowsResourceSyso(version, "amd64")
 	if err != nil {
-		fmt.Fprintf(os.Stderr, "[generate-icon] 构建 Windows PE 资源 (.syso) 失败: %v\n", err)
+		fmt.Fprint(os.Stderr, i18n.T("cliRelease.pkgbuild.iconBuildSysoFailed", err))
 		return 1
 	}
 	if _, err := WriteFileIfChanged(sysoPath, sysoBytes, 0o644); err != nil {
-		fmt.Fprintf(os.Stderr, "[generate-icon] 写入 Windows PE 资源 (.syso) 失败: %v\n", err)
+		fmt.Fprint(os.Stderr, i18n.T("cliRelease.pkgbuild.iconWriteSysoFailed", err))
 		return 1
 	}
 
-	fmt.Printf("[generate-icon] 已生成应用图标与内嵌资源:\n  - %s\n  - %s\n  - %s\n", pngPath, icoPath, sysoPath)
+	fmt.Print(i18n.T("cliRelease.pkgbuild.iconDone", pngPath, icoPath, sysoPath))
 	return 0
 }
 
@@ -146,24 +147,24 @@ func BuildWindowsExeWithOptions(repoRoot string, opts WindowsBuildOptions) int {
 	webDistTarget := filepath.Join(distDir, "web-dist")
 	exeOut := filepath.Join(distDir, "MoteHalo.exe")
 
-	fmt.Println("==> 1/3 并行执行架构门禁、Web 前端构建（支持源码指纹缓存）与零 CGO Go 桌面端编译")
+	fmt.Println(i18n.T("cliRelease.pkgbuild.buildExeStep1"))
 	code, stats := runWindowsBuildPhase(repoRoot, webDir, distDir, exeOut, opts)
 	if code != 0 {
 		return code
 	}
 
-	fmt.Println("==> 2/3 增量同步旁置前端静态资源 (web-dist)")
+	fmt.Println(i18n.T("cliRelease.pkgbuild.buildExeStep2"))
 	tSync := time.Now()
 	syncStats, err := SyncDirIncremental(filepath.Join(webDir, "dist"), webDistTarget)
 	if err != nil {
-		fmt.Fprintf(os.Stderr, "[build-exe] 同步前端产物失败: %v\n", err)
+		fmt.Fprint(os.Stderr, i18n.T("cliRelease.pkgbuild.buildExeSyncFailed", err))
 		return 1
 	}
 	syncDur := time.Since(tSync)
-	fmt.Printf("[build-exe] web-dist 同步完成 (%.2fs: 复制 %d, 跳过 %d, 清理 %d)\n", syncDur.Seconds(), syncStats.Copied, syncStats.Skipped, syncStats.Removed)
+	fmt.Print(i18n.T("cliRelease.pkgbuild.buildExeSyncDone", syncDur.Seconds(), syncStats.Copied, syncStats.Skipped, syncStats.Removed))
 	RefreshWindowsShellIconCache()
 
-	fmt.Println("==> 3/3 执行打包冒烟自检 (--smoke-verify)")
+	fmt.Println(i18n.T("cliRelease.pkgbuild.buildExeStep3"))
 	tSmoke := time.Now()
 	smokeOut, smokeCode := runWindowsExeSmokeVerify(distDir, exeOut, webDistTarget)
 	if smokeCode != 0 {
@@ -174,8 +175,8 @@ func BuildWindowsExeWithOptions(repoRoot string, opts WindowsBuildOptions) int {
 	if stats.webCacheHit {
 		webModeLabel = "cached"
 	}
-	fmt.Printf("[build-exe] 打包与冒烟自检通过 (总计 %.2fs | arch=%.2fs web[%s]=%.2fs go=%.2fs sync=%.2fs smoke=%.2fs) -> %s\n%s\n",
-		time.Since(t0).Seconds(), stats.archDur.Seconds(), webModeLabel, stats.webDur.Seconds(), stats.goDur.Seconds(), syncDur.Seconds(), smokeDur.Seconds(), exeOut, smokeOut)
+	fmt.Print(i18n.T("cliRelease.pkgbuild.buildExeDone",
+		time.Since(t0).Seconds(), stats.archDur.Seconds(), webModeLabel, stats.webDur.Seconds(), stats.goDur.Seconds(), syncDur.Seconds(), smokeDur.Seconds(), exeOut, smokeOut))
 	return 0
 }
 
@@ -242,15 +243,15 @@ func runWindowsBuildPhase(repoRoot, webDir, distDir, exeOut string, opts Windows
 func buildWindowsWebStage(ctx context.Context, webDir string, opts WindowsBuildOptions) (int, bool) {
 	if opts.SkipWeb {
 		if !cliutil.FileExists(filepath.Join(webDir, "dist", "index.html")) {
-			fmt.Fprintf(os.Stderr, "[build-exe] 已指定 --skip-web 但缺少前端产物: %s\n", filepath.Join(webDir, "dist", "index.html"))
+			fmt.Fprint(os.Stderr, i18n.T("cliRelease.pkgbuild.buildExeSkipWebMissing", filepath.Join(webDir, "dist", "index.html")))
 			return 1, false
 		}
-		fmt.Println("[build-exe] 复用外部预构建 web/dist，跳过 pnpm build")
+		fmt.Println(i18n.T("cliRelease.pkgbuild.buildExeReuseWeb"))
 		return 0, true
 	}
 	sourceHash, hit, hashErr := CheckWebBuildCache(webDir)
 	if hashErr == nil && hit && !opts.ForceWeb {
-		fmt.Println("[build-exe] Web 源码未变更，命中缓存跳过 pnpm build")
+		fmt.Println(i18n.T("cliRelease.pkgbuild.buildExeWebCacheHit"))
 		return 0, true
 	}
 	if ctx.Err() != nil {
@@ -259,12 +260,12 @@ func buildWindowsWebStage(ctx context.Context, webDir string, opts WindowsBuildO
 	webEnv := map[string]string{"UV_THREADPOOL_SIZE": "16"}
 	if err := cliutil.RunStreamingContext(ctx, webDir, webEnv, "pnpm", "build"); err != nil {
 		if ctx.Err() == nil {
-			fmt.Fprintf(os.Stderr, "[build-exe] 前端构建失败: %v\n", err)
+			fmt.Fprint(os.Stderr, i18n.T("cliRelease.pkgbuild.buildExeWebFailed", err))
 		}
 		return 1, false
 	}
 	if err := WriteWebBuildStamp(webDir, sourceHash); err != nil {
-		fmt.Fprintf(os.Stderr, "[build-exe] 提示: 写入前端构建缓存戳失败: %v\n", err)
+		fmt.Fprint(os.Stderr, i18n.T("cliRelease.pkgbuild.buildExeWebStampWarn", err))
 	}
 	return 0, false
 }
@@ -272,11 +273,11 @@ func buildWindowsWebStage(ctx context.Context, webDir string, opts WindowsBuildO
 func buildWindowsGoStage(ctx context.Context, repoRoot, distDir, exeOut string, opts WindowsBuildOptions) int {
 	if opts.SkipBuild {
 		if !cliutil.FileExists(exeOut) {
-			fmt.Fprintf(os.Stderr, "[build-exe] 已指定 --skip-build 但缺少预编译二进制: %s\n", exeOut)
+			fmt.Fprint(os.Stderr, i18n.T("cliRelease.pkgbuild.buildExeSkipBuildMissing", exeOut))
 			return 1
 		}
 		copyWindowsDistIcon(repoRoot, distDir)
-		fmt.Println("[build-exe] 复用预编译 Windows 二进制，跳过 Go 编译")
+		fmt.Println(i18n.T("cliRelease.pkgbuild.buildExeReuseGo"))
 		return 0
 	}
 	if code := GenerateAppIcon(repoRoot); code != 0 {
@@ -288,7 +289,7 @@ func buildWindowsGoStage(ctx context.Context, repoRoot, distDir, exeOut string, 
 
 	StopMoteHaloProcesses(distDir)
 	if err := os.MkdirAll(distDir, 0o755); err != nil {
-		fmt.Fprintf(os.Stderr, "[build-exe] 创建输出目录失败: %v\n", err)
+		fmt.Fprint(os.Stderr, i18n.T("cliRelease.pkgbuild.buildExeMkdirFailed", err))
 		return 1
 	}
 	for _, legacyName := range []string{"Mote.exe", "mote-cli.exe", "Mote.ico"} {
@@ -305,12 +306,12 @@ func buildWindowsGoStage(ctx context.Context, repoRoot, distDir, exeOut string, 
 	if mygoFlags := mygoUpdateLdflags(repoRoot); mygoFlags != "" {
 		ldflags += mygoFlags
 	} else {
-		fmt.Fprintln(os.Stderr, "[build-exe] 提示: mygo.config.ts 尚未配置 updates.publicKey，本次产物自更新将处于未启用态（运行 `motehalo-cli release keygen` 即可启用）")
+		fmt.Fprintln(os.Stderr, i18n.T("cliRelease.pkgbuild.buildExeNoUpdateKeyWarn"))
 	}
 	buildEnv := map[string]string{"CGO_ENABLED": "0"}
 	if err := cliutil.RunStreamingContext(ctx, backendDir, buildEnv, "go", "build", "-trimpath", "-ldflags="+ldflags, "-o", exeOut, "./cmd/motehalo-desktop"); err != nil {
 		if ctx.Err() == nil {
-			fmt.Fprintf(os.Stderr, "[build-exe] Go 编译失败: %v\n", err)
+			fmt.Fprint(os.Stderr, i18n.T("cliRelease.pkgbuild.buildExeGoFailed", err))
 		}
 		return 1
 	}
@@ -318,7 +319,7 @@ func buildWindowsGoStage(ctx context.Context, repoRoot, distDir, exeOut string, 
 	cliLdflags := fmt.Sprintf("-s -w -X motehalo/backend/internal/core/foundation.BuildVersion=%s", version)
 	if err := cliutil.RunStreamingContext(ctx, backendDir, buildEnv, "go", "build", "-trimpath", "-ldflags="+cliLdflags, "-o", cliOut, "./cmd/motehalo-cli"); err != nil {
 		if ctx.Err() == nil {
-			fmt.Fprintf(os.Stderr, "[build-exe] motehalo-cli 编译失败: %v\n", err)
+			fmt.Fprint(os.Stderr, i18n.T("cliRelease.pkgbuild.buildExeCLIFailed", err))
 		}
 		return 1
 	}
@@ -336,7 +337,7 @@ func copyWindowsDistIcon(repoRoot, distDir string) {
 func runWindowsExeSmokeVerify(distDir, exeOut, webDistTarget string) (string, int) {
 	smokeDataDir, err := os.MkdirTemp("", "motehalo-smoke-*")
 	if err != nil {
-		fmt.Fprintf(os.Stderr, "[build-exe] 创建临时自检目录失败: %v\n", err)
+		fmt.Fprint(os.Stderr, i18n.T("cliRelease.pkgbuild.buildExeSmokeMkdirFailed", err))
 		return "", 1
 	}
 	defer os.RemoveAll(smokeDataDir)
@@ -351,17 +352,17 @@ func runWindowsExeSmokeVerify(distDir, exeOut, webDistTarget string) (string, in
 		"--smoke-verify",
 	)
 	if err != nil || !strings.Contains(res.Stdout, "MOTEHALO_SMOKE_OK") {
-		fmt.Fprintf(os.Stderr, "[build-exe] 冒烟自检失败: err=%v, stdout=%s, stderr=%s\n", err, res.Stdout, res.Stderr)
+		fmt.Fprint(os.Stderr, i18n.T("cliRelease.pkgbuild.buildExeSmokeFailed", err, res.Stdout, res.Stderr))
 		return "", 1
 	}
 	if runtime.GOOS == "windows" {
 		if !strings.Contains(res.Stdout, `"vaultProtection":"windows-dpapi"`) {
-			fmt.Fprintf(os.Stderr, "[build-exe] 冒烟自检失败: SecretVault 未启用 Windows DPAPI 保护: %s\n", res.Stdout)
+			fmt.Fprint(os.Stderr, i18n.T("cliRelease.pkgbuild.buildExeSmokeNoDPAPI", res.Stdout))
 			return "", 1
 		}
 		vaultKeyBytes, vkErr := os.ReadFile(filepath.Join(smokeDataDir, "vault.key"))
 		if vkErr != nil || !strings.HasPrefix(strings.TrimSpace(string(vaultKeyBytes)), "dpapi:v1:") {
-			fmt.Fprintf(os.Stderr, "[build-exe] 冒烟自检失败: vault.key 未使用 dpapi:v1: 封装 (err=%v)\n", vkErr)
+			fmt.Fprint(os.Stderr, i18n.T("cliRelease.pkgbuild.buildExeSmokeNoPrefix", vkErr))
 			return "", 1
 		}
 	}
@@ -421,7 +422,7 @@ func findInnoSetupCompiler() string {
 func BuildWindowsInstaller(repoRoot string, opts WindowsBuildOptions) int {
 	cliutil.SetupToolPaths(repoRoot)
 	if runtime.GOOS != "windows" {
-		fmt.Fprintln(os.Stderr, "[build-installer] Windows 安装包编译仅支持在 Windows 环境下运行")
+		fmt.Fprintln(os.Stderr, i18n.T("cliRelease.pkgbuild.installerWinOnly"))
 		return 1
 	}
 
@@ -441,24 +442,24 @@ func runInnoSetupInstaller(repoRoot string, compression string) int {
 	appDir := filepath.Join(repoRoot, "dist", "windows")
 	exePath := filepath.Join(appDir, "MoteHalo.exe")
 	if !cliutil.FileExists(exePath) {
-		fmt.Fprintf(os.Stderr, "[build-installer] 缺少桌面可执行文件: %s\n", exePath)
+		fmt.Fprint(os.Stderr, i18n.T("cliRelease.pkgbuild.installerMissingExe", exePath))
 		return 1
 	}
 
 	iscc := findInnoSetupCompiler()
 	if iscc == "" {
-		fmt.Println("[build-installer] 未检测到 Inno Setup 6，尝试通过 winget 安装 JRSoftware.InnoSetup...")
+		fmt.Println(i18n.T("cliRelease.pkgbuild.installerTryWinget"))
 		_ = cliutil.RunStreaming("", nil, "winget", "install", "--id", "JRSoftware.InnoSetup", "-e", "--silent", "--accept-package-agreements", "--accept-source-agreements")
 		iscc = findInnoSetupCompiler()
 	}
 	if iscc == "" {
-		fmt.Fprintln(os.Stderr, "[build-installer] 未找到 Inno Setup 编译器 (ISCC.exe)，请安装 Inno Setup 6 或设置 ISCC_EXE 环境变量")
+		fmt.Fprintln(os.Stderr, i18n.T("cliRelease.pkgbuild.installerMissingISCC"))
 		return 1
 	}
 
 	outDir := filepath.Join(repoRoot, "dist", "installer")
 	if err := os.MkdirAll(outDir, 0o755); err != nil {
-		fmt.Fprintf(os.Stderr, "[build-installer] 创建输出目录失败: %v\n", err)
+		fmt.Fprint(os.Stderr, i18n.T("cliRelease.pkgbuild.installerMkdirFailed", err))
 		return 1
 	}
 	tInstaller := time.Now()
@@ -478,15 +479,15 @@ func runInnoSetupInstaller(repoRoot string, compression string) int {
 		fmt.Sprintf("/DCompressionThreads=%d", compressionThreads),
 		issPath,
 	}
-	fmt.Printf("[build-installer] 调用 ISCC 编译安装包 (%s, v%s, compression=%s, threads=%d)...\n", outputBaseName, version, compressionMode, compressionThreads)
+	fmt.Print(i18n.T("cliRelease.pkgbuild.installerRunningISCC", outputBaseName, version, compressionMode, compressionThreads))
 	if err := cliutil.RunStreaming(repoRoot, nil, iscc, args...); err != nil {
-		fmt.Fprintf(os.Stderr, "[build-installer] ISCC 编译失败: %v\n", err)
+		fmt.Fprint(os.Stderr, i18n.T("cliRelease.pkgbuild.installerISCCFailed", err))
 		return 1
 	}
 
 	expectedInstaller := filepath.Join(outDir, outputBaseName+".exe")
 	if !cliutil.FileExists(expectedInstaller) {
-		fmt.Fprintf(os.Stderr, "[build-installer] 未找到生成的安装包: %s\n", expectedInstaller)
+		fmt.Fprint(os.Stderr, i18n.T("cliRelease.pkgbuild.installerNoOutput", expectedInstaller))
 		return 1
 	}
 
@@ -494,7 +495,7 @@ func runInnoSetupInstaller(repoRoot string, compression string) int {
 	_ = os.MkdirAll(docsInstallerDir, 0o755)
 	docsInstallerPath := filepath.Join(docsInstallerDir, fmt.Sprintf("MoteHalo_setup_%s.exe", version))
 	if err := cliutil.CopyFile(expectedInstaller, docsInstallerPath); err != nil {
-		fmt.Fprintf(os.Stderr, "[build-installer] 同步安装包至 docs/installer 失败: %v\n", err)
+		fmt.Fprint(os.Stderr, i18n.T("cliRelease.pkgbuild.installerSyncFailed", err))
 		return 1
 	}
 
@@ -503,6 +504,6 @@ func runInnoSetupInstaller(repoRoot string, compression string) int {
 	if st, statErr := os.Stat(expectedInstaller); statErr == nil {
 		sizeMB = float64(st.Size()) / (1024 * 1024)
 	}
-	fmt.Printf("[build-installer] 安装包生成成功 (ISCC %.2fs, %.2f MB):\n  - %s\n  - %s (已由 .gitignore 忽略)\n  - SHA256=%s\n", time.Since(tInstaller).Seconds(), sizeMB, expectedInstaller, docsInstallerPath, hash)
+	fmt.Print(i18n.T("cliRelease.pkgbuild.installerDone", time.Since(tInstaller).Seconds(), sizeMB, expectedInstaller, docsInstallerPath, hash))
 	return 0
 }

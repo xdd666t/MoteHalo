@@ -11,6 +11,7 @@ import (
 
 	"motehalo/backend/internal/ai/automation/safety"
 	"motehalo/backend/internal/ai/spi"
+	"motehalo/backend/internal/core/i18n"
 	"motehalo/backend/internal/core/process"
 )
 
@@ -378,7 +379,7 @@ func (r *Runtime) BuildPlatformSnapshot(ctx context.Context, platformID string) 
 	plat := strings.ToLower(strings.TrimSpace(platformID))
 	plug, ok := r.Plugin(plat)
 	if !ok {
-		return spi.PlatformSnapshot{}, fmt.Errorf("未注册的 AI 平台: %s", plat)
+		return spi.PlatformSnapshot{}, fmt.Errorf("%s", i18n.T("ai.runtime.unregisteredPlatform", i18n.Vars{"platform": plat}))
 	}
 	nowMs := time.Now().UnixMilli()
 	accs, _ := r.Repo.ListAccounts(ctx, plat)

@@ -10,6 +10,7 @@ import (
 
 	"motehalo/backend/internal/ai/spi"
 	"motehalo/backend/internal/ai/usage"
+	"motehalo/backend/internal/core/i18n"
 	"motehalo/backend/internal/feature/codex/proto"
 	"motehalo/backend/internal/feature/codex/rollout"
 )
@@ -222,10 +223,10 @@ func (e *Engine) rebuildSingleAccountCalibration(acc spi.StoredAccount, events [
 		obsAtMs = nowMs
 	}
 	accCal := false
-	if q.HourlyPresent && e.reevalCalibrationWindow(q, key, tier, pricingMode, "5h", "5h", "5 小时窗口", q.HourlyPercentage, q.HourlyRemotePercentage, q.HourlyLive, q.HourlyResetAt, q.HourlyWindowMinutes, proto.FiveHoursMs, events, rates, obsAtMs) {
+	if q.HourlyPresent && e.reevalCalibrationWindow(q, key, tier, pricingMode, "5h", "5h", i18n.T("codex.usageLabel5h"), q.HourlyPercentage, q.HourlyRemotePercentage, q.HourlyLive, q.HourlyResetAt, q.HourlyWindowMinutes, proto.FiveHoursMs, events, rates, obsAtMs) {
 		accCal = true
 	}
-	if q.WeeklyPresent && e.reevalCalibrationWindow(q, key, tier, pricingMode, "7d", "weekly", "7 天窗口", q.WeeklyPercentage, q.WeeklyRemotePercentage, q.WeeklyLive, q.WeeklyResetAt, q.WeeklyWindowMinutes, proto.SevenDaysMs, events, rates, obsAtMs) {
+	if q.WeeklyPresent && e.reevalCalibrationWindow(q, key, tier, pricingMode, "7d", "weekly", i18n.T("codex.usageLabel7d"), q.WeeklyPercentage, q.WeeklyRemotePercentage, q.WeeklyLive, q.WeeklyResetAt, q.WeeklyWindowMinutes, proto.SevenDaysMs, events, rates, obsAtMs) {
 		accCal = true
 	}
 	return accCal

@@ -1,5 +1,6 @@
 import React from "react";
 import { CheckCircle2, Database, FolderSearch, UserCheck } from "lucide-react";
+import { t, useAppLocale } from "@motehalo/core-i18n";
 import { MoteHaloBadge, MoteHaloButton, MoteHaloSelect } from "@motehalo/core-design-system";
 import {
   maskIdentity,
@@ -54,22 +55,24 @@ export const UsageScanResultView: React.FC<UsageScanResultViewProps> = ({
   assigningPlat,
   onChangeAssignTarget,
   onAssignUnattributed,
-}) => (
+}) => {
+  useAppLocale();
+  return (
   <div data-testid="usage-recovery-result" className="flex flex-col gap-3">
     <div className="grid grid-cols-3 gap-2">
-      <StatTile label="已解析请求" value={String(result.totalEvents)} />
-      <StatTile label="已精确归属" value={String(result.totalAttributed)} tone="success" />
-      <StatTile label="已校准账号" value={String(result.totalCalibrated)} tone="accent" />
+      <StatTile label={t("aiWorkbench:usageScan.statParsed")} value={String(result.totalEvents)} />
+      <StatTile label={t("aiWorkbench:usageScan.statAttributed")} value={String(result.totalAttributed)} tone="success" />
+      <StatTile label={t("aiWorkbench:usageScan.statCalibrated")} value={String(result.totalCalibrated)} tone="accent" />
     </div>
 
     <div className="flex max-h-[280px] flex-col gap-2 overflow-y-auto pr-0.5">
       {result.platforms.map((item) => {
         const attr = item.attribution;
         const evidences: string[] = [];
-        if (attr?.instanceBoundDirs) evidences.push(`多开实例 ${attr.instanceBoundDirs} 目录`);
-        if (attr?.logAnchors) evidences.push(`客户端日志 ${attr.logAnchors} 条`);
-        if (attr?.windowAnchors) evidences.push(`窗口指纹 ${attr.windowAnchors} 处`);
-        if (attr?.credMtimeAnchors) evidences.push("本机凭据时间锚点");
+        if (attr?.instanceBoundDirs) evidences.push(t("aiWorkbench:usageScan.evInstanceDirs", { count: attr.instanceBoundDirs }));
+        if (attr?.logAnchors) evidences.push(t("aiWorkbench:usageScan.evLogAnchors", { count: attr.logAnchors }));
+        if (attr?.windowAnchors) evidences.push(t("aiWorkbench:usageScan.evWindowAnchors", { count: attr.windowAnchors }));
+        if (attr?.credMtimeAnchors) evidences.push(t("aiWorkbench:usageScan.evCredMtime"));
 
         return (
           <div
@@ -84,15 +87,15 @@ export const UsageScanResultView: React.FC<UsageScanResultViewProps> = ({
                 <span>{item.displayName}</span>
               </span>
               <div className="flex flex-wrap items-center gap-1.5">
-                <MoteHaloBadge tone="neutral">{item.parsedEvents} 条记录</MoteHaloBadge>
-                <MoteHaloBadge tone="success">已归属 {item.attributedEvents}</MoteHaloBadge>
-                {item.gapAccounts > 0 && <MoteHaloBadge tone="warning">断层补算 {item.gapAccounts} 号</MoteHaloBadge>}
+                <MoteHaloBadge tone="neutral">{t("aiWorkbench:usageScan.parsedBadge", { count: item.parsedEvents })}</MoteHaloBadge>
+                <MoteHaloBadge tone="success">{t("aiWorkbench:usageScan.attributedBadge", { count: item.attributedEvents })}</MoteHaloBadge>
+                {item.gapAccounts > 0 && <MoteHaloBadge tone="warning">{t("aiWorkbench:usageScan.gapBadge", { count: item.gapAccounts })}</MoteHaloBadge>}
               </div>
             </div>
 
             {evidences.length > 0 && (
               <div className="text-[11px]" style={{ color: "var(--motehalo-text-tertiary)" }}>
-                归属依据：{evidences.join(" · ")}
+                {t("aiWorkbench:usageScan.evidenceLabel", { list: evidences.join(" · ") })}
               </div>
             )}
 
@@ -103,12 +106,12 @@ export const UsageScanResultView: React.FC<UsageScanResultViewProps> = ({
               >
                 <span className="inline-flex items-center gap-1.5 text-[11px]" style={{ color: "var(--motehalo-text-secondary)" }}>
                   <UserCheck size={12} style={{ color: "var(--motehalo-warning)" }} />
-                  <span>仍有 {item.unattributedEvents} 条重装前未归属记录，可归并至：</span>
+                  <span>{t("aiWorkbench:usageScan.unattributedPrompt", { count: item.unattributedEvents })}</span>
                 </span>
                 <div className="flex items-center gap-1.5">
                   <MoteHaloSelect
                     compact
-                    aria-label={`选择 ${item.displayName} 归并目标账号`}
+                    aria-label={t("aiWorkbench:usageScan.assignSelectAria", { name: item.displayName })}
                     data-testid={`usage-recovery-assign-select-${item.platform}`}
                     value={assignTargets[item.platform] ?? item.availableAccountKeys![0]!}
                     onValueChange={(v) => onChangeAssignTarget(item.platform, v)}
@@ -125,7 +128,7 @@ export const UsageScanResultView: React.FC<UsageScanResultViewProps> = ({
                     disabled={assigningPlat === item.platform}
                     onClick={() => onAssignUnattributed(item)}
                   >
-                    {assigningPlat === item.platform ? "归并中..." : "一键归并"}
+                    {assigningPlat === item.platform ? t("aiWorkbench:usageScan.assigning") : t("aiWorkbench:usageScan.assignBtn")}
                   </MoteHaloButton>
                 </div>
               </div>
@@ -135,7 +138,8 @@ export const UsageScanResultView: React.FC<UsageScanResultViewProps> = ({
       })}
     </div>
   </div>
-);
+  );
+};
 
 export interface UsageScanProbeViewProps {
   readonly loadingStatus: boolean;
@@ -149,7 +153,9 @@ export const UsageScanProbeView: React.FC<UsageScanProbeViewProps> = ({
   status,
   forceReparse,
   onChangeForceReparse,
-}) => (
+}) => {
+  useAppLocale();
+  return (
   <>
     {loadingStatus ? (
       <div
@@ -157,7 +163,7 @@ export const UsageScanProbeView: React.FC<UsageScanProbeViewProps> = ({
         style={{ backgroundColor: "var(--motehalo-surface-subtle)", border: "1px solid var(--motehalo-border)", color: "var(--motehalo-text-secondary)" }}
       >
         <FolderSearch size={15} className="animate-pulse" />
-        <span>正在轻量探测本机历史会话文件...</span>
+        <span>{t("aiWorkbench:usageScan.probingHint")}</span>
       </div>
     ) : (
       <div className="flex max-h-[168px] flex-col gap-2 overflow-y-auto pr-0.5">
@@ -175,17 +181,17 @@ export const UsageScanProbeView: React.FC<UsageScanProbeViewProps> = ({
                 <span className="text-[11px]" style={{ color: "var(--motehalo-text-tertiary)" }}>{p.sourceLabel}</span>
               </div>
               <span className="text-[11px] tabular-nums" style={{ color: "var(--motehalo-text-secondary)" }}>
-                发现 {p.candidateFiles} 个本地记录文件（{formatBytesShort(p.totalBytes)}）
-                {p.instanceDirs > 0 ? ` · 含 ${p.instanceDirs} 个隔离多开目录` : ""}
-                {(p.lastScanAt ?? 0) > 0 ? ` · 已索引 ${p.totalParsedEvents} 条记录` : ""}
+                {t("aiWorkbench:usageScan.foundFiles", { count: p.candidateFiles, size: formatBytesShort(p.totalBytes) })}
+                {p.instanceDirs > 0 ? t("aiWorkbench:usageScan.foundInstanceDirs", { count: p.instanceDirs }) : ""}
+                {(p.lastScanAt ?? 0) > 0 ? t("aiWorkbench:usageScan.foundIndexed", { count: p.totalParsedEvents }) : ""}
               </span>
             </div>
             <div className="flex items-center gap-1.5">
-              {p.gapAccountCount > 0 && <MoteHaloBadge tone="warning">待补算断层 {p.gapAccountCount} 号</MoteHaloBadge>}
-              {p.unattributedCount > 0 && <MoteHaloBadge tone="neutral">未归属 {p.unattributedCount} 条</MoteHaloBadge>}
+              {p.gapAccountCount > 0 && <MoteHaloBadge tone="warning">{t("aiWorkbench:usageScan.gapPendingBadge", { count: p.gapAccountCount })}</MoteHaloBadge>}
+              {p.unattributedCount > 0 && <MoteHaloBadge tone="neutral">{t("aiWorkbench:usageScan.unattributedBadge", { count: p.unattributedCount })}</MoteHaloBadge>}
               {p.gapAccountCount === 0 && p.unattributedCount === 0 && (
                 <MoteHaloBadge tone={p.candidateFiles > 0 ? "accent" : "neutral"}>
-                  {p.candidateFiles > 0 ? `${p.accountCount} 个账号` : "暂无本地文件"}
+                  {p.candidateFiles > 0 ? t("aiWorkbench:usageScan.accountCountBadge", { count: p.accountCount }) : t("aiWorkbench:usageScan.noLocalFiles")}
                 </MoteHaloBadge>
               )}
             </div>
@@ -193,7 +199,7 @@ export const UsageScanProbeView: React.FC<UsageScanProbeViewProps> = ({
         ))}
         {(status?.platforms ?? []).length === 0 && (
           <div className="py-6 text-center" style={{ color: "var(--motehalo-text-tertiary)" }}>
-            当前作用域暂未发现支持本地历史扫描的平台。
+            {t("aiWorkbench:usageScan.emptyScope")}
           </div>
         )}
       </div>
@@ -203,7 +209,7 @@ export const UsageScanProbeView: React.FC<UsageScanProbeViewProps> = ({
       className="flex flex-col gap-2 rounded-[11px] p-3"
       style={{ backgroundColor: "var(--motehalo-surface-subtle)", border: "1px solid var(--motehalo-border)" }}
     >
-      <span className="text-[11.5px] font-medium" style={{ color: "var(--motehalo-text-primary)" }}>扫描模式</span>
+      <span className="text-[11.5px] font-medium" style={{ color: "var(--motehalo-text-primary)" }}>{t("aiWorkbench:usageScan.modeLabel")}</span>
       <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
         <button
           type="button"
@@ -214,8 +220,8 @@ export const UsageScanProbeView: React.FC<UsageScanProbeViewProps> = ({
             border: !forceReparse ? "1px solid var(--motehalo-accent)" : "1px solid var(--motehalo-border)",
           }}
         >
-          <span className="font-medium" style={{ color: "var(--motehalo-text-primary)" }}>增量扫描与断层补算（推荐）</span>
-          <span className="text-[11px]" style={{ color: "var(--motehalo-text-tertiary)" }}>复用已缓存索引，秒级补齐归属与周额校准</span>
+          <span className="font-medium" style={{ color: "var(--motehalo-text-primary)" }}>{t("aiWorkbench:usageScan.modeIncrementalTitle")}</span>
+          <span className="text-[11px]" style={{ color: "var(--motehalo-text-tertiary)" }}>{t("aiWorkbench:usageScan.modeIncrementalDesc")}</span>
         </button>
         <button
           type="button"
@@ -226,10 +232,11 @@ export const UsageScanProbeView: React.FC<UsageScanProbeViewProps> = ({
             border: forceReparse ? "1px solid var(--motehalo-accent)" : "1px solid var(--motehalo-border)",
           }}
         >
-          <span className="font-medium" style={{ color: "var(--motehalo-text-primary)" }}>全量重建索引与校准</span>
-          <span className="text-[11px]" style={{ color: "var(--motehalo-text-tertiary)" }}>强制重新解析全部历史文件并重算所有检查点</span>
+          <span className="font-medium" style={{ color: "var(--motehalo-text-primary)" }}>{t("aiWorkbench:usageScan.modeFullTitle")}</span>
+          <span className="text-[11px]" style={{ color: "var(--motehalo-text-tertiary)" }}>{t("aiWorkbench:usageScan.modeFullDesc")}</span>
         </button>
       </div>
     </div>
   </>
-);
+  );
+};

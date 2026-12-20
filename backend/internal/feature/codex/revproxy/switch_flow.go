@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"motehalo/backend/internal/ai/spi"
+	"motehalo/backend/internal/core/i18n"
 	"motehalo/backend/internal/feature/codex/proto"
 	"motehalo/backend/internal/feature/codex/revproxy/gateway"
 )
@@ -56,7 +57,7 @@ func (m *Manager) SwitchAndStartWithTask(ctx context.Context, launchCodex bool, 
 	}
 	var (
 		finalErr  error
-		finalMsg  = "已切入 Codex 反代池"
+		finalMsg  = i18n.T("codex.flowSwitchedIn")
 		finalWarn string
 	)
 	defer func() {
@@ -71,16 +72,16 @@ func (m *Manager) SwitchAndStartWithTask(ctx context.Context, launchCodex bool, 
 
 	boundPL, boundCreds, boundLabel, err := m.resolveBoundOAuthForApply(ctx, cfg.BoundOAuthAccountID)
 	if err != nil {
-		finalErr = fmt.Errorf("绑定 OAuth 账号不可用: %w", err)
+		finalErr = fmt.Errorf("%s: %w", i18n.T("codex.flowBoundOAuthErr"), err)
 		return m.StatusSnapshot(ctx), finalErr
 	}
 	if boundLabel != "" {
-		progressLabel = "Codex 反代池 · " + boundLabel
+		progressLabel = i18n.T("codex.flowPoolPrefix", boundLabel)
 	}
 
 	prevNormal := m.resolvePreviousNormalAccountID(ctx)
 
-	m.emitProgressPhase(opID, "start_proxy", progressLabel, "正在同步白名单号池并拉起 CLIProxyAPI 回环网关")
+	m.emitProgressPhase(opID, "start_proxy", progressLabel, i18n.T("codex.flowSyncPoolStart"))
 	wasRunning := m.IsRunning()
 	if !wasRunning {
 		if err := m.startRuntimeLocked(ctx, true); err != nil {
@@ -105,13 +106,13 @@ func (m *Manager) SwitchAndStartWithTask(ctx context.Context, launchCodex bool, 
 		if err != nil {
 			err = m.undoSwitch(ctx, applyRes, wasRunning || cfg.ActiveMode, err)
 			m.recordLastError(err.Error())
-			finalErr = fmt.Errorf("写入本机 Codex 反代配置失败: %w", err)
+			finalErr = fmt.Errorf("%s: %w", i18n.T("codex.flowWriteLocalProxyFailed"), err)
 			return m.StatusSnapshot(ctx), finalErr
 		}
 		finalWarn = applyRes.RestartWarn
 	}
 
-	m.emitProgressPhase(opID, "verify", progressLabel, "正在核验本地反代端口与状态就绪")
+	m.emitProgressPhase(opID, "verify", progressLabel, i18n.T("codex.flowVerifyReady"))
 	nextCfg, err := m.store.MutateConfig(m.deps.Svc.Host, func(c *Config) error {
 		c.ActiveMode = true
 		c.Resume = true
@@ -132,7 +133,7 @@ func (m *Manager) SwitchAndStartWithTask(ctx context.Context, launchCodex bool, 
 		_, _, _ = m.syncWhitelistAuthFiles(ctx, nextCfg)
 	}
 	if launchCodex {
-		finalMsg = "已切入 Codex 反代池并启动客户端"
+		finalMsg = i18n.T("codex.flowSwitchedAndLaunched")
 	}
 	m.notifyAllChanged()
 	return m.StatusSnapshot(ctx), nil
@@ -153,13 +154,13 @@ func (m *Manager) StopWithTask(ctx context.Context, restoreCodex bool, taskID st
 	if shouldTrack && opID == "" {
 		opID = generateRandomSecret("revproxy_stop_", 6)
 	}
-	progressLabel := "恢复 Codex 官方直连"
+	progressLabel := i18n.T("codex.flowRestoreLabel")
 	if shouldTrack {
 		m.deps.Svc.SwitchSafety.BeginCustomSwitchProgress(opID, proto.PlatformID, VirtualActiveID, progressLabel, "manual", gateway.BuildStopProxySteps(cfg.AutoRestartCodex))
 	}
 	var (
 		finalErr  error
-		finalMsg  = "已停止反代并恢复官方直连"
+		finalMsg  = i18n.T("codex.flowStoppedAndRestored")
 		finalWarn string
 	)
 	defer func() {
@@ -175,12 +176,12 @@ func (m *Manager) StopWithTask(ctx context.Context, restoreCodex bool, taskID st
 	m.syncBackRotatedTokens(ctx)
 	if cfg.ActiveMode {
 		if !restoreCodex || m.deps.RestoreCodexOfficial == nil {
-			return m.StatusSnapshot(ctx), errors.New("请先恢复直连")
+			return m.StatusSnapshot(ctx), errors.New(i18n.T("codex.flowRestoreFirst"))
 		}
 		req := RestoreOfficialRequest{TaskID: opID, LastNormalAccountID: cfg.LastNormalAccountID, BoundOAuthAccountID: cfg.BoundOAuthAccountID, PreSwitchSnapshotID: cfg.PreSwitchSnapshotID, AutoRestart: cfg.AutoRestartCodex, SyncWSL: cfg.SyncWSL}
 		finalWarn, finalErr = m.deps.RestoreCodexOfficial(context.WithValue(ctx, restoringKey{}, true), req)
 		if finalErr == nil && m.deps.CodexHomeDir != nil && IsLocalConfigPointingToProxy(m, m.deps.CodexHomeDir()) {
-			finalErr = errors.New("本机仍指向反代，已保留服务")
+			finalErr = errors.New(i18n.T("codex.flowStillPointingProxy"))
 		}
 		if finalErr != nil {
 			m.recordLastError(finalErr.Error())
@@ -189,7 +190,7 @@ func (m *Manager) StopWithTask(ctx context.Context, restoreCodex bool, taskID st
 	}
 	keep := !all && cfg.ActiveMode && keepService(cfg) && m.IsRunning()
 	if keep {
-		finalMsg = "已恢复直连，其他客户端服务继续运行"
+		finalMsg = i18n.T("codex.flowRestoredKeepOthers")
 	}
 	nextCfg, err := m.store.MutateConfig(m.deps.Svc.Host, func(c *Config) error {
 		c.ActiveMode = false
@@ -222,7 +223,7 @@ func (m *Manager) BindOAuthAccount(ctx context.Context, accountID, taskID string
 	id := strings.TrimSpace(accountID)
 	cfg := m.store.GetConfig(m.deps.Svc.Host)
 	if id == "" && cfg.ActiveMode {
-		return m.StatusSnapshot(ctx), errors.New("反代正在接管本机 Codex，无法解除 OAuth 绑定；请直接更换其他 OAuth 账号或先停止反代")
+		return m.StatusSnapshot(ctx), errors.New(i18n.T("codex.flowCannotUnbindActive"))
 	}
 
 	var (
@@ -280,7 +281,7 @@ func (m *Manager) hotApplyBoundOAuth(
 	)
 	defer func() {
 		if m.deps.Svc.SwitchSafety != nil {
-			msg := "已更新反代 OAuth 绑定"
+			msg := i18n.T("codex.flowUpdatedOAuthBind")
 			if finalErr != nil {
 				msg = finalErr.Error()
 			}
@@ -299,11 +300,11 @@ func (m *Manager) hotApplyBoundOAuth(
 	})
 	if err != nil {
 		m.recordLastError(err.Error())
-		finalErr = fmt.Errorf("热更新反代 OAuth 绑定失败: %w", err)
+		finalErr = fmt.Errorf("%s: %w", i18n.T("codex.flowHotUpdateBindFailed"), err)
 		return finalErr
 	}
 	finalWarn = applyRes.RestartWarn
-	m.emitProgressPhase(opID, "verify", progressLabel, "正在核验新的 OAuth 绑定已写入")
+	m.emitProgressPhase(opID, "verify", progressLabel, i18n.T("codex.flowVerifyNewBind"))
 	return nil
 }
 
@@ -327,16 +328,16 @@ func (m *Manager) recordLastError(msg string) {
 
 func (m *Manager) validateStart(cfg Config) error {
 	if cfg.PoolPolicy.Mode != "auto" && len(cfg.WhitelistAccountIDs) == 0 {
-		return errors.New("请先在「号池」勾选至少 1 个健康的 Codex OAuth 账号，或开启智能自动号池")
+		return errors.New(i18n.T("codex.flowSelectPoolAccount"))
 	}
 	m.mu.Lock()
 	eng := m.inspectEngineLocked(cfg)
 	m.mu.Unlock()
 	if !eng.Installed {
-		return errors.New("尚未安装 CLIProxyAPI 引擎，请先在「网关与引擎」一键下载或指定本地路径")
+		return errors.New(i18n.T("codex.flowInstallEngineFirst"))
 	}
 	if m.deps.ResolveBoundOAuth != nil && strings.TrimSpace(cfg.BoundOAuthAccountID) == "" {
-		return errors.New("请先为反代网关绑定 1 个健康的 Codex OAuth 账号后再启动")
+		return errors.New(i18n.T("codex.flowBindOAuthFirst"))
 	}
 
 	return nil

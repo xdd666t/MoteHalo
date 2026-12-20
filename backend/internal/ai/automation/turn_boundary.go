@@ -2,12 +2,12 @@ package automation
 
 import (
 	"context"
-	"fmt"
 	"strings"
 	"time"
 
 	"motehalo/backend/internal/ai/automation/safety"
 	"motehalo/backend/internal/ai/spi"
+	"motehalo/backend/internal/core/i18n"
 )
 
 const (
@@ -79,14 +79,14 @@ func (c *Coordinator) schedulePendingTurnSwitch(ctx context.Context, plat, targe
 	c.turnMu.Unlock()
 
 	c.recordAutoSwitchEvent(plat, spi.AutoSwitchEventSummary{
-		Kind: "deferred", Reason: "检测到活跃回合进行中，等待本轮结束再安全重启", TargetTitle: targetTitle, AtMs: nowMs,
+		Kind: "deferred", Reason: i18n.T("ai.automation.turnDeferReason"), TargetTitle: targetTitle, AtMs: nowMs,
 	})
 	c.emitAutoSwitchDebug(ctx, plat, safety.AutoSwitchDebugRecord{
 		Event: "turn_defer", TargetID: targetID, TargetLabel: targetTitle, Reason: reason,
-		Detail: fmt.Sprintf("最长等待 %s，超时将暂缓不强杀", turnBoundaryMaxWaitDuration),
+		Detail: i18n.T("ai.automation.turnDeferDetail", i18n.Vars{"wait": turnBoundaryMaxWaitDuration}),
 	})
 	if c.env != nil && c.env.Log != nil {
-		c.env.Log.Info("ai.autoguard", "检测到活跃回合进行中，已挂起等待本轮结束再安全切号 platform=%s target=%s maxWait=%s", plat, targetTitle, turnBoundaryMaxWaitDuration)
+		c.env.Log.Info("ai.autoguard", "%s", i18n.T("ai.automation.turnDeferLog", i18n.Vars{"plat": plat, "target": targetTitle, "wait": turnBoundaryMaxWaitDuration}))
 	}
 	c.host.NotifyPlatformChanged(plat)
 }
@@ -109,14 +109,14 @@ func (c *Coordinator) pollPendingTurnSwitch(plat string) {
 	}
 	if !c.isTurnInProgress(plat, nowMs) {
 		c.turnMu.Unlock()
-		c.releasePendingTurnSwitch(runCtx, plat, "已确认回合结束")
+		c.releasePendingTurnSwitch(runCtx, plat, i18n.T("ai.automation.turnEndedConfirm"))
 		return
 	}
 	if nowMs >= pt.deadlineMs {
 		pt.timer = nil
 		targetTitle := pt.targetTitle
 		c.turnMu.Unlock()
-		msg := "等待本轮生成结束超过 5 分钟，已暂缓本次自动切号以免打断对话"
+		msg := i18n.T("ai.automation.turnTimeoutMsg")
 		c.recordAutoSwitchEvent(plat, spi.AutoSwitchEventSummary{
 			Kind: "deferred", Reason: msg, TargetTitle: targetTitle, AtMs: nowMs,
 		})

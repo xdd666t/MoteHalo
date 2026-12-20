@@ -1,10 +1,12 @@
 import React from "react";
 import { CheckCircle2, KeyRound, Lock } from "lucide-react";
 import { formatBytes } from "@motehalo/core-foundation";
+import { t, useAppLocale } from "@motehalo/core-i18n";
 import {
   formatWebdavDateTime,
   type WebdavRestorePreviewResult,
 } from "@motehalo/domain";
+import "../locales/zh-CN";
 import { MoteHaloButton, MoteHaloDialogFrame, MoteHaloInlineFeedback, MoteHaloInput } from "@motehalo/core-design-system";
 import { WebdavDiffPreviewPanel } from "./WebdavDiffPreviewPanel";
 
@@ -37,6 +39,7 @@ export const WebdavRestoreConfirmDialog: React.FC<WebdavRestoreConfirmDialogProp
   onCancel,
   onConfirm,
 }) => {
+  useAppLocale();
   const manifest = preview?.manifest;
   const st = manifest?.stats;
   const totalAccounts = Object.values(st?.aiPlatformCounts ?? {}).reduce(
@@ -45,15 +48,15 @@ export const WebdavRestoreConfirmDialog: React.FC<WebdavRestoreConfirmDialogProp
   );
   const summaryParts = st
     ? [
-        `设置 ${st.hasSettings ? "✓" : "—"}`,
-        st.hasTaskbarConfig ? "任务栏 ✓" : "",
-        `AI 账号 ${totalAccounts} 个`,
-        st.proxyCount ? `代理 ${st.proxyCount}` : "",
-        st.instanceCount ? `多开 ${st.instanceCount}` : "",
-        `分组 ${st.groupCount}`,
-        `Hosts ${st.hostsProfileCount}`,
-        st.freebiesKeyCount ? `羊毛 Key ${st.freebiesKeyCount}` : "",
-        st.traceKeyCount ? `现场记忆 ${st.traceKeyCount}` : "",
+        t("settings:webdav.dlgStatSettings", { mark: st.hasSettings ? "✓" : "—" }),
+        st.hasTaskbarConfig ? t("settings:webdav.dlgStatTaskbar") : "",
+        t("settings:webdav.dlgStatAccounts", { count: totalAccounts }),
+        st.proxyCount ? t("settings:webdav.dlgStatProxies", { count: st.proxyCount }) : "",
+        st.instanceCount ? t("settings:webdav.dlgStatInstances", { count: st.instanceCount }) : "",
+        t("settings:webdav.dlgStatGroups", { count: st.groupCount }),
+        t("settings:webdav.dlgStatHosts", { count: st.hostsProfileCount }),
+        st.freebiesKeyCount ? t("settings:webdav.dlgStatFreebies", { count: st.freebiesKeyCount }) : "",
+        st.traceKeyCount ? t("settings:webdav.dlgStatTrace", { count: st.traceKeyCount }) : "",
       ].filter(Boolean)
     : [];
   const summaryText = summaryParts.join(" · ");
@@ -71,9 +74,7 @@ export const WebdavRestoreConfirmDialog: React.FC<WebdavRestoreConfirmDialogProp
 
   const decryptErrorText = !usingVaultAuto ? (preview?.decryptError ?? "") : "";
   const replaceWarningText =
-    restoreMode === "replace"
-      ? "当前已选「完整覆盖」：快照外账号、分组与 Hosts 将被移除，本机路径保留"
-      : "";
+    restoreMode === "replace" ? t("settings:webdav.dlgReplaceWarnShort") : "";
   const footerFeedbackMessage = decryptErrorText || replaceWarningText;
   const footerFeedbackTestId = decryptErrorText
     ? "webdav-decrypt-error"
@@ -83,7 +84,7 @@ export const WebdavRestoreConfirmDialog: React.FC<WebdavRestoreConfirmDialogProp
   const footerFeedbackTitle = decryptErrorText
     ? decryptErrorText
     : replaceWarningText
-      ? "当前已选「完整覆盖」：本机未包含在此快照中的账号、分组与 Hosts 方案将被移除，本机客户端路径保留不变。"
+      ? t("settings:webdav.dlgReplaceWarnLong")
       : undefined;
 
   const handleClose = () => {
@@ -97,8 +98,8 @@ export const WebdavRestoreConfirmDialog: React.FC<WebdavRestoreConfirmDialogProp
       open={Boolean(preview)}
       onClose={handleClose}
       dismissible={!applyBusy}
-      title="确认从云端快照恢复"
-      subtitle="已完成归档完整性校验 · 请核对来源设备、模块差异与恢复模式，本机自定义路径将自动保留"
+      title={t("settings:webdav.dlgTitle")}
+      subtitle={t("settings:webdav.dlgSubtitle")}
       size="lg"
       fixedHeight="min(590px, 84vh)"
       footer={
@@ -111,7 +112,7 @@ export const WebdavRestoreConfirmDialog: React.FC<WebdavRestoreConfirmDialogProp
           />
           <div className="flex shrink-0 items-center gap-2">
             <MoteHaloButton size="sm" variant="secondary" disabled={applyBusy} onClick={handleClose}>
-              取消
+              {t("settings:webdav.dlgCancel")}
             </MoteHaloButton>
             <MoteHaloButton
               size="sm"
@@ -120,10 +121,10 @@ export const WebdavRestoreConfirmDialog: React.FC<WebdavRestoreConfirmDialogProp
               onClick={onConfirm}
             >
               {applyBusy
-                ? "正在解密并写入..."
+                ? t("settings:webdav.dlgApplying")
                 : restoreMode === "replace"
-                  ? "确认完整覆盖恢复"
-                  : "确认智能合并恢复"}
+                  ? t("settings:webdav.dlgConfirmReplace")
+                  : t("settings:webdav.dlgConfirmMerge")}
             </MoteHaloButton>
           </div>
         </div>
@@ -141,7 +142,7 @@ export const WebdavRestoreConfirmDialog: React.FC<WebdavRestoreConfirmDialogProp
         >
           <div>
             <div className="text-[11px]" style={{ color: "var(--motehalo-text-tertiary)" }}>
-              快照文件名
+              {t("settings:webdav.dlgFileName")}
             </div>
             <div className="mt-0.5 break-all font-mono font-semibold" style={{ color: "var(--motehalo-text-primary)" }}>
               {preview.fileName}
@@ -149,7 +150,7 @@ export const WebdavRestoreConfirmDialog: React.FC<WebdavRestoreConfirmDialogProp
           </div>
           <div>
             <div className="text-[11px]" style={{ color: "var(--motehalo-text-tertiary)" }}>
-              备份时间与来源设备
+              {t("settings:webdav.dlgTimeAndDevice")}
             </div>
             <div className="mt-0.5 font-medium" style={{ color: "var(--motehalo-text-primary)" }}>
               {formatWebdavDateTime(manifest.createdAtMs)}
@@ -158,7 +159,7 @@ export const WebdavRestoreConfirmDialog: React.FC<WebdavRestoreConfirmDialogProp
           </div>
           <div>
             <div className="text-[11px]" style={{ color: "var(--motehalo-text-tertiary)" }}>
-              归档大小与算法
+              {t("settings:webdav.dlgSizeAndAlgo")}
             </div>
             <div className="mt-0.5 font-medium" style={{ color: "var(--motehalo-text-primary)" }}>
               {algoText}
@@ -166,7 +167,7 @@ export const WebdavRestoreConfirmDialog: React.FC<WebdavRestoreConfirmDialogProp
           </div>
           <div>
             <div className="text-[11px]" style={{ color: "var(--motehalo-text-tertiary)" }}>
-              包含核心模块
+              {t("settings:webdav.dlgModules")}
             </div>
             <div className="mt-0.5 font-semibold" style={{ color: "var(--motehalo-accent)" }}>
               {summaryText}
@@ -183,14 +184,14 @@ export const WebdavRestoreConfirmDialog: React.FC<WebdavRestoreConfirmDialogProp
             [
               {
                 id: "merge" as const,
-                title: "智能合并（推荐）",
-                desc: "按更新时间增量合并 AI 账号、分组、Hosts 方案与设置，保留本地较新修改",
+                title: t("settings:webdav.dlgModeMergeTitle"),
+                desc: t("settings:webdav.dlgModeMergeDesc"),
                 danger: false,
               },
               {
                 id: "replace" as const,
-                title: "完整覆盖",
-                desc: "用此份云端快照替换本机账号、分组、Hosts 方案与设置（保留本机路径）",
+                title: t("settings:webdav.dlgModeReplaceTitle"),
+                desc: t("settings:webdav.dlgModeReplaceDesc"),
                 danger: true,
               },
             ] as const
@@ -245,21 +246,21 @@ export const WebdavRestoreConfirmDialog: React.FC<WebdavRestoreConfirmDialogProp
           >
             <span className="inline-flex items-center gap-1.5 font-medium">
               <CheckCircle2 size={14} />
-              已使用本机 SecretVault 托管同步主密码自动完成校验与差异预览
+              {t("settings:webdav.dlgVaultAutoOk")}
             </span>
             <button
               type="button"
               onClick={onToggleCustomDecryptPwd}
               className="text-[11px] font-semibold underline cursor-pointer hover:opacity-80"
             >
-              改用其他密码
+              {t("settings:webdav.dlgUseOtherPass")}
             </button>
           </div>
         ) : (
           <div className="flex flex-col gap-2">
             <div className="flex items-center gap-1.5 text-xs font-semibold" style={{ color: "var(--motehalo-text-primary)" }}>
               <KeyRound size={13} style={{ color: "var(--motehalo-accent)" }} />
-              <span>输入解密主密码（若此快照由其他密码加密，输入后点击解密预览）</span>
+              <span>{t("settings:webdav.dlgEnterPassHeading")}</span>
             </div>
             <div className="flex flex-wrap items-center gap-2">
               <div className="min-w-[220px] flex-1">
@@ -273,7 +274,7 @@ export const WebdavRestoreConfirmDialog: React.FC<WebdavRestoreConfirmDialogProp
                       onDecryptPreview();
                     }
                   }}
-                  placeholder="输入备份时的同步加密主密码..."
+                  placeholder={t("settings:webdav.dlgEnterPassPlaceholder")}
                 />
               </div>
               <MoteHaloButton
@@ -283,7 +284,7 @@ export const WebdavRestoreConfirmDialog: React.FC<WebdavRestoreConfirmDialogProp
                 onClick={onDecryptPreview}
                 icon={<Lock size={13} />}
               >
-                {previewBusy ? "解密中..." : "解密预览差异"}
+                {previewBusy ? t("settings:webdav.dlgDecrypting") : t("settings:webdav.dlgDecryptPreviewBtn")}
               </MoteHaloButton>
             </div>
           </div>

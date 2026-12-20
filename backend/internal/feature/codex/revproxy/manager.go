@@ -12,9 +12,11 @@ import (
 	"time"
 
 	"motehalo/backend/internal/ai/spi"
+	"motehalo/backend/internal/core/i18n"
 	"motehalo/backend/internal/core/logging"
 	"motehalo/backend/internal/core/persistence"
 	"motehalo/backend/internal/core/process"
+	_ "motehalo/backend/internal/feature/codex/locales"
 	"motehalo/backend/internal/feature/codex/proto"
 	"motehalo/backend/internal/feature/codex/revproxy/gateway"
 	"motehalo/backend/internal/feature/codex/revproxy/meter"
@@ -110,7 +112,7 @@ func (m *Manager) AutoRestoreOnStart(ctx context.Context) {
 	eng := m.inspectEngineLocked(cfg)
 	m.mu.Unlock()
 	if !eng.Installed {
-		m.recordLastError("引擎缺失，请重新安装")
+		m.recordLastError(i18n.T("codex.mgrEngineMissing"))
 		return
 	}
 	if err := m.startRuntimeLockedWrap(ctx); err != nil {
@@ -126,7 +128,7 @@ func (m *Manager) Close() {
 	m.syncBackRotatedTokens(context.Background())
 	_ = m.stopProcessesOnly()
 	if err := m.store.log.Close(); err != nil {
-		m.appendProcessLogLine("关闭用量数据库失败: " + err.Error())
+		m.appendProcessLogLine(i18n.T("codex.mgrCloseUsageDBFailed", err.Error()))
 	}
 }
 
@@ -167,7 +169,7 @@ func (m *Manager) SyncPoolAuthFiles(ctx context.Context) {
 // OpenCodex 直接拉起本机 Codex 客户端。
 func (m *Manager) OpenCodex(ctx context.Context) error {
 	if m.deps.LaunchCodexClient == nil {
-		return errors.New("未注册 Codex 客户端启动能力")
+		return errors.New(i18n.T("codex.mgrNoLaunchCap"))
 	}
 	return m.deps.LaunchCodexClient(ctx)
 }
@@ -195,7 +197,7 @@ func (m *Manager) mutateConfigInput(in UpdateConfigInput) (Config, error) {
 	return m.store.MutateConfig(m.deps.Svc.Host, func(c *Config) error {
 		if in.Port != nil {
 			if *in.Port < 1024 || *in.Port > 65535 {
-				return errors.New("监听端口必须在 1024 - 65535 之间")
+				return errors.New(i18n.T("codex.mgrPortRange"))
 			}
 			c.Port = *in.Port
 		}
@@ -210,7 +212,7 @@ func (m *Manager) mutateConfigInput(in UpdateConfigInput) (Config, error) {
 		}
 		if in.RoutingStrategy != nil {
 			if *in.RoutingStrategy != "weighted-round-robin" && *in.RoutingStrategy != StrategyFillFirst && *in.RoutingStrategy != StrategyRoundRobin {
-				return errors.New("未知路由策略")
+				return errors.New(i18n.T("codex.mgrUnknownStrategy"))
 			}
 			c.RoutingStrategy = *in.RoutingStrategy
 		}
@@ -246,7 +248,7 @@ func (m *Manager) applyLiveConfigChange(ctx context.Context, prev, next Config, 
 		_, n, err := m.syncWhitelistAuthFiles(ctx, next)
 		if err != nil || n == 0 {
 			if err == nil {
-				err = errors.New("运行期间至少保留一个可用账号")
+				err = errors.New(i18n.T("codex.mgrKeepOneAccount"))
 			}
 			restore := m.restoreConfig(prev)
 			m.refreshPolicyGuard(prev)
@@ -284,7 +286,7 @@ func (m *Manager) UpdateWhitelist(ctx context.Context, accountIDs []string) (Sta
 		_, n, e := m.syncWhitelistAuthFiles(ctx, next)
 		if e != nil || n == 0 {
 			if e == nil {
-				e = errors.New("运行期间至少保留一个可用账号")
+				e = errors.New(i18n.T("codex.mgrKeepOneAccount"))
 			}
 			restore := m.restoreConfig(prev)
 			_, _, syncErr := m.syncWhitelistAuthFiles(context.WithoutCancel(ctx), prev)
@@ -307,12 +309,12 @@ func (m *Manager) startRuntimeLocked(ctx context.Context, activatingBound bool) 
 	prevObs, prevProc, prevCancel := m.obs, m.proc, m.bgCancel
 	m.mu.Unlock()
 	if !eng.Installed {
-		return errors.New("CLIProxyAPI 可执行文件未就绪")
+		return errors.New(i18n.T("codex.mgrBinNotReady"))
 	}
 	if _, count, err := m.syncWhitelistAuthFilesWithOptions(ctx, cfg, activatingBound); err != nil {
-		return fmt.Errorf("同步号池失败: %w", err)
+		return fmt.Errorf("%s: %w", i18n.T("codex.mgrSyncPoolFailed"), err)
 	} else if count == 0 {
-		return errors.New("号池内没有可用的健康 Codex OAuth 账号")
+		return errors.New(i18n.T("codex.mgrNoHealthyOAuthInPool"))
 	}
 
 	apiKey := openWithHost(m.deps.Svc.Host, cfg.APIKeySealed)
@@ -352,11 +354,11 @@ func (m *Manager) startRuntimeLocked(ctx context.Context, activatingBound bool) 
 func (m *Manager) spawnInternalEngine(ctx context.Context, cfg Config, binPath, apiKey, mgmtKey string) (*process.ManagedProcess, int, error) {
 	internalPort, err := gateway.FreeLoopbackPort()
 	if err != nil {
-		return nil, 0, fmt.Errorf("分配内部回环端口失败: %w", err)
+		return nil, 0, fmt.Errorf("%s: %w", i18n.T("codex.mgrAllocLoopbackFailed"), err)
 	}
 	cfgPath, err := m.writeCLIProxyConfigYAML(internalPort, apiKey, mgmtKey, cfg.RoutingStrategy, m.resolveEffectiveProxyURL(""))
 	if err != nil {
-		return nil, 0, fmt.Errorf("生成 CLIProxyAPI 配置失败: %w", err)
+		return nil, 0, fmt.Errorf("%s: %w", i18n.T("codex.mgrGenConfigFailed"), err)
 	}
 	var mp *process.ManagedProcess
 	mp, err = process.StartProcess(process.StartOptions{
@@ -365,7 +367,7 @@ func (m *Manager) spawnInternalEngine(ctx context.Context, cfg Config, binPath, 
 		OnExit: func(code int, exitErr error) { m.handleProcessExit(mp, code, exitErr) },
 	})
 	if err != nil {
-		return nil, 0, fmt.Errorf("启动 CLIProxyAPI 失败: %w", err)
+		return nil, 0, fmt.Errorf("%s: %w", i18n.T("codex.mgrStartEngineFailed"), err)
 	}
 	if err := gateway.WaitInternalReady(ctx, internalPort, mp); err != nil {
 		_ = mp.Stop(2 * time.Second)
@@ -471,7 +473,7 @@ func (m *Manager) writeCLIProxyConfigYAML(internalPort int, apiKey, mgmtKey, str
 	m.mu.Unlock()
 	advanced := supportsAdvanced(eng)
 	if !advanced && strategy == "weighted-round-robin" {
-		return "", errors.New("此引擎不支持加权轮询，请先升级")
+		return "", errors.New(i18n.T("codex.mgrWeightedUnsupported"))
 	}
 	yamlText := gateway.YAML(internalPort, keys, mgmtKey, strategy, globalProxyURL, authDir, cfg.Options, advanced)
 	cfgPath := filepath.Join(root, "cliproxy.config.yaml")
@@ -530,7 +532,7 @@ func (m *Manager) attribute(rec *RequestLogRecord, file, index, source string) {
 func (m *Manager) commitUsage(records []RequestLogRecord, engine bool) {
 	changed, err := m.store.log.Merge(records, engine)
 	if err != nil {
-		m.appendProcessLogLine("保存反代用量失败: " + err.Error())
+		m.appendProcessLogLine(i18n.T("codex.mgrSaveUsageFailed", err.Error()))
 		return
 	}
 	if !changed {

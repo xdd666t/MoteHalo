@@ -3,13 +3,13 @@ package proto
 import (
 	"encoding/json"
 	"errors"
-	"fmt"
 	"os"
 	"strings"
 	"time"
 
 	"motehalo/backend/internal/ai/hostenv"
 	"motehalo/backend/internal/ai/spi"
+	"motehalo/backend/internal/core/i18n"
 )
 
 func IsJWTExpired(jwt string) bool {
@@ -119,17 +119,17 @@ func UserIDsConflict(a, b string) bool {
 // IdentityConflictReason 检查给定 JWT 身份是否与目标账号的 AccountID / OrganizationID / UserID / 邮箱冲突。
 func IdentityConflictReason(acc spi.StoredAccount, pl Payload, ident Identity, localAccID string) string {
 	if pl.AccountID != "" && localAccID != "" && !strings.EqualFold(pl.AccountID, localAccID) {
-		return "本地凭据所属工作区（account_id）与当前账号不一致，请重新 OAuth 授权"
+		return i18n.T("codex.identityAccountMismatch")
 	}
 	if pl.OrganizationID != "" && ident.OrganizationID != "" && !strings.EqualFold(pl.OrganizationID, ident.OrganizationID) {
-		return "本地凭据所属组织（organization_id）与当前账号不一致，请重新 OAuth 授权"
+		return i18n.T("codex.identityOrgMismatch")
 	}
 	if UserIDsConflict(pl.UserID, ident.UserID) {
-		return "本地凭据所属用户（user_id）与当前账号不一致，请重新 OAuth 授权"
+		return i18n.T("codex.identityUserMismatch")
 	}
 	accEmail := strings.TrimSpace(acc.Identity)
 	if strings.Contains(accEmail, "@") && ident.Email != "" && !strings.EqualFold(accEmail, ident.Email) {
-		return "本地凭据邮箱与当前账号不一致，请重新 OAuth 授权"
+		return i18n.T("codex.identityEmailMismatch")
 	}
 	return ""
 }
@@ -172,10 +172,10 @@ func extractOrgID(auth map[string]any) string {
 func ClassifyAuthError(errCode, errMsg string) (AuthErrorClass, bool, bool, string) {
 	lower := strings.ToLower(strings.TrimSpace(errCode + " " + errMsg))
 	if strings.Contains(lower, "unsupported_country_region") {
-		return AuthErrTransient, false, false, "当前网络地区不支持刷新 Codex 授权，请切换代理/网络地区后重试"
+		return AuthErrTransient, false, false, i18n.T("codex.authRegionUnsupported")
 	}
 	if strings.Contains(lower, "refresh_token_reused") || strings.Contains(lower, "refresh token has been reused") {
-		return AuthErrReused, false, false, "检测到官方客户端或其他实例已轮换 refresh_token（refresh_token_reused），请等待本地同步或重新登录"
+		return AuthErrReused, false, false, i18n.T("codex.authTokenReused")
 	}
 	for _, kw := range []string{
 		"refresh_token_invalidated",
@@ -186,7 +186,7 @@ func ClassifyAuthError(errCode, errMsg string) (AuthErrorClass, bool, bool, stri
 		"authentication token has been invalidated",
 	} {
 		if strings.Contains(lower, kw) {
-			return AuthErrRevoked, true, true, "Codex 授权已被服务端撤销或失效（" + kw + "），请重新 OAuth 登录"
+			return AuthErrRevoked, true, true, i18n.T("codex.authRevokedWithCode", kw)
 		}
 	}
 	for _, kw := range []string{
@@ -197,14 +197,14 @@ func ClassifyAuthError(errCode, errMsg string) (AuthErrorClass, bool, bool, stri
 		"invalid refresh token",
 	} {
 		if strings.Contains(lower, kw) {
-			return AuthErrRefreshInvalid, true, false, "Codex 刷新授权已失效（" + kw + "），请重新 OAuth 登录"
+			return AuthErrRefreshInvalid, true, false, i18n.T("codex.authRefreshInvalidWithCode", kw)
 		}
 	}
 	if code := matchExpiredAuthSignal(lower); code != "" {
-		return AuthErrExpired, true, false, "Codex 授权已过期（" + code + "），请重新 OAuth 登录"
+		return AuthErrExpired, true, false, i18n.T("codex.authExpiredWithCode", code)
 	}
 	if strings.Contains(lower, "invalid_token") {
-		return AuthErrRefreshInvalid, true, false, "Codex 授权已失效（invalid_token），请重新 OAuth 登录"
+		return AuthErrRefreshInvalid, true, false, i18n.T("codex.authInvalidToken")
 	}
 	return AuthErrTransient, false, false, errMsg
 }
@@ -231,10 +231,10 @@ func EffectiveAuthIssue(acc spi.StoredAccount, pl Payload) (reauth bool, revoked
 		return false, false, ""
 	}
 	if pl.TokenRevoked {
-		return true, true, spi.NonEmptyOr(acc.ReauthReason, "Codex 授权已被服务端撤销或失效，请重新 OAuth 登录")
+		return true, true, spi.NonEmptyOr(acc.ReauthReason, i18n.T("codex.authRevoked"))
 	}
 	if acc.RequiresReauth {
-		return true, false, spi.NonEmptyOr(acc.ReauthReason, "授权失效，请重新登录")
+		return true, false, spi.NonEmptyOr(acc.ReauthReason, i18n.T("codex.authExpiredRelogin"))
 	}
 	if strings.TrimSpace(acc.QuotaError) != "" {
 		_, qReauth, qRevoked, friendly := ClassifyAuthError("", acc.QuotaError)
@@ -253,12 +253,12 @@ func IsDeviceLimitMessage(body []byte) bool {
 func BuildAuthPayload(pl Payload, creds Credentials) (map[string]any, error) {
 	if pl.AuthMode == "apikey" {
 		if creds.APIKey == "" {
-			return nil, errors.New("API Key 账号缺少有效密钥")
+			return nil, errors.New(i18n.T("codex.apiKeyMissingSecret"))
 		}
 		return map[string]any{"auth_mode": "apikey", "OPENAI_API_KEY": creds.APIKey}, nil
 	}
 	if creds.AccessToken == "" {
-		return nil, errors.New("Codex OAuth 账号缺少 access_token")
+		return nil, errors.New(i18n.T("codex.oauthMissingAccessToken"))
 	}
 	if creds.IDToken == "" && creds.RefreshToken == "" {
 		return map[string]any{"OPENAI_API_KEY": nil, "personal_access_token": creds.AccessToken}, nil
@@ -335,7 +335,7 @@ func SummarizeCLIError(stderr, stdout []byte, runErr error, exitCode int) string
 	if runErr != nil {
 		return TruncateRunes(runErr.Error(), 240)
 	}
-	return fmt.Sprintf("退出码 %d", exitCode)
+	return i18n.T("codex.exitCode", exitCode)
 }
 
 func SafeAccountDirKey(accountID string) string {

@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef } from "react";
 import type { AppEnvironment } from "@motehalo/app-desktop-ipc";
+import { t } from "@motehalo/core-i18n";
 import { useAIPlatformPlugin, type UsageCapabilities, type UsageDashboardResult } from "@motehalo/ai-sdk";
 import type { UsageModalTab } from "./openUsageWindow";
 import type { UsageDatePreset } from "./tabs/UsageOverviewTab";
@@ -14,13 +15,13 @@ import { useUsageMutations } from "./hooks/useUsageMutations";
 
 const ALL_TABS: readonly {
   readonly id: "overview" | "weekly_history" | "requests" | "errors" | "quota";
-  readonly label: string;
+  readonly labelKey: string;
 }[] = [
-  { id: "overview", label: "概览" },
-  { id: "weekly_history", label: "周额走势" },
-  { id: "requests", label: "请求事件" },
-  { id: "errors", label: "错误事件" },
-  { id: "quota", label: "额度与价格" },
+  { id: "overview", labelKey: "aiUsage:tabs.overview" },
+  { id: "weekly_history", labelKey: "aiUsage:tabs.weeklyHistory" },
+  { id: "requests", labelKey: "aiUsage:tabs.requests" },
+  { id: "errors", labelKey: "aiUsage:tabs.errors" },
+  { id: "quota", labelKey: "aiUsage:tabs.quota" },
 ];
 
 export interface UsePlatformUsageControllerArgs {
@@ -97,12 +98,12 @@ function useUsageTabsModel(args: {
 
   const visibleTabs = useMemo(() => {
     if (isSnapshotOnlyMode) return [];
-    const base: Array<{ readonly id: string; readonly label: string }> = ALL_TABS.filter((t) => {
-      if (t.id === "errors") return capabilities.hasErrorEvents;
-      if (t.id === "weekly_history") return capabilities.hasBucketPrediction;
-      if (t.id === "quota") return capabilities.hasBucketPrediction || capabilities.hasPricingTable;
+    const base: Array<{ readonly id: string; readonly label: string }> = ALL_TABS.filter((tabItem) => {
+      if (tabItem.id === "errors") return capabilities.hasErrorEvents;
+      if (tabItem.id === "weekly_history") return capabilities.hasBucketPrediction;
+      if (tabItem.id === "quota") return capabilities.hasBucketPrediction || capabilities.hasPricingTable;
       return true;
-    });
+    }).map((tabItem) => ({ id: tabItem.id, label: t(tabItem.labelKey) }));
     for (const ext of extraTabs) {
       if (!ext.replacesStandardViews) base.push({ id: ext.id, label: ext.label });
     }

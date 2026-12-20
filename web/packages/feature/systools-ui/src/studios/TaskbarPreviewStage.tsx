@@ -1,5 +1,7 @@
+import "../locales/zh-CN";
 import React from "react";
 import { ArrowDown, ArrowUp, Moon, Palette, Sun, Volume2, Wifi } from "lucide-react";
+import { t, useAppLocale } from "@motehalo/core-i18n";
 import { formatSpeed } from "../formatters";
 import type {
   SystemMetricsSample,
@@ -130,6 +132,7 @@ const CapsulePreview: React.FC<{
   readonly aiQuota: TaskbarAIQuotaSnapshot;
   readonly isLightSurface: boolean;
 }> = ({ config, sample, aiQuota, isLightSurface }) => {
+  useAppLocale();
   const [hoveredZone, setHoveredZone] = React.useState<string | null>(null);
   const [upVal, upUnit] = splitSpeedText(formatSpeed(sample.uploadBps, config.unit));
   const [downVal, downUnit] = splitSpeedText(formatSpeed(sample.downloadBps, config.unit));
@@ -224,7 +227,7 @@ const CapsulePreview: React.FC<{
             data-testid="taskbar-preview-zone-net"
             onMouseEnter={() => setHoveredZone("net")}
             onMouseLeave={() => setHoveredZone((cur) => (cur === "net" ? null : cur))}
-            title="真实任务栏上：单击此处弹出网络雷达浮窗"
+            title={t("systools:taskbar.previewNetTitle")}
             className="flex h-[34px] flex-col justify-center gap-[1px] rounded-[5px] px-[4px] leading-[14px] tabular-nums cursor-pointer transition-all duration-150"
             style={zoneHoverStyle("net")}
           >
@@ -256,7 +259,7 @@ const CapsulePreview: React.FC<{
               data-testid="taskbar-preview-zone-perf"
               onMouseEnter={() => setHoveredZone("perf")}
               onMouseLeave={() => setHoveredZone((cur) => (cur === "perf" ? null : cur))}
-              title="真实任务栏上：单击此处弹出性能与进程浮窗"
+              title={t("systools:taskbar.previewPerfTitle")}
               className="flex h-[34px] flex-col justify-center gap-[1px] rounded-[5px] px-[4px] leading-[14px] tabular-nums cursor-pointer transition-all duration-150"
               style={zoneHoverStyle("perf")}
             >
@@ -288,7 +291,7 @@ const CapsulePreview: React.FC<{
               data-testid={`taskbar-preview-zone-ai-${idx}`}
               onMouseEnter={() => setHoveredZone(zoneId)}
               onMouseLeave={() => setHoveredZone((cur) => (cur === zoneId ? null : cur))}
-              title="真实任务栏上：单击此处弹出快捷切号浮层，滚轮切换平台"
+              title={t("systools:taskbar.previewAiTitle")}
               className="flex h-[34px] items-center gap-1.5 rounded-[5px] px-[4px] cursor-pointer transition-all duration-150"
               style={zoneHoverStyle(zoneId)}
             >
@@ -380,6 +383,7 @@ export const TaskbarPreviewStage: React.FC<TaskbarPreviewStageProps> = ({
   backdrop,
   onChangeBackdrop,
 }) => {
+  useAppLocale();
   const previewLight = backdrop !== "dark";
   const effectiveCapsuleLight =
     config.theme === "light" ? true : config.theme === "dark" ? false : previewLight;
@@ -409,10 +413,10 @@ export const TaskbarPreviewStage: React.FC<TaskbarPreviewStageProps> = ({
       <div className="flex flex-wrap items-center justify-between gap-2 px-4 pt-3 pb-4">
         <div className="flex flex-col gap-0.5">
           <span className="text-[11px] font-semibold" style={{ color: previewLight ? "#2E2A27" : "#CBD5E1" }}>
-            Windows 11 任务栏实时融合预览
+            {t("systools:taskbar.previewHeading")}
           </span>
           <span className="text-[10.5px]" style={{ color: previewLight ? "#6B645E" : "#94A3B8" }}>
-            Win32 Owner 零闪烁锚定 · 悬停网速 / CPU / AI 额度区体验独立分区高亮，真实任务栏单击即弹对应浮窗
+            {t("systools:taskbar.previewSub")}
           </span>
         </div>
 
@@ -425,9 +429,9 @@ export const TaskbarPreviewStage: React.FC<TaskbarPreviewStageProps> = ({
         >
           {(
             [
-              { id: "cool", label: "冷浅栏", icon: <Sun size={11} /> },
-              { id: "warm", label: "暖米栏", icon: <Palette size={11} /> },
-              { id: "dark", label: "深色栏", icon: <Moon size={11} /> },
+              { id: "cool", label: t("systools:taskbar.backdropCool"), icon: <Sun size={11} /> },
+              { id: "warm", label: t("systools:taskbar.backdropWarm"), icon: <Palette size={11} /> },
+              { id: "dark", label: t("systools:taskbar.backdropDark"), icon: <Moon size={11} /> },
             ] as const
           ).map((item) => {
             const active = backdrop === item.id;
@@ -509,6 +513,7 @@ interface ThroughputSparklineProps {
 }
 
 export const ThroughputSparkline: React.FC<ThroughputSparklineProps> = ({ history }) => {
+  useAppLocale();
   const width = 480;
   const height = 84;
   const points = history.length > 1 ? history : [...history, ...history];
@@ -531,7 +536,7 @@ export const ThroughputSparkline: React.FC<ThroughputSparklineProps> = ({ histor
   const up = buildPath((s) => s.uploadBps || 0);
 
   return (
-    <svg viewBox={`0 0 ${width} ${height}`} className="h-[84px] w-full overflow-visible" preserveAspectRatio="none" aria-label="实时网络吞吐波形">
+    <svg viewBox={`0 0 ${width} ${height}`} className="h-[84px] w-full overflow-visible" preserveAspectRatio="none" aria-label={t("systools:taskbar.sparklineAria")}>
       <defs>
         <linearGradient id="motehalo-down-grad" x1="0" y1="0" x2="0" y2="1">
           <stop offset="0%" stopColor="#10B981" stopOpacity="0.28" />

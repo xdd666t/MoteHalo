@@ -12,6 +12,7 @@ import (
 
 	"motehalo/backend/internal/ai/hostenv"
 	"motehalo/backend/internal/ai/spi"
+	"motehalo/backend/internal/core/i18n"
 	"motehalo/backend/internal/core/logging"
 	"motehalo/backend/internal/core/persistence"
 	"motehalo/backend/internal/feature/codex/appserver"
@@ -80,7 +81,7 @@ func (p *Plugin) KeepaliveToken(ctx context.Context, acc spi.StoredAccount, _ bo
 	if p.isUsedByRunningClient(acc, pl) || p.defaultProfileOwnsRefreshToken(creds.RefreshToken) {
 		return spi.TokenKeepaliveResult{
 			Status: spi.TokenKeepaliveDeferred,
-			Detail: "默认 Codex 客户端持有同一 refresh_token，由官方客户端负责续期",
+			Detail: i18n.T("codex.kaDeferredLocal"),
 		}, nil
 	}
 
@@ -98,7 +99,7 @@ func (p *Plugin) KeepaliveToken(ctx context.Context, acc spi.StoredAccount, _ bo
 // refreshAccountTokenViaCLI 通过官方 Codex CLI app-server `account/read (refreshToken: true)` 刷新 OAuth Token，并从隔离 auth.json 读取轮换凭据。
 func (p *Plugin) refreshAccountTokenViaCLI(ctx context.Context, acc spi.StoredAccount, skipAccountLock bool) (tokenBundle, string, error) {
 	if p.AppServer == nil {
-		return tokenBundle{}, "", errors.New("Codex app-server 引擎未就绪")
+		return tokenBundle{}, "", errors.New(i18n.T("codex.appServerNotReady"))
 	}
 	opened, err := p.AppServer.OpenAccountSession(ctx, acc, appserver.AccountSessionOptions{
 		SkipAccountLock: skipAccountLock,
@@ -121,11 +122,11 @@ func (p *Plugin) refreshAccountTokenViaCLI(ctx context.Context, acc spi.StoredAc
 	raw, readErr := os.ReadFile(authPath)
 	opened.Close(ctx)
 	if readErr != nil || len(raw) == 0 {
-		return tokenBundle{}, "", errors.New("官方 Codex CLI 刷新后未写入隔离 auth.json")
+		return tokenBundle{}, "", errors.New(i18n.T("codex.kaNoAuthFile"))
 	}
 	var af proto.AuthFile
 	if json.Unmarshal(raw, &af) != nil || af.Tokens == nil || strings.TrimSpace(af.Tokens.AccessToken) == "" {
-		return tokenBundle{}, "", errors.New("官方 Codex CLI 刷新响应缺少有效 access_token")
+		return tokenBundle{}, "", errors.New(i18n.T("codex.kaMissingAccessToken"))
 	}
 	return tokenBundle{
 		IDToken:      spi.NonEmptyOr(strings.TrimSpace(af.Tokens.IDToken), opened.Creds.IDToken),

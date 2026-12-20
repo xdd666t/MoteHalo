@@ -5,6 +5,8 @@ import (
 	"encoding/json"
 	"strings"
 	"time"
+
+	"motehalo/backend/internal/core/i18n"
 )
 
 type GuardStore interface {
@@ -42,16 +44,16 @@ func (g *GuardTracker) Restore(store GuardStore) {
 	for p, raw := range rows {
 		var cp checkpoint
 		if json.Unmarshal([]byte(raw), &cp) != nil {
-			g.executions[p] = Execution{Paused: true, Detail: "本机保护记录损坏，请检查并重置"}
+			g.executions[p] = Execution{Paused: true, Detail: i18n.T("ai.automation.journalCorrupt")}
 			continue
 		}
 		x := cp.Execution
 		if x.Pending {
 			x.Pending = false
 			x.Paused = x.Attempt >= 2
-			x.Detail = "上次操作中断，等待重新核验"
+			x.Detail = i18n.T("ai.automation.journalInterrupted")
 			if x.Phase == "confirming" {
-				x.Detail = "上次核验中断，等待复查目标凭据"
+				x.Detail = i18n.T("ai.automation.journalConfirmInterrupted")
 			}
 		}
 		g.executions[p] = x
@@ -94,7 +96,7 @@ func (g *GuardTracker) saveLocked(p string) bool {
 	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
 	defer cancel()
 	if err != nil || g.journal.SaveLocalSwitchGuard(ctx, p, string(raw)) != nil {
-		g.executions[p] = Execution{Paused: true, Detail: "保护记录保存失败，已暂停自动切号"}
+		g.executions[p] = Execution{Paused: true, Detail: i18n.T("ai.automation.journalSaveErr")}
 		return false
 	}
 	return true
@@ -104,7 +106,7 @@ func (g *GuardTracker) Status(p string) (Execution, string, uint64) {
 	g.mu.Lock()
 	defer g.mu.Unlock()
 	if g.loadFailed {
-		return Execution{Paused: true, Detail: "保护记录读取失败，请检查数据库后重启"}, "", 0
+		return Execution{Paused: true, Detail: i18n.T("ai.automation.journalLoadErr")}, "", 0
 	}
 	return g.executions[p], g.phases[p], g.epochs[p]
 }

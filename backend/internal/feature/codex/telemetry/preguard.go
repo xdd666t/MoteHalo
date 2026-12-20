@@ -2,7 +2,7 @@ package telemetry
 
 import (
 	"context"
-	"fmt"
+	"errors"
 	"math"
 	"path/filepath"
 	"strings"
@@ -11,6 +11,7 @@ import (
 	"motehalo/backend/internal/ai/hostenv"
 	"motehalo/backend/internal/ai/spi"
 	"motehalo/backend/internal/ai/usage"
+	"motehalo/backend/internal/core/i18n"
 	"motehalo/backend/internal/feature/codex/proto"
 )
 
@@ -109,7 +110,7 @@ func (e *Engine) PrewarmCandidate(ctx context.Context, acc spi.StoredAccount, no
 		if class != proto.AuthErrTransient && class != proto.AuthErrReused {
 			e.deps.RecordAuthError(ctx, acc, pl, friendly, reauth, revoked)
 		}
-		return spi.AccountMutation{}, false, fmt.Errorf("预热刷新 Codex Token 失败: %s", friendly)
+		return spi.AccountMutation{}, false, errors.New(i18n.T("codex.prewarmRefreshFailed", friendly))
 	}
 	creds.AccessToken = refreshed.AccessToken
 	if refreshed.RefreshToken != "" {
@@ -202,7 +203,7 @@ func evalPreGuardWindow(
 	}
 	res.Needed = true
 	if res.Reason == "" {
-		res.Reason = fmt.Sprintf("Codex %s 实时推算余量 %d%% ≤ 阈值 %d%%，触发远端核验", label, pct, th)
+		res.Reason = i18n.T("codex.preGuardVerify", label, pct, th)
 	}
 	if live.FloorClamped || rawPct <= codexUrgentRawRemainingPct || (etaToZeroSec > 0 && etaToZeroSec <= codexUrgentEtaToZeroSeconds) {
 		res.Urgent = true

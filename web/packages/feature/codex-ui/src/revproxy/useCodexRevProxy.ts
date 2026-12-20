@@ -1,3 +1,5 @@
+import "../locales/zh-CN";
+import { t } from "@motehalo/core-i18n";
 import { useCallback, useEffect, useState } from "react";
 import {
   useAppEnvironment,
@@ -75,37 +77,37 @@ export interface CodexRevProxyController {
 function buildStartSteps(expectRestart: boolean): SwitchProgressStep[] {
   const rest: SwitchProgressStep["status"] = expectRestart ? "pending" : "skipped";
   return [
-    { key: "prepare", title: "校验号池与 OAuth 绑定", status: "running", detail: "正在校验白名单号池与绑定 OAuth 登录身份" },
-    { key: "start_proxy", title: "启动本地反代网关", status: "pending" },
-    { key: "stop_client", title: "优雅退出 Codex 客户端", status: rest },
-    { key: "write_creds", title: "写入反代路由与 OAuth 身份", status: "pending" },
-    { key: "cooldown", title: "自然冷却等待", status: rest },
-    { key: "launch_client", title: "模拟桌面启动", status: rest },
-    { key: "verify", title: "核验反代状态就绪", status: "pending" },
+    { key: "prepare", title: t("codex:revproxy.hook.stepStartPrepare"), status: "running", detail: t("codex:revproxy.hook.stepStartPrepareDetail") },
+    { key: "start_proxy", title: t("codex:revproxy.hook.stepStartProxy"), status: "pending" },
+    { key: "stop_client", title: t("codex:revproxy.hook.stepStopClient"), status: rest },
+    { key: "write_creds", title: t("codex:revproxy.hook.stepStartWrite"), status: "pending" },
+    { key: "cooldown", title: t("codex:revproxy.hook.stepCooldown"), status: rest },
+    { key: "launch_client", title: t("codex:revproxy.hook.stepLaunch"), status: rest },
+    { key: "verify", title: t("codex:revproxy.hook.stepStartVerify"), status: "pending" },
   ];
 }
 
 function buildStopSteps(expectRestart: boolean): SwitchProgressStep[] {
   const rest: SwitchProgressStep["status"] = expectRestart ? "pending" : "skipped";
   return [
-    { key: "stop_proxy", title: "停止本地反代网关", status: "running", detail: "正在回写轮转凭据并关闭本地反代进程" },
-    { key: "stop_client", title: "优雅退出 Codex 客户端", status: rest },
-    { key: "write_creds", title: "恢复官方直连配置", status: "pending" },
-    { key: "cooldown", title: "自然冷却等待", status: rest },
-    { key: "launch_client", title: "模拟桌面启动", status: rest },
-    { key: "verify", title: "核验官方直连就绪", status: "pending" },
+    { key: "stop_proxy", title: t("codex:revproxy.hook.stepStopProxy"), status: "running", detail: t("codex:revproxy.hook.stepStopProxyDetail") },
+    { key: "stop_client", title: t("codex:revproxy.hook.stepStopClient"), status: rest },
+    { key: "write_creds", title: t("codex:revproxy.hook.stepStopWrite"), status: "pending" },
+    { key: "cooldown", title: t("codex:revproxy.hook.stepCooldown"), status: rest },
+    { key: "launch_client", title: t("codex:revproxy.hook.stepLaunch"), status: rest },
+    { key: "verify", title: t("codex:revproxy.hook.stepStopVerify"), status: "pending" },
   ];
 }
 
 function buildRebindSteps(expectRestart: boolean): SwitchProgressStep[] {
   const rest: SwitchProgressStep["status"] = expectRestart ? "pending" : "skipped";
   return [
-    { key: "prepare", title: "校验新绑定 OAuth 账号", status: "running", detail: "正在校验并刷新目标 OAuth 凭据" },
-    { key: "stop_client", title: "优雅退出 Codex 客户端", status: rest },
-    { key: "write_creds", title: "热写入 OAuth 登录身份", status: "pending" },
-    { key: "cooldown", title: "自然冷却等待", status: rest },
-    { key: "launch_client", title: "模拟桌面启动", status: rest },
-    { key: "verify", title: "核验反代绑定就绪", status: "pending" },
+    { key: "prepare", title: t("codex:revproxy.hook.stepRebindPrepare"), status: "running", detail: t("codex:revproxy.hook.stepRebindPrepareDetail") },
+    { key: "stop_client", title: t("codex:revproxy.hook.stepStopClient"), status: rest },
+    { key: "write_creds", title: t("codex:revproxy.hook.stepRebindWrite"), status: "pending" },
+    { key: "cooldown", title: t("codex:revproxy.hook.stepCooldown"), status: rest },
+    { key: "launch_client", title: t("codex:revproxy.hook.stepLaunch"), status: rest },
+    { key: "verify", title: t("codex:revproxy.hook.stepRebindVerify"), status: "pending" },
   ];
 }
 
@@ -136,7 +138,7 @@ function createSwitchAndStartAction(
       async () => {
         const taskId = makeRevProxyTaskId("revproxy_start");
         const expectRestart = launchCodex || Boolean(snapshot?.config.autoRestartCodex ?? true);
-        const boundLabel = snapshot?.boundOAuth?.email ? `Codex 反代池 · ${snapshot.boundOAuth.email}` : "Codex 反代池";
+        const boundLabel = snapshot?.boundOAuth?.email ? `${t("codex:revproxy.card.compactTitle")} · ${snapshot.boundOAuth.email}` : t("codex:revproxy.card.compactTitle");
         bridge.begin?.({
           taskId,
           platform: "codex",
@@ -145,14 +147,14 @@ function createSwitchAndStartAction(
           accountLabel: boundLabel,
           steps: buildStartSteps(expectRestart),
           customTitles: {
-            running: "正在切入 Codex 反代池",
-            completed: "已切入 Codex 反代池",
-            completedWarning: "已切入反代池（有提示）",
-            failed: "切入反代池未完成",
-            minimizedRunning: "正在切入反代",
-            minimizedCompleted: "反代已启动",
-            minimizedFailed: "切入反代失败",
-            footerHint: "双轨模式：auth.json 保持 OAuth 登录态，config.toml 转发至本地反代",
+            running: t("codex:revproxy.hook.startRunning"),
+            completed: t("codex:revproxy.hook.startDone"),
+            completedWarning: t("codex:revproxy.hook.startDoneWarn"),
+            failed: t("codex:revproxy.hook.startFail"),
+            minimizedRunning: t("codex:revproxy.hook.startMinRunning"),
+            minimizedCompleted: t("codex:revproxy.hook.startMinDone"),
+            minimizedFailed: t("codex:revproxy.hook.startMinFail"),
+            footerHint: t("codex:revproxy.hook.startFooterHint"),
           },
           customRetry: () => {
             void switchAndStart(launchCodex);
@@ -163,16 +165,16 @@ function createSwitchAndStartAction(
           setSnapshot(next);
           if (bridge.complete) {
             bridge.complete(
-              launchCodex ? "已切入 Codex 反代池并启动客户端" : "已切入 Codex 反代池",
+              launchCodex ? t("codex:revproxy.hook.startDoneLaunch") : t("codex:revproxy.hook.startDone"),
               next.lastError || undefined,
             );
           } else {
-            showMoteHaloToast(launchCodex ? "已切入 Codex 反代池并启动 Codex" : "已切入 Codex 反代池");
+            showMoteHaloToast(launchCodex ? t("codex:revproxy.hook.startToastLaunch") : t("codex:revproxy.hook.startDone"));
           }
           void Promise.all([bridge.loadPlatform?.("codex", true), bridge.loadOverview?.()]);
           return next;
         } catch (err) {
-          bridge.fail?.(err instanceof Error ? err.message : "切入反代池失败");
+          bridge.fail?.(err instanceof Error ? err.message : t("codex:revproxy.hook.startFailMsg"));
           throw err;
         }
       },
@@ -200,17 +202,17 @@ function createStopProxyAction(
             platform: "codex",
             platformLabel: "Codex",
             accountId: "__codex_revproxy__",
-            accountLabel: "恢复 Codex 官方直连",
+            accountLabel: t("codex:revproxy.hook.stopLabel"),
             steps: buildStopSteps(Boolean(snapshot?.config.autoRestartCodex ?? true)),
             customTitles: {
-              running: "正在停止反代并恢复直连",
-              completed: "已恢复官方直连",
-              completedWarning: "已停止反代（有提示）",
-              failed: "停止反代未完成",
-              minimizedRunning: "正在停止反代",
-              minimizedCompleted: "已恢复官方直连",
-              minimizedFailed: "停止反代失败",
-              footerHint: "自动回写轮转凭据并按「原普通号 → 绑定 OAuth → 切前快照」顺序恢复",
+              running: t("codex:revproxy.hook.stopRunning"),
+              completed: t("codex:revproxy.hook.stopDone"),
+              completedWarning: t("codex:revproxy.hook.stopDoneWarn"),
+              failed: t("codex:revproxy.hook.stopFail"),
+              minimizedRunning: t("codex:revproxy.hook.stopMinRunning"),
+              minimizedCompleted: t("codex:revproxy.hook.stopDone"),
+              minimizedFailed: t("codex:revproxy.hook.stopMinFail"),
+              footerHint: t("codex:revproxy.hook.stopFooterHint"),
             },
             customRetry: () => {
               void stopProxy(restoreCodex, all);
@@ -222,24 +224,24 @@ function createStopProxyAction(
           setSnapshot(next);
           if (trackDialog) {
             bridge.complete?.(
-              next.running ? "已恢复直连，其他客户端服务继续运行" : "已停止反代并恢复本机 Codex 官方直连",
+              next.running ? t("codex:revproxy.hook.stopDoneOtherRunning") : t("codex:revproxy.hook.stopDoneAll"),
               next.lastError || undefined,
             );
           } else {
             showMoteHaloToast(
               next.running
-                ? "已恢复直连，服务继续运行"
+                ? t("codex:revproxy.hook.stopToastOtherRunning")
                 : !snapshot?.activeMode
-                  ? "服务已停止"
+                  ? t("codex:revproxy.hook.stopToastStopped")
                   : restoreCodex
-                    ? "已停止反代并恢复本机 Codex 官方直连"
-                    : "已停止 Codex 反代",
+                    ? t("codex:revproxy.hook.stopDoneAll")
+                    : t("codex:revproxy.hook.stopToastOnlyProxy"),
             );
           }
           void Promise.all([bridge.loadPlatform?.("codex", true), bridge.loadOverview?.()]);
           return next;
         } catch (err) {
-          if (trackDialog) bridge.fail?.(err instanceof Error ? err.message : "停止反代失败");
+          if (trackDialog) bridge.fail?.(err instanceof Error ? err.message : t("codex:revproxy.hook.stopFailMsg"));
           throw err;
         }
       },
@@ -267,16 +269,16 @@ function createBindOAuthAction(
             platform: "codex",
             platformLabel: "Codex",
             accountId: "__codex_revproxy__",
-            accountLabel: "热更新反代 OAuth 绑定",
+            accountLabel: t("codex:revproxy.hook.rebindLabel"),
             steps: buildRebindSteps(Boolean(snapshot?.config.autoRestartCodex ?? true)),
             customTitles: {
-              running: "正在热更新反代 OAuth 绑定",
-              completed: "OAuth 绑定已生效",
-              completedWarning: "OAuth 绑定已更新（有提示）",
-              failed: "热更新 OAuth 绑定未完成",
-              minimizedRunning: "正在更新 OAuth 绑定",
-              minimizedCompleted: "OAuth 绑定已生效",
-              minimizedFailed: "更新 OAuth 绑定失败",
+              running: t("codex:revproxy.hook.rebindRunning"),
+              completed: t("codex:revproxy.hook.rebindDone"),
+              completedWarning: t("codex:revproxy.hook.rebindDoneWarn"),
+              failed: t("codex:revproxy.hook.rebindFail"),
+              minimizedRunning: t("codex:revproxy.hook.rebindMinRunning"),
+              minimizedCompleted: t("codex:revproxy.hook.rebindDone"),
+              minimizedFailed: t("codex:revproxy.hook.rebindMinFail"),
             },
             customRetry: () => {
               void bindOAuth(accountId);
@@ -287,14 +289,14 @@ function createBindOAuthAction(
           const next = normalizeRevProxySnapshot(await backend.call("codex.revproxyBindOAuth", { accountId, taskId }));
           setSnapshot(next);
           if (hotActive) {
-            bridge.complete?.("已热更新反代 OAuth 登录身份");
+            bridge.complete?.(t("codex:revproxy.hook.rebindDoneMsg"));
           } else {
-            showMoteHaloToast(accountId ? "已更新反代 OAuth 绑定账号" : "已解除反代 OAuth 绑定");
+            showMoteHaloToast(accountId ? t("codex:revproxy.hook.rebindToastBound") : t("codex:revproxy.hook.rebindToastUnbound"));
           }
           void bridge.loadPlatform?.("codex", true);
           return next;
         } catch (err) {
-          if (hotActive) bridge.fail?.(err instanceof Error ? err.message : "更新 OAuth 绑定失败");
+          if (hotActive) bridge.fail?.(err instanceof Error ? err.message : t("codex:revproxy.hook.rebindMinFail"));
           throw err;
         }
       },
@@ -329,13 +331,13 @@ function buildRevProxyConfigActions(
       runAction("service", async () => {
         const next = await backend.call("codex.revproxyStartService", {});
         setSnapshot(next);
-        showMoteHaloToast("本地服务已就绪");
+        showMoteHaloToast(t("codex:revproxy.hook.serviceReady"));
         return next;
       }),
     openCodex: async () => {
       await runAction("open", async () => {
         await backend.call("codex.revproxyOpenCodex", {});
-        showMoteHaloToast("正在拉起 Codex 客户端");
+        showMoteHaloToast(t("codex:revproxy.hook.openingCodex"));
       });
     },
     updateWhitelist: async (accountIds: readonly string[]) => {
@@ -352,7 +354,7 @@ function buildRevProxyConfigActions(
       await runAction("config", async () => {
         const next = normalizeRevProxySnapshot(await backend.call("codex.revproxyUpdateConfig", patch));
         setSnapshot(next);
-        showMoteHaloToast("反代网关配置已保存");
+        showMoteHaloToast(t("codex:revproxy.hook.configSaved"));
       });
     },
     updateClient: (patch: RevProxyClientPatch) =>
@@ -369,9 +371,9 @@ function buildRevProxyConfigActions(
         showMoteHaloToast(
           res.results.length === 1
             ? res.results[0]!.ok
-              ? `拨测通过 · ${res.results[0]!.latencyMs}ms`
-              : `拨测失败 · ${res.results[0]!.detail}`
-            : `全池拨测完成：${okCount}/${res.results.length} 连通正常`,
+              ? t("codex:revproxy.hook.probeOk", { ms: res.results[0]!.latencyMs })
+              : t("codex:revproxy.hook.probeFail", { detail: res.results[0]!.detail })
+            : t("codex:revproxy.hook.probeAll", { ok: okCount, total: res.results.length }),
         );
         return res.results;
       }),
@@ -381,7 +383,7 @@ function buildRevProxyConfigActions(
       runAction("reload", async () => {
         const next = normalizeRevProxySnapshot(await backend.call("codex.revproxyReload", {}));
         setSnapshot(next);
-        showMoteHaloToast("蓝绿无缝热切已完成");
+        showMoteHaloToast(t("codex:revproxy.hook.reloadDone"));
         return next;
       }),
     checkEngine: () =>
@@ -390,8 +392,8 @@ function buildRevProxyConfigActions(
         await refresh();
         showMoteHaloToast(
           info.updateAvailable
-            ? `发现 CLIProxyAPI 新版本 ${info.latestVersion ?? ""}`
-            : `已核验最新版本：${info.latestVersion ?? info.version ?? "最新"}`,
+            ? t("codex:revproxy.hook.engineUpdateFound", { version: info.latestVersion ?? "" })
+            : t("codex:revproxy.hook.engineUpToDate", { version: info.latestVersion ?? info.version ?? t("codex:revproxy.hook.engineLatestFallback") }),
         );
         return info;
       }),
@@ -399,14 +401,14 @@ function buildRevProxyConfigActions(
       runAction("downloadEngine", async () => {
         const info = await backend.call("codex.revproxyDownloadEngine", {});
         await refresh();
-        showMoteHaloToast(`CLIProxyAPI ${info.version ?? ""} 已就绪`);
+        showMoteHaloToast(t("codex:revproxy.hook.engineReady", { version: info.version ?? "" }));
         return info;
       }),
     uninstallEngine: () =>
       runAction("uninstallEngine", async () => {
         const info = await backend.call("codex.revproxyUninstallEngine", {});
         await refresh();
-        showMoteHaloToast("已卸载 CLIProxyAPI 反代引擎");
+        showMoteHaloToast(t("codex:revproxy.hook.engineUninstalled"));
         return info;
       }),
     copyEndpoint: async () => {
@@ -414,18 +416,18 @@ function buildRevProxyConfigActions(
       try {
         await navigator.clipboard.writeText(url);
       } catch {
-        showMoteHaloToast("复制失败，请检查剪贴板权限");
+        showMoteHaloToast(t("codex:revproxy.hook.copyFailed"));
         return;
       }
-      showMoteHaloToast(`已复制反代端点：${url}`);
+      showMoteHaloToast(t("codex:revproxy.hook.copiedEndpoint", { url }));
     },
     copyApiKey: async (clientId?: string) => {
       try {
         const res = await backend.call("codex.revproxyRevealKey", clientId ? { id: clientId } : {});
         await navigator.clipboard.writeText(res.apiKey);
-        showMoteHaloToast(clientId && clientId !== "default" ? "已复制该客户端接入密钥" : "已复制本地反代 API Key");
+        showMoteHaloToast(clientId && clientId !== "default" ? t("codex:revproxy.hook.copiedClientKey") : t("codex:revproxy.hook.copiedLocalKey"));
       } catch (err) {
-        showMoteHaloToast(err instanceof Error ? err.message : "读取本地 Key 失败");
+        showMoteHaloToast(err instanceof Error ? err.message : t("codex:revproxy.hook.readKeyFailed"));
       }
     },
     revealApiKey: async (clientId?: string) => {
@@ -433,7 +435,7 @@ function buildRevProxyConfigActions(
         const res = await backend.call("codex.revproxyRevealKey", clientId ? { id: clientId } : {});
         return res.apiKey;
       } catch (err) {
-        showMoteHaloToast(err instanceof Error ? err.message : "读取本地 Key 失败");
+        showMoteHaloToast(err instanceof Error ? err.message : t("codex:revproxy.hook.readKeyFailed"));
         return null;
       }
     },
@@ -449,7 +451,7 @@ function buildRevProxyConfigActions(
       await runAction("clearLogs", async () => {
         await backend.call("codex.revproxyClearLogs", {});
         await refresh();
-        showMoteHaloToast("已清空反代请求日志");
+        showMoteHaloToast(t("codex:revproxy.hook.logsCleared"));
       });
     },
   };
@@ -511,12 +513,12 @@ export function useCodexRevProxy(opts: UseCodexRevProxyOptions = {}): CodexRevPr
 
   const hideCard = useCallback(() => {
     setCardHidden(true);
-    showMoteHaloToast("已隐藏 Codex 反代卡片，可随时在右上角「更多操作（⋯）」菜单中重新开启");
+    showMoteHaloToast(t("codex:revproxy.hook.cardHiddenToast"));
   }, [setCardHidden]);
 
   const showCard = useCallback(() => {
     setCardHidden(false);
-    showMoteHaloToast("已重新显示 Codex 首位反代卡片");
+    showMoteHaloToast(t("codex:revproxy.hook.cardShownToast"));
   }, [setCardHidden]);
 
   const setModalTab = useCallback((tab: CodexRevProxyModalTab) => setRawTab(tab), [setRawTab]);
@@ -527,7 +529,7 @@ export function useCodexRevProxy(opts: UseCodexRevProxyOptions = {}): CodexRevPr
       return await fn();
     } catch (err) {
       if (!silentToast) {
-        showMoteHaloToast(err instanceof Error ? err.message : "操作失败");
+        showMoteHaloToast(err instanceof Error ? err.message : t("codex:revproxy.hook.actionFailed"));
       }
       return null;
     } finally {

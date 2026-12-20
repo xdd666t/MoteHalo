@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useState } from "react";
 import { FolderKanban, Tags } from "lucide-react";
 import type { AppEnvironment } from "@motehalo/app-desktop-ipc";
 import { MoteHaloDialogFrame, MoteHaloSegmentedTabs } from "@motehalo/core-design-system";
+import { t, useAppLocale } from "@motehalo/core-i18n";
 import {
   AITraceKeys,
   getAIPlatformPlugin,
@@ -46,6 +47,7 @@ export const GroupTagManagerDialog: React.FC<GroupTagManagerDialogProps> = ({
   onUpsertTag,
   onDeleteTag,
 }) => {
+  useAppLocale();
   const plugins = getAllAIPlatformPlugins();
 
   const resolvePlatform = () => {
@@ -119,7 +121,7 @@ export const GroupTagManagerDialog: React.FC<GroupTagManagerDialogProps> = ({
     <MoteHaloDialogFrame
       open={open}
       onClose={onClose}
-      title="分组与标签"
+      title={t("aiWorkbench:groupTags.dialogTitle")}
       maxWidth="min(480px, 94vw)"
       fixedHeight="420px"
       scrollResetKey={tab}
@@ -131,8 +133,8 @@ export const GroupTagManagerDialog: React.FC<GroupTagManagerDialogProps> = ({
           value={tab}
           onChange={setTab}
           items={[
-            { id: "groups", label: "账号分组", icon: <FolderKanban size={12} />, testId: "group-tag-tab-groups" },
-            { id: "tags", label: "自定义标签", icon: <Tags size={12} />, testId: "group-tag-tab-tags" },
+            { id: "groups", label: t("aiWorkbench:groupTags.tabGroups"), icon: <FolderKanban size={12} />, testId: "group-tag-tab-groups" },
+            { id: "tags", label: t("aiWorkbench:groupTags.tabTags"), icon: <Tags size={12} />, testId: "group-tag-tab-tags" },
           ]}
         />
       }

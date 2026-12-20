@@ -1,6 +1,8 @@
+import "./locales/zh-CN";
 import React from "react";
 import { Clock, Loader2 } from "lucide-react";
 import { MoteHaloBadge, MoteHaloProgressBar, showMoteHaloToast } from "@motehalo/core-design-system";
+import { t, useAppLocale } from "@motehalo/core-i18n";
 import {
   formatRemainingDuration,
   maskIdentity,
@@ -66,6 +68,7 @@ const MiniCell: React.FC<{
 export const ActiveCodeBuddySummary: React.FC<{
   readonly ctx: PlatformOverviewBodyContext<CodeBuddyPayload, CodeBuddyQuota>;
 }> = ({ ctx }) => {
+  useAppLocale();
   const { account, privacyMode, nowMs } = ctx;
   const p = account.payload ?? { partition: account.partitionKey || "codebuddy_cn" };
   const q = account.quota;
@@ -74,10 +77,10 @@ export const ActiveCodeBuddySummary: React.FC<{
   const plan = (account.projection?.planLabel || q?.plan || p.planType || "FREE").toUpperCase();
   const hint =
     q?.resetAtMs && q.resetAtMs > nowMs
-      ? `${formatRemainingDuration(q.resetAtMs, nowMs)}后重置`
+      ? t("codebuddy:overview.resetIn", { duration: formatRemainingDuration(q.resetAtMs, nowMs) })
       : p.checkin?.checkedInToday
-        ? "今日已签"
-        : "正常";
+        ? t("codebuddy:overview.checkedInToday")
+        : t("codebuddy:overview.normal");
 
   return (
     <div className="flex flex-col gap-2">
@@ -91,10 +94,10 @@ export const ActiveCodeBuddySummary: React.FC<{
         </div>
       </div>
       {q?.hasUsage || q?.isUnlimited ? (
-        <MiniCell label="积分余额" pct={q.isUnlimited ? 100 : q.remainingPercent} hint={hint} />
+        <MiniCell label={t("codebuddy:overview.creditsBalance")} pct={q.isUnlimited ? 100 : q.remainingPercent} hint={hint} />
       ) : (
         <div className="text-[11px]" style={{ color: "var(--motehalo-text-tertiary)" }}>
-          尚未拉取配额，点击右上角刷新
+          {t("codebuddy:overview.noQuotaHint")}
         </div>
       )}
     </div>
@@ -104,13 +107,16 @@ export const ActiveCodeBuddySummary: React.FC<{
 export const FloatingCodeBuddyBody: React.FC<{
   readonly ctx: PlatformOverviewBodyContext<CodeBuddyPayload, CodeBuddyQuota>;
 }> = ({ ctx }) => {
+  useAppLocale();
   const { account, privacyMode, nowMs, refreshing } = ctx;
   const p = account.payload ?? { partition: account.partitionKey || "codebuddy_cn" };
   const q = account.quota;
   const part = p.partition || account.partitionKey || "codebuddy_cn";
   const plan = (account.projection?.planLabel || q?.plan || p.planType || "FREE").toUpperCase();
   const hint =
-    q?.resetAtMs && q.resetAtMs > nowMs ? `${formatRemainingDuration(q.resetAtMs, nowMs)}后重置` : "正常";
+    q?.resetAtMs && q.resetAtMs > nowMs
+      ? t("codebuddy:overview.resetIn", { duration: formatRemainingDuration(q.resetAtMs, nowMs) })
+      : t("codebuddy:overview.normal");
 
   return (
     <>
@@ -122,8 +128,8 @@ export const FloatingCodeBuddyBody: React.FC<{
           {refreshing && (
             <span
               role="status"
-              title="正在刷新配额"
-              aria-label="正在刷新配额"
+              title={t("codebuddy:overview.refreshingQuota")}
+              aria-label={t("codebuddy:overview.refreshingQuota")}
               data-testid="popover-active-refresh-spinner"
               className="inline-flex shrink-0 items-center"
             >
@@ -142,7 +148,7 @@ export const FloatingCodeBuddyBody: React.FC<{
         />
       ) : (
         <div className="text-[11px]" style={{ color: "var(--motehalo-text-tertiary)" }}>
-          待刷新配额
+          {t("codebuddy:overview.pendingQuota")}
         </div>
       )}
     </>
@@ -175,6 +181,7 @@ export const CodeBuddyRegionFilterExtra: React.FC<{
 export const CodeBuddyCheckinToolbarExtra: React.FC<{
   readonly ctx: PlatformToolbarRenderContext<CodeBuddyPayload, CodeBuddyQuota, CodeBuddySettings>;
 }> = ({ ctx }) => {
+  useAppLocale();
   const batchBusy = useAIStore((s) => s.batchBusy);
   const performCheckinAll = useAIStore((s) => s.performCheckinAll);
   const cnCount = ctx.snapshot.accounts.filter((a) =>
@@ -186,16 +193,20 @@ export const CodeBuddyCheckinToolbarExtra: React.FC<{
     <PlatformCheckinAllButton
       context={{
         busy: batchBusy,
-        label: "CN 全签",
+        label: t("codebuddy:overview.checkinAllLabel"),
         testId: "ai-checkin-all-codebuddy",
         onCheckinAll: () =>
           void performCheckinAll("codebuddy", "manual")
             .then((log) =>
               showMoteHaloToast(
-                `CodeBuddy CN 批量签到完成：新签 ${log.successCount} · 已签 ${log.alreadyCheckedCount} · 失败 ${log.failedCount}`,
+                t("codebuddy:overview.checkinAllDone", {
+                  success: log.successCount,
+                  already: log.alreadyCheckedCount,
+                  failed: log.failedCount,
+                }),
               ),
             )
-            .catch((e) => showMoteHaloToast(e instanceof Error ? e.message : "批量签到失败")),
+            .catch((e) => showMoteHaloToast(e instanceof Error ? e.message : t("codebuddy:overview.checkinAllFailed"))),
       }}
     />
   );
@@ -204,13 +215,14 @@ export const CodeBuddyCheckinToolbarExtra: React.FC<{
 export const CodeBuddyPartitionPickerExtra: React.FC<{
   readonly ctx: PlatformImportTabExtraContext;
 }> = ({ ctx }) => {
+  useAppLocale();
   const cur = ctx.partitionKey === "codebuddy" ? "codebuddy" : "codebuddy_cn";
   const isWxQR = ctx.oauthMode === "wxide_qr";
   return (
     <div className="flex flex-col gap-2">
       <div className="flex flex-wrap items-center gap-1.5">
         <span className="text-[11px] font-medium" style={{ color: "var(--motehalo-text-secondary)" }}>
-          CodeBuddy 分区（严格隔离）：
+          {t("codebuddy:overview.partitionLabel")}
         </span>
         {CODEBUDDY_PARTITION_OPTIONS.map((opt) => {
           const active = cur === opt.id;
@@ -239,11 +251,11 @@ export const CodeBuddyPartitionPickerExtra: React.FC<{
       {ctx.onChangeOAuthMode && cur === "codebuddy_cn" && (
         <div className="flex flex-wrap items-center gap-1.5">
           <span className="text-[11px] font-medium" style={{ color: "var(--motehalo-text-secondary)" }}>
-            CN 登录通道：
+            {t("codebuddy:overview.cnChannelLabel")}
           </span>
           {[
-            { id: "browser", label: "网页 OAuth 授权" },
-            { id: "wxide_qr", label: "微信开发者工具扫码" },
+            { id: "browser", label: t("codebuddy:overview.channelBrowser") },
+            { id: "wxide_qr", label: t("codebuddy:overview.channelWxQr") },
           ].map((m) => {
             const active = m.id === "wxide_qr" ? isWxQR : !isWxQR;
             return (

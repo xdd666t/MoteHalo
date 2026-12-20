@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useState } from "react";
 import { FileArchive, FolderInput, Globe, KeyRound } from "lucide-react";
 import { useAppEnvironment } from "@motehalo/app-desktop-ipc";
 import { MoteHaloDialogFrame, MoteHaloSegmentedTabs, showMoteHaloToast } from "@motehalo/core-design-system";
+import { t, useAppLocale } from "@motehalo/core-i18n";
 import {
   AITraceKeys,
   PlatformBrandIcon,
@@ -55,6 +56,7 @@ export const ImportWizardDialog: React.FC<ImportWizardDialogProps> = ({
   initialTab,
   onClose,
 }) => {
+  useAppLocale();
   const env = useAppEnvironment();
   const overview = useAIStore((s) => s.overview);
   const platformsMap = useAIStore((s) => s.platforms);
@@ -144,7 +146,7 @@ export const ImportWizardDialog: React.FC<ImportWizardDialogProps> = ({
       setSelectedPlatforms(sel);
     } catch (err) {
       if (!params.passphrase) setPreview(null);
-      setPreviewError(err instanceof Error ? err.message : "解析导入文件失败");
+      setPreviewError(err instanceof Error ? err.message : t("aiWorkbench:importWizard.parseFailedErr"));
     } finally {
       setParsing(false);
     }
@@ -153,7 +155,7 @@ export const ImportWizardDialog: React.FC<ImportWizardDialogProps> = ({
   const handlePickFiles = async (fallbackClick: () => void) => {
     try {
       const res = await env.backend.call("host.pickFiles", {
-        title: "选择 cockpit-tools 或 MoteHalo 备份文件",
+        title: t("aiWorkbench:importWizard.pickFilesTitle"),
         extensions: ["zip", "json", "txt", "motehalo"],
       });
       if (!res || !Array.isArray(res.paths)) {
@@ -193,11 +195,15 @@ export const ImportWizardDialog: React.FC<ImportWizardDialogProps> = ({
       });
       await Promise.all([loadOverview(), ...chosen.map((p) => loadPlatform(p))]);
       showMoteHaloToast(
-        `导入完成：新增 ${res.importedCount}，更新 ${res.updatedCount}${res.groupCount > 0 ? `，同步 ${res.groupCount} 个分组` : ""}`,
+        t("aiWorkbench:importWizard.commitDoneToast", {
+          imported: res.importedCount,
+          updated: res.updatedCount,
+          groups: res.groupCount > 0 ? t("aiWorkbench:importWizard.commitGroupsSuffix", { count: res.groupCount }) : "",
+        }),
       );
       onClose();
     } catch (err) {
-      setPreviewError(err instanceof Error ? err.message : "导入入库失败");
+      setPreviewError(err instanceof Error ? err.message : t("aiWorkbench:importWizard.commitFailedErr"));
     } finally {
       setCommitting(false);
     }
@@ -225,7 +231,7 @@ export const ImportWizardDialog: React.FC<ImportWizardDialogProps> = ({
     <MoteHaloDialogFrame
       open={open}
       onClose={onClose}
-      title="导入与添加"
+      title={t("aiWorkbench:importWizard.dialogTitle")}
       maxWidth="min(620px, 94vw)"
       fixedHeight="490px"
       scrollResetKey={tab}
@@ -237,10 +243,10 @@ export const ImportWizardDialog: React.FC<ImportWizardDialogProps> = ({
           value={tab}
           onChange={setTab}
           items={[
-            { id: "file", label: "备份文件", icon: <FileArchive size={12} />, testId: "import-tab-file" },
-            { id: "local", label: "本机读取", icon: <FolderInput size={12} />, testId: "import-tab-local" },
-            { id: "oauth", label: "OAuth", icon: <Globe size={12} />, testId: "import-tab-oauth" },
-            { id: "token", label: "Token / Key", icon: <KeyRound size={12} />, testId: "import-tab-token" },
+            { id: "file", label: t("aiWorkbench:importWizard.tabFile"), icon: <FileArchive size={12} />, testId: "import-tab-file" },
+            { id: "local", label: t("aiWorkbench:importWizard.tabLocal"), icon: <FolderInput size={12} />, testId: "import-tab-local" },
+            { id: "oauth", label: t("aiWorkbench:importWizard.tabOAuth"), icon: <Globe size={12} />, testId: "import-tab-oauth" },
+            { id: "token", label: t("aiWorkbench:importWizard.tabToken"), icon: <KeyRound size={12} />, testId: "import-tab-token" },
           ]}
         />
       }
@@ -326,22 +332,24 @@ export const ImportWizardDialog: React.FC<ImportWizardDialogProps> = ({
             onImportLocal={() => {
               void importLocal(platform, partitionKey || undefined)
                 .then(() => {
-                  showMoteHaloToast(`已导入本机 ${currentLabel} 账号`);
+                  showMoteHaloToast(t("aiWorkbench:importWizard.importedLocalToast", { label: currentLabel }));
                   onClose();
                 })
-                .catch((err) => showMoteHaloToast(err instanceof Error ? err.message : "读取本机登录态失败"));
+                .catch((err) => showMoteHaloToast(err instanceof Error ? err.message : t("aiWorkbench:importWizard.importLocalFailedErr")));
             }}
             onImportAllLocal={() => {
               setImportingAllLocal(true);
               void importAllLocal()
                 .then(async (res) => {
                   showMoteHaloToast(
-                    res.importedCount > 0 ? `已一键导入 ${res.importedCount} 个本机账号` : "未检测到新的本机账号",
+                    res.importedCount > 0
+                      ? t("aiWorkbench:importWizard.importedAllToast", { count: res.importedCount })
+                      : t("aiWorkbench:importWizard.noNewLocalToast"),
                   );
                   if (platform) await loadPlatform(platform);
                   if (res.importedCount > 0) onClose();
                 })
-                .catch((err) => showMoteHaloToast(err instanceof Error ? err.message : "一键导入失败"))
+                .catch((err) => showMoteHaloToast(err instanceof Error ? err.message : t("aiWorkbench:importWizard.importAllFailedErr")))
                 .finally(() => setImportingAllLocal(false));
             }}
             onClose={onClose}
@@ -370,7 +378,7 @@ export const ImportWizardDialog: React.FC<ImportWizardDialogProps> = ({
                 }
                 return sess;
               } catch (err) {
-                showMoteHaloToast(err instanceof Error ? err.message : "启动 OAuth 授权失败");
+                showMoteHaloToast(err instanceof Error ? err.message : t("aiWorkbench:importWizard.oauthStartFailedErr"));
                 return null;
               }
             }}
@@ -378,10 +386,10 @@ export const ImportWizardDialog: React.FC<ImportWizardDialogProps> = ({
               try {
                 await submitOAuthCallback(p, loginId, callbackUrl);
                 await loadPlatform(p);
-                showMoteHaloToast("授权回调提交成功");
+                showMoteHaloToast(t("aiWorkbench:importWizard.oauthCallbackOkToast"));
                 return true;
               } catch (err) {
-                showMoteHaloToast(err instanceof Error ? err.message : "回调解析失败");
+                showMoteHaloToast(err instanceof Error ? err.message : t("aiWorkbench:importWizard.oauthCallbackFailedErr"));
                 return false;
               }
             }}
@@ -393,8 +401,8 @@ export const ImportWizardDialog: React.FC<ImportWizardDialogProps> = ({
             onCopyText={(text, lbl) => {
               void env.backend
                 .call("host.writeClipboard", { text })
-                .then(() => showMoteHaloToast(`已复制${lbl || ""}`))
-                .catch(() => showMoteHaloToast("复制失败"));
+                .then(() => showMoteHaloToast(t("aiWorkbench:importWizard.copiedToast", { label: lbl || "" })))
+                .catch(() => showMoteHaloToast(t("aiWorkbench:importWizard.copyFailedToast")));
             }}
             onClose={onClose}
           />

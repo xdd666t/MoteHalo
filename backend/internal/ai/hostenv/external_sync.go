@@ -10,6 +10,7 @@ import (
 	"strings"
 	"sync"
 
+	"motehalo/backend/internal/core/i18n"
 	"motehalo/backend/internal/core/persistence"
 )
 
@@ -67,14 +68,14 @@ func ResolveOpenCodeAuthPath(homeDir, appDataDir string, isolated bool) string {
 func UpsertOpenCodeAuthEntry(homeDir, appDataDir string, isolated bool, providerKey string, entry map[string]any) (string, error) {
 	key := strings.TrimSpace(providerKey)
 	if key == "" {
-		return "", errors.New("OpenCode 提供方键名不能为空")
+		return "", errors.New(i18n.T("ai.hostenv.openCodeProviderEmpty"))
 	}
 	if len(entry) == 0 {
-		return "", errors.New("OpenCode 凭据内容为空")
+		return "", errors.New(i18n.T("ai.hostenv.openCodeCredEmpty"))
 	}
 	targetPath := ResolveOpenCodeAuthPath(homeDir, appDataDir, isolated)
 	if targetPath == "" {
-		return "", errors.New("无法解析 OpenCode auth.json 路径")
+		return "", errors.New(i18n.T("ai.hostenv.openCodePathErr"))
 	}
 
 	externalAuthSyncMu.Lock()
@@ -85,16 +86,16 @@ func UpsertOpenCodeAuthEntry(homeDir, appDataDir string, isolated bool, provider
 		if len(bytes.TrimSpace(raw)) > 0 {
 			var parsed any
 			if jErr := json.Unmarshal(raw, &parsed); jErr != nil {
-				return "", fmt.Errorf("现有 OpenCode auth.json 格式无效，已停止覆写: %w", jErr)
+				return "", fmt.Errorf("%s", i18n.T("ai.hostenv.openCodeInvalidJSON", i18n.Vars{"err": jErr}))
 			}
 			obj, ok := parsed.(map[string]any)
 			if !ok || obj == nil {
-				return "", errors.New("现有 OpenCode auth.json 不是 JSON 对象，已停止覆写")
+				return "", errors.New(i18n.T("ai.hostenv.openCodeNotObject"))
 			}
 			root = obj
 		}
 	} else if !errors.Is(err, os.ErrNotExist) {
-		return "", fmt.Errorf("读取 OpenCode auth.json 失败: %w", err)
+		return "", fmt.Errorf("%s", i18n.T("ai.hostenv.openCodeReadErr", i18n.Vars{"err": err}))
 	}
 
 	root[key] = entry
@@ -103,7 +104,7 @@ func UpsertOpenCodeAuthEntry(homeDir, appDataDir string, isolated bool, provider
 		return "", err
 	}
 	if err := persistence.AtomicWriteFile(targetPath, append(encoded, '\n'), 0o600); err != nil {
-		return "", fmt.Errorf("写入 OpenCode auth.json 失败: %w", err)
+		return "", fmt.Errorf("%s", i18n.T("ai.hostenv.openCodeWriteErr", i18n.Vars{"err": err}))
 	}
 	return targetPath, nil
 }
@@ -145,14 +146,14 @@ func ResolveOpenClawAuthProfilesPath(homeDir string, isolated bool) string {
 func UpsertOpenClawAuthProfile(homeDir string, isolated bool, profileID string, entry map[string]any) (string, error) {
 	pid := strings.TrimSpace(profileID)
 	if pid == "" {
-		return "", errors.New("OpenClaw profile ID 不能为空")
+		return "", errors.New(i18n.T("ai.hostenv.openClawProfileEmpty"))
 	}
 	if len(entry) == 0 {
-		return "", errors.New("OpenClaw 凭据内容为空")
+		return "", errors.New(i18n.T("ai.hostenv.openClawCredEmpty"))
 	}
 	targetPath := ResolveOpenClawAuthProfilesPath(homeDir, isolated)
 	if targetPath == "" {
-		return "", errors.New("无法解析 OpenClaw auth-profiles.json 路径")
+		return "", errors.New(i18n.T("ai.hostenv.openClawPathErr"))
 	}
 
 	externalAuthSyncMu.Lock()
@@ -166,16 +167,16 @@ func UpsertOpenClawAuthProfile(homeDir string, isolated bool, profileID string, 
 		if len(bytes.TrimSpace(raw)) > 0 {
 			var parsed any
 			if jErr := json.Unmarshal(raw, &parsed); jErr != nil {
-				return "", fmt.Errorf("现有 OpenClaw auth-profiles.json 格式无效，已停止覆写: %w", jErr)
+				return "", fmt.Errorf("%s", i18n.T("ai.hostenv.openClawInvalidJSON", i18n.Vars{"err": jErr}))
 			}
 			obj, ok := parsed.(map[string]any)
 			if !ok || obj == nil {
-				return "", errors.New("现有 OpenClaw auth-profiles.json 不是 JSON 对象，已停止覆写")
+				return "", errors.New(i18n.T("ai.hostenv.openClawNotObject"))
 			}
 			root = obj
 		}
 	} else if !errors.Is(err, os.ErrNotExist) {
-		return "", fmt.Errorf("读取 OpenClaw auth-profiles.json 失败: %w", err)
+		return "", fmt.Errorf("%s", i18n.T("ai.hostenv.openClawReadErr", i18n.Vars{"err": err}))
 	}
 
 	if _, ok := root["version"]; !ok {
@@ -222,7 +223,7 @@ func UpsertOpenClawAuthProfile(homeDir string, isolated bool, profileID string, 
 		return "", err
 	}
 	if err := persistence.AtomicWriteFile(targetPath, append(encoded, '\n'), 0o600); err != nil {
-		return "", fmt.Errorf("写入 OpenClaw auth-profiles.json 失败: %w", err)
+		return "", fmt.Errorf("%s", i18n.T("ai.hostenv.openClawWriteErr", i18n.Vars{"err": err}))
 	}
 	return targetPath, nil
 }
@@ -244,14 +245,14 @@ func ResolveHermesAuthPath(homeDir string, isolated bool) string {
 func UpsertHermesAuthEntry(homeDir string, isolated bool, providerKey string, entry map[string]any) (string, error) {
 	key := strings.TrimSpace(providerKey)
 	if key == "" {
-		return "", errors.New("Hermes 提供方键名不能为空")
+		return "", errors.New(i18n.T("ai.hostenv.hermesProviderEmpty"))
 	}
 	if len(entry) == 0 {
-		return "", errors.New("Hermes 凭据内容为空")
+		return "", errors.New(i18n.T("ai.hostenv.hermesCredEmpty"))
 	}
 	targetPath := ResolveHermesAuthPath(homeDir, isolated)
 	if targetPath == "" {
-		return "", errors.New("无法解析 Hermes auth.json 路径")
+		return "", errors.New(i18n.T("ai.hostenv.hermesPathErr"))
 	}
 
 	externalAuthSyncMu.Lock()
@@ -262,16 +263,16 @@ func UpsertHermesAuthEntry(homeDir string, isolated bool, providerKey string, en
 		if len(bytes.TrimSpace(raw)) > 0 {
 			var parsed any
 			if jErr := json.Unmarshal(raw, &parsed); jErr != nil {
-				return "", fmt.Errorf("现有 Hermes auth.json 格式无效，已停止覆写: %w", jErr)
+				return "", fmt.Errorf("%s", i18n.T("ai.hostenv.hermesInvalidJSON", i18n.Vars{"err": jErr}))
 			}
 			obj, ok := parsed.(map[string]any)
 			if !ok || obj == nil {
-				return "", errors.New("现有 Hermes auth.json 不是 JSON 对象，已停止覆写")
+				return "", errors.New(i18n.T("ai.hostenv.hermesNotObject"))
 			}
 			root = obj
 		}
 	} else if !errors.Is(err, os.ErrNotExist) {
-		return "", fmt.Errorf("读取 Hermes auth.json 失败: %w", err)
+		return "", fmt.Errorf("%s", i18n.T("ai.hostenv.hermesReadErr", i18n.Vars{"err": err}))
 	}
 
 	providers, ok := root["providers"].(map[string]any)
@@ -305,7 +306,7 @@ func UpsertHermesAuthEntry(homeDir string, isolated bool, providerKey string, en
 		return "", err
 	}
 	if err := persistence.AtomicWriteFile(targetPath, append(encoded, '\n'), 0o600); err != nil {
-		return "", fmt.Errorf("写入 Hermes auth.json 失败: %w", err)
+		return "", fmt.Errorf("%s", i18n.T("ai.hostenv.hermesWriteErr", i18n.Vars{"err": err}))
 	}
 	return targetPath, nil
 }

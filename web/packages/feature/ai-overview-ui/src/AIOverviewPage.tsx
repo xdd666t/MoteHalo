@@ -1,6 +1,8 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { useAppEnvironment, useTraceString } from "@motehalo/app-desktop-ipc";
 import { MoteHaloConfirmDialog, showMoteHaloToast } from "@motehalo/core-design-system";
+import { t, useAppLocale } from "@motehalo/core-i18n";
+import "./locales/zh-CN";
 import { useOptionalMoteHaloNavigation } from "@motehalo/core-navigation";
 import {
   AITraceKeys,
@@ -26,6 +28,7 @@ import { buildOverviewSearchRows } from "./overviewSearchRows";
 const EMPTY_SELECTED_KEYS = new Set<string>();
 
 const AIOverviewPageContent: React.FC = () => {
+  useAppLocale();
   const env = useAppEnvironment();
   const nav = useOptionalMoteHaloNavigation();
   const aiStoreApi = useAIStoreApi();
@@ -107,11 +110,11 @@ const AIOverviewPageContent: React.FC = () => {
     nav?.navigate(platform);
   };
 
-  const copyText = (text: string, label = "内容") => {
+  const copyText = (text: string, label = t("aiOverview:toast.content")) => {
     void env.backend
       .call("host.writeClipboard", { text })
-      .then(() => showMoteHaloToast(`已复制${label}`))
-      .catch(() => showMoteHaloToast("复制失败"));
+      .then(() => showMoteHaloToast(t("aiOverview:toast.copiedLabel", { label })))
+      .catch(() => showMoteHaloToast(t("aiOverview:toast.copyFailed")));
   };
 
   const handleSwitch = async (platform: string, id: string) => {
@@ -121,11 +124,11 @@ const AIOverviewPageContent: React.FC = () => {
         id,
       });
       if (aiStoreApi.getState().switchSession?.minimized) {
-        showMoteHaloToast(res.message || `已切换至 ${res.accountLabel}`);
+        showMoteHaloToast(res.message || t("aiOverview:toast.switchedTo", { label: res.accountLabel }));
       }
     } catch (err) {
       if (aiStoreApi.getState().switchSession?.minimized) {
-        showMoteHaloToast(err instanceof Error ? err.message : "切号失败");
+        showMoteHaloToast(err instanceof Error ? err.message : t("aiOverview:toast.switchFailed"));
       }
     }
   };
@@ -134,9 +137,9 @@ const AIOverviewPageContent: React.FC = () => {
     try {
       await importLocal(platform);
       await loadOverview();
-      showMoteHaloToast("已从本机客户端导入账号");
+      showMoteHaloToast(t("aiOverview:toast.importedLocal"));
     } catch (err) {
-      showMoteHaloToast(err instanceof Error ? err.message : "本机导入失败");
+      showMoteHaloToast(err instanceof Error ? err.message : t("aiOverview:toast.importLocalFailed"));
     }
   };
 
@@ -145,11 +148,11 @@ const AIOverviewPageContent: React.FC = () => {
       const res = await importAllLocal();
       showMoteHaloToast(
         res.importedCount > 0
-          ? `已一键导入 ${res.importedCount} 个本机账号`
-          : "未检测到新的本机账号",
+          ? t("aiOverview:toast.importedAllLocal", { count: res.importedCount })
+          : t("aiOverview:toast.noNewLocalAccounts"),
       );
     } catch (err) {
-      showMoteHaloToast(err instanceof Error ? err.message : "一键导入失败");
+      showMoteHaloToast(err instanceof Error ? err.message : t("aiOverview:toast.importAllFailed"));
     }
   };
 
@@ -157,19 +160,26 @@ const AIOverviewPageContent: React.FC = () => {
     try {
       const log = await performCheckinAll(platform, "manual");
       showMoteHaloToast(
-        `批量签到完成：新签 ${log.successCount} · 已签 ${log.alreadyCheckedCount} · 失败 ${log.failedCount}`,
+        t("aiOverview:toast.checkinAllDone", {
+          success: log.successCount,
+          already: log.alreadyCheckedCount,
+          failed: log.failedCount,
+        }),
       );
     } catch (err) {
-      showMoteHaloToast(err instanceof Error ? err.message : "批量签到失败");
+      showMoteHaloToast(err instanceof Error ? err.message : t("aiOverview:toast.checkinAllFailed"));
     }
   };
 
   const handleCheckinOne = async (platform: string, id: string) => {
     try {
       const res = await performCheckin(platform, id);
-      showMoteHaloToast(res.lastMessage || (res.checkedInToday ? "今日签到已完成" : "签到已提交"));
+      showMoteHaloToast(
+        res.lastMessage ||
+          (res.checkedInToday ? t("aiOverview:toast.checkinDone") : t("aiOverview:toast.checkinSubmitted")),
+      );
     } catch (err) {
-      showMoteHaloToast(err instanceof Error ? err.message : "签到失败");
+      showMoteHaloToast(err instanceof Error ? err.message : t("aiOverview:toast.checkinFailed"));
     }
   };
 
@@ -208,8 +218,8 @@ const AIOverviewPageContent: React.FC = () => {
           onOpenSwitchHistory={() => openDialog({ kind: "history" })}
           onReconcileLocal={() =>
             void reconcileAll()
-              .then(() => showMoteHaloToast("已完成本机登录态校准"))
-              .catch((e) => showMoteHaloToast(e instanceof Error ? e.message : "校准失败"))
+              .then(() => showMoteHaloToast(t("aiOverview:toast.reconcileDone")))
+              .catch((e) => showMoteHaloToast(e instanceof Error ? e.message : t("aiOverview:toast.reconcileFailed")))
           }
           onOpenGroupTagManager={() =>
             openDialog({ kind: "group_tags", platform: defaultPlatform })
@@ -276,7 +286,7 @@ const AIOverviewPageContent: React.FC = () => {
             busyCheckinId={busyCheckinId}
             onToggleSelect={() => {}}
             onToggleSelectAll={() => {}}
-            onCopyIdentity={(id) => copyText(id, "账号标识")}
+            onCopyIdentity={(id) => copyText(id, t("aiOverview:toast.accountId"))}
             onOpenDetail={(p, id) =>
               openDialog({ kind: "detail", platform: p, accountId: id })
             }
@@ -297,8 +307,8 @@ const AIOverviewPageContent: React.FC = () => {
             onEdit={(p, id) => openDialog({ kind: "meta", platform: p, accountId: id })}
             onRefresh={(p, id) =>
               void refreshAccount(p, id, true)
-                .then(() => showMoteHaloToast("配额已刷新"))
-                .catch((e) => showMoteHaloToast(e instanceof Error ? e.message : "刷新失败"))
+                .then(() => showMoteHaloToast(t("aiOverview:toast.quotaRefreshed")))
+                .catch((e) => showMoteHaloToast(e instanceof Error ? e.message : t("aiOverview:toast.refreshFailed")))
             }
             onCheckin={(p, id) => void handleCheckinOne(p, id)}
             onDelete={(platform, id, label) =>
@@ -309,14 +319,14 @@ const AIOverviewPageContent: React.FC = () => {
       </div>
       <MoteHaloConfirmDialog
         open={Boolean(restartConfirmPlatform)}
-        title={`重启 ${
-          restartConfirmPlatform
+        title={t("aiOverview:restartConfirm.title", {
+          name: restartConfirmPlatform
             ? overview?.platforms.find((c) => c.descriptor.id === restartConfirmPlatform)?.descriptor
                 .displayName ?? restartConfirmPlatform
-            : ""
-        } 客户端`}
-        description="将关闭当前正在运行的客户端进程并重新启动，进行中的会话可能会被中断。确定继续吗？"
-        confirmLabel="确认重启"
+            : "",
+        })}
+        description={t("aiOverview:restartConfirm.description")}
+        confirmLabel={t("aiOverview:restartConfirm.confirmLabel")}
         danger
         onCancel={() => setRestartConfirmPlatform(null)}
         onConfirm={() => {
@@ -324,8 +334,8 @@ const AIOverviewPageContent: React.FC = () => {
           const target = restartConfirmPlatform;
           setRestartConfirmPlatform(null);
           void restartClient(target)
-            .then(() => showMoteHaloToast("已重启客户端"))
-            .catch((e) => showMoteHaloToast(e instanceof Error ? e.message : "重启失败"));
+            .then(() => showMoteHaloToast(t("aiOverview:toast.clientRestarted")))
+            .catch((e) => showMoteHaloToast(e instanceof Error ? e.message : t("aiOverview:toast.restartFailed")));
         }}
       />
     </div>

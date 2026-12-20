@@ -1,9 +1,12 @@
+import "../../locales/zh-CN";
+import { t } from "@motehalo/core-i18n";
 import { showMoteHaloToast } from "@motehalo/core-design-system";
 import type { PlatformSnapshot } from "@motehalo/ai-sdk";
 import type { CodexDegradeItem } from "../../types";
 import type { ModelTraceReport } from "./modeltraceCore";
 import type { DegradeScoreResult } from "./scoring";
 
+// @i18n-ignore: persisted user account tag identifier
 export const CODEX_DEGRADE_TAG = "降智";
 
 export function hasCodexDegradeTag(tags: readonly string[] | undefined): boolean {
@@ -51,19 +54,19 @@ export async function applyCodexDegradeTag(
     if (uniqueIds.length === 1 && accountLabel) {
       showMoteHaloToast(
         mode === "add"
-          ? `已为 ${accountLabel} 打上「${CODEX_DEGRADE_TAG}」标签`
-          : `已清除 ${accountLabel} 的「${CODEX_DEGRADE_TAG}」标签`,
+          ? t("codex:degrade.tag.addedOne", { label: accountLabel, tag: CODEX_DEGRADE_TAG })
+          : t("codex:degrade.tag.removedOne", { label: accountLabel, tag: CODEX_DEGRADE_TAG }),
       );
     } else {
       showMoteHaloToast(
         mode === "add"
-          ? `已为 ${uniqueIds.length} 个账号打上「${CODEX_DEGRADE_TAG}」标签`
-          : `已为 ${uniqueIds.length} 个账号清除「${CODEX_DEGRADE_TAG}」标签`,
+          ? t("codex:degrade.tag.addedMany", { count: uniqueIds.length, tag: CODEX_DEGRADE_TAG })
+          : t("codex:degrade.tag.removedMany", { count: uniqueIds.length, tag: CODEX_DEGRADE_TAG }),
       );
     }
     return true;
   } catch (err) {
-    showMoteHaloToast(err instanceof Error ? err.message : "更新账号标签失败");
+    showMoteHaloToast(err instanceof Error ? err.message : t("codex:degrade.tag.updateFailed"));
     return false;
   }
 }

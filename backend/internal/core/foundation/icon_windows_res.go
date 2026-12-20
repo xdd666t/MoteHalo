@@ -10,6 +10,8 @@ import (
 	"strconv"
 	"strings"
 	"unicode/utf16"
+
+	"motehalo/backend/internal/core/i18n"
 )
 
 // DefaultWindowsIconSizes 定义 Windows 桌面端标准多分辨率图标尺寸列表。
@@ -114,7 +116,7 @@ func BuildWindowsResourceSyso(version string, goarch string) ([]byte, error) {
 		"386":   {0x014C, 0x0007}, // IMAGE_REL_I386_DIR32NB
 	}[goarch]
 	if !ok {
-		return nil, fmt.Errorf("不支持的 Windows 资源目标架构: %s", goarch)
+		return nil, fmt.Errorf("%s", i18n.T("core.foundation.unsupportedWinResArch", goarch))
 	}
 
 	const (

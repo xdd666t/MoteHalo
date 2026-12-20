@@ -18,6 +18,7 @@ import (
 	"motehalo/backend/internal/ai/fingerprint"
 	"motehalo/backend/internal/ai/hostenv"
 	"motehalo/backend/internal/ai/spi"
+	"motehalo/backend/internal/core/i18n"
 	"motehalo/backend/internal/core/persistence"
 )
 
@@ -70,11 +71,11 @@ func (p *Plugin) readLocalAuth() (upsertInput, error) {
 	authPath := p.authTokenPath()
 	raw, err := os.ReadFile(authPath)
 	if err != nil {
-		return upsertInput{}, fmt.Errorf("未在本机检测到 Kiro 登录态 (%s)", authPath)
+		return upsertInput{}, fmt.Errorf("%s", i18n.T("kiro.localAuthNotFound", authPath))
 	}
 	var authRaw map[string]any
 	if err := json.Unmarshal(raw, &authRaw); err != nil || authRaw == nil {
-		return upsertInput{}, errors.New("解析 kiro-auth-token.json 失败")
+		return upsertInput{}, errors.New(i18n.T("kiro.parseAuthTokenFailed"))
 	}
 
 	var profileRaw map[string]any
@@ -206,7 +207,7 @@ func (p *Plugin) ImportLocal(_ context.Context, _ string) ([]spi.UpsertAccountCm
 func (p *Plugin) ImportTokens(ctx context.Context, text string) (int, int, error) {
 	trimmed := strings.TrimSpace(text)
 	if trimmed == "" {
-		return 0, 0, errors.New("请输入 Kiro 导出 JSON 或 refreshToken")
+		return 0, 0, errors.New(i18n.T("kiro.pastePrompt"))
 	}
 	var items []map[string]any
 	if strings.HasPrefix(trimmed, "[") {
@@ -220,7 +221,7 @@ func (p *Plugin) ImportTokens(ctx context.Context, text string) (int, int, error
 	if len(items) > 0 {
 		added, updated := p.importKiroJSONItems(ctx, items)
 		if added+updated == 0 {
-			return 0, 0, errors.New("JSON 中未解析到有效的 Kiro 凭据")
+			return 0, 0, errors.New(i18n.T("kiro.jsonNoValidCred"))
 		}
 		return added, updated, nil
 	}
@@ -234,7 +235,7 @@ func (p *Plugin) ImportTokens(ctx context.Context, text string) (int, int, error
 		p.upsertImportedKiroCmd(ctx, cmd, &added, &updated)
 	}
 	if added+updated == 0 {
-		return 0, 0, errors.New("未识别到有效的 Kiro Token")
+		return 0, 0, errors.New(i18n.T("kiro.unrecognizedToken"))
 	}
 	return added, updated, nil
 }
@@ -370,7 +371,7 @@ func (p *Plugin) injectAccountToPaths(ssoCacheDir, profilePath, stateDBPath stri
 	refreshTok := strings.TrimSpace(creds.RefreshToken)
 	clientSecret := strings.TrimSpace(creds.ClientSecret)
 	if accessTok == "" && refreshTok == "" {
-		return errors.New("Kiro 账号缺少可用凭据，无法切号")
+		return errors.New(i18n.T("kiro.missingCredSwitch"))
 	}
 	if err := os.MkdirAll(ssoCacheDir, 0o700); err != nil {
 		return err
@@ -455,7 +456,7 @@ func (p *Plugin) SwitchAccount(ctx context.Context, acc spi.StoredAccount, opts 
 
 	restart := opts.ShouldRestartClient()
 	taskID := opts.OperationID
-	p.svc.SwitchSafety.EmitStage(taskID, 1, 4, label, "留存 Kiro 快照")
+	p.svc.SwitchSafety.EmitStage(taskID, 1, 4, label, i18n.T("kiro.stageSnapshot"))
 	stateDB := p.stateDBPath()
 	var sqlSpecs []spi.SQLiteKeyBackupSpec
 	if hostenv.FileExistsRegular(stateDB) {
@@ -465,12 +466,12 @@ func (p *Plugin) SwitchAccount(ctx context.Context, acc spi.StoredAccount, opts 
 	}
 	snapID := p.svc.SwitchSafety.CaptureSnapshotEx(PlatformID, backupPaths, nil, sqlSpecs)
 	if restart {
-		p.svc.SwitchSafety.EmitStage(taskID, 2, 4, label, "正在关闭 Kiro")
+		p.svc.SwitchSafety.EmitStage(taskID, 2, 4, label, i18n.T("kiro.stageClosing"))
 		if stopErr := p.StopClient(ctx, ""); stopErr != nil {
-			return spi.SwitchResult{SnapshotID: snapID}, fmt.Errorf("关闭客户端失败，已取消写入: %w", stopErr)
+			return spi.SwitchResult{SnapshotID: snapID}, fmt.Errorf("%s: %w", i18n.T("kiro.closeClientFailed"), stopErr)
 		}
 	}
-	p.svc.SwitchSafety.EmitStage(taskID, 3, 4, label, "正在写入 Kiro SSO 凭据缓存")
+	p.svc.SwitchSafety.EmitStage(taskID, 3, 4, label, i18n.T("kiro.stageWriting"))
 	if err := p.injectAccountToPaths(p.ssoCacheDir(), profPath, stateDB, acc); err != nil {
 		return spi.SwitchResult{SnapshotID: snapID, RollbackSafe: true}, err
 	}
@@ -480,7 +481,7 @@ func (p *Plugin) SwitchAccount(ctx context.Context, acc spi.StoredAccount, opts 
 		if err := p.svc.SwitchSafety.WaitSwitchCooldown(ctx, taskID, label); err != nil {
 			return spi.SwitchResult{SnapshotID: snapID, RollbackSafe: true}, err
 		}
-		p.svc.SwitchSafety.EmitStage(taskID, 4, 4, label, "正在启动 Kiro")
+		p.svc.SwitchSafety.EmitStage(taskID, 4, 4, label, i18n.T("kiro.stageStarting"))
 		if err := p.LaunchClient(ctx, ""); err != nil {
 			warn = err.Error()
 		} else {
@@ -489,7 +490,7 @@ func (p *Plugin) SwitchAccount(ctx context.Context, acc spi.StoredAccount, opts 
 	}
 	return spi.SwitchResult{
 		Platform: PlatformID, AccountID: acc.ID, AccountLabel: label, SnapshotID: snapID,
-		WrittenTarget: fmt.Sprintf("已写入 Kiro %s 凭据缓存", spi.NonEmptyOr(pl.AuthMethod, "social")),
+		WrittenTarget: i18n.T("kiro.wroteCredCache", spi.NonEmptyOr(pl.AuthMethod, "social")),
 		Restarted:     restarted, RestartWarn: warn,
 	}, nil
 }
@@ -516,7 +517,7 @@ func (p *Plugin) IsInstanceLocalStateReady(profileDir string) bool {
 
 func (p *Plugin) PreflightInstance(_ context.Context, _ spi.ManagedInstance, acc *spi.StoredAccount) []spi.InstancePreflightCheck {
 	if acc != nil && acc.RequiresReauth {
-		return []spi.InstancePreflightCheck{{Key: "kiro_auth", Label: "Kiro 凭据", Status: "block", Message: "账号需要重新登录"}}
+		return []spi.InstancePreflightCheck{{Key: "kiro_auth", Label: i18n.T("kiro.credTitle"), Status: "block", Message: i18n.T("kiro.needRelogin")}}
 	}
 	return nil
 }
@@ -533,7 +534,7 @@ func (p *Plugin) PrepareInstanceLaunch(_ context.Context, req spi.InstanceLaunch
 	}
 	exe := p.ResolveExecutable(req.CustomPaths)
 	if exe.ExePath == "" {
-		return spi.InstanceLaunchSpec{}, errors.New("未检测到 Kiro 可执行程序")
+		return spi.InstanceLaunchSpec{}, errors.New(i18n.T("kiro.exeNotDetected"))
 	}
 	_ = fingerprint.ApplyVSCodeProxySettings(req.Instance.ProfileDir, req.EffectiveProxyURL, req.EffectiveProxy.Mode)
 	args := append([]string{"--user-data-dir=" + req.Instance.ProfileDir}, req.ProxyFlags...)

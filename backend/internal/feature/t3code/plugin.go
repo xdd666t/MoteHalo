@@ -13,6 +13,8 @@ import (
 	"motehalo/backend/internal/ai/hostenv"
 	"motehalo/backend/internal/ai/spi"
 	"motehalo/backend/internal/core/contract"
+	"motehalo/backend/internal/core/i18n"
+	_ "motehalo/backend/internal/feature/t3code/locales"
 )
 
 type Plugin struct {
@@ -199,7 +201,7 @@ func (p *Plugin) StopClient(ctx context.Context, _ string) error {
 
 func (p *Plugin) LaunchClient(ctx context.Context, _ string) error {
 	if p.svc.Host == nil || p.svc.Host.Launcher() == nil {
-		return errors.New("进程启动器未初始化")
+		return errors.New(i18n.T("t3code.launcherNotInit"))
 	}
 	var customPaths map[string]string
 	if p.svc.Store != nil {
@@ -207,7 +209,7 @@ func (p *Plugin) LaunchClient(ctx context.Context, _ string) error {
 	}
 	exe := p.ResolveExecutable(customPaths)
 	if exe.ExePath == "" {
-		return errors.New("未找到 T3 Code 客户端可执行文件，请在路径配置中指定")
+		return errors.New(i18n.T("t3code.exeNotFound"))
 	}
 	_, err := p.svc.Host.Launcher().LaunchDetachedWithEnv(exe.ExePath, nil, nil, "")
 	return err
@@ -319,7 +321,7 @@ func extractT3CodeJSONItems(trimmed string) ([]map[string]any, bool) {
 func (p *Plugin) ImportTokens(ctx context.Context, text string) (int, int, error) {
 	trimmed := strings.TrimSpace(text)
 	if trimmed == "" {
-		return 0, 0, errors.New("请粘贴 T3 Code Clerk JWT、clerk-tokens.json 或导出 JSON")
+		return 0, 0, errors.New(i18n.T("t3code.pastePrompt"))
 	}
 	var cmds []spi.UpsertAccountCmd
 	if items, isJSON := extractT3CodeJSONItems(trimmed); isJSON {
@@ -336,7 +338,7 @@ func (p *Plugin) ImportTokens(ctx context.Context, text string) (int, int, error
 		}
 	}
 	if len(cmds) == 0 {
-		return 0, 0, errors.New("未识别到有效的 T3 Code Clerk 凭据")
+		return 0, 0, errors.New(i18n.T("t3code.unrecognizedCred"))
 	}
 	added, updated := 0, 0
 	for _, cmd := range cmds {

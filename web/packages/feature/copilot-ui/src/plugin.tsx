@@ -1,5 +1,7 @@
+import "./locales/zh-CN";
 import type { AIPlatformClientPlugin } from "@motehalo/ai-sdk";
 import { maskIdentity } from "@motehalo/ai-sdk";
+import { t } from "@motehalo/core-i18n";
 import { CopilotAccountCard } from "./CopilotAccountCard";
 import { CopilotDetailBody } from "./CopilotDetailBody";
 import { CopilotIcon } from "./CopilotIcon";
@@ -23,18 +25,35 @@ export const copilotAIPlugin: AIPlatformClientPlugin<CopilotPayload, CopilotQuot
     { value: "FREE", label: "Free" },
   ],
   shortHint: "VS Code",
-  localImportDesc:
-    "自动解密读取本机 VS Code state.vscdb 中的 GitHub 登录会话，导入后即时拉取 Premium / Chat / Inline 配额。",
-  tokenImportPlaceholder: "粘贴 GitHub OAuth Token (gho_/ghu_/ghp_) 或 Cockpit 导出的 JSON 对象/数组",
-  oauthButtonLabel: "GitHub 设备码登录授权",
-  isolationHint:
-    "独立 --user-data-dir + VS Code Electron SafeStorage 加密回写 + 代理回环桥；切号停机自动回采最新 Token。",
+  get localImportDesc() {
+    return t("copilot:plugin.localImportDesc");
+  },
+  get tokenImportPlaceholder() {
+    return t("copilot:plugin.tokenImportPlaceholder");
+  },
+  get oauthButtonLabel() {
+    return t("copilot:plugin.oauthButtonLabel");
+  },
+  get isolationHint() {
+    return t("copilot:plugin.isolationHint");
+  },
   supportsExtensionsIsolation: true,
-  refreshProfileTags: ["Premium 高级请求", "Chat / Inline 配额", "周期重置追踪"],
-  refreshTransportDesc:
-    "直连 GitHub 官方 copilot_internal/v2/token 与 /user 接口刷新订阅计划、高级模型配额与重置日期。",
-  refreshSkipRuleDesc: "自动跳过需重新授权或已停用的账号。",
-  autoGuardSwitchDesc: "自动跳过需重登账号，挑选剩余配额最高账号接管 VS Code",
+  get refreshProfileTags() {
+    return [
+      t("copilot:plugin.refreshTagPremium"),
+      t("copilot:plugin.refreshTagChat"),
+      t("copilot:plugin.refreshTagReset"),
+    ];
+  },
+  get refreshTransportDesc() {
+    return t("copilot:plugin.refreshTransportDesc");
+  },
+  get refreshSkipRuleDesc() {
+    return t("copilot:plugin.refreshSkipRuleDesc");
+  },
+  get autoGuardSwitchDesc() {
+    return t("copilot:plugin.autoGuardSwitchDesc");
+  },
   clientPathEntries: [{ key: "copilot", label: "VS Code" }],
   order: 80,
   defaultPinned: false,
@@ -47,7 +66,7 @@ export const copilotAIPlugin: AIPlatformClientPlugin<CopilotPayload, CopilotQuot
     const chips = q?.hasUsage
       ? [
           {
-            label: q.premium?.hasData ? "高级" : "配额",
+            label: q.premium?.hasData ? t("copilot:plugin.chipPremium") : t("copilot:plugin.chipQuota"),
             pct: q.isUnlimited ? 100 : q.premium?.hasData ? q.premium.percentage : q.remainingPercent,
           },
         ]
@@ -60,8 +79,8 @@ export const copilotAIPlugin: AIPlatformClientPlugin<CopilotPayload, CopilotQuot
       planLabel: (acc.projection?.planLabel || q?.plan || p.copilotPlan || "FREE").toUpperCase(),
       isActive: ctx.isActive,
       chips,
-      creditsText: q?.isUnlimited ? "无限制" : q?.hasUsage ? `剩余 ${q.remainingPercent}%` : "待刷新",
-      warning: acc.requiresReauth ? acc.reauthReason || "需重登" : acc.quotaError,
+      creditsText: q?.isUnlimited ? t("copilot:common.unlimited") : q?.hasUsage ? t("copilot:common.remainingPct", { pct: q.remainingPercent }) : t("copilot:common.pendingRefresh"),
+      warning: acc.requiresReauth ? acc.reauthReason || t("copilot:common.reauthNeeded") : acc.quotaError,
       canRefresh: true,
     };
   },
@@ -70,10 +89,10 @@ export const copilotAIPlugin: AIPlatformClientPlugin<CopilotPayload, CopilotQuot
     const q = acc.quota;
     const rawIdentity = p.githubLogin || acc.identity || acc.id;
     const summary = q?.isUnlimited
-      ? "无限制"
+      ? t("copilot:common.unlimited")
       : q?.hasUsage
-        ? `剩余 ${q.remainingPercent}%`
-        : "待刷新";
+        ? t("copilot:common.remainingPct", { pct: q.remainingPercent })
+        : t("copilot:common.pendingRefresh");
     return {
       platform: "copilot",
       id: acc.id,
@@ -84,7 +103,7 @@ export const copilotAIPlugin: AIPlatformClientPlugin<CopilotPayload, CopilotQuot
       planLabel: (acc.projection?.planLabel || q?.plan || p.copilotPlan || "FREE").toUpperCase(),
       quotaSummary: summary,
       quotaPercent: q?.hasUsage ? (q.isUnlimited ? 100 : q.remainingPercent) : undefined,
-      statusWarn: acc.requiresReauth ? acc.reauthReason || "需重登" : acc.quotaError,
+      statusWarn: acc.requiresReauth ? acc.reauthReason || t("copilot:common.reauthNeeded") : acc.quotaError,
       isActive: ctx.isActive,
       canRefresh: true,
     };

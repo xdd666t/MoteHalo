@@ -21,8 +21,10 @@ import (
 	"motehalo/backend/internal/app/desktopipc"
 	"motehalo/backend/internal/core/contract"
 	"motehalo/backend/internal/core/foundation"
+	"motehalo/backend/internal/core/i18n"
 	"motehalo/backend/internal/core/platform"
 	"motehalo/backend/internal/desktophost"
+	_ "motehalo/backend/internal/desktophost/locales"
 	"motehalo/backend/internal/desktophost/staticfs"
 	"motehalo/backend/internal/desktophost/taskbar"
 	desktopupdater "motehalo/backend/internal/desktophost/updater"
@@ -54,17 +56,17 @@ type desktopHosts struct {
 
 func parseDesktopFlags() desktopFlags {
 	var f desktopFlags
-	flag.StringVar(&f.listenAddr, "addr", "127.0.0.1:18180", "本地无头 IPC 监听地址")
-	flag.StringVar(&f.dataRoot, "data-dir", "", "自定义本地数据目录")
-	flag.StringVar(&f.staticDir, "static-dir", "", "前端静态产物目录 (web/dist)")
-	flag.BoolVar(&f.noWindow, "no-window", false, "仅无头后台启动（不挂载 WebView）")
-	flag.BoolVar(&f.silent, "silent", false, "静默后台自启进入托盘")
-	flag.BoolVar(&f.startup, "startup", false, "开机自启静默拉起")
-	flag.BoolVar(&f.smokeVerify, "smoke-verify", false, "执行启动->卸载WebView->健康核对->优雅退出的打包自检")
-	flag.BoolVar(&f.devOpenIPC, "dev-no-token", false, "本地浏览器开发联调模式（免会话 Token）")
-	flag.StringVar(&f.unlockTarget, "unlock", "", "直接打开独立文件解除占用弹窗并扫描指定路径")
-	flag.StringVar(&f.elevatedUnlockerOp, "elevated-unlocker-op", "", "按需单次 UAC 提权执行受控解锁任务文件后立即退出")
-	flag.StringVar(&f.applyStagedUpdate, "apply-staged-update", "", "执行退出后暂存热更新替换任务并拉起新版本")
+	flag.StringVar(&f.listenAddr, "addr", "127.0.0.1:18180", i18n.T("desktophost.desktopBin.flagAddr"))
+	flag.StringVar(&f.dataRoot, "data-dir", "", i18n.T("desktophost.desktopBin.flagDataDir"))
+	flag.StringVar(&f.staticDir, "static-dir", "", i18n.T("desktophost.desktopBin.flagStaticDir"))
+	flag.BoolVar(&f.noWindow, "no-window", false, i18n.T("desktophost.desktopBin.flagNoWindow"))
+	flag.BoolVar(&f.silent, "silent", false, i18n.T("desktophost.desktopBin.flagSilent"))
+	flag.BoolVar(&f.startup, "startup", false, i18n.T("desktophost.desktopBin.flagStartup"))
+	flag.BoolVar(&f.smokeVerify, "smoke-verify", false, i18n.T("desktophost.desktopBin.flagSmokeVerify"))
+	flag.BoolVar(&f.devOpenIPC, "dev-no-token", false, i18n.T("desktophost.desktopBin.flagDevNoToken"))
+	flag.StringVar(&f.unlockTarget, "unlock", "", i18n.T("desktophost.desktopBin.flagUnlock"))
+	flag.StringVar(&f.elevatedUnlockerOp, "elevated-unlocker-op", "", i18n.T("desktophost.desktopBin.flagElevatedUnlockerOp"))
+	flag.StringVar(&f.applyStagedUpdate, "apply-staged-update", "", i18n.T("desktophost.desktopBin.flagApplyStagedUpdate"))
 	flag.Parse()
 	return f
 }
@@ -300,14 +302,14 @@ func registerDesktopAppCallbacks(
 func dispatchHelperMode(flags desktopFlags) bool {
 	if flags.applyStagedUpdate != "" {
 		if err := desktopupdater.ExecuteStagedUpdateJobFile(flags.applyStagedUpdate); err != nil {
-			fmt.Fprintf(os.Stderr, "执行暂存更新替换任务失败: %v\n", err)
+			fmt.Fprint(os.Stderr, i18n.T("desktophost.desktopBin.stagedUpdateFailed", err))
 			os.Exit(1)
 		}
 		return true
 	}
 	if flags.elevatedUnlockerOp != "" {
 		if err := background.ExecuteElevatedUnlockerJobFile(flags.elevatedUnlockerOp); err != nil {
-			fmt.Fprintf(os.Stderr, "执行按需提权解锁任务失败: %v\n", err)
+			fmt.Fprint(os.Stderr, i18n.T("desktophost.desktopBin.elevatedUnlockerFailed", err))
 			os.Exit(1)
 		}
 		return true
@@ -317,6 +319,9 @@ func dispatchHelperMode(flags desktopFlags) bool {
 
 func main() {
 	platform.ApplyProcessRuntimeHygiene()
+	if loc, ok := i18n.ParseLocale(os.Getenv("MOTEHALO_LANG")); ok {
+		i18n.SetLocale(loc)
+	}
 	flags := parseDesktopFlags()
 	if dispatchHelperMode(flags) {
 		return
@@ -332,7 +337,7 @@ func main() {
 	explicitSilent := flags.silent || flags.startup || flags.noWindow || desktophost.HasSilentLaunchArg(os.Args[1:])
 	paths, err := foundation.ResolveAppPaths(flags.dataRoot)
 	if err != nil {
-		fmt.Fprintf(os.Stderr, "初始化 MoteHalo 本地目录失败: %v\n", err)
+		fmt.Fprint(os.Stderr, i18n.T("desktophost.desktopBin.initDataDirFailed", err))
 		os.Exit(1)
 	}
 	if !acquireSingleInstanceOrWake(app, paths.DataDir, flags, explicitSilent, wasOpenedAtLogin) {
@@ -350,7 +355,7 @@ func main() {
 	const gracefulExitTimeout = 2 * time.Second
 	pinnedStaticFS, staticErr := resolveStaticFS(flags.staticDir)
 	if staticErr != nil && !headless {
-		fmt.Fprintf(os.Stderr, "未找到前端构建产物: %v\n", staticErr)
+		fmt.Fprint(os.Stderr, i18n.T("desktophost.desktopBin.staticBuildMissing", staticErr))
 		os.Exit(1)
 	}
 	var staticFS fs.FS
@@ -374,7 +379,7 @@ func main() {
 
 	graph, err := buildRuntimeGraph(app, flags, staticFS, pinnedStaticFS, hosts, &trayCtrl, &exitCoord, gracefulExitTimeout, requestQuit)
 	if err != nil {
-		fmt.Fprintf(os.Stderr, "启动 MoteHalo 运行时失败: %v\n", err)
+		fmt.Fprint(os.Stderr, i18n.T("desktophost.desktopBin.startRuntimeFailed", err))
 		os.Exit(1)
 	}
 	if flags.noWindow && !flags.smokeVerify {
@@ -403,7 +408,7 @@ func main() {
 	}
 	registerDesktopAppCallbacks(app, graph, hosts, coordinator, &trayCtrl, flags, explicitSilent, wasOpenedAtLogin, gracefulExitTimeout, runSmokeVerify)
 	if err = app.Run(); err != nil {
-		fmt.Fprintf(os.Stderr, "MoteHalo 运行时异常退出: %v\n", err)
+		fmt.Fprint(os.Stderr, i18n.T("desktophost.desktopBin.runtimeExitedAbnormal", err))
 		os.Exit(1)
 	}
 }
@@ -453,5 +458,5 @@ func resolveStaticFS(customDir string) (*staticfs.PinnedStaticFS, error) {
 			return staticfs.NewPinnedStaticFS(dir), nil
 		}
 	}
-	return nil, fmt.Errorf("未找到 index.html，已检查: %v", candidates)
+	return nil, fmt.Errorf("%s", i18n.T("desktophost.desktopBin.indexHTMLNotFound", candidates))
 }

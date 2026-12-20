@@ -5,6 +5,9 @@ import (
 	"encoding/json"
 	"errors"
 	"net/http"
+
+	"motehalo/backend/internal/core/i18n"
+	_ "motehalo/backend/internal/core/locales"
 )
 
 // HandlerFunc 是统一的 JSON-RPC 处理签名。
@@ -69,7 +72,7 @@ func DecodeParams[T any](raw json.RawMessage) (T, error) {
 		return out, nil
 	}
 	if err := json.Unmarshal(raw, &out); err != nil {
-		return out, errors.New("参数格式无效: " + err.Error())
+		return out, errors.New(i18n.T("core.contract.invalidParams") + ": " + err.Error())
 	}
 	return out, nil
 }

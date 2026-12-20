@@ -1,6 +1,8 @@
+import "./locales/zh-CN";
 import React from "react";
 import { Clock } from "lucide-react";
 import { MoteHaloBadge, MoteHaloProgressBar } from "@motehalo/core-design-system";
+import { t, useAppLocale } from "@motehalo/core-i18n";
 import {
   formatCredits,
   formatRemainingDuration,
@@ -18,6 +20,7 @@ import type { TraePayload, TraeQuota } from "./types";
 export const TraeAccountCard: React.FC<{
   readonly ctx: PlatformCardRenderContext<TraePayload, TraeQuota>;
 }> = ({ ctx }) => {
+  useAppLocale();
   const { account } = ctx;
   const p = account.payload ?? { variant: "trae_cn" };
   const q = account.quota;
@@ -37,30 +40,39 @@ export const TraeAccountCard: React.FC<{
   const tone = q?.creditsUnlimited ? "success" : q?.usageExhausted ? "danger" : quotaTone(pct);
 
   const primaryMetric = (() => {
-    if (!q) return { label: "配额状态", value: "待刷新", detail: "" };
-    if (q.creditsUnlimited) return { label: "积分额度", value: "无限制", detail: "CN 无限权益" };
+    if (!q) return { label: t("trae:card.quotaStatus"), value: t("trae:card.pendingRefresh"), detail: "" };
+    if (q.creditsUnlimited)
+      return {
+        label: t("trae:card.creditsQuota"),
+        value: t("trae:card.unlimited"),
+        detail: t("trae:card.cnUnlimitedDetail"),
+      };
     if (q.usageModel === "credits") {
       return {
-        label: "可用积分",
+        label: t("trae:card.availableCredits"),
         value: `${formatCredits(q.creditsRemaining)} / ${formatCredits(q.creditsLimit)}`,
-        detail: `已用 ${formatCredits(q.creditsUsed)}`,
+        detail: t("trae:card.usedDetail", { value: formatCredits(q.creditsUsed) }),
       };
     }
     if (q.usageModel === "fast_request") {
       return {
-        label: "Fast 请求余量",
+        label: t("trae:card.fastRequestLeft"),
         value: `${formatCredits(q.fastRequestAvailable ?? Math.max(0, (q.fastRequestLimit ?? 0) - (q.fastRequestUsed ?? 0)))} / ${formatCredits(q.fastRequestLimit)}`,
-        detail: `已用 ${formatCredits(q.fastRequestUsed)}`,
+        detail: t("trae:card.usedDetail", { value: formatCredits(q.fastRequestUsed) }),
       };
     }
     if (q.usageModel === "usd") {
       return {
-        label: "USD 配额用量",
+        label: t("trae:card.usdQuotaUsage"),
         value: `${formatUSD(q.spentUsd)} / ${formatUSD(q.totalUsd)}`,
-        detail: q.payAsYouGoOpen ? `按量已开 · ${formatUSD(q.payAsYouGoUsd)}` : "",
+        detail: q.payAsYouGoOpen ? t("trae:card.paygOpen", { value: formatUSD(q.payAsYouGoUsd) }) : "",
       };
     }
-    return { label: "剩余配额", value: q.hasUsage ? `${pct}%` : "待刷新", detail: "" };
+    return {
+      label: t("trae:card.remainingQuota"),
+      value: q.hasUsage ? `${pct}%` : t("trae:card.pendingRefresh"),
+      detail: "",
+    };
   })();
 
   const isRefreshing = Boolean(ctx.busyRefresh || ctx.isBusy);
@@ -91,7 +103,7 @@ export const TraeAccountCard: React.FC<{
         platform="trae"
         title={displayTitle}
         subtitle={subtitle}
-        copyLabel="复制账号标识"
+        copyLabel={t("trae:card.copyLabel")}
         errorReason={alertMessage && !hasReauthAction ? alertMessage : undefined}
         errorTestId={`trae-error-icon-${account.id}`}
         groupName={ctx.groupName}
@@ -104,7 +116,7 @@ export const TraeAccountCard: React.FC<{
             <MoteHaloBadge tone={planBadgeTone(planLabel)}>{planLabel}</MoteHaloBadge>
             {ctx.isActive && (
               <MoteHaloBadge tone="success" dot>
-                当前
+                {t("trae:card.active")}
               </MoteHaloBadge>
             )}
           </>
@@ -147,12 +159,12 @@ export const TraeAccountCard: React.FC<{
         >
           <span>
             {primaryMetric.detail ||
-              (q?.isCanceled ? "订阅已取消" : q?.usageExhausted ? "额度已耗尽" : "正常")}
+              t(q?.isCanceled ? "trae:card.canceled" : q?.usageExhausted ? "trae:card.exhausted" : "trae:card.normal")}
           </span>
           {resetAt && resetAt > nowMs ? (
             <span className="inline-flex items-center gap-0.5 tabular-nums">
               <Clock size={9} />
-              {formatRemainingDuration(resetAt, nowMs)}后重置
+              {t("trae:card.resetIn", { duration: formatRemainingDuration(resetAt, nowMs) })}
             </span>
           ) : null}
         </div>
@@ -170,7 +182,7 @@ export const TraeAccountCard: React.FC<{
               onClick={ctx.onReauth}
               className="shrink-0 font-semibold underline cursor-pointer"
             >
-              重新登录
+              {t("trae:card.relogin")}
             </button>
           }
         />
@@ -194,11 +206,7 @@ export const TraeAccountCard: React.FC<{
         isActive={ctx.isActive}
         isSwitching={isSwitching}
         isRefreshing={isRefreshing}
-        switchTitle={
-          ctx.isActive
-            ? "当前已是此账号，点击可再次切号并重启 Trae"
-            : "切到此账号并重启 Trae"
-        }
+        switchTitle={t(ctx.isActive ? "trae:card.switchTitleActive" : "trae:card.switchTitle")}
         switchDisabled={isSwitching}
         onSwitch={ctx.onSwitch}
         onOpenLaunchOptions={() => ctx.onOpenLaunch(rawTitle)}

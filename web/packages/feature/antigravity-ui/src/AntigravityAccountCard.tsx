@@ -1,6 +1,8 @@
+import "./locales/zh-CN";
 import React from "react";
 import { AlertTriangle, Clock, Copy, ExternalLink } from "lucide-react";
 import { MoteHaloBadge, MoteHaloProgressBar } from "@motehalo/core-design-system";
+import { t, useAppLocale } from "@motehalo/core-i18n";
 import {
   formatLiveQuotaTooltip,
   maskIdentity,
@@ -31,6 +33,7 @@ import type { AntigravityPayload, AntigravityQuota } from "./types";
 export const AntigravityAccountCard: React.FC<{
   readonly ctx: PlatformCardRenderContext<AntigravityPayload, AntigravityQuota>;
 }> = ({ ctx }) => {
+  useAppLocale();
   const agyCli = useOptionalAgyCliController();
   const { account } = ctx;
   const p = account.payload ?? {};
@@ -76,7 +79,7 @@ export const AntigravityAccountCard: React.FC<{
           account.quotaError) ||
         p.disabledReason ||
         account.reauthReason ||
-        (p.pendingOAuth ? "该账号尚未绑定 OAuth 凭据" : "账号需重新验证或授权")
+        (p.pendingOAuth ? t("antigravity:card.alertPendingOAuth") : t("antigravity:card.alertVerifyFallback"))
       : undefined;
   const alertDetail =
     authAlert && authAlert.rawDetail !== authAlert.summary ? authAlert.rawDetail : undefined;
@@ -93,7 +96,7 @@ export const AntigravityAccountCard: React.FC<{
         platform="antigravity"
         title={title}
         subtitle={subtitle}
-        copyLabel="复制邮箱"
+        copyLabel={t("antigravity:card.copyEmail")}
         errorReason={alertMessage && !hasInlineAlertActions ? alertMessage : undefined}
         errorTestId={`ag-error-icon-${account.id}`}
         groupName={ctx.groupName}
@@ -101,12 +104,12 @@ export const AntigravityAccountCard: React.FC<{
         onCopyIdentity={() => ctx.onCopyIdentity?.(rawIdentity)}
         badges={
           <>
-            {p.pendingOAuth && <MoteHaloBadge tone="warning">待授权</MoteHaloBadge>}
+            {p.pendingOAuth && <MoteHaloBadge tone="warning">{t("antigravity:card.pendingAuthBadge")}</MoteHaloBadge>}
             {authAlert && <MoteHaloBadge tone="danger">{authAlert.badgeLabel}</MoteHaloBadge>}
             <MoteHaloBadge tone={planBadgeTone(tier)}>{tier}</MoteHaloBadge>
             {ctx.isActive && (
               <MoteHaloBadge tone="success" dot>
-                当前
+                {t("antigravity:card.active")}
               </MoteHaloBadge>
             )}
           </>
@@ -182,10 +185,10 @@ export const AntigravityAccountCard: React.FC<{
           }}
         >
           {p.pendingOAuth
-            ? "该账号为占位导入，尚未绑定 refresh_token，点击下方重新授权。"
+            ? t("antigravity:card.placeholderHint")
             : q?.isForbidden
               ? getAntigravityForbiddenHint(account)
-              : "尚未拉取分组配额，点击刷新获取 Gemini / Claude 余量。"}
+              : t("antigravity:card.noBucketsHint")}
         </div>
       )}
 
@@ -208,7 +211,7 @@ export const AntigravityAccountCard: React.FC<{
                 onClick={ctx.onReauth}
                 className="shrink-0 font-semibold underline cursor-pointer"
               >
-                重新授权
+                {t("antigravity:card.reauth")}
               </button>
             )}
           </div>
@@ -229,15 +232,15 @@ export const AntigravityAccountCard: React.FC<{
                     <button
                       type="button"
                       data-testid={`ag-copy-validation-${account.id}`}
-                      title="复制验证链接，可粘贴到其他浏览器打开"
+                      title={t("antigravity:card.copyValidationTitle")}
                       onPointerDown={(e) => e.stopPropagation()}
                       onClick={() =>
-                        ctx.onCopyText?.(validationUrl, "验证链接（可粘贴到其他浏览器打开）")
+                        ctx.onCopyText?.(validationUrl, t("antigravity:card.validationLinkLabel"))
                       }
                       className="inline-flex items-center gap-0.5 font-semibold underline cursor-pointer"
                     >
                       <Copy size={10} />
-                      复制链接
+                      {t("antigravity:card.copyLink")}
                     </button>
                   )}
                   {ctx.onOpenExternal && (
@@ -247,7 +250,7 @@ export const AntigravityAccountCard: React.FC<{
                       onClick={() => ctx.onOpenExternal?.(validationUrl)}
                       className="inline-flex items-center gap-0.5 font-semibold underline cursor-pointer"
                     >
-                      去验证
+                      {t("antigravity:card.verifyNow")}
                       <ExternalLink size={10} />
                     </button>
                   )}
@@ -300,15 +303,11 @@ export const AntigravityAccountCard: React.FC<{
         isActive={ctx.isActive}
         isSwitching={isSwitching}
         isRefreshing={isRefreshing}
-        switchTitle={
-          ctx.isActive
-            ? "当前已是此账号，点击可再次切号并重启客户端"
-            : "切到此账号并重启客户端"
-        }
+        switchTitle={t(ctx.isActive ? "antigravity:card.switchTitleActive" : "antigravity:card.switchTitle")}
         switchDisabled={isSwitching || Boolean(p.pendingOAuth && !account.hasCredentials)}
         onSwitch={ctx.onSwitch}
-        launchOptionsTitle="选择 Desktop / IDE / CLI 启动方式"
-        launchOptionsAriaLabel="切号与启动选项"
+        launchOptionsTitle={t("antigravity:card.launchOptionsTitle")}
+        launchOptionsAriaLabel={t("antigravity:card.launchOptionsAria")}
         onOpenLaunchOptions={() => ctx.onOpenLaunch(rawIdentity)}
         exportTestId={`ag-export-${account.id}`}
         onExport={ctx.onExport ? () => ctx.onExport?.(rawIdentity) : undefined}

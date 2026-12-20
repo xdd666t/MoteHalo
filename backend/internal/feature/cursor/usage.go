@@ -22,6 +22,7 @@ import (
 	"motehalo/backend/internal/ai/hostenv"
 	"motehalo/backend/internal/ai/spi"
 	"motehalo/backend/internal/ai/usage"
+	"motehalo/backend/internal/core/i18n"
 	"motehalo/backend/internal/core/persistence"
 )
 
@@ -109,7 +110,7 @@ func (f *cursorUsageFetcher) accountStatus(accountID string) (string, string) {
 			return "ready", ""
 		}
 	}
-	return "cloud_unfetched", "点击同步按钮拉取 Cursor 云端用量明细"
+	return "cloud_unfetched", i18n.T("cursor.syncPrompt")
 }
 
 func (p *Plugin) syncAccountUsage(ctx context.Context, acc spi.StoredAccount, force bool) error {
@@ -175,7 +176,7 @@ func (p *Plugin) syncAccountUsage(ctx context.Context, acc spi.StoredAccount, fo
 		if len(merged) == 0 {
 			status = "cloud_unavailable"
 		}
-		hint = "Cursor 云端明细暂不可用（已兜底展示官方周期账单）：" + strings.Join(errs, " / ")
+		hint = i18n.T("cursor.cloudDetailsFallbackPrefix") + strings.Join(errs, " / ")
 	}
 	p.fetcher.accounts[acc.ID] = cloudAccountCache{
 		AccountID: acc.ID, AccountKey: acctKey, LastSyncAt: nowMs,
@@ -527,9 +528,9 @@ func parseUsageCSVBytes(raw []byte, accID, acctKey string) ([]spi.UsageEvent, bo
 
 func (p *Plugin) UsageCapabilities() spi.UsageCapabilities {
 	return spi.UsageCapabilities{
-		Platform: PlatformID, Mode: "token_conditional", SourceKind: "cloud", SourceLabel: "Cursor 云端账单（三路回退）",
+		Platform: PlatformID, Mode: "token_conditional", SourceKind: "cloud", SourceLabel: i18n.T("cursor.sourceCloudBilling"),
 		HasCacheMetrics: true, HasBucketPrediction: true, HasPricingTable: true, CanManualSync: true,
-		DataSourceHint: "按需同步 Cursor V2 Billing / Filtered Events / CSV 并本地归档 90 天，受风控拦截时自动兜底展示官方周期账单",
+		DataSourceHint: i18n.T("cursor.sourceCloudBillingDesc"),
 	}
 }
 

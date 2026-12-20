@@ -17,8 +17,10 @@ import (
 	"motehalo/backend/internal/ai/hostenv"
 	"motehalo/backend/internal/ai/proxy"
 	"motehalo/backend/internal/ai/spi"
+	"motehalo/backend/internal/core/i18n"
 	"motehalo/backend/internal/core/persistence"
 	"motehalo/backend/internal/core/process"
+	_ "motehalo/backend/internal/feature/antigravity/locales"
 	"motehalo/backend/internal/feature/antigravity/proto"
 )
 
@@ -103,10 +105,10 @@ func (m *Manager) FetchQuotaViaCLI(ctx context.Context, acc spi.StoredAccount, p
 		binary = m.DetectBinary()
 	}
 	if binary == "" {
-		return nil, &QuotaError{Code: "ANTIGRAVITY_QUOTA_CLI_REQUIRED", Message: "未检测到本机官方 agy CLI，Antigravity 仅支持通过 agy CLI 查额，请先安装或配置 agy 路径"}
+		return nil, &QuotaError{Code: "ANTIGRAVITY_QUOTA_CLI_REQUIRED", Message: i18n.T("antigravity.cliRequired")}
 	}
 	if pl.PendingOAuth || creds.RefreshToken == "" {
-		return nil, &QuotaError{Code: "ANTIGRAVITY_QUOTA_AUTH_REQUIRED", Message: "该账号缺少有效 refresh_token，请重新授权"}
+		return nil, &QuotaError{Code: "ANTIGRAVITY_QUOTA_AUTH_REQUIRED", Message: i18n.T("antigravity.missingRefreshToken")}
 	}
 	select {
 	case agCLISemaphore <- struct{}{}:
@@ -116,7 +118,7 @@ func (m *Manager) FetchQuotaViaCLI(ctx context.Context, acc spi.StoredAccount, p
 	}
 	tmpHome, cleanupHome, err := m.prepareCLIHome(acc)
 	if err != nil {
-		return nil, &QuotaError{Code: "ANTIGRAVITY_QUOTA_CLI_IO", Message: "创建隔离目录失败: " + err.Error()}
+		return nil, &QuotaError{Code: "ANTIGRAVITY_QUOTA_CLI_IO", Message: i18n.T("antigravity.createIsolatedDirFailedPrefix") + err.Error()}
 	}
 	defer cleanupHome()
 
@@ -172,7 +174,7 @@ func (m *Manager) buildCLIRunEnv(ctx context.Context, accID, tmpHome string) (ex
 		proxySpec = m.deps.Svc.Proxy.ResolveEffectiveForAccount(proto.PlatformID, accID)
 	}
 	if proxySpec.FailClosed && proxySpec.Mode == spi.ProxyModeProfile && proxySpec.Host == "" {
-		return nil, nil, nil, func() {}, &QuotaError{Code: "ANTIGRAVITY_QUOTA_PROXY_MISSING", Message: "已开启 Fail-Closed 但绑定代理档案不存在"}
+		return nil, nil, nil, func() {}, &QuotaError{Code: "ANTIGRAVITY_QUOTA_PROXY_MISSING", Message: i18n.T("antigravity.failClosedProxyMissing")}
 	}
 	closeFn = func() {}
 	bridgeURL := ""
@@ -226,7 +228,7 @@ func runCLIUsageQuery(ctx context.Context, runner CLIRunner, binary, tmpHome, pr
 	usageRes, usageErr := runner(usageCtx, binary, []string{"usage", "--json"}, tmpHome, extraEnv, removeEnv)
 	usageCancel()
 	if errors.Is(usageErr, context.DeadlineExceeded) {
-		return nil, &QuotaError{Code: "ANTIGRAVITY_QUOTA_CLI_TIMEOUT", Message: "agy usage 超时"}
+		return nil, &QuotaError{Code: "ANTIGRAVITY_QUOTA_CLI_TIMEOUT", Message: i18n.T("antigravity.usageTimeout")}
 	}
 	quota, parseErr := ParseUsageOutput(usageRes.Stdout, usageRes.Stderr, usageErr == nil && usageRes.ExitCode == 0)
 	if parseErr != nil {
@@ -235,7 +237,7 @@ func runCLIUsageQuery(ctx context.Context, runner CLIRunner, binary, tmpHome, pr
 	if !VerifyProfileIdentity(profileDir, identity) {
 		return nil, &QuotaError{
 			Code:    "AGY_CLI_ISOLATION_MISMATCH",
-			Message: "agy CLI 未确认使用隔离文件存储或运行身份与目标账号不一致，已拒绝写入以防串号",
+			Message: i18n.T("antigravity.isolationMismatch"),
 		}
 	}
 	return quota, nil
@@ -322,13 +324,13 @@ func (m *Manager) verifyCLIVersionCached(ctx context.Context, runner CLIRunner, 
 	verRes, verErr := runner(verCtx, binary, []string{"--version"}, tmpHome, extraEnv, removeEnv)
 	verCancel()
 	if verErr != nil || verRes.ExitCode != 0 {
-		return &QuotaError{Code: "ANTIGRAVITY_QUOTA_CLI_IO", Message: "探测 agy CLI 版本失败"}
+		return &QuotaError{Code: "ANTIGRAVITY_QUOTA_CLI_IO", Message: i18n.T("antigravity.probeLocalCLIVersionFailed")}
 	}
 	var resultErr *QuotaError
 	if _, parsedVer, okVer := ParseVersion(verRes.Stdout); !okVer || !IsVersionCompatible(parsedVer) {
 		resultErr = &QuotaError{
 			Code:    "ANTIGRAVITY_QUOTA_CLI_OUTDATED",
-			Message: fmt.Sprintf("本机 agy CLI 版本过低（需 >= %d.%d.%d），请升级后再查额", agCLIMinMajor, agCLIMinMinor, agCLIMinPatch),
+			Message: i18n.T("antigravity.cliVersionOutdated", agCLIMinMajor, agCLIMinMinor, agCLIMinPatch),
 		}
 	}
 	if useCache {
@@ -366,7 +368,7 @@ func ParseUsageOutput(stdout, stderr []byte, success bool) (*proto.Quota, *Quota
 		return nil, classifyFailedUsageEnvelope(envelope.Error, stdout, stderr)
 	}
 	if strings.TrimPrefix(strings.TrimSpace(envelope.Command.Name), "/") != "usage" {
-		return nil, &QuotaError{Code: "ANTIGRAVITY_QUOTA_CLI_INVALID_RESPONSE", Message: "agy usage 响应格式不匹配"}
+		return nil, &QuotaError{Code: "ANTIGRAVITY_QUOTA_CLI_INVALID_RESPONSE", Message: i18n.T("antigravity.usageResponseMismatch")}
 	}
 	q := &proto.Quota{UpdatedAt: time.Now().UnixMilli()}
 	for _, grp := range envelope.Command.Data.Groups {
@@ -377,7 +379,7 @@ func ParseUsageOutput(stdout, stderr []byte, success bool) (*proto.Quota, *Quota
 		}
 	}
 	if len(q.Buckets) == 0 {
-		return nil, &QuotaError{Code: "ANTIGRAVITY_QUOTA_CLI_INVALID_RESPONSE", Message: "agy usage 未返回有效配额桶"}
+		return nil, &QuotaError{Code: "ANTIGRAVITY_QUOTA_CLI_INVALID_RESPONSE", Message: i18n.T("antigravity.usageBucketsEmpty")}
 	}
 	sort.Slice(q.Buckets, func(i, j int) bool { return proto.BucketOrder(q.Buckets[i].Key) < proto.BucketOrder(q.Buckets[j].Key) })
 	return q, nil
@@ -394,9 +396,9 @@ func classifyFailedUsageEnvelope(envelopeErr string, stdout, stderr []byte) *Quo
 	if strings.Contains(low, "auth required") || strings.Contains(low, "authentication required") || strings.Contains(low, "re-authenticate") ||
 		strings.Contains(low, "unauthenticated") || strings.Contains(low, "not authenticated") ||
 		strings.Contains(low, "you are not logged into antigravity") || strings.Contains(low, "please sign in") {
-		return &QuotaError{Code: "ANTIGRAVITY_QUOTA_AUTH_REQUIRED", Message: spi.NonEmptyOr(detail, "agy CLI 提示需要重新认证，请重新授权")}
+		return &QuotaError{Code: "ANTIGRAVITY_QUOTA_AUTH_REQUIRED", Message: spi.NonEmptyOr(detail, i18n.T("antigravity.cliAuthRequired"))}
 	}
-	return &QuotaError{Code: "ANTIGRAVITY_QUOTA_CLI_FAILED", Message: spi.NonEmptyOr(detail, "agy CLI 返回异常")}
+	return &QuotaError{Code: "ANTIGRAVITY_QUOTA_CLI_FAILED", Message: spi.NonEmptyOr(detail, i18n.T("antigravity.cliFailedFallback"))}
 }
 
 func decodeUsageBucket(b usageEnvelopeBucket) (proto.QuotaBucket, bool) {
@@ -433,15 +435,15 @@ func classifySpecificError(text string) *QuotaError {
 	low := strings.ToLower(text)
 	switch {
 	case strings.Contains(low, "invalid_grant"):
-		return &QuotaError{Code: "INVALID_GRANT", Message: "Google 授权已失效 (invalid_grant)，请重新授权"}
+		return &QuotaError{Code: "INVALID_GRANT", Message: i18n.T("antigravity.invalidGrant")}
 	case strings.Contains(low, "account_disabled") || strings.Contains(low, "account has been disabled"):
-		return &QuotaError{Code: "ACCOUNT_DISABLED", Message: "账号已被停用或受限 (ACCOUNT_DISABLED)，已熔断停刷"}
+		return &QuotaError{Code: "ACCOUNT_DISABLED", Message: i18n.T("antigravity.accountDisabled")}
 	case strings.Contains(low, "validation_required") || strings.Contains(low, "verify your account"):
 		return &QuotaError{Code: "VALIDATION_REQUIRED", Message: "Verify your account to continue."}
 	case strings.Contains(low, "subscription_required") || strings.Contains(low, "subscription required"):
-		return &QuotaError{Code: "SUBSCRIPTION_REQUIRED", Message: "当前账号需要有效订阅才能使用 Antigravity"}
+		return &QuotaError{Code: "SUBSCRIPTION_REQUIRED", Message: i18n.T("antigravity.subscriptionRequired")}
 	case strings.Contains(low, agCLIRegionRejection):
-		return &QuotaError{Code: "ANTIGRAVITY_QUOTA_CLI_REGION_INELIGIBLE", Message: "当前出口地区不支持 Antigravity 服务"}
+		return &QuotaError{Code: "ANTIGRAVITY_QUOTA_CLI_REGION_INELIGIBLE", Message: i18n.T("antigravity.regionIneligible")}
 	default:
 		return nil
 	}
@@ -572,29 +574,4 @@ func matchLatestLoggedEmail(lines []string, target string) bool {
 		}
 	}
 	return false
-}
-
-type renewedToken struct {
-	access, refresh, idToken string
-	expirySec                int64
-}
-
-func readCLIRenewedToken(tokenFile, oldAccess, oldRefresh, oldID string, oldExpiry int64) (renewedToken, bool) {
-	raw, err := os.ReadFile(tokenFile)
-	if err != nil {
-		return renewedToken{}, false
-	}
-	var pl proto.SystemCredentialPayload
-	if json.Unmarshal(raw, &pl) != nil {
-		return renewedToken{}, false
-	}
-	acc, ref, idTok := strings.TrimSpace(pl.Token.AccessToken), strings.TrimSpace(pl.Token.RefreshToken), strings.TrimSpace(pl.IDToken)
-	expSec := hostenv.ParseTimestampMs(pl.Token.Expiry) / 1000
-	if acc == "" || ref == "" || expSec <= time.Now().Unix() {
-		return renewedToken{}, false
-	}
-	if acc == oldAccess && ref == oldRefresh && idTok == oldID && expSec == oldExpiry {
-		return renewedToken{}, false
-	}
-	return renewedToken{access: acc, refresh: ref, idToken: idTok, expirySec: expSec}, true
 }

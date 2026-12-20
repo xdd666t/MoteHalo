@@ -21,6 +21,8 @@ import (
 	"time"
 
 	"motehalo/backend/internal/ai/hostenv"
+	"motehalo/backend/internal/core/i18n"
+	_ "motehalo/backend/internal/feature/trae/locales"
 )
 
 const (
@@ -106,7 +108,7 @@ func EncryptV1(plaintext []byte) ([]byte, error) {
 	}
 	aesKey, iv, ok := traeByteCryptoDeriveKeyIV(randomKey, traeByteCryptoAES)
 	if !ok {
-		return nil, errors.New("派生 Trae ByteCrypto 密钥失败")
+		return nil, errors.New(i18n.T("trae.deriveByteCryptoFailed"))
 	}
 	digest := sha512.Sum512(plaintext)
 	payload := make([]byte, traeByteCryptoSHA512Len+len(plaintext))
@@ -266,7 +268,7 @@ func GenerateDeviceKeyPair() (DeviceKeyPair, error) {
 func SignDeviceProof(refreshToken, privateKeyPEM, clientID string) (map[string]any, error) {
 	block, _ := pem.Decode([]byte(privateKeyPEM))
 	if block == nil {
-		return nil, errors.New("解析 Trae 设备私钥 PEM 失败")
+		return nil, errors.New(i18n.T("trae.parseDevicePrivPEMFailed"))
 	}
 	parsed, err := x509.ParsePKCS8PrivateKey(block.Bytes)
 	if err != nil {
@@ -278,7 +280,7 @@ func SignDeviceProof(refreshToken, privateKeyPEM, clientID string) (map[string]a
 	}
 	priv, ok := parsed.(*ecdsa.PrivateKey)
 	if !ok {
-		return nil, errors.New("Trae 设备私钥类型不是 ECDSA")
+		return nil, errors.New(i18n.T("trae.devicePrivNotECDSA"))
 	}
 	nonceBytes := make([]byte, 16)
 	if _, err := rand.Read(nonceBytes); err != nil {

@@ -1,3 +1,4 @@
+import "../../locales/zh-CN";
 import React, { useCallback, useEffect, useState } from "react";
 import { FolderOpen, Loader2, RefreshCw, RotateCcw, Trash2 } from "lucide-react";
 import { useAppEnvironment } from "@motehalo/app-desktop-ipc";
@@ -9,6 +10,7 @@ import {
   MoteHaloInput,
   showMoteHaloToast,
 } from "@motehalo/core-design-system";
+import { formatLocaleDateTime, t, useAppLocale } from "@motehalo/core-i18n";
 import type { CodexDegradeBatch, CodexDegradeBatchSummary } from "../../types";
 import { findDegradeBenchmark } from "../engine/benchmarks";
 import {
@@ -24,15 +26,15 @@ function statusMeta(status: CodexDegradeBatchSummary["status"]): {
 } {
   switch (status) {
     case "running":
-      return { label: "运行中", tone: "accent" };
+      return { label: t("codex:degrade.history.stRunning"), tone: "accent" };
     case "cancelling":
-      return { label: "终止中", tone: "warning" };
+      return { label: t("codex:degrade.history.stCancelling"), tone: "warning" };
     case "completed":
-      return { label: "已完成", tone: "success" };
+      return { label: t("codex:degrade.history.stCompleted"), tone: "success" };
     case "cancelled":
-      return { label: "已终止", tone: "warning" };
+      return { label: t("codex:degrade.history.stCancelled"), tone: "warning" };
     case "interrupted":
-      return { label: "已中断", tone: "danger" };
+      return { label: t("codex:degrade.history.stInterrupted"), tone: "danger" };
   }
 }
 
@@ -43,6 +45,7 @@ export interface CodexDegradeHistoryTabProps {
 export const CodexDegradeHistoryTab: React.FC<CodexDegradeHistoryTabProps> = ({
   onPatchReusePrefs,
 }) => {
+  useAppLocale();
   const env = useAppEnvironment();
   const [items, setItems] = useState<readonly CodexDegradeBatchSummary[]>([]);
   const [hasMore, setHasMore] = useState(false);
@@ -65,7 +68,7 @@ export const CodexDegradeHistoryTab: React.FC<CodexDegradeHistoryTabProps> = ({
         );
         setHasMore(res.hasMore);
       } catch (err) {
-        showMoteHaloToast(err instanceof Error ? err.message : "读取检测记录失败");
+        showMoteHaloToast(err instanceof Error ? err.message : t("codex:degrade.history.loadFailed"));
       } finally {
         setLoading(false);
       }
@@ -87,7 +90,7 @@ export const CodexDegradeHistoryTab: React.FC<CodexDegradeHistoryTabProps> = ({
   const handleSaveRetention = async () => {
     const days = Number(retentionInput);
     if (!Number.isInteger(days) || days < 1 || days > 3650) {
-      showMoteHaloToast("保留天数需为 1 到 3650 之间的整数");
+      showMoteHaloToast(t("codex:degrade.history.retentionInvalid"));
       return;
     }
     setSavingRetention(true);
@@ -97,9 +100,9 @@ export const CodexDegradeHistoryTab: React.FC<CodexDegradeHistoryTabProps> = ({
       setRetentionInput(String(res.days));
       await env.backend.call("codex.degradeCleanupExpired", {});
       await loadHistory(0);
-      showMoteHaloToast(`已更新为保留最近 ${res.days} 天记录`);
+      showMoteHaloToast(t("codex:degrade.history.retentionSaved", { days: res.days }));
     } catch (err) {
-      showMoteHaloToast(err instanceof Error ? err.message : "保存保留天数失败");
+      showMoteHaloToast(err instanceof Error ? err.message : t("codex:degrade.history.retentionSaveFailed"));
     } finally {
       setSavingRetention(false);
     }
@@ -111,7 +114,7 @@ export const CodexDegradeHistoryTab: React.FC<CodexDegradeHistoryTabProps> = ({
       const batch = await env.backend.call("codex.degradeGetBatch", { batchId: id });
       showDegradeHistoryBatch(batch);
     } catch (err) {
-      showMoteHaloToast(err instanceof Error ? err.message : "读取批次详情失败");
+      showMoteHaloToast(err instanceof Error ? err.message : t("codex:degrade.history.getBatchFailed"));
     } finally {
       setBusyId(null);
     }
@@ -124,7 +127,7 @@ export const CodexDegradeHistoryTab: React.FC<CodexDegradeHistoryTabProps> = ({
       onPatchReusePrefs(batch);
       reuseDegradeBatchConfig(batch);
     } catch (err) {
-      showMoteHaloToast(err instanceof Error ? err.message : "读取批次配置失败");
+      showMoteHaloToast(err instanceof Error ? err.message : t("codex:degrade.history.getConfigFailed"));
     } finally {
       setBusyId(null);
     }
@@ -137,7 +140,7 @@ export const CodexDegradeHistoryTab: React.FC<CodexDegradeHistoryTabProps> = ({
       clearDegradeDeletedBatch(id);
       setItems((prev) => prev.filter((it) => it.id !== id));
     } catch (err) {
-      showMoteHaloToast(err instanceof Error ? err.message : "删除记录失败");
+      showMoteHaloToast(err instanceof Error ? err.message : t("codex:degrade.history.deleteFailed"));
     } finally {
       setBusyId(null);
     }
@@ -150,9 +153,9 @@ export const CodexDegradeHistoryTab: React.FC<CodexDegradeHistoryTabProps> = ({
       clearAllDegradeLocalState();
       setClearConfirmOpen(false);
       await loadHistory(0);
-      showMoteHaloToast("已清空全部历史检测记录");
+      showMoteHaloToast(t("codex:degrade.history.clearedToast"));
     } catch (err) {
-      showMoteHaloToast(err instanceof Error ? err.message : "清空记录失败");
+      showMoteHaloToast(err instanceof Error ? err.message : t("codex:degrade.history.clearFailed"));
     } finally {
       setSavingRetention(false);
     }
@@ -169,10 +172,10 @@ export const CodexDegradeHistoryTab: React.FC<CodexDegradeHistoryTabProps> = ({
       >
         <div className="flex flex-col gap-0.5">
           <span className="font-semibold" style={{ color: "var(--motehalo-text-primary)" }}>
-            本机加密数据目录留存（不走 WebDAV 跨机同步）
+            {t("codex:degrade.history.title")}
           </span>
           <span className="text-[10.5px]" style={{ color: "var(--motehalo-text-tertiary)" }}>
-            默认保留最近 7 天测试结果与预览产物，超期自动清理。
+            {t("codex:degrade.history.subtitle")}
           </span>
         </div>
 
@@ -185,11 +188,11 @@ export const CodexDegradeHistoryTab: React.FC<CodexDegradeHistoryTabProps> = ({
               value={retentionInput}
               disabled={savingRetention}
               onChange={(e) => setRetentionInput(e.target.value)}
-              aria-label="历史保留天数"
+              aria-label={t("codex:degrade.history.daysAria")}
             />
           </div>
           <span className="text-[11px]" style={{ color: "var(--motehalo-text-secondary)" }}>
-            天
+            {t("codex:degrade.history.daysUnit")}
           </span>
           <MoteHaloButton
             size="sm"
@@ -197,12 +200,12 @@ export const CodexDegradeHistoryTab: React.FC<CodexDegradeHistoryTabProps> = ({
             disabled={savingRetention || retentionInput === String(retentionDays)}
             onClick={() => void handleSaveRetention()}
           >
-            保存
+            {t("codex:degrade.history.save")}
           </MoteHaloButton>
           <MoteHaloIconButton
             size="sm"
-            title="刷新列表"
-            aria-label="刷新检测记录"
+            title={t("codex:degrade.history.refreshTitle")}
+            aria-label={t("codex:degrade.history.refreshAria")}
             disabled={loading}
             onClick={() => void loadHistory(0)}
           >
@@ -214,7 +217,7 @@ export const CodexDegradeHistoryTab: React.FC<CodexDegradeHistoryTabProps> = ({
             disabled={loading || savingRetention || items.length === 0}
             onClick={() => setClearConfirmOpen(true)}
           >
-            清空全部
+            {t("codex:degrade.history.clearAll")}
           </MoteHaloButton>
         </div>
       </div>
@@ -223,14 +226,14 @@ export const CodexDegradeHistoryTab: React.FC<CodexDegradeHistoryTabProps> = ({
         {loading && items.length === 0 ? (
           <div className="flex items-center justify-center py-12 text-[11px]" style={{ color: "var(--motehalo-text-tertiary)" }}>
             <Loader2 size={14} className="mr-1.5 animate-spin" />
-            正在读取检测历史...
+            {t("codex:degrade.history.loading")}
           </div>
         ) : items.length === 0 ? (
           <div
             className="rounded-[11px] py-12 text-center text-[11px]"
             style={{ backgroundColor: "var(--motehalo-surface-subtle)", color: "var(--motehalo-text-tertiary)" }}
           >
-            暂无 Codex 降智检测历史记录
+            {t("codex:degrade.history.empty")}
           </div>
         ) : (
           items.map((sum) => {
@@ -258,10 +261,10 @@ export const CodexDegradeHistoryTab: React.FC<CodexDegradeHistoryTabProps> = ({
                     <MoteHaloBadge tone={st.tone}>{st.label}</MoteHaloBadge>
                   </div>
                   <div className="mt-1 flex flex-wrap items-center gap-2 font-mono text-[10.5px]" style={{ color: "var(--motehalo-text-tertiary)" }}>
-                    <span>{new Date(sum.createdAt).toLocaleString()}</span>
+                    <span>{formatLocaleDateTime(sum.createdAt)}</span>
                     <span>
-                      完成 {sum.completed}/{sum.total}
-                      {sum.failed > 0 ? ` · 失败 ${sum.failed}` : ""}
+                      {t("codex:degrade.history.progress", { done: sum.completed, total: sum.total })}
+                      {sum.failed > 0 ? t("codex:degrade.history.failedSuffix", { count: sum.failed }) : ""}
                     </span>
                   </div>
                 </div>
@@ -274,7 +277,7 @@ export const CodexDegradeHistoryTab: React.FC<CodexDegradeHistoryTabProps> = ({
                     icon={<FolderOpen size={11} />}
                     onClick={() => void handleOpenBatch(sum.id)}
                   >
-                    查看
+                    {t("codex:degrade.history.view")}
                   </MoteHaloButton>
                   <MoteHaloButton
                     size="sm"
@@ -283,13 +286,13 @@ export const CodexDegradeHistoryTab: React.FC<CodexDegradeHistoryTabProps> = ({
                     icon={<RotateCcw size={11} />}
                     onClick={() => void handleReuseBatch(sum.id)}
                   >
-                    复用重测
+                    {t("codex:degrade.history.reuse")}
                   </MoteHaloButton>
                   <MoteHaloIconButton
                     size="sm"
                     variant="danger"
-                    title="删除记录"
-                    aria-label="删除检测记录"
+                    title={t("codex:degrade.history.deleteTitle")}
+                    aria-label={t("codex:degrade.history.deleteAria")}
                     disabled={busy || running}
                     onClick={() => void handleDeleteBatch(sum.id)}
                   >
@@ -304,7 +307,7 @@ export const CodexDegradeHistoryTab: React.FC<CodexDegradeHistoryTabProps> = ({
         {hasMore && (
           <div className="flex justify-center pt-1">
             <MoteHaloButton size="sm" variant="secondary" disabled={loading} onClick={() => void loadHistory(items.length)}>
-              加载更多
+              {t("codex:degrade.history.loadMore")}
             </MoteHaloButton>
           </div>
         )}
@@ -312,9 +315,9 @@ export const CodexDegradeHistoryTab: React.FC<CodexDegradeHistoryTabProps> = ({
 
       <MoteHaloConfirmDialog
         open={clearConfirmOpen}
-        title="清空全部降智检测历史？"
-        description="将永久删除所有已结束的本地检测记录及生成产物（运行中批次保留），且不可恢复。"
-        confirmLabel="清空全部"
+        title={t("codex:degrade.history.confirmClearTitle")}
+        description={t("codex:degrade.history.confirmClearDesc")}
+        confirmLabel={t("codex:degrade.history.clearAll")}
         danger
         busy={savingRetention}
         onCancel={() => setClearConfirmOpen(false)}

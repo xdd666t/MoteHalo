@@ -6,6 +6,8 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+
+	"motehalo/backend/internal/core/i18n"
 )
 
 // releaseBumpPaths 为封版（changelog bump）会改动的全部文件/目录。
@@ -32,12 +34,12 @@ func syncAndPushReleaseAtomic(repoRoot, version, tag string, commitBump, allowDi
 		if err != nil || res.ExitCode != 0 {
 			hint := ""
 			if strings.Contains(out, "Author identity unknown") || strings.Contains(out, "empty ident name") {
-				hint = "（请先配置 git config user.name 与 user.email）"
+				hint = i18n.T("cliRelease.release.gitConfigHint")
 			}
 			if err != nil {
-				return res, fmt.Errorf("git %s 退出码 %d: %w %s%s", strings.Join(args, " "), res.ExitCode, err, out, hint)
+				return res, fmt.Errorf("%s: %w", i18n.T("cliRelease.release.gitExit", strings.Join(args, " "), res.ExitCode, out, hint), err)
 			}
-			return res, fmt.Errorf("git %s 退出码 %d: %s%s", strings.Join(args, " "), res.ExitCode, out, hint)
+			return res, fmt.Errorf("%s", i18n.T("cliRelease.release.gitExit", strings.Join(args, " "), res.ExitCode, out, hint))
 		}
 		return res, nil
 	}
@@ -48,7 +50,7 @@ func syncAndPushReleaseAtomic(repoRoot, version, tag string, commitBump, allowDi
 			return "", err
 		}
 		if lines := nonBumpDirtyLines(dirtyRes.Stdout); len(lines) > 0 {
-			return "", fmt.Errorf("工作区存在未提交的非封版改动（共 %d 项，首个为 %s）；请先提交/暂存或传入 --allow-dirty", len(lines), lines[0])
+			return "", fmt.Errorf("%s", i18n.T("cliRelease.release.dirtyNonBump", len(lines), lines[0]))
 		}
 	}
 
@@ -61,7 +63,7 @@ func syncAndPushReleaseAtomic(repoRoot, version, tag string, commitBump, allowDi
 			}
 		}
 		if len(paths) == 0 {
-			return "", fmt.Errorf("未找到任何封版文件")
+			return "", fmt.Errorf("%s", i18n.T("cliRelease.release.noBumpFiles"))
 		}
 
 		if _, err := git(append([]string{"add", "-A", "--"}, paths...)...); err != nil {
@@ -85,7 +87,7 @@ func syncAndPushReleaseAtomic(repoRoot, version, tag string, commitBump, allowDi
 	}
 	sha := strings.TrimSpace(head.Stdout)
 	if sha == "" {
-		return "", fmt.Errorf("无法解析 HEAD 提交")
+		return "", fmt.Errorf("%s", i18n.T("cliRelease.release.resolveHeadFailed"))
 	}
 
 	cleanTag := strings.TrimSpace(tag)

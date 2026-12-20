@@ -1,3 +1,4 @@
+import { t } from "@motehalo/core-i18n";
 import type { ProgressEvent, SwitchOptions, SwitchProgressStep, SwitchResult, SwitchSessionState } from "../types";
 import type { AIStoreState } from "./aiStoreTypes";
 
@@ -9,12 +10,12 @@ export function isManualSwitchModalTrigger(trigger?: string): boolean {
 function buildInitialSwitchSteps(expectRestart: boolean): readonly SwitchProgressStep[] {
   const rest: SwitchProgressStep["status"] = expectRestart ? "pending" : "skipped";
   return [
-    { key: "prepare", title: "校验与切前快照", status: "running", detail: "正在校验目标账号并留存安全快照" },
-    { key: "stop_client", title: "优雅退出客户端", status: rest },
-    { key: "write_creds", title: "同步账号凭据", status: "pending" },
-    { key: "cooldown", title: "自然冷却等待", status: rest },
-    { key: "launch_client", title: "模拟桌面启动", status: rest },
-    { key: "verify", title: "核验状态就绪", status: "pending" },
+    { key: "prepare", title: t("aiSdk:switchSession.stepPrepareTitle"), status: "running", detail: t("aiSdk:switchSession.stepPrepareDetail") },
+    { key: "stop_client", title: t("aiSdk:switchSession.stepStopTitle"), status: rest },
+    { key: "write_creds", title: t("aiSdk:switchSession.stepWriteTitle"), status: "pending" },
+    { key: "cooldown", title: t("aiSdk:switchSession.stepCooldownTitle"), status: rest },
+    { key: "launch_client", title: t("aiSdk:switchSession.stepLaunchTitle"), status: rest },
+    { key: "verify", title: t("aiSdk:switchSession.stepVerifyTitle"), status: "pending" },
   ];
 }
 
@@ -89,7 +90,7 @@ export function finalizeSwitchSessionSuccess(
 ): SwitchSessionState | null {
   if (!cur) return null;
   const warning = res.restartWarn?.trim() || undefined;
-  const message = res.message || `已切换至 ${res.accountLabel || cur.accountLabel}`;
+  const message = res.message || t("aiSdk:switchSession.switchedTo", { label: res.accountLabel || cur.accountLabel });
   const steps = cur.steps.map((st, idx) => {
     const isLast = idx === cur.steps.length - 1;
     if (st.status === "skipped") return st;

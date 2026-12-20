@@ -1,6 +1,10 @@
 package spi
 
-import "strings"
+import (
+	"strings"
+
+	"motehalo/backend/internal/core/i18n"
+)
 
 const (
 	AutoSwitchExecTurnBoundary     = "turn_boundary"
@@ -156,37 +160,37 @@ func FormatAutoGuardCandidateReason(strategy string, idx int, cand AutoGuardCand
 	mode := NormalizeAutoSwitchSelectionStrategy(strategy)
 	switch mode {
 	case AutoSwitchStrategyPriority:
-		return "列表顺位 #" + itoaSimple(idx+1)
+		return i18n.T("ai.spi.reasonPriority", i18n.Vars{"rank": idx + 1})
 	case AutoSwitchStrategyMaxQuota:
 		if cand.Unlimited {
-			return "无限续航"
+			return i18n.T("ai.spi.reasonUnlimitedEndurance")
 		}
 		if strings.TrimSpace(metric) != "" && metric != "--" {
-			return "满血 " + metric
+			return i18n.T("ai.spi.reasonFullMetric", i18n.Vars{"metric": metric})
 		}
-		return "最高余量"
+		return i18n.T("ai.spi.reasonMaxQuota")
 	default:
 		exp := validFutureMs(cand.ExpiresAtMs, nowMs)
 		rst := validFutureMs(cand.ResetAtMs, nowMs)
 		if cand.Expiring || (exp > 0 && exp-nowMs <= fefoImminentExpiryWindowMs) {
 			if exp > 0 {
-				return formatCompactWait(exp-nowMs) + "后到期 · 优先消纳"
+				return i18n.T("ai.spi.reasonExpiringIn", i18n.Vars{"wait": formatCompactWait(exp - nowMs)})
 			}
-			return "临期优先"
+			return i18n.T("ai.spi.reasonExpiringSoon")
 		}
 		if rst > 0 && rst-nowMs <= fefoActiveShortWindowMs && (cand.Unlimited || cand.Score >= fefoComfortScoreFloor) {
-			return formatCompactWait(rst-nowMs) + "后重置 · 优先烧完"
+			return i18n.T("ai.spi.reasonResetIn", i18n.Vars{"wait": formatCompactWait(rst - nowMs)})
 		}
 		if exp > 0 && (cand.Unlimited || cand.Score >= fefoComfortScoreFloor) {
-			return "订阅剩 " + formatCompactWait(exp-nowMs) + " · 先用"
+			return i18n.T("ai.spi.reasonSubRemaining", i18n.Vars{"wait": formatCompactWait(exp - nowMs)})
 		}
 		if cand.Unlimited {
-			return "无限额度"
+			return i18n.T("ai.spi.reasonUnlimitedQuota")
 		}
 		if strings.TrimSpace(metric) != "" && metric != "--" {
-			return "余量 " + metric
+			return i18n.T("ai.spi.reasonRemainingMetric", i18n.Vars{"metric": metric})
 		}
-		return "健康就绪"
+		return i18n.T("ai.spi.reasonHealthyReady")
 	}
 }
 
@@ -207,7 +211,7 @@ func formatCompactWait(diffMs int64) string {
 		return itoaSimple(int(hours)) + "h"
 	}
 	days := (hours + 23) / 24
-	return itoaSimple(int(days)) + "天"
+	return i18n.T("ai.spi.waitDays", i18n.Vars{"days": days})
 }
 
 func itoaSimple(n int) string {
@@ -237,15 +241,15 @@ func IsActiveAccountBroken(acc StoredAccount) (bool, string) {
 	if acc.RequiresReauth {
 		reason := strings.TrimSpace(acc.ReauthReason)
 		if reason != "" {
-			return true, "当前账号需重新授权（" + reason + "），触发故障接管"
+			return true, i18n.T("ai.spi.brokenReauthReason", i18n.Vars{"reason": reason})
 		}
-		return true, "当前账号登录态已失效，触发故障接管"
+		return true, i18n.T("ai.spi.brokenReauth")
 	}
 	switch strings.ToLower(strings.TrimSpace(acc.Status)) {
 	case "banned":
-		return true, "当前账号已被封禁，触发故障接管"
+		return true, i18n.T("ai.spi.brokenBanned")
 	case "disabled":
-		return true, "当前账号已被停用，触发故障接管"
+		return true, i18n.T("ai.spi.brokenDisabled")
 	}
 	return false, ""
 }

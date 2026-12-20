@@ -11,6 +11,7 @@ import (
 	"motehalo/backend/internal/ai/hostenv"
 	"motehalo/backend/internal/ai/spi"
 	"motehalo/backend/internal/core/contract"
+	"motehalo/backend/internal/core/i18n"
 	"motehalo/backend/internal/core/platform"
 )
 
@@ -115,12 +116,12 @@ func (p *Plugin) Descriptor() spi.PlatformDescriptor {
 		GlyphKind:       "zed",
 		GlyphLayers:     []contract.GlyphLayerSpec{{Path: zedBrandSVG, Opacity: 1.0}},
 		GlyphScale:      2.1,
-		Subtitle:        "Zed 原生 RSA 回环 OAuth 登录、Token Spend / Edit Predictions 监控与系统凭据库无缝切号",
+		Subtitle:        i18n.T("zed.manifestDescription"),
 		Order:           90,
 		DefaultPinned:   false,
 		SupportsOAuth:   true,
 		SupportsMulti:   false,
-		PathKeys:        []spi.PathKeySpec{{Key: PlatformID, Label: "Zed 客户端路径"}},
+		PathKeys:        []spi.PathKeySpec{{Key: PlatformID, Label: i18n.T("zed.clientPathLabel")}},
 	}
 }
 
@@ -203,10 +204,10 @@ func (p *Plugin) ProjectAccount(acc spi.StoredAccount, nowMs int64) spi.AccountP
 	}
 	if acc.RequiresReauth {
 		proj.Health, proj.Score = "abnormal", -100
-		proj.StatusWarning = spi.NonEmptyOr(acc.ReauthReason, "Zed 授权已失效，请重新登录")
+		proj.StatusWarning = spi.NonEmptyOr(acc.ReauthReason, i18n.T("zed.authExpiredRelogin"))
 	} else if pl.HasOverdueInvoices {
 		proj.Health, proj.Score = "abnormal", -100
-		proj.StatusWarning = "存在逾期账单，请前往 Zed 账单页处理"
+		proj.StatusWarning = i18n.T("zed.overdueBilling")
 	} else if acc.QuotaError != "" {
 		proj.StatusWarning = acc.QuotaError
 	}
@@ -227,9 +228,9 @@ func applyZedUsageProjection(proj *spi.AccountProjection, q *Quota, nowMs int64)
 		proj.Unlimited = true
 		proj.RemainingPct = hostenv.IntPtr(100)
 		proj.Score = 100
-		proj.PrimaryMetric = "无限制"
+		proj.PrimaryMetric = i18n.T("zed.labelUnlimited")
 		proj.QuotaChips = append(proj.QuotaChips, spi.QuotaChip{
-			Key: "zed", Label: "配额", Percentage: 100, ValueText: "无限制", ResetAtMs: q.BillingPeriodEndMs, ResetHint: resetHint, Tone: "success",
+			Key: "zed", Label: i18n.T("zed.labelQuota"), Percentage: 100, ValueText: i18n.T("zed.labelUnlimited"), ResetAtMs: q.BillingPeriodEndMs, ResetHint: resetHint, Tone: "success",
 		})
 		return
 	}
@@ -252,10 +253,10 @@ func applyZedUsageProjection(proj *spi.AccountProjection, q *Quota, nowMs int64)
 		valText := fmt.Sprintf("%d%%", pct)
 		tone := zedQuotaTone(pct)
 		if q.EditPredictionsUnlimited {
-			pct, valText, tone = 100, "无限", "success"
+			pct, valText, tone = 100, i18n.T("zed.labelInfinite"), "success"
 		}
 		proj.QuotaChips = append(proj.QuotaChips, spi.QuotaChip{
-			Key: "edit_predictions", Label: "补全", Percentage: pct, ValueText: valText,
+			Key: "edit_predictions", Label: i18n.T("zed.labelCompletions"), Percentage: pct, ValueText: valText,
 			ResetAtMs: q.BillingPeriodEndMs, ResetHint: resetHint, Tone: tone,
 		})
 	}

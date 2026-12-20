@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"motehalo/backend/internal/ai/hostenv"
+	"motehalo/backend/internal/core/i18n"
 	"motehalo/backend/internal/core/persistence"
 )
 
@@ -269,7 +270,7 @@ func copyDirNoSymlinks(src, dst string) error {
 		return err
 	}
 	if fi.Mode()&os.ModeSymlink != 0 {
-		return fmt.Errorf("拒绝复制符号链接: %s", src)
+		return errors.New(i18n.T("workbuddy.rejectSymlinkCopy", src))
 	}
 	if !fi.IsDir() {
 		return copyFileBackup(src, dst)

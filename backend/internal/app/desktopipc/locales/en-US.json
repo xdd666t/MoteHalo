@@ -1,0 +1,35 @@
+{
+  "client": {
+    "resolveDataDirFailed": "Failed to resolve MoteHalo data directory: %w",
+    "daemonNotRunning": "No running MoteHalo background instance detected (missing or invalid %s). Please start MoteHalo first.",
+    "nonLoopbackRefused": "Refusing to connect to non-loopback IPC address: %s",
+    "notInitialized": "IPC client is not initialized",
+    "connectFailed": "Unable to reach local MoteHalo daemon (%s): %w",
+    "healthHttpError": "Local MoteHalo daemon health check returned HTTP %d",
+    "healthDecodeFailed": "Failed to decode health check response: %w",
+    "emptyMethod": "RPC method name cannot be empty",
+    "marshalParamsFailed": "Failed to serialize RPC parameters: %w",
+    "callFailedConnect": "Call to %s failed (unable to reach local MoteHalo daemon): %w",
+    "readRespFailed": "Failed to read response for %s: %w",
+    "parseRespFailed": "Failed to parse response for %s (HTTP %d): %w",
+    "callHttpError": "Call to %s failed (HTTP %d)",
+    "decodeResultFailed": "Failed to decode result for %s: %w"
+  },
+  "stream": {
+    "emptyPath": "File path cannot be empty",
+    "resolvePathFailed": "Failed to resolve file path: %w",
+    "fileNotFound": "File not found: %s",
+    "pathIsDir": "Target is a directory, not a file: %s",
+    "authFailed": "Local session authentication failed. Please restart the app.",
+    "parseFormFailed": "Failed to parse upload form: ",
+    "missingFileField": "Missing file field: ",
+    "writeStagedFailed": "Failed to write staged file",
+    "stageSizeLimit": "File exceeds the 512MB staging limit. Use the native file picker instead."
+  },
+  "server": {
+    "unknownMethod": "Unregistered RPC method: %s",
+    "listenFailed": "Failed to listen on local IPC port: %w",
+    "invalidToken": "Invalid local IPC session token",
+    "badRequest": "Invalid JSON-RPC request body"
+  }
+}

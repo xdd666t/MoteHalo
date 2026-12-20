@@ -5,6 +5,7 @@ import (
 	"errors"
 	"strings"
 
+	"motehalo/backend/internal/core/i18n"
 	"motehalo/backend/internal/feature/codex/proto"
 	"motehalo/backend/internal/feature/codex/sessionfix"
 )
@@ -69,10 +70,10 @@ func (p *Plugin) RepairSessionProviders(ctx context.Context, in RepairSessionPro
 	stoppedClient := false
 	if running {
 		if !in.CloseClient {
-			return RepairSessionProvidersOutput{}, errors.New("检测到 Codex 客户端正在运行，请先关闭 Codex 或点击「关闭 Codex 并修复」以避免数据库占用")
+			return RepairSessionProvidersOutput{}, errors.New(i18n.T("codex.repairClientRunning"))
 		}
 		if err := p.StopClient(ctx, ""); err != nil {
-			return RepairSessionProvidersOutput{}, errors.New("关闭 Codex 客户端失败: " + err.Error())
+			return RepairSessionProvidersOutput{}, errors.New(i18n.T("codex.repairCloseFailed", err.Error()))
 		}
 		stoppedClient = true
 	}
@@ -80,7 +81,7 @@ func (p *Plugin) RepairSessionProviders(ctx context.Context, in RepairSessionPro
 	backupRoot := p.sessionBackupRoot()
 	guard := func() error {
 		if still, _ := proto.DesktopRunning(p.svc.Host, target); still {
-			return errors.New("检测到 Codex 客户端仍在运行或在备份期间被拉起，已中止写入")
+			return errors.New(i18n.T("codex.repairClientRestartedDuringBackup"))
 		}
 		return nil
 	}
@@ -101,7 +102,7 @@ func (p *Plugin) RepairSessionProviders(ctx context.Context, in RepairSessionPro
 			DryRun:         false,
 			BackupRoot:     backupRoot,
 		}); wErr != nil {
-			warns = append(warns, "WSL 历史会话修复未完成: "+wErr.Error())
+			warns = append(warns, i18n.T("codex.repairWSLFailed", wErr.Error()))
 		}
 	}
 
@@ -109,7 +110,7 @@ func (p *Plugin) RepairSessionProviders(ctx context.Context, in RepairSessionPro
 	stillRunning := running && !stoppedClient
 	if stoppedClient {
 		if lErr := p.LaunchClient(ctx, ""); lErr != nil {
-			warns = append(warns, "已修复会话库，但自动重启 Codex 失败: "+lErr.Error())
+			warns = append(warns, i18n.T("codex.repairRestartFailed", lErr.Error()))
 		} else {
 			restarted = true
 			stillRunning = true

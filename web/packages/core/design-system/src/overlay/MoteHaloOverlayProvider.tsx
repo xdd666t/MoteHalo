@@ -1,6 +1,8 @@
 import React, { useState } from "react";
 import { useStore } from "zustand";
+import { t, useAppLocale } from "@motehalo/core-i18n";
 import { MoteHaloButton } from "../controls";
+import "../locales/zh-CN";
 import {
   closeImperativeEntry,
   imperativeOverlayStore,
@@ -17,6 +19,7 @@ import { MoteHaloDismissShieldHost, useRetainedValue } from "./overlayStack";
 const ImperativeDialogRenderer: React.FC<{ readonly entry: ImperativeDialogEntry }> = ({
   entry,
 }) => {
+  useAppLocale();
   const [nudging, setNudging] = useState(false);
   const retainedOptions = useRetainedValue(entry.options, entry.open);
   const dismissible = retainedOptions.dismissible !== false && !retainedOptions.permanent;
@@ -43,7 +46,7 @@ const ImperativeDialogRenderer: React.FC<{ readonly entry: ImperativeDialogEntry
     <MoteHaloOverlayPortal
       open={entry.open}
       onClose={handleClose}
-      ariaLabel={retainedOptions.title || "弹窗"}
+      ariaLabel={retainedOptions.title || t("designSystem:overlay.dialogAriaLabel")}
       tier="imperative"
       motion={retainedOptions.motion ?? "modal"}
       dismissible={dismissible}
@@ -131,13 +134,13 @@ export async function showMoteHaloConfirm(options: ShowMoteHaloConfirmOptions): 
     footer: ({ dismiss }) => (
       <>
         <MoteHaloButton variant="secondary" onClick={() => void dismiss(false)}>
-          {options.cancelLabel ?? "取消"}
+          {options.cancelLabel ?? t("designSystem:overlay.cancel")}
         </MoteHaloButton>
         <MoteHaloButton
           variant={options.danger ? "danger" : "primary"}
           onClick={() => void dismiss(true)}
         >
-          {options.confirmLabel ?? "确认"}
+          {options.confirmLabel ?? t("designSystem:overlay.confirm")}
         </MoteHaloButton>
       </>
     ),

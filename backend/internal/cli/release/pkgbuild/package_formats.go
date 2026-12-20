@@ -3,6 +3,7 @@ package pkgbuild
 import (
 	"motehalo/backend/internal/cli/cliutil"
 	"motehalo/backend/internal/cli/release/changelog"
+	"motehalo/backend/internal/core/i18n"
 	"archive/zip"
 	"fmt"
 	"io"
@@ -23,6 +24,7 @@ func renderRPMSpec(version, goArch string) string {
 	if goArch == "arm64" || goArch == "aarch64" {
 		rpmArch = "aarch64"
 	}
+	// @i18n-ignore: generated Linux RPM spec metadata
 	return fmt.Sprintf(`%%define debug_package %%{nil}
 %%define _build_id_links none
 %%define __os_install_post %%{nil}
@@ -95,28 +97,28 @@ func BuildLinuxRPM(repoRoot string, opts UnixBuildOptions) int {
 	specsDir := filepath.Join(topDir, "SPECS")
 	for _, d := range []string{payloadDir, specsDir, filepath.Join(topDir, "RPMS"), filepath.Join(topDir, "BUILD"), filepath.Join(topDir, "SRPMS")} {
 		if err := os.MkdirAll(d, 0o755); err != nil {
-			fmt.Fprintf(os.Stderr, "[linux build-rpm] 创建构建目录失败: %v\n", err)
+			fmt.Fprint(os.Stderr, i18n.T("cliRelease.pkgbuild.rpmMkdirFailed", err))
 			return 1
 		}
 	}
 	if _, err := SyncDirIncremental(srcDir, payloadDir); err != nil {
-		fmt.Fprintf(os.Stderr, "[linux build-rpm] 复制产物失败: %v\n", err)
+		fmt.Fprint(os.Stderr, i18n.T("cliRelease.pkgbuild.rpmCopyFailed", err))
 		return 1
 	}
 	_ = os.WriteFile(filepath.Join(sourcesDir, "motehalo.desktop"), []byte(renderLinuxDesktopEntry("/usr/bin/motehalo")), 0o644)
 	specPath := filepath.Join(specsDir, "motehalo.spec")
 	if err := os.WriteFile(specPath, []byte(renderRPMSpec(version, arch)), 0o644); err != nil {
-		fmt.Fprintf(os.Stderr, "[linux build-rpm] 写入 spec 文件失败: %v\n", err)
+		fmt.Fprint(os.Stderr, i18n.T("cliRelease.pkgbuild.rpmWriteSpecFailed", err))
 		return 1
 	}
 
 	rpmbuild, err := exec.LookPath("rpmbuild")
 	if err != nil {
-		fmt.Fprintf(os.Stderr, "[linux build-rpm] 未找到 rpmbuild（请安装 rpm 包后重试）\n")
+		fmt.Fprint(os.Stderr, i18n.T("cliRelease.pkgbuild.rpmToolMissing"))
 		return 1
 	}
 	if err := cliutil.RunStreaming(repoRoot, nil, rpmbuild, "-bb", "--target", rpmArch+"-linux", "--define", "_topdir "+topDir, specPath); err != nil {
-		fmt.Fprintf(os.Stderr, "[linux build-rpm] rpmbuild 执行失败: %v\n", err)
+		fmt.Fprint(os.Stderr, i18n.T("cliRelease.pkgbuild.rpmBuildFailed", err))
 		return 1
 	}
 
@@ -129,13 +131,13 @@ func BuildLinuxRPM(repoRoot string, opts UnixBuildOptions) int {
 		}
 		dst := filepath.Join(outDir, fmt.Sprintf("motehalo-%s-1.%s.rpm", strings.TrimPrefix(version, "v"), rpmArch))
 		if cErr := cliutil.CopyFile(p, dst); cErr == nil {
-			fmt.Printf("[linux build-rpm] RPM 打包完成 -> %s\n", dst)
+			fmt.Print(i18n.T("cliRelease.pkgbuild.rpmBuildDone", dst))
 			copied++
 		}
 		return nil
 	})
 	if copied == 0 {
-		fmt.Fprintln(os.Stderr, "[linux build-rpm] rpmbuild 未产出 .rpm 文件")
+		fmt.Fprintln(os.Stderr, i18n.T("cliRelease.pkgbuild.rpmNoOutput"))
 		return 1
 	}
 	return 0
@@ -200,7 +202,9 @@ func createPortableZip(srcDir, version, outZipPath string) error {
 		return err
 	}
 
+	// @i18n-ignore: packaged Chinese portable README
 	readme := "MoteHalo Windows 便携版使用说明\r\n\r\n1. 解压至任意可写目录后直接双击 MoteHalo.exe 启动（无需管理员权限安装）。\r\n2. 伴生命令行工具 motehalo-cli.exe 位于同级目录，可加入 PATH 供脚本与 MCP Server 调用。\r\n3. 便携版数据默认存储在 %APPDATA%\\MoteHalo，也可通过 `MoteHalo.exe --data-dir .\\data` 完全便携隔离。\r\n"
+	// @i18n-ignore: packaged Chinese portable README filename
 	rw, err := zw.Create(prefix + "/README-便携版.txt")
 	if err != nil {
 		return err
@@ -222,16 +226,16 @@ func BuildWindowsPortable(repoRoot string, opts WindowsBuildOptions, skipBuild b
 	}
 	srcDir := filepath.Join(repoRoot, "dist", "windows")
 	if !cliutil.FileExists(filepath.Join(srcDir, "MoteHalo.exe")) {
-		fmt.Fprintf(os.Stderr, "[windows build-portable] 缺少 %s，请先执行 build-exe\n", filepath.Join(srcDir, "MoteHalo.exe"))
+		fmt.Fprint(os.Stderr, i18n.T("cliRelease.pkgbuild.winPortableMissingExe", filepath.Join(srcDir, "MoteHalo.exe")))
 		return 1
 	}
 	outPath := filepath.Join(repoRoot, "dist", "installer", fmt.Sprintf("MoteHalo-%s-windows-amd64-portable.zip", strings.TrimPrefix(version, "v")))
 	if err := createPortableZip(srcDir, version, outPath); err != nil {
-		fmt.Fprintf(os.Stderr, "[windows build-portable] 打包 ZIP 失败: %v\n", err)
+		fmt.Fprint(os.Stderr, i18n.T("cliRelease.pkgbuild.winPortableZipFailed", err))
 		return 1
 	}
 	hash, _ := cliutil.Sha256File(outPath)
-	fmt.Printf("[windows build-portable] 便携版打包完成 -> %s (SHA256=%s)\n", outPath, hash)
+	fmt.Print(i18n.T("cliRelease.pkgbuild.winPortableDone", outPath, hash))
 	return 0
 }
 
@@ -293,11 +297,11 @@ func PackageWindowsAllCommand(repoRoot, version, compression string, forceUpdate
 		func() int {
 			files, err := BuildMygoUpdateBundle(repoRoot, ver, notes, effectiveForce)
 			if err != nil {
-				fmt.Fprintf(os.Stderr, "[windows package-all] 生成更新包失败: %v\n", err)
+				fmt.Fprint(os.Stderr, i18n.T("cliRelease.pkgbuild.winPkgAllBundleFailed", err))
 				return 1
 			}
 			for _, f := range files {
-				fmt.Printf("[windows package-all] 更新资产就绪 -> %s\n", f)
+				fmt.Print(i18n.T("cliRelease.pkgbuild.winPkgAllBundleReady", f))
 			}
 			return 0
 		},

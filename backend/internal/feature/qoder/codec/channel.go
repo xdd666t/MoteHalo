@@ -12,6 +12,8 @@ import (
 
 	"motehalo/backend/internal/ai/hostenv"
 	"motehalo/backend/internal/ai/spi"
+	"motehalo/backend/internal/core/i18n"
+	_ "motehalo/backend/internal/feature/qoder/locales"
 )
 
 const (
@@ -153,21 +155,21 @@ func ClassifyUserStatus(userStatus map[string]any) (banned bool, reason string) 
 	if authSt, ok := hostenv.JSONInt64Field(userStatus, "authStatus", "auth_status"); ok {
 		switch authSt {
 		case 3:
-			return true, "Qoder 账号已被封禁或停用 (authStatus=3)"
+			return true, i18n.T("qoder.bannedAuth3")
 		case 6:
-			return true, "Qoder 账号处于风控受限状态 (authStatus=6)"
+			return true, i18n.T("qoder.restrictedAuth6")
 		case 7:
-			return true, "Qoder 账号已被注销或冻结 (authStatus=7)"
+			return true, i18n.T("qoder.frozenAuth7")
 		}
 	}
 	if wlSt, ok := hostenv.JSONInt64Field(userStatus, "whitelistStatus", "whitelist_status"); ok {
 		switch wlSt {
 		case 5:
-			return true, "Qoder 账号未在白名单或权限被撤销 (whitelistStatus=5)"
+			return true, i18n.T("qoder.whitelistRevoked5")
 		case 6:
-			return true, "Qoder 账号白名单权限受限 (whitelistStatus=6)"
+			return true, i18n.T("qoder.whitelistRestricted6")
 		case 7:
-			return true, "Qoder 账号白名单已失效 (whitelistStatus=7)"
+			return true, i18n.T("qoder.whitelistExpired7")
 		}
 	}
 	return false, ""

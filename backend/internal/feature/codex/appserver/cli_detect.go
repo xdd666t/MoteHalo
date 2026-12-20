@@ -3,7 +3,6 @@ package appserver
 import (
 	"context"
 	"errors"
-	"fmt"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -14,6 +13,7 @@ import (
 
 	"motehalo/backend/internal/ai/hostenv"
 	"motehalo/backend/internal/ai/spi"
+	"motehalo/backend/internal/core/i18n"
 	"motehalo/backend/internal/core/process"
 	"motehalo/backend/internal/feature/codex/proto"
 )
@@ -109,7 +109,7 @@ func (m *Manager) DetectCLI(ctx context.Context) proto.CodexCLIStatus {
 		}
 	}
 	if best == nil {
-		msg := "已发现 Codex CLI 候选路径，但无法正常运行 --version"
+		msg := i18n.T("codex.cliCandidateCantRunVersion")
 		if lastErr != "" {
 			msg += "（" + lastErr + "）"
 		}
@@ -117,7 +117,7 @@ func (m *Manager) DetectCLI(ctx context.Context) proto.CodexCLIStatus {
 			Available: false, Compatible: false, CanUpgrade: codexNpmPlatformSuffix() != "", Message: msg,
 		}
 	}
-	msg := "官方 Codex CLI 已就绪"
+	msg := i18n.T("codex.cliReady")
 	if !best.compatible {
 		msg = spi.NonEmptyOr(best.reason, ErrCLIIncompatible.Error())
 	}
@@ -161,7 +161,7 @@ func (m *Manager) MarkIncompatibleIfMethodNotFound(binaryPath string, err error)
 	if key == "" {
 		return
 	}
-	reason := fmt.Sprintf("当前 Codex CLI 不支持 %s（-32601），请点击「一键升级 CLI」升级到最新版", spi.NonEmptyOr(rpcErr.Method, "app-server"))
+	reason := i18n.T("codex.cliMethodUnsupported", spi.NonEmptyOr(rpcErr.Method, "app-server"))
 	m.mu.Lock()
 	if m.incompatPaths == nil {
 		m.incompatPaths = make(map[string]string)
@@ -235,7 +235,7 @@ func (m *Manager) probeVersion(ctx context.Context, binPath string) (string, str
 	defer cancel()
 	res, err := m.commandRunner()(verCtx, binPath, []string{"--version"}, "", []string{"NO_COLOR=1"}, nil)
 	if err != nil || res.ExitCode != 0 {
-		return "", fmt.Sprintf("%s 探测失败", filepath.Base(binPath))
+		return "", i18n.T("codex.cliProbeFailed", filepath.Base(binPath))
 	}
 	combined := strings.TrimSpace(string(res.Stdout) + "\n" + string(res.Stderr))
 	if match := reCLIVersion.FindStringSubmatch(combined); len(match) >= 2 {
@@ -246,7 +246,7 @@ func (m *Manager) probeVersion(ctx context.Context, binPath string) (string, str
 
 func (m *Manager) probeAppServerCompat(ctx context.Context, binPath, ver string) (bool, string) {
 	if ver != "" && CompareSemver(ver, MinAppServerSemver) < 0 {
-		return false, fmt.Sprintf("当前 Codex CLI 版本 v%s 过低（需 >= v%s 以支持 app-server 协议），请一键升级", ver, MinAppServerSemver)
+		return false, i18n.T("codex.cliVersionTooLow", ver, MinAppServerSemver)
 	}
 	if m.SessionFactory != nil && m.CommandRunner == nil {
 		return true, ""
@@ -255,11 +255,11 @@ func (m *Manager) probeAppServerCompat(ctx context.Context, binPath, ver string)
 	defer cancel()
 	res, err := m.commandRunner()(helpCtx, binPath, []string{"app-server", "--help"}, "", []string{"NO_COLOR=1"}, nil)
 	if err != nil || res.ExitCode != 0 {
-		return false, "当前 Codex CLI 不支持 app-server 子命令，请点击「一键升级 CLI」"
+		return false, i18n.T("codex.cliNoAppServerSubcmd")
 	}
 	txt := string(res.Stdout) + "\n" + string(res.Stderr)
 	if !strings.Contains(txt, "--listen") {
-		return false, "当前 Codex CLI 的 app-server 缺少 --listen stdio:// 支持，请点击「一键升级 CLI」"
+		return false, i18n.T("codex.cliNoListenStdio")
 	}
 	return true, ""
 }

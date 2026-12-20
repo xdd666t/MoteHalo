@@ -11,6 +11,7 @@ import (
 	"sync"
 	"time"
 
+	"motehalo/backend/internal/core/i18n"
 	"motehalo/backend/internal/core/persistence"
 )
 
@@ -232,6 +233,6 @@ func (p *Plugin) GetUsageSummary(ctx context.Context, q UsageQuery) (UsageSummar
 		StateDir:   stateDir,
 		T3Running:  running,
 		RangeDays:  rangeDays,
-		Error:      "尚未检测到 T3 Code 本地用量快照，请先启动 T3 Code 并绑定 Provider",
+		Error:      i18n.T("t3code.noLocalUsageSnapshot"),
 	}, nil
 }

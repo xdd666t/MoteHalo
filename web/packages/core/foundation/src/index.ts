@@ -10,19 +10,6 @@ export function formatBytes(bytes: number): string {
   return `${val >= 100 || idx === 0 ? val.toFixed(0) : val.toFixed(1)} ${units[idx]}`;
 }
 
-export function formatCountdown(targetUnixMs: number, nowMs = Date.now()): string {
-  if (!targetUnixMs || targetUnixMs <= nowMs) return "已就绪";
-  const diffSec = Math.max(0, Math.floor((targetUnixMs - nowMs) / 1000));
-  const days = Math.floor(diffSec / 86400);
-  const hours = Math.floor((diffSec % 86400) / 3600);
-  const mins = Math.floor((diffSec % 3600) / 60);
-  const secs = diffSec % 60;
-  if (days > 0) return `${days}天 ${hours}时`;
-  if (hours > 0) return `${hours}时 ${mins}分`;
-  if (mins > 0) return `${mins}分 ${secs}秒`;
-  return `${secs}秒`;
-}
-
 export function formatTimeShort(unixMs: number): string {
   if (!unixMs) return "--:--:--";
   const d = new Date(unixMs);

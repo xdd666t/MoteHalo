@@ -16,6 +16,7 @@ import (
 	"motehalo/backend/internal/ai/hostenv"
 	"motehalo/backend/internal/ai/spi"
 	"motehalo/backend/internal/ai/store"
+	"motehalo/backend/internal/core/i18n"
 	"motehalo/backend/internal/core/persistence"
 )
 
@@ -49,7 +50,7 @@ func NewGeneratedProfile(name, platformHint string) spi.DeviceFingerprintProfile
 	devID := spi.RandomUUIDv4()
 	sqmRaw := spi.RandomUUIDv4()
 	if strings.TrimSpace(name) == "" {
-		name = "独立指纹 " + devID[:6]
+		name = i18n.T("ai.fingerprint.defaultIsolatedName", i18n.Vars{"id": devID[:6]})
 	}
 	return spi.DeviceFingerprintProfile{
 		ID:               "fp_" + spi.RandomHex(5),
@@ -131,7 +132,7 @@ func (s *Service) GenerateProfile(ctx context.Context, name, platformHint string
 func (s *Service) UpsertProfile(ctx context.Context, in spi.FingerprintProfileInput) (spi.DeviceFingerprintProfile, error) {
 	name := strings.TrimSpace(in.Name)
 	if name == "" {
-		return spi.DeviceFingerprintProfile{}, errors.New("设备指纹名称不能为空")
+		return spi.DeviceFingerprintProfile{}, errors.New(i18n.T("ai.fingerprint.nameRequired"))
 	}
 	now := time.Now().UnixMilli()
 	existingList, _ := s.repo.ListFingerprintProfiles(ctx)
@@ -197,14 +198,14 @@ func (s *Service) CaptureHostFingerprint(ctx context.Context, platformID, name s
 	plat := strings.ToLower(strings.TrimSpace(platformID))
 	fp, ok := s.ReadHostPlatformFingerprint(plat)
 	if !ok {
-		return spi.DeviceFingerprintProfile{}, fmt.Errorf("未在本机 %s 数据目录中发现可采集的设备指纹文件", plat)
+		return spi.DeviceFingerprintProfile{}, fmt.Errorf("%s", i18n.T("ai.fingerprint.hostCaptureNotFound", i18n.Vars{"platform": plat}))
 	}
 	now := time.Now().UnixMilli()
 	fp.ID = "fp_" + spi.RandomHex(5)
 	if strings.TrimSpace(name) != "" {
 		fp.Name = strings.TrimSpace(name)
 	} else {
-		fp.Name = fmt.Sprintf("宿主 %s 指纹 (%s)", strings.ToUpper(plat), ShortLabel(&fp))
+		fp.Name = i18n.T("ai.fingerprint.defaultHostName", i18n.Vars{"platform": strings.ToUpper(plat), "short": ShortLabel(&fp)})
 	}
 	fp.Source = "captured_host"
 	fp.PlatformHint = plat
@@ -234,7 +235,7 @@ func (s *Service) SetAccountBinding(ctx context.Context, platformID, accountID, 
 	plat := strings.ToLower(strings.TrimSpace(platformID))
 	accID := strings.TrimSpace(accountID)
 	if plat == "" || accID == "" {
-		return errors.New("缺少平台或账号 ID")
+		return errors.New(i18n.T("ai.fingerprint.missingPlatformOrAccount"))
 	}
 	fid := strings.TrimSpace(fpID)
 	if fid != "" {
@@ -247,7 +248,7 @@ func (s *Service) SetAccountBinding(ctx context.Context, platformID, accountID, 
 			}
 		}
 		if !found {
-			return fmt.Errorf("设备指纹档案不存在: %s", fid)
+			return fmt.Errorf("%s", i18n.T("ai.fingerprint.profileNotFound", i18n.Vars{"id": fid}))
 		}
 	}
 	return s.repo.SetAccountFingerprintBinding(ctx, plat+":"+accID, fid)
@@ -265,7 +266,7 @@ func (s *Service) ResolveEffective(ctx context.Context, inst spi.ManagedInstance
 	}
 	mode := NormalizeMode(inst.FingerprintMode)
 	if mode == spi.FingerprintModeSystemDefault {
-		return nil, "跟随宿主默认"
+		return nil, i18n.T("ai.fingerprint.followHostDefault")
 	}
 	if mode == spi.FingerprintModeBoundProfile && strings.TrimSpace(inst.FingerprintID) != "" {
 		if fp, ok := find(strings.TrimSpace(inst.FingerprintID)); ok {
@@ -278,15 +279,15 @@ func (s *Service) ResolveEffective(ctx context.Context, inst spi.ManagedInstance
 		if boundID := strings.TrimSpace(s.repo.GetAccountFingerprintBinding(ctx, key)); boundID != "" {
 			if fp, ok := find(boundID); ok {
 				cp := NormalizeProfile(fp)
-				return &cp, cp.Name + "（账号绑定）"
+				return &cp, i18n.T("ai.fingerprint.accountBoundSuffix", i18n.Vars{"name": cp.Name})
 			}
 		}
 	}
 	if inst.InlineFingerprint != nil {
 		cp := NormalizeProfile(*inst.InlineFingerprint)
-		return &cp, "实例自动独立指纹"
+		return &cp, i18n.T("ai.fingerprint.autoIsolatedLabel")
 	}
-	return nil, "待生成独立指纹"
+	return nil, i18n.T("ai.fingerprint.pendingGenerateLabel")
 }
 
 func (s *Service) ReadHostPlatformFingerprint(platformID string) (spi.DeviceFingerprintProfile, bool) {

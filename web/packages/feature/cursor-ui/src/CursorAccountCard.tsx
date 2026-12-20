@@ -1,6 +1,8 @@
+import "./locales/zh-CN";
 import React from "react";
 import { Clock, Wallet } from "lucide-react";
 import { MoteHaloBadge, MoteHaloProgressBar } from "@motehalo/core-design-system";
+import { t, useAppLocale } from "@motehalo/core-i18n";
 import {
   formatCentsUSD,
   formatRemainingDuration,
@@ -17,6 +19,7 @@ import type { CursorPayload, CursorQuota } from "./types";
 export const CursorAccountCard: React.FC<{
   readonly ctx: PlatformCardRenderContext<CursorPayload, CursorQuota>;
 }> = ({ ctx }) => {
+  useAppLocale();
   const { account } = ctx;
   const p = account.payload ?? {};
   const q = account.quota;
@@ -26,9 +29,9 @@ export const CursorAccountCard: React.FC<{
   const displayTitle = maskIdentity(rawIdentity, ctx.privacyMode);
   const planBadge = (q?.planBadge || p.membershipType || "FREE").toUpperCase();
   const planLabel = q?.planLabel || planBadge;
-  const periodLabel = q?.allowancePeriod === "weekly" ? "周窗口余量" : "月窗口余量";
+  const periodLabel = q?.allowancePeriod === "weekly" ? t("cursor:card.periodWeekly") : t("cursor:card.periodMonthly");
   const subtitle = [
-    q?.unifiedBilling ? "统一计费" : undefined,
+    q?.unifiedBilling ? t("cursor:card.unifiedBilling") : undefined,
     p.isEnterprise ? "Enterprise" : p.isTeamMember ? "Team" : undefined,
     account.notes,
   ]
@@ -72,7 +75,7 @@ export const CursorAccountCard: React.FC<{
         platform="cursor"
         title={displayTitle}
         subtitle={subtitle || "Cursor"}
-        copyLabel="复制账号标识"
+        copyLabel={t("cursor:card.copyLabel")}
         errorReason={alertMessage && !hasReauthAction ? alertMessage : undefined}
         errorTestId={`cursor-error-icon-${account.id}`}
         groupName={ctx.groupName}
@@ -80,12 +83,12 @@ export const CursorAccountCard: React.FC<{
         onCopyIdentity={() => ctx.onCopyIdentity?.(rawIdentity)}
         badges={
           <>
-            {isBanned && <MoteHaloBadge tone="danger">受限</MoteHaloBadge>}
+            {isBanned && <MoteHaloBadge tone="danger">{t("cursor:common.restricted")}</MoteHaloBadge>}
             {authAlert && <MoteHaloBadge tone="danger">{authAlert.badgeLabel}</MoteHaloBadge>}
             <MoteHaloBadge tone={planBadgeTone(planBadge)}>{planLabel}</MoteHaloBadge>
             {ctx.isActive && (
               <MoteHaloBadge tone="success" dot>
-                当前
+                {t("cursor:common.active")}
               </MoteHaloBadge>
             )}
           </>
@@ -95,7 +98,7 @@ export const CursorAccountCard: React.FC<{
       {isBanned && (
         <AccountCardAlertBanner
           variant="banned"
-          message={p.statusReason || "账号当前不可用或已封禁"}
+          message={p.statusReason || t("cursor:card.bannedDefaultReason")}
           onOpenRiskTimeline={() => ctx.onOpenDetail("risk")}
         />
       )}
@@ -125,7 +128,7 @@ export const CursorAccountCard: React.FC<{
                         : "var(--motehalo-success)",
               }}
             >
-              {q?.isUnlimited ? "无限制" : q?.hasUsage ? `${pct}%` : "待刷新"}
+              {q?.isUnlimited ? t("cursor:common.unlimited") : q?.hasUsage ? `${pct}%` : t("cursor:common.pendingRefresh")}
             </span>
           </div>
         </div>
@@ -165,7 +168,7 @@ export const CursorAccountCard: React.FC<{
                 }}
               >
                 <Wallet size={9} />
-                钱包 {formatCentsUSD(q?.credits?.balanceCents)}
+                {t("cursor:plugin.walletPrefix", { amount: formatCentsUSD(q?.credits?.balanceCents) })}
               </span>
             )}
             {hasOnDemand && (
@@ -176,7 +179,7 @@ export const CursorAccountCard: React.FC<{
                   color: "var(--motehalo-text-secondary)",
                 }}
               >
-                按量 {formatCentsUSD(q?.onDemandUsedCents ?? q?.teamOnDemandUsedCents)}
+                {t("cursor:card.onDemand", { amount: formatCentsUSD(q?.onDemandUsedCents ?? q?.teamOnDemandUsedCents) })}
                 {q?.onDemandLimitCents ?? q?.teamOnDemandLimitCents
                   ? ` / ${formatCentsUSD(q?.onDemandLimitCents ?? q?.teamOnDemandLimitCents)}`
                   : ""}
@@ -190,7 +193,7 @@ export const CursorAccountCard: React.FC<{
                   color: "var(--motehalo-text-tertiary)",
                 }}
               >
-                Sand {Math.round(sandUsage.percentUsed)}%{sandUsage.stale ? " (旧)" : ""}
+                Sand {Math.round(sandUsage.percentUsed)}%{sandUsage.stale ? t("cursor:card.staleTag") : ""}
               </span>
             )}
           </div>
@@ -202,7 +205,7 @@ export const CursorAccountCard: React.FC<{
             style={{ color: "var(--motehalo-text-tertiary)" }}
           >
             <Clock size={9} />
-            {formatRemainingDuration(q.allowanceResetAt, nowMs)}后重置
+            {t("cursor:common.resetIn", { wait: formatRemainingDuration(q.allowanceResetAt, nowMs) })}
           </div>
         ) : null}
       </div>
@@ -219,7 +222,7 @@ export const CursorAccountCard: React.FC<{
               onClick={ctx.onReauth}
               className="shrink-0 font-semibold underline cursor-pointer"
             >
-              重新授权
+              {t("cursor:common.reauthBtn")}
             </button>
           }
         />
@@ -245,8 +248,8 @@ export const CursorAccountCard: React.FC<{
         isRefreshing={isRefreshing}
         switchTitle={
           ctx.isActive
-            ? "当前已是此账号，点击可再次切号并重启 Cursor"
-            : "切到此账号并重启 Cursor"
+            ? t("cursor:card.switchActiveTitle")
+            : t("cursor:card.switchTitle")
         }
         switchDisabled={isSwitching || isBanned}
         onSwitch={ctx.onSwitch}

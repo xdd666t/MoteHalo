@@ -21,6 +21,7 @@ import (
 
 	"motehalo/backend/internal/ai/hostenv"
 	"motehalo/backend/internal/ai/spi"
+	"motehalo/backend/internal/core/i18n"
 	"motehalo/backend/internal/core/persistence"
 )
 
@@ -216,7 +217,7 @@ func (p *Plugin) fetchQuota(ctx context.Context, pl Payload, creds Credentials) 
 		}, nil
 	}
 	if strings.TrimSpace(creds.ZCodeJWTToken) == "" {
-		return nil, errors.New("ZCode 会话 JWT 缺失，请重新授权")
+		return nil, errors.New(i18n.T("zcode.missingJWTReauth"))
 	}
 	var req *http.Request
 	var err error
@@ -245,26 +246,26 @@ func (p *Plugin) fetchQuota(ctx context.Context, pl Payload, creds Credentials) 
 
 	resp, err := p.httpClient().Do(req)
 	if err != nil {
-		return nil, fmt.Errorf("请求 ZCode 配额失败: %w", err)
+		return nil, fmt.Errorf("%s: %w", i18n.T("zcode.reqQuotaFailed"), err)
 	}
 	defer resp.Body.Close()
 	body, _ := io.ReadAll(io.LimitReader(resp.Body, 1<<20))
 	if resp.StatusCode == http.StatusUnauthorized {
-		return nil, &zcodeHTTPErr{status: resp.StatusCode, msg: "HTTP 401: ZCode 登录态已失效，请重新授权"}
+		return nil, &zcodeHTTPErr{status: resp.StatusCode, msg: i18n.T("zcode.quotaExpired401")}
 	}
 	if resp.StatusCode == http.StatusForbidden {
-		return nil, &zcodeHTTPErr{status: resp.StatusCode, msg: "HTTP 403: ZCode 拒绝访问当前账号配额，请确认账号权限或套餐状态"}
+		return nil, &zcodeHTTPErr{status: resp.StatusCode, msg: i18n.T("zcode.quotaForbidden403")}
 	}
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
-		return nil, &zcodeHTTPErr{status: resp.StatusCode, msg: fmt.Sprintf("请求 ZCode 配额失败: HTTP %d", resp.StatusCode)}
+		return nil, &zcodeHTTPErr{status: resp.StatusCode, msg: i18n.T("zcode.reqQuotaHTTP", resp.StatusCode)}
 	}
 
 	var root map[string]any
 	if err := json.Unmarshal(body, &root); err != nil {
-		return nil, fmt.Errorf("解析 ZCode 配额响应失败: %w", err)
+		return nil, fmt.Errorf("%s: %w", i18n.T("zcode.parseQuotaRespFailed"), err)
 	}
 	if codeVal, ok := hostenv.JSONInt64Field(root, "code"); !ok || codeVal != 0 {
-		msg := spi.NonEmptyOr(hostenv.FirstString(root, "msg", "message"), "ZCode 配额接口返回失败")
+		msg := spi.NonEmptyOr(hostenv.FirstString(root, "msg", "message"), i18n.T("zcode.quotaAPIFailed"))
 		return nil, errors.New(msg)
 	}
 	data, _ := root["data"].(map[string]any)
@@ -280,13 +281,13 @@ func (p *Plugin) fetchQuota(ctx context.Context, pl Payload, creds Credentials) 
 func parseTeamQuota(data map[string]any) (*Quota, error) {
 	usage, _ := data["total_usage"].(map[string]any)
 	if usage == nil {
-		return nil, errors.New("ZCode 团队额度接口未返回完整的额度数据")
+		return nil, errors.New(i18n.T("zcode.teamQuotaIncomplete"))
 	}
 	total, ok1 := jsonFloat(usage["limit"])
 	used, ok2 := jsonFloat(usage["used"])
 	rem, ok3 := jsonFloat(usage["remaining"])
 	if !ok1 || !ok2 || !ok3 {
-		return nil, errors.New("ZCode 团队额度接口未返回完整的额度数据")
+		return nil, errors.New(i18n.T("zcode.teamQuotaIncomplete"))
 	}
 	pct := computeRemainPct(total, rem)
 	resetAt := jsonUnixSec(data["next_refresh_at"])
@@ -359,7 +360,7 @@ func parsePersonalQuota(data map[string]any) *Quota {
 			}
 			q.Items = append(q.Items, QuotaItem{
 				ID:         hostenv.FirstString(bm, "entitlement_id", "id"),
-				Name:       spi.NonEmptyOr(hostenv.FirstString(bm, "show_name", "name"), "配额包"),
+				Name:       spi.NonEmptyOr(hostenv.FirstString(bm, "show_name", "name"), i18n.T("zcode.labelQuotaPack")),
 				Total:      tot,
 				Used:       used,
 				Remaining:  rem,

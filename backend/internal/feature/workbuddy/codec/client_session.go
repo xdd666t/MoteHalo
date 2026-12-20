@@ -13,6 +13,7 @@ import (
 
 	"motehalo/backend/internal/ai/hostenv"
 	"motehalo/backend/internal/ai/spi"
+	"motehalo/backend/internal/core/i18n"
 )
 
 func ExtractJSONAccessToken(v any) string {
@@ -380,7 +381,7 @@ func ReadExistingSessionFile(authFile string) ([]byte, [32]byte, map[string]any,
 	}
 	var existingJSON map[string]any
 	if uErr := json.Unmarshal(raw, &existingJSON); uErr != nil {
-		return nil, [32]byte{}, nil, false, fmt.Errorf("现有 WorkBuddy 登录信息不是有效 JSON，已停止覆盖: %w", uErr)
+		return nil, [32]byte{}, nil, false, fmt.Errorf("%s: %w", i18n.T("workbuddy.existingSessionInvalidJSON"), uErr)
 	}
 	return raw, sha256.Sum256(raw), existingJSON, true, nil
 }
@@ -388,11 +389,11 @@ func ReadExistingSessionFile(authFile string) ([]byte, [32]byte, map[string]any,
 func VerifyWrittenSessionFile(authFile, accessToken string, encrypt bool, wbKey *OfficialKey) error {
 	verifyBytes, err := os.ReadFile(authFile)
 	if err != nil {
-		return fmt.Errorf("回读校验 WorkBuddy 登录文件失败: %w", err)
+		return fmt.Errorf("%s: %w", i18n.T("workbuddy.readbackSessionFailed"), err)
 	}
 	var verified map[string]any
 	if err = json.Unmarshal(verifyBytes, &verified); err != nil {
-		return fmt.Errorf("回读校验 WorkBuddy JSON 失败: %w", err)
+		return fmt.Errorf("%s: %w", i18n.T("workbuddy.readbackJSONFailed"), err)
 	}
 	if encrypt {
 		if err = DecodeSessionWithKey(verified, wbKey); err != nil {
@@ -401,11 +402,11 @@ func VerifyWrittenSessionFile(authFile, accessToken string, encrypt bool, wbKey 
 	}
 	authObj, _ := verified["auth"].(map[string]any)
 	if hostenv.FirstString(authObj, "accessToken") != accessToken {
-		return errors.New("校验 WorkBuddy 登录信息失败，未写入目标账号")
+		return errors.New(i18n.T("workbuddy.verifySessionTargetMismatch"))
 	}
 	for _, reqKey := range []string{"account", "auth", "accounts", "allAccounts"} {
 		if _, exists := verified[reqKey]; !exists {
-			return fmt.Errorf("校验 WorkBuddy 登录信息失败，缺少官方字段 %s", reqKey)
+			return errors.New(i18n.T("workbuddy.verifySessionMissingField", reqKey))
 		}
 	}
 	return nil

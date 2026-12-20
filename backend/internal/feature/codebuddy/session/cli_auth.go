@@ -13,7 +13,9 @@ import (
 
 	"motehalo/backend/internal/ai/hostenv"
 	"motehalo/backend/internal/ai/spi"
+	"motehalo/backend/internal/core/i18n"
 	"motehalo/backend/internal/core/persistence"
+	_ "motehalo/backend/internal/feature/codebuddy/locales"
 )
 
 const (
@@ -124,11 +126,11 @@ func BuildCLIAuthJSON(in AccountAuthInput, existingRaw []byte) ([]byte, error) {
 	if len(bytes.TrimSpace(existingRaw)) > 0 {
 		var parsed any
 		if err := json.Unmarshal(existingRaw, &parsed); err != nil {
-			return nil, fmt.Errorf("现有 CodeBuddy CLI 登录信息不是有效 JSON，已停止覆盖: %w", err)
+			return nil, fmt.Errorf("%s: %w", i18n.T("codebuddy.cliAuthInvalidJSON"), err)
 		}
 		obj, ok := parsed.(map[string]any)
 		if !ok || obj == nil {
-			return nil, errors.New("现有 CodeBuddy CLI 登录信息不是 JSON 对象，已停止覆盖")
+			return nil, errors.New(i18n.T("codebuddy.cliAuthNotJSONObject"))
 		}
 		root = obj
 	}
@@ -175,7 +177,7 @@ func BuildCLIAuthJSON(in AccountAuthInput, existingRaw []byte) ([]byte, error) {
 
 func WriteCLIAuthFileAt(authPath string, in AccountAuthInput) error {
 	if strings.TrimSpace(in.AccessToken) == "" {
-		return errors.New("账号缺少访问令牌，无法注入 CodeBuddy CLI")
+		return errors.New(i18n.T("codebuddy.missingAccessTokenCLI"))
 	}
 	cliAuthWriteMu.Lock()
 	defer cliAuthWriteMu.Unlock()
@@ -188,7 +190,7 @@ func WriteCLIAuthFileAt(authPath string, in AccountAuthInput) error {
 		existingHash = sha256.Sum256(raw)
 		hasExisting = true
 	} else if !errors.Is(err, os.ErrNotExist) {
-		return fmt.Errorf("读取现有 CodeBuddy CLI 登录信息失败: %w", err)
+		return fmt.Errorf("%s: %w", i18n.T("codebuddy.readCLIAuthFailed"), err)
 	}
 	payloadBytes, err := BuildCLIAuthJSON(in, existing)
 	if err != nil {
@@ -197,27 +199,27 @@ func WriteCLIAuthFileAt(authPath string, in AccountAuthInput) error {
 	if hasExisting {
 		curRaw, rErr := os.ReadFile(authPath)
 		if rErr != nil || sha256.Sum256(curRaw) != existingHash {
-			return errors.New("CodeBuddy CLI 登录信息在注入期间被修改，已停止覆盖，请重试")
+			return errors.New(i18n.T("codebuddy.cliAuthModifiedDuringInject"))
 		}
 	} else if _, stErr := os.Stat(authPath); stErr == nil {
-		return errors.New("CodeBuddy CLI 登录信息在注入期间被新建，已停止覆盖，请重试")
+		return errors.New(i18n.T("codebuddy.cliAuthCreatedDuringInject"))
 	}
 	if err := persistence.AtomicWriteFile(authPath, payloadBytes, 0o600); err != nil {
-		return fmt.Errorf("写入 CodeBuddy CLI 登录信息失败: %w", err)
+		return fmt.Errorf("%s: %w", i18n.T("codebuddy.writeCLIAuthFailed"), err)
 	}
 	_ = os.Remove(CLILogoutMarkerPath(authPath))
 
 	verifyRaw, err := os.ReadFile(authPath)
 	if err != nil {
-		return fmt.Errorf("校验 CodeBuddy CLI 登录信息失败: %w", err)
+		return fmt.Errorf("%s: %w", i18n.T("codebuddy.verifyCLIAuthFailed"), err)
 	}
 	var verifyDoc map[string]any
 	if err := json.Unmarshal(verifyRaw, &verifyDoc); err != nil {
-		return fmt.Errorf("校验 CodeBuddy CLI JSON 失败: %w", err)
+		return fmt.Errorf("%s: %w", i18n.T("codebuddy.verifyCLIAuthJSONFailed"), err)
 	}
 	authObj, _ := verifyDoc["auth"].(map[string]any)
 	if hostenv.FirstString(authObj, "accessToken") != in.AccessToken {
-		return errors.New("校验 CodeBuddy CLI 登录信息失败：写入令牌不匹配")
+		return errors.New(i18n.T("codebuddy.verifyCLIAuthTokenMismatch"))
 	}
 	return nil
 }
@@ -229,7 +231,7 @@ func ReadCLITokenFromFile(authPath string) (token, uid, partition string, err er
 	}
 	var doc map[string]any
 	if err := json.Unmarshal(raw, &doc); err != nil || doc == nil {
-		return "", "", "", fmt.Errorf("解析 CodeBuddy CLI 登录文件失败: %w", err)
+		return "", "", "", fmt.Errorf("%s: %w", i18n.T("codebuddy.parseCLIAuthFileFailed"), err)
 	}
 	authObj, _ := doc["auth"].(map[string]any)
 	accObj, _ := doc["account"].(map[string]any)

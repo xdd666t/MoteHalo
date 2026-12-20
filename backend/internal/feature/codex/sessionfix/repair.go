@@ -13,13 +13,15 @@ import (
 	"sync"
 	"time"
 
+	"motehalo/backend/internal/core/i18n"
+	_ "motehalo/backend/internal/feature/codex/locales"
 	"motehalo/backend/internal/feature/codex/proto"
 )
 
 const maxSessionProviderBackups = 5
 
 // ErrSessionDBLocked 表示 Codex 会话数据库正被运行中的客户端进程占用。
-var ErrSessionDBLocked = errors.New("Codex 会话数据库正被占用，请先关闭 Codex 客户端后重试")
+var ErrSessionDBLocked = proto.LocalizedErr("codex.sfixDBLocked")
 
 var repairMu sync.Mutex
 
@@ -74,7 +76,7 @@ func SyncAfterSwitch(ctx context.Context, p SyncAfterSwitchParams) []string {
 	if !p.ClientStopped && p.IsClientRunning != nil && p.IsClientRunning() {
 		if preview, err := Repair(ctx, p.CodexHome, Options{TargetProvider: p.TargetProvider, DryRun: true}); err == nil &&
 			(preview.MismatchedThreads > 0 || preview.MismatchedCatalog > 0 || preview.MismatchedRollouts > 0) {
-			warns = append(warns, "检测到 Codex 正在运行，已跳过自动对齐历史对话提供商；请关闭 Codex 后在「更多 → 修复历史对话」一键修复")
+			warns = append(warns, i18n.T("codex.sfixRunningSkip"))
 		}
 		return warns
 	}
@@ -82,7 +84,7 @@ func SyncAfterSwitch(ctx context.Context, p SyncAfterSwitchParams) []string {
 	if p.IsClientRunning != nil {
 		guard = func() error {
 			if p.IsClientRunning() {
-				return errors.New("检测到 Codex 客户端正在运行，已中止写入以保护会话库")
+				return errors.New(i18n.T("codex.sfixClientRunningAbort"))
 			}
 			return nil
 		}
@@ -92,14 +94,14 @@ func SyncAfterSwitch(ctx context.Context, p SyncAfterSwitchParams) []string {
 		BackupRoot:       p.BackupRoot,
 		BeforeWriteGuard: guard,
 	}); err != nil {
-		warns = append(warns, "历史会话提供商自动对齐未完成，可关闭 Codex 后在「更多 → 修复历史对话」一键修复: "+err.Error())
+		warns = append(warns, i18n.T("codex.sfixAutoAlignFailed", err.Error()))
 	}
 	if dir := strings.TrimSpace(p.WSLDir); dir != "" {
 		if _, err := Repair(ctx, dir, Options{
 			TargetProvider: p.TargetProvider,
 			BackupRoot:     p.BackupRoot,
 		}); err != nil {
-			warns = append(warns, "WSL 历史会话提供商对齐未完成: "+err.Error())
+			warns = append(warns, i18n.T("codex.sfixWSLAlignFailed", err.Error()))
 		}
 	}
 	return warns
@@ -243,14 +245,14 @@ func applyRepairPlans(
 			}
 		}
 		if len(rbErrs) > 0 {
-			return res, fmt.Errorf("%w（部分回滚失败: %s）", cause, strings.Join(rbErrs, "; "))
+			return res, fmt.Errorf("%w%s", cause, i18n.T("codex.sfixRollbackPartialSuffix", strings.Join(rbErrs, "; ")))
 		}
-		return res, fmt.Errorf("%w（已自动回滚）", cause)
+		return res, fmt.Errorf("%w%s", cause, i18n.T("codex.sfixRollbackAutoDoneSuffix"))
 	}
 
 	for _, rp := range rolloutPlans {
 		if err := applyRolloutPatch(rp); err != nil {
-			return rollbackAll(fmt.Errorf("修补会话元数据文件失败 (%s): %w", filepath.Base(rp.path), err))
+			return rollbackAll(fmt.Errorf("%s: %w", i18n.T("codex.sfixPatchMetaFailed", filepath.Base(rp.path)), err))
 		}
 		appliedRollouts = append(appliedRollouts, rp)
 		res.UpdatedRollouts++
@@ -258,7 +260,7 @@ func applyRepairPlans(
 	for _, dp := range dbPlans {
 		updT, updC, err := applySQLitePlan(ctx, dp, target)
 		if err != nil {
-			return rollbackAll(fmt.Errorf("更新会话数据库失败 (%s): %w", filepath.Base(dp.dbPath), err))
+			return rollbackAll(fmt.Errorf("%s: %w", i18n.T("codex.sfixUpdateDBFailed", filepath.Base(dp.dbPath)), err))
 		}
 		appliedDBs = append(appliedDBs, dp)
 		if updT > 0 || updC > 0 {
@@ -288,7 +290,7 @@ func backupAllSQLitePlans(ctx context.Context, plans []dbRepairPlan, backupRoot 
 		dest, err := backupSQLitePlan(ctx, plan, dir)
 		if err != nil {
 			_ = os.RemoveAll(dir)
-			return "", nil, fmt.Errorf("备份 Codex 会话库失败 (%s): %w", filepath.Base(plan.dbPath), err)
+			return "", nil, fmt.Errorf("%s: %w", i18n.T("codex.sfixBackupDBFailed", filepath.Base(plan.dbPath)), err)
 		}
 		backedUp[plan.dbPath] = dest
 	}
@@ -304,11 +306,11 @@ func resolveTargetModelProvider(codexHome, override string) (string, error) {
 		target = proto.ReadActiveModelProvider(filepath.Join(codexHome, "config.toml"))
 	}
 	if len(target) > 128 {
-		return "", errors.New("目标 model_provider 长度超限")
+		return "", errors.New(i18n.T("codex.sfixProviderTooLong"))
 	}
 	for _, r := range target {
 		if r < 0x20 || r == 0x7f {
-			return "", errors.New("目标 model_provider 包含非法控制字符")
+			return "", errors.New(i18n.T("codex.sfixProviderControlChars"))
 		}
 	}
 	return target, nil
@@ -352,11 +354,7 @@ func buildEncryptedContentWarning(byProvider map[string]int, target string) (int
 		return 0, ""
 	}
 	sort.Strings(providers)
-	return total, fmt.Sprintf(
-		"检测到 %d 个待迁移会话包含来自 %s 的 encrypted_content 推理密文。迁移后可正常打开并继续会话，但极少数跨通道续聊或压缩回合仍可能提示 invalid_encrypted_content（届时点击「在新聊天中继续」即可）。",
-		total,
-		strings.Join(providers, "、"),
-	)
+	return total, i18n.T("codex.sfixEncryptedWarning", total, strings.Join(providers, "、"))
 }
 
 func pruneOldSessionBackups(backupRoot string, keep int) {

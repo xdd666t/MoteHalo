@@ -1,7 +1,9 @@
+import "../../locales/zh-CN";
 import React, { useState } from "react";
 import { Check, Copy, KeyRound, Sparkles, Terminal } from "lucide-react";
 import { useTraceString } from "@motehalo/app-desktop-ipc";
 import { MoteHaloBadge, MoteHaloButton, showMoteHaloToast } from "@motehalo/core-design-system";
+import { t, useAppLocale } from "@motehalo/core-i18n";
 import { CODEXTraceKeys } from "../../generated/traceKeys";
 import type { CodexRevProxySnapshot } from "../types";
 import { TOOL_RECIPES, resolveRecipeTool } from "./recipes";
@@ -17,6 +19,7 @@ export const QuickConnectPanel: React.FC<QuickConnectPanelProps> = ({
   onRevealApiKey,
   onCopyEndpoint,
 }) => {
+  useAppLocale();
   const [toolId, setToolId] = useTraceString(CODEXTraceKeys.codexRevproxyRecipeTool);
   // @ephemeral-state: 当前预览选用的客户端密钥 ID 与复制成功瞬态提示
   const [clientId, setClientId] = useState("default");
@@ -25,7 +28,7 @@ export const QuickConnectPanel: React.FC<QuickConnectPanelProps> = ({
   const enabledClients = snapshot.config.clients.filter((c) => c.enabled);
   const activeClient = enabledClients.find((c) => c.id === clientId) ?? enabledClients[0];
   const recipe = resolveRecipeTool(toolId);
-  const maskedKey = activeClient?.id === "default" ? snapshot.config.apiKeyMasked : `sk-motehalo-client-•••• (${activeClient?.name ?? "客户端"})`;
+  const maskedKey = activeClient?.id === "default" ? snapshot.config.apiKeyMasked : `sk-motehalo-client-•••• (${activeClient?.name ?? t("codex:revproxy.connect.clientFallback")})`;
   const preview = recipe.buildSnippet(snapshot.baseUrl, maskedKey);
 
   const handleCopyWithRealKey = async () => {
@@ -35,10 +38,10 @@ export const QuickConnectPanel: React.FC<QuickConnectPanelProps> = ({
     try {
       await navigator.clipboard.writeText(text);
       setCopied(true);
-      showMoteHaloToast(`已复制 ${recipe.name} 完整接入配置（已填入真实密钥）`);
+      showMoteHaloToast(t("codex:revproxy.connect.copiedRecipe", { name: recipe.name }));
       setTimeout(() => setCopied(false), 1800);
     } catch {
-      showMoteHaloToast("复制失败，请检查剪贴板权限");
+      showMoteHaloToast(t("codex:revproxy.hook.copyFailed"));
     }
   };
 
@@ -47,24 +50,24 @@ export const QuickConnectPanel: React.FC<QuickConnectPanelProps> = ({
       <div className="rp-title">
         <div className="flex items-center gap-2">
           <Sparkles size={14} className="text-accent-ink" />
-          <h3>主流工具一键接入配方</h3>
-          <MoteHaloBadge tone="neutral">只读生成 · 零磁盘修改</MoteHaloBadge>
+          <h3>{t("codex:revproxy.connect.quickTitle")}</h3>
+          <MoteHaloBadge tone="neutral">{t("codex:revproxy.connect.quickBadge")}</MoteHaloBadge>
         </div>
         <div className="flex items-center gap-2">
           <select
-            aria-label="选择接入客户端密钥"
+            aria-label={t("codex:revproxy.connect.selectKeyAria")}
             value={activeClient?.id ?? "default"}
             onChange={(e) => setClientId(e.target.value)}
             className="rp-select max-w-44"
           >
             {enabledClients.map((c) => (
               <option key={c.id} value={c.id}>
-                密钥：{c.name}
+                {t("codex:revproxy.connect.keyPrefix", { name: c.name })}
               </option>
             ))}
           </select>
           <MoteHaloButton size="sm" variant="secondary" icon={<Copy size={11} />} onClick={() => void onCopyEndpoint()}>
-            复制端点
+            {t("codex:revproxy.connect.copyEndpoint")}
           </MoteHaloButton>
         </div>
       </div>
@@ -114,7 +117,7 @@ export const QuickConnectPanel: React.FC<QuickConnectPanelProps> = ({
             icon={copied ? <Check size={12} /> : <KeyRound size={12} />}
             onClick={() => void handleCopyWithRealKey()}
           >
-            {copied ? "已复制真实配置" : "带真实密钥一键复制"}
+            {copied ? t("codex:revproxy.connect.copiedReal") : t("codex:revproxy.connect.copyReal")}
           </MoteHaloButton>
         </div>
         <pre

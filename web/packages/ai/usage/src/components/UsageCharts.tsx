@@ -1,5 +1,6 @@
 import React, { useMemo, useState } from "react";
 import { formatUsageMoney, formatUsageTokens, type HeatmapCell, type ModelStat } from "@motehalo/ai-sdk";
+import { t, useAppLocale } from "@motehalo/core-i18n";
 import { UsageHoverTooltip, useUsageHoverTip } from "./UsageSurfaceTokens";
 
 const ChartPalette = [
@@ -111,6 +112,7 @@ export const UsageHeatmapCard: React.FC<{
   readonly metric?: HeatmapMetric;
   readonly onChangeMetric?: (metric: HeatmapMetric) => void;
 }> = ({ cells, currency, fxRate, metric: controlledMetric, onChangeMetric }) => {
+  const locale = useAppLocale();
   const [innerMetric, setInnerMetric] = useState<HeatmapMetric>("tokens");
   const metric = controlledMetric ?? innerMetric;
   const setMetric = (next: HeatmapMetric) => {
@@ -143,7 +145,7 @@ export const UsageHeatmapCard: React.FC<{
         ? formatUsageMoney(v, currency, fxRate)
         : metric === "tokens"
           ? formatUsageTokens(v)
-          : `${v} 次`;
+          : t("aiUsage:charts.reqsUnit", { count: v });
     const views = cells.map((c) => {
       const val = metric === "tokens" ? c.tokens : metric === "cost" ? c.costUsd : c.requests;
       const level = val > 0 ? Math.max(1, Math.min(4, Math.ceil((val / maxVal) * 4))) : 0;
@@ -154,7 +156,7 @@ export const UsageHeatmapCard: React.FC<{
       cellViews: views,
       ticks: tickIndices.map((idx) => fmtTick(cells[idx]!.startMs)),
     };
-  }, [cells, metric, currency, fxRate]);
+  }, [cells, metric, currency, fxRate, locale]);
 
   return (
     <section
@@ -170,7 +172,7 @@ export const UsageHeatmapCard: React.FC<{
 
       <div className="flex items-center justify-between gap-3">
         <h2 className="text-[14px] font-medium leading-[1.35]" style={{ color: "var(--motehalo-text-primary)" }}>
-          用量热力图
+          {t("aiUsage:charts.heatmapTitle")}
         </h2>
         <div
           className="inline-flex items-center gap-0.5 rounded-full p-[2px]"
@@ -181,9 +183,9 @@ export const UsageHeatmapCard: React.FC<{
         >
           {(
             [
-              { id: "tokens", label: "Token" },
-              { id: "requests", label: "请求" },
-              { id: "cost", label: "费用" },
+              { id: "tokens", label: t("aiUsage:charts.metricTokens") },
+              { id: "requests", label: t("aiUsage:charts.metricRequests") },
+              { id: "cost", label: t("aiUsage:charts.metricCost") },
             ] as const
           ).map((item) => {
             const active = metric === item.id;
@@ -269,9 +271,13 @@ export const ModelHealthTimelineCard: React.FC<{
   readonly totalSuccess: number;
   readonly totalErrors: number;
 }> = ({ models, totalSuccess, totalErrors }) => {
+  useAppLocale();
   const activeModels = models.filter((m) => m.requests > 0).slice(0, 8);
   const completed = totalSuccess + totalErrors;
-  const overallRate = completed > 0 ? `${formatHealthSuccessRate(totalSuccess, totalErrors)} 成功` : "-";
+  const overallRate =
+    completed > 0
+      ? t("aiUsage:charts.successRateSummary", { rate: formatHealthSuccessRate(totalSuccess, totalErrors) })
+      : "-";
   const { containerRef, tip, showTip, hideTip } = useUsageHoverTip();
 
   return (
@@ -288,7 +294,7 @@ export const ModelHealthTimelineCard: React.FC<{
 
       <div className="flex items-center justify-between gap-2">
         <h2 className="text-[14px] font-medium leading-[1.35]" style={{ color: "var(--motehalo-text-primary)" }}>
-          模型健康时间线
+          {t("aiUsage:charts.modelHealthTitle")}
         </h2>
         <span className="text-[12px] tabular-nums" style={{ color: "var(--motehalo-text-tertiary)" }}>
           {overallRate}
@@ -297,7 +303,7 @@ export const ModelHealthTimelineCard: React.FC<{
 
       {activeModels.length === 0 ? (
         <div className="py-4 text-center text-xs" style={{ color: "var(--motehalo-text-tertiary)" }}>
-          此时间范围内暂无模型请求记录
+          {t("aiUsage:charts.noModelReqs")}
         </div>
       ) : (
         <div className="flex flex-col gap-2.5">
@@ -312,9 +318,9 @@ export const ModelHealthTimelineCard: React.FC<{
                 <span
                   className="truncate"
                   style={{ color: "var(--motehalo-text-primary)" }}
-                  title={m.id || "未知模型"}
+                  title={m.id || t("aiUsage:charts.unknownModel")}
                 >
-                  {m.id || "未知模型"}
+                  {m.id || t("aiUsage:charts.unknownModel")}
                 </span>
                 <div className="grid gap-[3.5px]" style={{ gridTemplateColumns: "repeat(32, minmax(0, 1fr))" }}>
                   {Array.from({ length: 32 }, (_, idx) => {
@@ -329,12 +335,16 @@ export const ModelHealthTimelineCard: React.FC<{
                             ? "var(--usage-primary-soft, var(--motehalo-accent-soft))"
                             : "var(--usage-cell-empty, var(--motehalo-surface-subtle))";
                     const summaryText = hasData && b
-                      ? `${b.good}/${b.good + b.errors} 成功${b.errors > 0 ? ` · ${b.errors} 错误` : ""}${
-                          b.recorded > 0 ? ` · ${b.recorded} 已记录` : ""
+                      ? `${t("aiUsage:charts.bucketSummary", { good: b.good, total: b.good + b.errors })}${
+                          b.errors > 0 ? t("aiUsage:charts.bucketErrors", { count: b.errors }) : ""
+                        }${
+                          b.recorded > 0 ? t("aiUsage:charts.bucketRecorded", { count: b.recorded }) : ""
                         }`
-                      : "无请求";
+                      : t("aiUsage:charts.bucketNoReqs");
                     const subText =
-                      b && b.retryErrorCount > 0 ? `${b.retryErrorCount} 次重试错误` : undefined;
+                      b && b.retryErrorCount > 0
+                        ? t("aiUsage:charts.bucketRetryErrors", { count: b.retryErrorCount })
+                        : undefined;
                     return (
                       <span
                         key={idx}
@@ -415,7 +425,7 @@ const DistributionDonutCard: React.FC<DonutCardProps> = ({
 
       {items.length === 0 || total <= 0 ? (
         <div className="py-6 text-center text-xs" style={{ color: "var(--motehalo-text-tertiary)" }}>
-          暂无分布数据
+          {t("aiUsage:charts.noDistributionData")}
         </div>
       ) : (
         <div className="grid grid-cols-[128px_minmax(0,1fr)] items-center gap-4">
@@ -483,7 +493,7 @@ const DistributionDonutCard: React.FC<DonutCardProps> = ({
                 {mode === "cost" ? formatUsageMoney(total, currency, fxRate) : formatUsageTokens(total)}
               </span>
               <span className="text-[10.5px]" style={{ color: "var(--motehalo-text-tertiary)" }}>
-                {mode === "cost" ? `费用 (${currency})` : "Token"}
+                {mode === "cost" ? t("aiUsage:charts.costWithCurrency", { currency }) : t("aiUsage:charts.metricTokens")}
               </span>
             </div>
           </div>
@@ -541,11 +551,12 @@ export const ModelDistributionPair: React.FC<{
   readonly selectedModel: string;
   readonly onSelectModel: (modelId: string) => void;
 }> = ({ models, totalTokens, totalCostUsd, currency, fxRate, selectedModel, onSelectModel }) => {
+  const locale = useAppLocale();
   const top = useMemo(() => {
     const active = models.filter((m) => m.tokens > 0 || (m.costUsd ?? 0) > 0);
     const head = active.slice(0, 5).map((m) => ({
       id: m.id || "__unknown__",
-      label: m.id || "未知模型",
+      label: m.id || t("aiUsage:charts.unknownModel"),
       tokens: m.tokens,
       costUsd: m.costUsd ?? 0,
       clickable: true,
@@ -554,20 +565,20 @@ export const ModelDistributionPair: React.FC<{
     if (rest.length > 0) {
       head.push({
         id: "__other__",
-        label: "其他模型",
+        label: t("aiUsage:charts.otherModels"),
         tokens: rest.reduce((s, m) => s + m.tokens, 0),
         costUsd: rest.reduce((s, m) => s + (m.costUsd ?? 0), 0),
         clickable: false,
       });
     }
     return head;
-  }, [models]);
+  }, [models, locale]);
 
   return (
     <div className="grid grid-cols-1 gap-3.5 md:grid-cols-2">
       <DistributionDonutCard
         mode="tokens"
-        title="Token 分布"
+        title={t("aiUsage:charts.tokenDistTitle")}
         total={totalTokens}
         items={top}
         currency={currency}
@@ -577,7 +588,7 @@ export const ModelDistributionPair: React.FC<{
       />
       <DistributionDonutCard
         mode="cost"
-        title="费用分布"
+        title={t("aiUsage:charts.costDistTitle")}
         total={totalCostUsd ?? 0}
         items={top}
         currency={currency}

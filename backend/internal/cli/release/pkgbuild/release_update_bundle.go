@@ -17,6 +17,8 @@ import (
 	"regexp"
 	"strings"
 	"time"
+
+	"motehalo/backend/internal/core/i18n"
 )
 
 const (
@@ -43,33 +45,33 @@ func GenerateMygoUpdateKeypair(repoRoot string, force bool) int {
 	privPath := filepath.Join(repoRoot, filepath.FromSlash(mygoUpdateKeyFile))
 	pubPath := filepath.Join(repoRoot, filepath.FromSlash(mygoUpdatePubFile))
 	if !force && cliutil.FileExists(privPath) {
-		fmt.Fprintf(os.Stderr, "[release keygen] 已存在签名私钥: %s（若确需重签请追加 --force，注意更换密钥会导致旧版客户端无法自动升级）\n", privPath)
+		fmt.Fprint(os.Stderr, i18n.T("cliRelease.pkgbuild.keygenExists", privPath))
 		return 1
 	}
 	pub, priv, err := ed25519.GenerateKey(nil)
 	if err != nil {
-		fmt.Fprintf(os.Stderr, "[release keygen] 生成 Ed25519 密钥对失败: %v\n", err)
+		fmt.Fprint(os.Stderr, i18n.T("cliRelease.pkgbuild.keygenGenerateFailed", err))
 		return 1
 	}
 	if err := os.MkdirAll(filepath.Dir(privPath), 0o700); err != nil {
-		fmt.Fprintf(os.Stderr, "[release keygen] 创建密钥目录失败: %v\n", err)
+		fmt.Fprint(os.Stderr, i18n.T("cliRelease.pkgbuild.keygenMkdirFailed", err))
 		return 1
 	}
 	privText := base64.StdEncoding.EncodeToString(priv)
 	pubText := base64.StdEncoding.EncodeToString(pub)
 	if err := os.WriteFile(privPath, []byte(privText+"\n"), 0o600); err != nil {
-		fmt.Fprintf(os.Stderr, "[release keygen] 写入私钥失败: %v\n", err)
+		fmt.Fprint(os.Stderr, i18n.T("cliRelease.pkgbuild.keygenWritePrivFailed", err))
 		return 1
 	}
 	if err := os.WriteFile(pubPath, []byte(pubText+"\n"), 0o644); err != nil {
-		fmt.Fprintf(os.Stderr, "[release keygen] 写入公钥失败: %v\n", err)
+		fmt.Fprint(os.Stderr, i18n.T("cliRelease.pkgbuild.keygenWritePubFailed", err))
 		return 1
 	}
 	if err := writeMygoConfigUpdates(repoRoot, pubText, defaultGitHubSlug); err != nil {
-		fmt.Fprintf(os.Stderr, "[release keygen] 回写 mygo.config.ts 失败: %v\n", err)
+		fmt.Fprint(os.Stderr, i18n.T("cliRelease.pkgbuild.keygenUpdateConfigFailed", err))
 		return 1
 	}
-	fmt.Printf("[release keygen] 已生成 MyGo 更新签名密钥对并同步 mygo.config.ts:\n  - 公钥 (已写入 mygo.config.ts): %s\n  - 私钥 (已 gitignore，请妥善离线备份): %s\n", pubText, privPath)
+	fmt.Print(i18n.T("cliRelease.pkgbuild.keygenDone", pubText, privPath))
 	return 0
 }
 
@@ -86,7 +88,7 @@ func writeMygoConfigUpdates(repoRoot, publicKey, githubSlug string) error {
 	} else {
 		idx := strings.LastIndex(content, "});")
 		if idx < 0 {
-			return fmt.Errorf("mygo.config.ts 缺少 defineConfig 结束标记")
+			return fmt.Errorf("%s", i18n.T("cliRelease.pkgbuild.mygoMissingDefineEnd"))
 		}
 		prefix := strings.TrimRight(content[:idx], " \t\r\n")
 		if !strings.HasSuffix(prefix, ",") {
@@ -101,12 +103,12 @@ func writeMygoConfigUpdates(repoRoot, publicKey, githubSlug string) error {
 func MygoUpdateConfig(repoRoot string) (publicKey string, github string, err error) {
 	raw, err := os.ReadFile(filepath.Join(repoRoot, "mygo.config.ts"))
 	if err != nil {
-		return "", "", fmt.Errorf("读取 mygo.config.ts 失败: %w", err)
+		return "", "", fmt.Errorf("%s: %w", i18n.T("cliRelease.pkgbuild.readMygoConfigFailed"), err)
 	}
 	pk := mygoUpdatePublicKeyRegex.FindStringSubmatch(string(raw))
 	gh := mygoUpdateGitHubRegex.FindStringSubmatch(string(raw))
 	if len(pk) != 2 || len(gh) != 2 {
-		return "", "", fmt.Errorf("mygo.config.ts 缺少 updates.publicKey 或 updates.github，请先运行 `motehalo-cli release keygen`")
+		return "", "", fmt.Errorf("%s", i18n.T("cliRelease.pkgbuild.mygoMissingUpdatesCfg"))
 	}
 	return strings.TrimSpace(pk[1]), strings.TrimSpace(gh[1]), nil
 }
@@ -163,15 +165,15 @@ func loadMygoUpdateSigningKey(repoRoot, publicKey string) (ed25519.PrivateKey, e
 		}
 	}
 	if text == "" {
-		return nil, fmt.Errorf("缺少更新签名私钥：请设置 %s 或运行 `motehalo-cli release keygen` 生成 %s", MygoUpdateKeyEnv, mygoUpdateKeyFile)
+		return nil, fmt.Errorf("%s", i18n.T("cliRelease.pkgbuild.missingUpdatePrivKey", MygoUpdateKeyEnv, mygoUpdateKeyFile))
 	}
 	b, err := base64.StdEncoding.DecodeString(text)
 	if err != nil || len(b) != ed25519.PrivateKeySize {
-		return nil, fmt.Errorf("更新签名私钥格式无效")
+		return nil, fmt.Errorf("%s", i18n.T("cliRelease.pkgbuild.invalidUpdatePrivKey"))
 	}
 	key := ed25519.PrivateKey(b)
 	if base64.StdEncoding.EncodeToString(key.Public().(ed25519.PublicKey)) != publicKey {
-		return nil, fmt.Errorf("更新签名私钥与 mygo.config.ts 的 updates.publicKey 不匹配")
+		return nil, fmt.Errorf("%s", i18n.T("cliRelease.pkgbuild.mismatchUpdatePrivKey"))
 	}
 	return key, nil
 }
@@ -195,7 +197,7 @@ func resolveUpdateTargetSourceDir(repoRoot, target string) (string, string, bool
 	case "linux-arm64":
 		return filepath.Join(repoRoot, "dist", "linux-arm64"), "motehalo", false, nil
 	default:
-		return "", "", false, fmt.Errorf("不支持的更新目标平台: %s（支持 windows-amd64 / darwin-arm64 / darwin-amd64 / linux-amd64 / linux-arm64）", target)
+		return "", "", false, fmt.Errorf("%s", i18n.T("cliRelease.pkgbuild.unsupportedUpdateTarget", target))
 	}
 }
 
@@ -217,7 +219,7 @@ func BuildMygoUpdateBundleForTarget(repoRoot, target, sourceDir, version, notes 
 		preserveTopDir = true
 	}
 	if !cliutil.FileExists(filepath.Join(sourceDir, entryRel)) {
-		return nil, fmt.Errorf("缺少 %s，请先构建目标平台 %s 产物", filepath.Join(sourceDir, entryRel), cleanTarget)
+		return nil, fmt.Errorf("%s", i18n.T("cliRelease.pkgbuild.missingPlatformArtifact", filepath.Join(sourceDir, entryRel), cleanTarget))
 	}
 	pub, gh, err := MygoUpdateConfig(repoRoot)
 	if err != nil {
@@ -236,7 +238,7 @@ func BuildMygoUpdateBundleForTarget(repoRoot, target, sourceDir, version, notes 
 	archivePath := filepath.Join(outDir, archiveName)
 	size, digest, err := writeTarGz(archivePath, sourceDir, preserveTopDir)
 	if err != nil {
-		return nil, fmt.Errorf("生成更新归档失败 (%s): %w", cleanTarget, err)
+		return nil, fmt.Errorf("%s: %w", i18n.T("cliRelease.pkgbuild.updateArchiveFailed", cleanTarget), err)
 	}
 	manifest := map[string]any{
 		"version":     version,
@@ -262,7 +264,7 @@ func BuildUpdateBundleCommand(repoRoot, target, version, notes string, forceUpda
 		var err error
 		ver, err = changelog.ReadVersionName(repoRoot)
 		if err != nil || strings.TrimSpace(ver) == "" {
-			fmt.Fprintf(os.Stderr, "[release build-update-bundle] 读取版本号失败: %v\n", err)
+			fmt.Fprint(os.Stderr, i18n.T("cliRelease.pkgbuild.bundleReadVerFailed", err))
 			return 1
 		}
 	}
@@ -276,7 +278,7 @@ func BuildUpdateBundleCommand(repoRoot, target, version, notes string, forceUpda
 		return 1
 	}
 	for _, f := range files {
-		fmt.Printf("[release build-update-bundle] 已生成 -> %s\n", f)
+		fmt.Print(i18n.T("cliRelease.pkgbuild.bundleDone", f))
 	}
 	return 0
 }
@@ -304,7 +306,7 @@ func FinalizeReleaseManifests(repoRoot, assetsDir, version string) int {
 	}
 	entries, err := os.ReadDir(dir)
 	if err != nil {
-		fmt.Fprintf(os.Stderr, "[release finalize-manifests] 读取目录失败 (%s): %v\n", dir, err)
+		fmt.Fprint(os.Stderr, i18n.T("cliRelease.pkgbuild.finalizeReadDirFailed", dir, err))
 		return 1
 	}
 	var lines []string
@@ -320,7 +322,7 @@ func FinalizeReleaseManifests(repoRoot, assetsDir, version string) int {
 		full := filepath.Join(dir, name)
 		sum, hErr := sha256FileHex(full)
 		if hErr != nil {
-			fmt.Fprintf(os.Stderr, "[release finalize-manifests] 计算 SHA-256 失败 (%s): %v\n", name, hErr)
+			fmt.Fprint(os.Stderr, i18n.T("cliRelease.pkgbuild.finalizeHashFailed", name, hErr))
 			return 1
 		}
 		lines = append(lines, fmt.Sprintf("%s  %s", sum, name))
@@ -331,14 +333,14 @@ func FinalizeReleaseManifests(repoRoot, assetsDir, version string) int {
 		}
 	}
 	if err := os.WriteFile(filepath.Join(dir, "SHA256SUMS.txt"), []byte(strings.Join(lines, "\n")+"\n"), 0o644); err != nil {
-		fmt.Fprintf(os.Stderr, "[release finalize-manifests] 写入 SHA256SUMS.txt 失败: %v\n", err)
+		fmt.Fprint(os.Stderr, i18n.T("cliRelease.pkgbuild.finalizeWriteSumsFailed", err))
 		return 1
 	}
 	if err := os.WriteFile(filepath.Join(dir, "motehalo.rb"), []byte(RenderHomebrewCask(ver, arm64SHA, amd64SHA)), 0o644); err != nil {
-		fmt.Fprintf(os.Stderr, "[release finalize-manifests] 写入 motehalo.rb 失败: %v\n", err)
+		fmt.Fprint(os.Stderr, i18n.T("cliRelease.pkgbuild.finalizeWriteCaskFailed", err))
 		return 1
 	}
-	fmt.Printf("[release finalize-manifests] 已汇总 %d 份制品 SHA-256 并生成 motehalo.rb -> %s\n", len(lines), dir)
+	fmt.Print(i18n.T("cliRelease.pkgbuild.finalizeDone", len(lines), dir))
 	return 0
 }
 

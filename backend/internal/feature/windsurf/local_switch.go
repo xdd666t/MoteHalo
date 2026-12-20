@@ -12,6 +12,7 @@ import (
 	"motehalo/backend/internal/ai/fingerprint"
 	"motehalo/backend/internal/ai/hostenv"
 	"motehalo/backend/internal/ai/spi"
+	"motehalo/backend/internal/core/i18n"
 )
 
 func (p *Plugin) readLocalAuthStatus() (map[string]any, error) {
@@ -35,14 +36,14 @@ func (p *Plugin) ImportLocal(ctx context.Context, _ string) ([]spi.UpsertAccount
 		return nil, err
 	}
 	if statusObj == nil {
-		return nil, errors.New("未在本机 Devin / Windsurf state.vscdb 中检测到 windsurfAuthStatus 登录态")
+		return nil, errors.New(i18n.T("windsurf.stateDBMissingAuth"))
 	}
 	apiKey := hostenv.FirstString(statusObj, "apiKey")
 	email := hostenv.FirstString(statusObj, "email")
 	name := hostenv.FirstString(statusObj, "name")
 	apiServer := hostenv.FirstString(statusObj, "apiServerUrl")
 	if apiKey == "" {
-		return nil, errors.New("本机 windsurfAuthStatus 缺少 apiKey 凭据")
+		return nil, errors.New(i18n.T("windsurf.stateDBMissingAPIKey"))
 	}
 	var cmd spi.UpsertAccountCmd
 	if strings.HasPrefix(apiKey, "devin-session-token$") {
@@ -94,7 +95,7 @@ func (p *Plugin) injectIntoDataRoot(ctx context.Context, dataRoot string, acc sp
 		}
 	}
 	if apiKey == "" {
-		return errors.New("账号缺少有效 Windsurf 令牌，无法执行切号")
+		return errors.New(i18n.T("windsurf.missingTokenSwitch"))
 	}
 	return writeWindsurfStateDB(dataRoot, acc, pl, creds, apiKey)
 }
@@ -107,7 +108,7 @@ func (p *Plugin) SwitchAccount(ctx context.Context, acc spi.StoredAccount, opts 
 
 	restart := opts.ShouldRestartClient()
 	taskID := opts.OperationID
-	p.svc.SwitchSafety.EmitStage(taskID, 1, 4, label, "留存 Windsurf state.vscdb 键级快照")
+	p.svc.SwitchSafety.EmitStage(taskID, 1, 4, label, i18n.T("windsurf.stageSnapshot"))
 	snapID := p.svc.SwitchSafety.CaptureSnapshotEx(PlatformID, nil, nil, []spi.SQLiteKeyBackupSpec{
 		{
 			DBPath: dbPath,
@@ -116,12 +117,12 @@ func (p *Plugin) SwitchAccount(ctx context.Context, acc spi.StoredAccount, opts 
 		},
 	})
 	if restart {
-		p.svc.SwitchSafety.EmitStage(taskID, 2, 4, label, "正在关闭 Windsurf")
+		p.svc.SwitchSafety.EmitStage(taskID, 2, 4, label, i18n.T("windsurf.stageClosing"))
 		if stopErr := p.StopClient(ctx, ""); stopErr != nil {
-			return spi.SwitchResult{SnapshotID: snapID}, fmt.Errorf("关闭客户端失败，已取消写入: %w", stopErr)
+			return spi.SwitchResult{SnapshotID: snapID}, fmt.Errorf("%s: %w", i18n.T("windsurf.closeClientFailed"), stopErr)
 		}
 	}
-	p.svc.SwitchSafety.EmitStage(taskID, 3, 4, label, "正在写入 Windsurf state.vscdb 认证状态")
+	p.svc.SwitchSafety.EmitStage(taskID, 3, 4, label, i18n.T("windsurf.stageWriting"))
 	if err := p.injectIntoDataRoot(ctx, root, acc); err != nil {
 		return spi.SwitchResult{SnapshotID: snapID, RollbackSafe: true}, err
 	}
@@ -131,7 +132,7 @@ func (p *Plugin) SwitchAccount(ctx context.Context, acc spi.StoredAccount, opts 
 		if err := p.svc.SwitchSafety.WaitSwitchCooldown(ctx, taskID, label); err != nil {
 			return spi.SwitchResult{SnapshotID: snapID, RollbackSafe: true}, err
 		}
-		p.svc.SwitchSafety.EmitStage(taskID, 4, 4, label, "正在启动 Windsurf")
+		p.svc.SwitchSafety.EmitStage(taskID, 4, 4, label, i18n.T("windsurf.stageStarting"))
 		if err := p.LaunchClient(ctx, ""); err != nil {
 			warn = err.Error()
 		} else {
@@ -143,7 +144,7 @@ func (p *Plugin) SwitchAccount(ctx context.Context, acc spi.StoredAccount, opts 
 		AccountID:     acc.ID,
 		AccountLabel:  label,
 		SnapshotID:    snapID,
-		WrittenTarget: "已原子写入 Windsurf state.vscdb (windsurfAuthStatus)",
+		WrittenTarget: i18n.T("windsurf.atomicWrote"),
 		Restarted:     restarted,
 		RestartWarn:   warn,
 	}, nil
@@ -169,7 +170,7 @@ func (p *Plugin) IsInstanceLocalStateReady(profileDir string) bool {
 func (p *Plugin) PreflightInstance(_ context.Context, _ spi.ManagedInstance, acc *spi.StoredAccount) []spi.InstancePreflightCheck {
 	if acc != nil && acc.RequiresReauth {
 		return []spi.InstancePreflightCheck{{
-			Key: "windsurf_auth", Label: "Windsurf 凭据", Status: "block", Message: "账号登录态已失效，请重新登录",
+			Key: "windsurf_auth", Label: i18n.T("windsurf.credTitle"), Status: "block", Message: i18n.T("windsurf.sessionExpiredRelogin"),
 		}}
 	}
 	return nil
@@ -183,7 +184,7 @@ func (p *Plugin) PrepareInstanceLaunch(ctx context.Context, req spi.InstanceLaun
 	}
 	exe := p.ResolveExecutable(req.CustomPaths)
 	if exe.ExePath == "" {
-		return spi.InstanceLaunchSpec{}, errors.New("未检测到 Windsurf 可执行程序")
+		return spi.InstanceLaunchSpec{}, errors.New(i18n.T("windsurf.exeNotDetected"))
 	}
 	_ = fingerprint.ApplyVSCodeProxySettings(req.Instance.ProfileDir, req.EffectiveProxyURL, req.EffectiveProxy.Mode)
 	args := append([]string{"--user-data-dir=" + req.Instance.ProfileDir}, req.ProxyFlags...)

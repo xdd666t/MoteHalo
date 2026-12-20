@@ -1,3 +1,4 @@
+import "./locales/zh-CN";
 import "./generated/rpcContract";
 
 export { WindsurfIcon } from "./WindsurfIcon";

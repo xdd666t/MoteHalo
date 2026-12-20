@@ -16,6 +16,7 @@
     "@motehalo/ai-usage": "workspace:*",
     "@motehalo/ai-workbench": "workspace:*",
     "@motehalo/core-design-system": "workspace:*",
+    "@motehalo/core-i18n": "workspace:*",
     "lucide-react": "^0.511.0"
   },
   "peerDependencies": {

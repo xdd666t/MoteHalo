@@ -4,6 +4,9 @@ import (
 	"fmt"
 	"os"
 	"strings"
+
+	"motehalo/backend/internal/core/i18n"
+	_ "motehalo/backend/internal/feature/systools/locales"
 )
 
 // LockedHandleInfo 描述单个被进程持有的文件或目录句柄。
@@ -112,10 +115,10 @@ func CanTerminateProcess(pid int, name string) (bool, string) {
 		label = fmt.Sprintf("PID %d", pid)
 	}
 	if IsCriticalSystemProcess(pid, name) {
-		return false, fmt.Sprintf("出于系统保护禁止结束核心进程 %s (PID %d)", label, pid)
+		return false, i18n.T("systools.unlocker.forbidKillCore", label, pid)
 	}
 	if IsExplorerProcessName(name) {
-		return false, fmt.Sprintf("禁止结束 Windows 桌面外壳 explorer.exe (PID %d)，避免任务栏与桌面消失；请使用「释放句柄」温和解锁", pid)
+		return false, i18n.T("systools.unlocker.forbidKillExplorer", pid)
 	}
 	return true, ""
 }

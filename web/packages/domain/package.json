@@ -12,6 +12,7 @@
     }
   },
   "dependencies": {
-    "@motehalo/app-desktop-ipc": "workspace:*"
+    "@motehalo/app-desktop-ipc": "workspace:*",
+    "@motehalo/core-i18n": "workspace:*"
   }
 }

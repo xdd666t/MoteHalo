@@ -12,6 +12,9 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	_ "motehalo/backend/internal/cli/release/locales"
+	"motehalo/backend/internal/core/i18n"
 )
 
 // ShipCloudReleaseOptions 定义纯 Go 一键云端发版触发参数（替代脆弱的 PowerShell 脚本）。
@@ -77,7 +80,7 @@ func ShipCloudRelease(repoRoot string, opts ShipCloudReleaseOptions) int {
 	if !opts.AllowDirty {
 		if res, err := cliutil.RunCapture(repoRoot, nil, "git", "status", "--porcelain"); err == nil && res.ExitCode == 0 {
 			if dirty := nonBumpDirtyLines(res.Stdout); len(dirty) > 0 {
-				fmt.Fprintf(os.Stderr, "[release ship] 工作区存在未提交改动（共 %d 项，首个为 %s）；请先提交/暂存或传入 --allow-dirty\n", len(dirty), dirty[0])
+				fmt.Fprint(os.Stderr, i18n.T("cliRelease.release.shipDirty", len(dirty), dirty[0]))
 				return 1
 			}
 		}
@@ -100,17 +103,17 @@ func ShipCloudRelease(repoRoot string, opts ShipCloudReleaseOptions) int {
 	tag := "v" + version
 	useDispatch := opts.Dispatch || opts.DryRun || opts.Draft || opts.Prerelease || opts.ForceUpdate
 
-	fmt.Printf("[release ship] 目标版本: %s (branch=%s, repo=%s/%s)\n", tag, ref, owner, repo)
+	fmt.Print(i18n.T("cliRelease.release.shipTarget", tag, ref, owner, repo))
 
 	if !opts.NoPush {
 		pushTag := !useDispatch
 		sha, syncErr := syncAndPushReleaseAtomic(repoRoot, version, tag, opts.Bump, opts.AllowDirty, pushTag)
 		if syncErr != nil {
-			fmt.Fprintf(os.Stderr, "[release ship] 原子同步远端失败: %v\n", syncErr)
+			fmt.Fprint(os.Stderr, i18n.T("cliRelease.release.shipSyncFailed", syncErr))
 			return 1
 		}
 		if pushTag {
-			fmt.Printf("[release ship] 已原子推送提交 %s 与标签 %s，云端三端发版流水线已启动。\n", shortSHA(sha), tag)
+			fmt.Print(i18n.T("cliRelease.release.shipPushedTag", shortSHA(sha), tag))
 			fmt.Printf("  Actions: https://github.com/%s/%s/actions/workflows/release.yml\n", owner, repo)
 			fmt.Printf("  Release: https://github.com/%s/%s/releases/tag/%s\n", owner, repo, tag)
 			if opts.Watch {
@@ -118,12 +121,12 @@ func ShipCloudRelease(repoRoot string, opts ShipCloudReleaseOptions) int {
 			}
 			return 0
 		}
-		fmt.Printf("[release ship] 已推送分支提交 %s\n", shortSHA(sha))
+		fmt.Print(i18n.T("cliRelease.release.shipPushedCommit", shortSHA(sha)))
 	}
 
 	token := resolveGitHubPublishToken(repoRoot, opts.Token)
 	if token == "" {
-		fmt.Fprintln(os.Stderr, "[release ship] 未检测到 GitHub 凭据，请设置 GITHUB_TOKEN / GH_TOKEN、登录 `gh auth login` 或配置 local.properties")
+		fmt.Fprintln(os.Stderr, i18n.T("cliRelease.release.shipNoToken"))
 		return 1
 	}
 	apiClient, _ := newGitHubHTTPClients()
@@ -134,10 +137,10 @@ func ShipCloudRelease(repoRoot string, opts ShipCloudReleaseOptions) int {
 		"dry_run":      strconv.FormatBool(opts.DryRun),
 	}
 	if err := dispatchGitHubWorkflow(apiClient, owner, repo, token, "release.yml", ref, inputs); err != nil {
-		fmt.Fprintf(os.Stderr, "[release ship] 触发云端 release.yml 失败: %v\n", err)
+		fmt.Fprint(os.Stderr, i18n.T("cliRelease.release.shipDispatchFailed", err))
 		return 1
 	}
-	fmt.Printf("[release ship] 已触发云端三端发版流水线 (ref=%s, dry_run=%v, draft=%v)\n", ref, opts.DryRun, opts.Draft)
+	fmt.Print(i18n.T("cliRelease.release.shipDispatched", ref, opts.DryRun, opts.Draft))
 	fmt.Printf("  Actions: https://github.com/%s/%s/actions/workflows/release.yml\n", owner, repo)
 	if !opts.DryRun {
 		fmt.Printf("  Release: https://github.com/%s/%s/releases/tag/%s\n", owner, repo, tag)
@@ -160,7 +163,7 @@ func watchLatestReleaseRun(repoRoot, owner, repo string) {
 		// gh 不在 PATH 中则跳过跟盯
 		return
 	}
-	fmt.Println("[release ship] 等待云端 Run 创建并实时跟盯进度...")
+	fmt.Println(i18n.T("cliRelease.release.shipWatching"))
 	time.Sleep(3 * time.Second)
 	res, err := cliutil.RunCapture(repoRoot, nil, "gh", "run", "list", "--repo", owner+"/"+repo, "--workflow", "release.yml", "--limit", "1", "--json", "databaseId", "--jq", ".[0].databaseId")
 	if err != nil || res.ExitCode != 0 {
@@ -195,18 +198,18 @@ func PrepareReleaseCommand(repoRoot string, opts PrepareReleaseOptions) int {
 		return 1
 	}
 	if explicitVer := strings.TrimPrefix(strings.TrimSpace(opts.Version), "v"); explicitVer != "" && explicitVer != version {
-		fmt.Fprintf(os.Stderr, "[release prepare] 指定版本 v%s 与 version.properties (v%s) 不一致\n", explicitVer, version)
+		fmt.Fprint(os.Stderr, i18n.T("cliRelease.release.prepareVersionMismatch", explicitVer, version))
 		return 1
 	}
 	tag := strings.TrimSpace(opts.Tag)
 	if tag == "" {
 		tag = "v" + version
 	} else if tag != "v"+version {
-		fmt.Fprintf(os.Stderr, "[release prepare] Tag %s 与 version.properties (v%s) 不一致，请先执行 changelog bump 并原子推送提交与标签\n", tag, version)
+		fmt.Fprint(os.Stderr, i18n.T("cliRelease.release.prepareTagMismatch", tag, version))
 		return 1
 	}
 	if opts.RequireUpdaterKey && strings.TrimSpace(os.Getenv(pkgbuild.MygoUpdateKeyEnv)) == "" {
-		fmt.Fprintf(os.Stderr, "[release prepare] 缺少仓库 Secret %s\n", pkgbuild.MygoUpdateKeyEnv)
+		fmt.Fprint(os.Stderr, i18n.T("cliRelease.release.prepareMissingSecret", pkgbuild.MygoUpdateKeyEnv))
 		return 1
 	}
 
@@ -222,7 +225,7 @@ func PrepareReleaseCommand(repoRoot string, opts PrepareReleaseOptions) int {
 		owner, repo := resolveRepoOwnerName(repoRoot, opts.RepoOwner, opts.RepoName)
 		token := resolveGitHubPublishToken(repoRoot, opts.Token)
 		if token == "" {
-			fmt.Fprintln(os.Stderr, "[release prepare] 缺少 GITHUB_TOKEN 凭据")
+			fmt.Fprintln(os.Stderr, i18n.T("cliRelease.release.prepareMissingToken"))
 			return 1
 		}
 		notes := extractChangelogNotesForVersion(repoRoot, version)
@@ -231,20 +234,20 @@ func PrepareReleaseCommand(repoRoot string, opts PrepareReleaseOptions) int {
 		// 默认创建 Draft Release 保证原子性；若该 Tag 已被本机应急发布设为正式版，则 preservePublished=true 保持正式态并由云端补全三端资产。
 		rel, upErr := upsertGitHubReleaseEx(apiClient, owner, repo, token, tag, "MoteHalo "+tag, body, strings.TrimSpace(os.Getenv("GITHUB_SHA")), true, opts.Prerelease, true)
 		if upErr != nil {
-			fmt.Fprintf(os.Stderr, "[release prepare] 创建/复用 Draft Release 失败: %v\n", upErr)
+			fmt.Fprint(os.Stderr, i18n.T("cliRelease.release.prepareCreateFailed", upErr))
 			return 1
 		}
 		outKV["release_id"] = strconv.FormatInt(rel.ID, 10)
 		outKV["upload_url"] = rel.UploadURL
 		outKV["was_draft"] = strconv.FormatBool(rel.Draft)
-		fmt.Printf("[release prepare] Release 就绪: id=%d tag=%s draft=%v url=%s\n", rel.ID, tag, rel.Draft, rel.HTMLURL)
+		fmt.Print(i18n.T("cliRelease.release.prepareReady", rel.ID, tag, rel.Draft, rel.HTMLURL))
 	} else {
-		fmt.Printf("[release prepare] Dry-Run 校验通过: version=%s tag=%s\n", version, tag)
+		fmt.Print(i18n.T("cliRelease.release.prepareDryRunOk", version, tag))
 	}
 
 	if outPath := strings.TrimSpace(opts.GitHubOutputPath); outPath != "" {
 		if err := appendGitHubOutputKV(outPath, outKV); err != nil {
-			fmt.Fprintf(os.Stderr, "[release prepare] 写入 GITHUB_OUTPUT 失败: %v\n", err)
+			fmt.Fprint(os.Stderr, i18n.T("cliRelease.release.prepareWriteOutputFailed", err))
 			return 1
 		}
 	}
@@ -298,7 +301,7 @@ func UploadAssetsCommand(repoRoot string, opts UploadAssetsOptions) int {
 		return 1
 	}
 	if len(expanded) == 0 {
-		fmt.Fprintln(os.Stderr, "[release upload-assets] 未匹配到任何待上传资产文件")
+		fmt.Fprintln(os.Stderr, i18n.T("cliRelease.release.uploadNoFiles"))
 		return 1
 	}
 
@@ -306,12 +309,12 @@ func UploadAssetsCommand(repoRoot string, opts UploadAssetsOptions) int {
 	for _, p := range expanded {
 		st, statErr := os.Stat(p)
 		if statErr != nil {
-			fmt.Fprintf(os.Stderr, "[release upload-assets] 读取文件信息失败 (%s): %v\n", p, statErr)
+			fmt.Fprint(os.Stderr, i18n.T("cliRelease.release.uploadStatFailed", p, statErr))
 			return 1
 		}
 		sum, hErr := cliutil.Sha256File(p)
 		if hErr != nil {
-			fmt.Fprintf(os.Stderr, "[release upload-assets] 计算 SHA-256 失败 (%s): %v\n", p, hErr)
+			fmt.Fprint(os.Stderr, i18n.T("cliRelease.release.uploadHashFailed", p, hErr))
 			return 1
 		}
 		records = append(records, ReleaseAssetChecksum{
@@ -326,29 +329,29 @@ func UploadAssetsCommand(repoRoot string, opts UploadAssetsOptions) int {
 			outPath = filepath.Join(repoRoot, outPath)
 		}
 		if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-			fmt.Fprintf(os.Stderr, "[release upload-assets] 创建输出目录失败: %v\n", err)
+			fmt.Fprint(os.Stderr, i18n.T("cliRelease.release.uploadMkdirFailed", err))
 			return 1
 		}
 		raw, _ := json.MarshalIndent(records, "", "  ")
 		if err := os.WriteFile(outPath, append(raw, '\n'), 0o644); err != nil {
-			fmt.Fprintf(os.Stderr, "[release upload-assets] 写入校验清单失败: %v\n", err)
+			fmt.Fprint(os.Stderr, i18n.T("cliRelease.release.uploadWriteSumsFailed", err))
 			return 1
 		}
-		fmt.Printf("[release upload-assets] 已输出 %d 份资产 SHA-256 -> %s\n", len(records), outPath)
+		fmt.Print(i18n.T("cliRelease.release.uploadSumsDone", len(records), outPath))
 	}
 
 	if opts.DryRun {
-		fmt.Printf("[release upload-assets] Dry-Run 模式，已校验 %d 份资产（跳过上传）\n", len(records))
+		fmt.Print(i18n.T("cliRelease.release.uploadDryRun", len(records)))
 		return 0
 	}
 	if opts.ReleaseID <= 0 || strings.TrimSpace(opts.UploadURL) == "" {
-		fmt.Fprintln(os.Stderr, "[release upload-assets] 缺少 --release-id 或 --upload-url")
+		fmt.Fprintln(os.Stderr, i18n.T("cliRelease.release.uploadMissingTarget"))
 		return 1
 	}
 	owner, repo := resolveRepoOwnerName(repoRoot, opts.RepoOwner, opts.RepoName)
 	token := resolveGitHubPublishToken(repoRoot, opts.Token)
 	if token == "" {
-		fmt.Fprintln(os.Stderr, "[release upload-assets] 缺少 GITHUB_TOKEN 凭据")
+		fmt.Fprintln(os.Stderr, i18n.T("cliRelease.release.uploadMissingToken"))
 		return 1
 	}
 	apiClient, uploadClient := newGitHubHTTPClients()
@@ -356,7 +359,7 @@ func UploadAssetsCommand(repoRoot string, opts UploadAssetsOptions) int {
 		fmt.Fprintf(os.Stderr, "[release upload-assets] %v\n", err)
 		return 1
 	}
-	fmt.Printf("[release upload-assets] 已并发上传 %d 份资产至 Release #%d\n", len(expanded), opts.ReleaseID)
+	fmt.Print(i18n.T("cliRelease.release.uploadDone", len(expanded), opts.ReleaseID))
 	return 0
 }
 
@@ -375,7 +378,7 @@ func expandAssetPatterns(repoRoot string, patterns []string) ([]string, error) {
 		}
 		matches, globErr := filepath.Glob(pat)
 		if globErr != nil {
-			return nil, fmt.Errorf("无效文件模式 %q: %w", raw, globErr)
+			return nil, fmt.Errorf("%s: %w", i18n.T("cliRelease.release.invalidFilePattern", raw), globErr)
 		}
 		if len(matches) == 0 && cliutil.FileExists(pat) {
 			matches = []string{pat}
@@ -431,7 +434,7 @@ func AtomicPublishCommand(repoRoot string, opts AtomicPublishOptions) int {
 		outDir = filepath.Join(repoRoot, outDir)
 	}
 	if err := os.MkdirAll(outDir, 0o755); err != nil {
-		fmt.Fprintf(os.Stderr, "[release atomic-publish] 创建输出目录失败: %v\n", err)
+		fmt.Fprint(os.Stderr, i18n.T("cliRelease.release.atomicMkdirFailed", err))
 		return 1
 	}
 
@@ -441,7 +444,7 @@ func AtomicPublishCommand(repoRoot string, opts AtomicPublishOptions) int {
 		return 1
 	}
 	if opts.ExpectedCount > 0 && len(byName) < opts.ExpectedCount {
-		fmt.Fprintf(os.Stderr, "[release atomic-publish] 资产数量不足: 仅收集到 %d 份，期望至少 %d 份，拒绝发布残缺版本\n", len(byName), opts.ExpectedCount)
+		fmt.Fprint(os.Stderr, i18n.T("cliRelease.release.atomicTooFewAssets", len(byName), opts.ExpectedCount))
 		return 1
 	}
 	sumsPath, caskPath, err := writeAtomicPublishManifests(outDir, ver, byName)
@@ -449,7 +452,7 @@ func AtomicPublishCommand(repoRoot string, opts AtomicPublishOptions) int {
 		fmt.Fprintf(os.Stderr, "[release atomic-publish] %v\n", err)
 		return 1
 	}
-	fmt.Printf("[release atomic-publish] 已零下载汇总 %d 份三端制品 SHA-256 并生成 SHA256SUMS.txt + motehalo.rb -> %s\n", len(byName), outDir)
+	fmt.Print(i18n.T("cliRelease.release.atomicSummarized", len(byName), outDir))
 
 	if !opts.Publish || opts.DryRun {
 		return 0
@@ -469,17 +472,17 @@ func loadReleaseChecksumsByGlob(repoRoot, checksumsGlob string) (map[string]Rele
 		return nil, err
 	}
 	if len(jsonFiles) == 0 {
-		return nil, fmt.Errorf("未找到任何校验清单 JSON (%s)", checksumsGlob)
+		return nil, fmt.Errorf("%s", i18n.T("cliRelease.release.noChecksumJSON", checksumsGlob))
 	}
 	byName := make(map[string]ReleaseAssetChecksum)
 	for _, jf := range jsonFiles {
 		raw, rErr := os.ReadFile(jf)
 		if rErr != nil {
-			return nil, fmt.Errorf("读取 %s 失败: %w", jf, rErr)
+			return nil, fmt.Errorf("%s: %w", i18n.T("cliRelease.release.readFileFailed", jf), rErr)
 		}
 		var recs []ReleaseAssetChecksum
 		if uErr := json.Unmarshal(raw, &recs); uErr != nil {
-			return nil, fmt.Errorf("解析 %s 失败: %w", jf, uErr)
+			return nil, fmt.Errorf("%s: %w", i18n.T("cliRelease.release.parseFileFailed", jf), uErr)
 		}
 		for _, rec := range recs {
 			if rec.Name == "" || rec.SHA256 == "" || isReleaseManifestAsset(rec.Name) {
@@ -512,24 +515,24 @@ func writeAtomicPublishManifests(outDir, ver string, byName map[string]ReleaseAs
 	}
 	sumsPath := filepath.Join(outDir, "SHA256SUMS.txt")
 	if err := os.WriteFile(sumsPath, []byte(strings.Join(lines, "\n")+"\n"), 0o644); err != nil {
-		return "", "", fmt.Errorf("写入 SHA256SUMS.txt 失败: %w", err)
+		return "", "", fmt.Errorf("%s: %w", i18n.T("cliRelease.release.writeSumsFailed"), err)
 	}
 	caskPath := filepath.Join(outDir, "motehalo.rb")
 	if err := os.WriteFile(caskPath, []byte(pkgbuild.RenderHomebrewCask(ver, arm64SHA, amd64SHA)), 0o644); err != nil {
-		return "", "", fmt.Errorf("写入 motehalo.rb 失败: %w", err)
+		return "", "", fmt.Errorf("%s: %w", i18n.T("cliRelease.release.writeCaskFailed"), err)
 	}
 	return sumsPath, caskPath, nil
 }
 
 func publishAtomicReleaseFiles(repoRoot string, opts AtomicPublishOptions, assetCount int, sumsPath, caskPath string) int {
 	if opts.ReleaseID <= 0 || strings.TrimSpace(opts.UploadURL) == "" {
-		fmt.Fprintln(os.Stderr, "[release atomic-publish] --publish 缺少 --release-id 或 --upload-url")
+		fmt.Fprintln(os.Stderr, i18n.T("cliRelease.release.atomicMissingTarget"))
 		return 1
 	}
 	owner, repo := resolveRepoOwnerName(repoRoot, opts.RepoOwner, opts.RepoName)
 	token := resolveGitHubPublishToken(repoRoot, opts.Token)
 	if token == "" {
-		fmt.Fprintln(os.Stderr, "[release atomic-publish] 缺少 GITHUB_TOKEN 凭据")
+		fmt.Fprintln(os.Stderr, i18n.T("cliRelease.release.atomicMissingToken"))
 		return 1
 	}
 	toUpload := []string{sumsPath, caskPath}
@@ -544,18 +547,18 @@ func publishAtomicReleaseFiles(repoRoot string, opts AtomicPublishOptions, asset
 	}
 	apiClient, uploadClient := newGitHubHTTPClients()
 	if err := uploadGitHubReleaseAssetsConcurrent(apiClient, uploadClient, owner, repo, opts.ReleaseID, opts.UploadURL, token, toUpload, true, 4); err != nil {
-		fmt.Fprintf(os.Stderr, "[release atomic-publish] 上传最终清单失败: %v\n", err)
+		fmt.Fprint(os.Stderr, i18n.T("cliRelease.release.atomicUploadManifestFailed", err))
 		return 1
 	}
 	if opts.KeepDraft {
-		fmt.Printf("[release atomic-publish] 已按要求保持 Draft 态（%d 份清单上传完毕）\n", len(toUpload))
+		fmt.Print(i18n.T("cliRelease.release.atomicKeptDraft", len(toUpload)))
 		return 0
 	}
 	pubResp, pubErr := publishGitHubRelease(apiClient, owner, repo, token, opts.ReleaseID, opts.Prerelease)
 	if pubErr != nil {
-		fmt.Fprintf(os.Stderr, "[release atomic-publish] 原子转正 Draft Release 失败: %v\n", pubErr)
+		fmt.Fprint(os.Stderr, i18n.T("cliRelease.release.atomicPromoteFailed", pubErr))
 		return 1
 	}
-	fmt.Printf("[release atomic-publish] 原子发布成功 (%d 份三端制品 + %d 份清单): %s\n", assetCount, len(toUpload), pubResp.HTMLURL)
+	fmt.Print(i18n.T("cliRelease.release.atomicDone", assetCount, len(toUpload), pubResp.HTMLURL))
 	return 0
 }

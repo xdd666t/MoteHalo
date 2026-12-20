@@ -2,7 +2,9 @@
 // 支持指针实时调宽、键盘微调与双击/Home 恢复响应式默认宽度。
 
 import React, { useEffect, useRef, useState } from "react";
+import { t, useAppLocale } from "@motehalo/core-i18n";
 import { ShellTestTags } from "../ShellContracts";
+import "../locales/zh-CN";
 import { ShellLayoutSpec } from "../ShellSpecs";
 
 export interface SidebarResizeHandleProps {
@@ -34,6 +36,7 @@ export const SidebarResizeHandle: React.FC<SidebarResizeHandleProps> = ({
   onResetWidth,
   onDraggingChange,
 }) => {
+  useAppLocale();
   const [hovered, setHovered] = useState(false);
   const [focused, setFocused] = useState(false);
   const [dragging, setDragging] = useState(false);
@@ -114,11 +117,11 @@ export const SidebarResizeHandle: React.FC<SidebarResizeHandleProps> = ({
         role="separator"
         tabIndex={0}
         aria-orientation="vertical"
-        aria-label="拖动调整侧边栏宽度，双击恢复默认宽度"
+        aria-label={t("shell:sidebar.resizeAria")}
         aria-valuemin={minWidth}
         aria-valuemax={maxWidth}
         aria-valuenow={currentWidth}
-        title="拖动调整侧边栏宽度，双击恢复默认宽度"
+        title={t("shell:sidebar.resizeAria")}
         onMouseEnter={() => setHovered(true)}
         onMouseLeave={() => setHovered(false)}
         onFocus={() => setFocused(true)}

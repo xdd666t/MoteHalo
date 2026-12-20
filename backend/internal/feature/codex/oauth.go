@@ -20,6 +20,7 @@ import (
 	"motehalo/backend/internal/ai/hostenv"
 	"motehalo/backend/internal/ai/oauth"
 	"motehalo/backend/internal/ai/spi"
+	"motehalo/backend/internal/core/i18n"
 	"motehalo/backend/internal/core/logging"
 	"motehalo/backend/internal/feature/codex/proto"
 )
@@ -123,10 +124,10 @@ func (p *Plugin) StartOAuth(ctx context.Context, req spi.StartOAuthReq) (spi.OAu
 func (p *Plugin) SubmitOAuthCallback(ctx context.Context, loginID, callbackURL string) error {
 	parsed, err := url.Parse(strings.TrimSpace(callbackURL))
 	if err != nil {
-		return fmt.Errorf("回调链接格式无效: %w", err)
+		return fmt.Errorf("%s: %w", i18n.T("codex.oauthInvalidCallbackURL"), err)
 	}
 	if parsed.Path != "/auth/callback" {
-		return errors.New("回调链接路径必须为 /auth/callback")
+		return errors.New(i18n.T("codex.oauthCallbackPathMismatch"))
 	}
 	_, err = p.handleCallbackQuery(ctx, loginID, parsed.Query())
 	return err
@@ -170,9 +171,9 @@ func (p *Plugin) startBrowserOAuth(ctx context.Context, reauthAccountID string) 
 	authURL := strings.TrimRight(p.AuthBaseURL, "/") + "/oauth/authorize?" + q.Encode()
 
 	expiresAt := time.Now().Add(5 * time.Minute).UnixMilli()
-	hint := "完成浏览器授权后会自动回到 MoteHalo；若未自动跳转，可复制地址栏回调链接粘贴至下方。"
+	hint := i18n.T("codex.oauthHintAuto")
 	if bindErr != nil {
-		hint = fmt.Sprintf("本地端口 %d/%d 均被占用，请完成浏览器授权后复制回调链接粘贴至下方。", oauthCallbackPort, oauthFallbackPort)
+		hint = i18n.T("codex.oauthHintPortBusy", oauthCallbackPort, oauthFallbackPort)
 	}
 	view := spi.OAuthSessionView{
 		Platform: PlatformID, Mode: "browser", LoginID: loginID, AuthURL: authURL,
@@ -196,22 +197,22 @@ func (p *Plugin) startBrowserOAuth(ctx context.Context, reauthAccountID string) 
 
 func (p *Plugin) handleCallbackQuery(ctx context.Context, loginID string, q url.Values) (string, error) {
 	if errParam := strings.TrimSpace(q.Get("error")); errParam != "" {
-		msg := strings.TrimSpace(fmt.Sprintf("授权被拒绝: %s %s", errParam, strings.TrimSpace(q.Get("error_description"))))
+		msg := strings.TrimSpace(i18n.T("codex.oauthDenied", errParam, strings.TrimSpace(q.Get("error_description"))))
 		p.svc.OAuth.Finish(loginID, "failed", msg)
 		return "", errors.New(msg)
 	}
 	code, gotState := strings.TrimSpace(q.Get("code")), strings.TrimSpace(q.Get("state"))
 	if code == "" || gotState == "" {
-		return "", errors.New("回调缺少 code 或 state 参数")
+		return "", errors.New(i18n.T("codex.oauthCallbackMissingParams"))
 	}
 	p.oauthMu.Lock()
 	pending := p.pending
 	p.oauthMu.Unlock()
 	if pending == nil || pending.LoginID != loginID {
-		return "", errors.New("OAuth 会话已失效，请重新发起")
+		return "", errors.New(i18n.T("codex.oauthSessionExpired"))
 	}
 	if gotState != pending.State {
-		return "", errors.New("回调 state 校验失败")
+		return "", errors.New(i18n.T("codex.oauthStateMismatch"))
 	}
 	tokens, err := p.exchangeCode(ctx, code, pending.CodeVerifier, pending.RedirectURI)
 	if err != nil {
@@ -253,7 +254,7 @@ func (p *Plugin) exchangeCode(ctx context.Context, code, verifier, redirectURI s
 	defer resp.Body.Close()
 	body, _ := io.ReadAll(io.LimitReader(resp.Body, 128*1024))
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
-		return tokenBundle{}, fmt.Errorf("Codex Token 交换失败 (HTTP %d)", resp.StatusCode)
+		return tokenBundle{}, errors.New(i18n.T("codex.oauthTokenExchangeHTTP", resp.StatusCode))
 	}
 	var tok struct {
 		IDToken      string `json:"id_token"`
@@ -261,7 +262,7 @@ func (p *Plugin) exchangeCode(ctx context.Context, code, verifier, redirectURI s
 		RefreshToken string `json:"refresh_token"`
 	}
 	if err = json.Unmarshal(body, &tok); err != nil || strings.TrimSpace(tok.AccessToken) == "" {
-		return tokenBundle{}, errors.New("Codex Token 响应无效")
+		return tokenBundle{}, errors.New(i18n.T("codex.oauthTokenInvalidResp"))
 	}
 	return tokenBundle{IDToken: strings.TrimSpace(tok.IDToken), AccessToken: strings.TrimSpace(tok.AccessToken), RefreshToken: strings.TrimSpace(tok.RefreshToken)}, nil
 }

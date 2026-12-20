@@ -26,6 +26,7 @@
         }
         var mode = "system";
         var accent = "";
+        var locale = "zh-CN";
         try {
           var raw = window.localStorage.getItem("motehalo.operation_trace.v1") || window.localStorage.getItem("mote.operation_trace.v1");
           if (raw) {
@@ -37,9 +38,14 @@
               if (typeof parsed["settings.accent_color"] === "string" && /^#[0-9a-fA-F]{6}$/.test(parsed["settings.accent_color"])) {
                 accent = parsed["settings.accent_color"];
               }
+              if (typeof parsed["settings.locale"] === "string" && /^en(?:[-_]|$)/i.test(parsed["settings.locale"].trim())) {
+                locale = "en-US";
+              }
             }
           }
         } catch (_) {}
+        root.lang = locale;
+        root.dataset.bootLocale = locale;
         var dark = mode === "dark" || (mode === "system" && window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches);
         root.dataset.theme = dark ? "dark" : "light";
         if (dark) root.classList.add("dark");
@@ -346,6 +352,16 @@
         </div>
       </div>
     </div>
+    <script>
+      (function () {
+        if (document.documentElement.dataset.bootLocale === "en-US") {
+          var pop = document.querySelector(".motehalo-boot-popover");
+          var app = document.querySelector(".motehalo-boot-app");
+          if (pop) pop.setAttribute("aria-label", "Loading AI Quick Switcher");
+          if (app) app.setAttribute("aria-label", "Starting MoteHalo");
+        }
+      })();
+    </script>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

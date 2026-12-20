@@ -8,6 +8,8 @@ import {
   useTraceState,
 } from "@motehalo/app-desktop-ipc";
 import { OperationTraceKeys } from "@motehalo/core-persistence";
+import { t } from "@motehalo/core-i18n";
+import "../locales/zh-CN";
 import {
   DefaultWebdavStatusSnapshot,
   normalizeWebdavSnapshot,
@@ -223,7 +225,7 @@ function useWebdavRestoreAndBackupActions(args: {
       }
       if (res.decryptError) showMoteHaloToast(res.decryptError);
     } catch (err) {
-      showMoteHaloToast(err instanceof Error ? err.message : "拉取快照预览失败");
+      showMoteHaloToast(err instanceof Error ? err.message : t("settings:webdav.toastPreviewFailed"));
     } finally {
       setPreviewBusy(false);
     }
@@ -241,12 +243,12 @@ function useWebdavRestoreAndBackupActions(args: {
       });
       const items = (res.items as WebdavBackupItem[]) ?? [];
       if (items.length === 0) {
-        showMoteHaloToast("远端目录中暂无可恢复的加密快照");
+        showMoteHaloToast(t("settings:webdav.toastNoRemoteSnapshot"));
         return;
       }
       await handlePreviewRestore(items[0].fileName);
     } catch (err) {
-      showMoteHaloToast(err instanceof Error ? err.message : "获取最新快照失败");
+      showMoteHaloToast(err instanceof Error ? err.message : t("settings:webdav.toastLatestFailed"));
     } finally {
       setPreviewLatestLoading(false);
     }
@@ -257,7 +259,7 @@ function useWebdavRestoreAndBackupActions(args: {
     const usingVault = restorePreview.unlocked && restorePreview.autoUnlockedVault && !useCustomDecryptPwd;
     const effectivePwd = usingVault ? undefined : customDecryptPwd.trim();
     if (!usingVault && !effectivePwd) {
-      showMoteHaloToast("请先输入该快照的同步加密主密码并解密预览");
+      showMoteHaloToast(t("settings:webdav.toastNeedDecryptPass"));
       return;
     }
     setApplyBusy(true);
@@ -273,10 +275,14 @@ function useWebdavRestoreAndBackupActions(args: {
       await loadSnapshot();
       await onRestored?.();
       showMoteHaloToast(
-        `已${res.mode === "replace" ? "覆盖" : "合并"}恢复：新增 ${res.diff.totalAdded} · 更新 ${res.diff.totalUpdated}`,
+        t("settings:webdav.toastRestoreDone", {
+          mode: res.mode === "replace" ? t("settings:webdav.modeReplace") : t("settings:webdav.modeMerge"),
+          added: res.diff.totalAdded,
+          updated: res.diff.totalUpdated,
+        }),
       );
     } catch (err) {
-      showMoteHaloToast(err instanceof Error ? err.message : "云端恢复失败");
+      showMoteHaloToast(err instanceof Error ? err.message : t("settings:webdav.toastRestoreFailed"));
     } finally {
       setApplyBusy(false);
     }
@@ -291,9 +297,9 @@ function useWebdavRestoreAndBackupActions(args: {
       queryClient.setQueryData<{ items: unknown[] }>(WEBDAV_LIST_BACKUPS_KEY, (prev) => ({
         items: ((prev?.items as WebdavBackupItem[]) ?? []).filter((x) => x.fileName !== item.fileName),
       }));
-      showMoteHaloToast(`已删除云端快照：${item.fileName}`);
+      showMoteHaloToast(t("settings:webdav.toastDeleted", { file: item.fileName }));
     } catch (err) {
-      showMoteHaloToast(err instanceof Error ? err.message : "删除远端快照失败");
+      showMoteHaloToast(err instanceof Error ? err.message : t("settings:webdav.toastDeleteFailed"));
     }
   };
 
@@ -302,9 +308,9 @@ function useWebdavRestoreAndBackupActions(args: {
     setDecryptorExportingFile(fileName);
     try {
       const res = await env.backend.call("webdav.exportDecryptor", { fileName });
-      showMoteHaloToast(`已生成离线单文件解密器：${res.htmlPath}`);
+      showMoteHaloToast(t("settings:webdav.toastDecryptorExported", { path: res.htmlPath }));
     } catch (err) {
-      showMoteHaloToast(err instanceof Error ? err.message : "导出离线解密器失败");
+      showMoteHaloToast(err instanceof Error ? err.message : t("settings:webdav.toastDecryptorFailed"));
     } finally {
       setDecryptorExportingFile(null);
     }
@@ -335,25 +341,25 @@ function buildWebdavSyncActions(args: {
     draft.setEnabled(next);
     try {
       await persistWebdavToggleWithFallback(draft.persistConfig, draft.snapshot.config, { enabled: next }, !next);
-      showMoteHaloToast(next ? "已启用 WebDAV 云端同步" : "已停用 WebDAV 云端同步");
+      showMoteHaloToast(next ? t("settings:webdav.toastEnabled") : t("settings:webdav.toastDisabled"));
     } catch (err) {
       draft.setEnabled(!next);
-      showMoteHaloToast(err instanceof Error ? err.message : "保存 WebDAV 开关失败");
+      showMoteHaloToast(err instanceof Error ? err.message : t("settings:webdav.toastToggleFailed"));
     }
   };
 
   const handleToggleAutoSync = async (next: boolean) => {
     if (next && !draft.snapshot.config.hasSyncPassphrase && !draft.syncPassDraft.trim()) {
-      showMoteHaloToast("请先设置「同步加密主密码」后再开启 24 小时自动备份");
+      showMoteHaloToast(t("settings:webdav.toastAutoNeedPass"));
       return;
     }
     draft.setAutoSync(next);
     try {
       await persistWebdavToggleWithFallback(draft.persistConfig, draft.snapshot.config, { autoSync: next }, !next);
-      showMoteHaloToast(next ? "已开启 24 小时后台静默加密备份" : "已关闭 24 小时自动备份");
+      showMoteHaloToast(next ? t("settings:webdav.toastAutoEnabled") : t("settings:webdav.toastAutoDisabled"));
     } catch (err) {
       draft.setAutoSync(!next);
-      showMoteHaloToast(err instanceof Error ? err.message : "更新自动备份策略失败");
+      showMoteHaloToast(err instanceof Error ? err.message : t("settings:webdav.toastAutoFailed"));
     }
   };
 
@@ -371,23 +377,23 @@ function buildWebdavSyncActions(args: {
       await draft.persistConfig({ enabled: true });
       const res = await env.backend.call("webdav.testConnection", {});
       await draft.loadSnapshot();
-      showMoteHaloToast(res.message || "WebDAV 连接校验成功");
+      showMoteHaloToast(res.message || t("settings:webdav.toastTestOk"));
       if (showBackups) void handleRefreshList();
     } catch (err) {
-      showMoteHaloToast(err instanceof Error ? err.message : "连接测试失败");
+      showMoteHaloToast(err instanceof Error ? err.message : t("settings:webdav.toastTestFailed"));
     }
   };
 
   const handleUploadNow = async (force = false) => {
     if (busy) return;
     if (!draft.snapshot.config.hasSyncPassphrase && !draft.syncPassDraft.trim()) {
-      showMoteHaloToast("请先设置「同步加密主密码」后再执行云端上传（MoteHalo 严禁明文凭据上云）");
+      showMoteHaloToast(t("settings:webdav.toastUploadNeedPass"));
       return;
     }
     try {
       const saved = await draft.persistConfig({ enabled: true });
       if (!saved.config.hasSyncPassphrase) {
-        showMoteHaloToast("请先设置「同步加密主密码」后再执行云端上传（MoteHalo 严禁明文凭据上云）");
+        showMoteHaloToast(t("settings:webdav.toastUploadNeedPass"));
         return;
       }
       const res = await env.backend.call("webdav.uploadNow", { force });
@@ -398,7 +404,7 @@ function buildWebdavSyncActions(args: {
         void queryClient.invalidateQueries({ queryKey: WEBDAV_LIST_BACKUPS_KEY });
       }
     } catch (err) {
-      showMoteHaloToast(err instanceof Error ? err.message : "云端加密上传失败");
+      showMoteHaloToast(err instanceof Error ? err.message : t("settings:webdav.toastUploadFailed"));
     }
   };
 
@@ -447,7 +453,7 @@ export function useWebdavController(options: UseWebdavControllerOptions = {}) {
   const handleRefreshList = useCallback(async () => {
     const res = await backupsQuery.refetch();
     if (res.error) {
-      showMoteHaloToast(res.error instanceof Error ? res.error.message : "拉取远端快照列表失败");
+      showMoteHaloToast(res.error instanceof Error ? res.error.message : t("settings:webdav.toastListFailed"));
     }
   }, [backupsQuery]);
 

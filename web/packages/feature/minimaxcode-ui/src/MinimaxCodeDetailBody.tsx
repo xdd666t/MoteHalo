@@ -1,5 +1,7 @@
+import "./locales/zh-CN";
 import React from "react";
 import { MoteHaloBadge, MoteHaloProgressBar } from "@motehalo/core-design-system";
+import { t, useAppLocale } from "@motehalo/core-i18n";
 import {
   formatShortDateTime,
   maskIdentity,
@@ -15,6 +17,7 @@ import {
 export const MinimaxCodeDetailBody: React.FC<{
   readonly ctx: PlatformDetailRenderContext<MinimaxCodePayload, MinimaxCodeQuota>;
 }> = ({ ctx }) => {
+  useAppLocale();
   const { account, privacyMode } = ctx;
   const p = account.payload ?? { region: account.partitionKey || "cn" };
   const q = account.quota;
@@ -28,19 +31,19 @@ export const MinimaxCodeDetailBody: React.FC<{
       >
         <div>
           <div className="text-[10px]" style={{ color: "var(--motehalo-text-tertiary)" }}>
-            区域分区
+            {t("minimaxcode:detail.region")}
           </div>
-          <div className="mt-0.5 font-semibold">{regLabel === "EN" ? "国际区 (EN)" : "国内区 (CN)"}</div>
+          <div className="mt-0.5 font-semibold">{regLabel === "EN" ? t("minimaxcode:region.en") : t("minimaxcode:region.cn")}</div>
         </div>
         <div>
           <div className="text-[10px]" style={{ color: "var(--motehalo-text-tertiary)" }}>
-            套餐计划
+            {t("minimaxcode:detail.plan")}
           </div>
           <div className="mt-0.5 font-semibold">{q?.plan || p.planType || "FREE"}</div>
         </div>
         <div>
           <div className="text-[10px]" style={{ color: "var(--motehalo-text-tertiary)" }}>
-            账号标识
+            {t("minimaxcode:detail.identity")}
           </div>
           <div className="mt-0.5 truncate font-mono">
             {maskIdentity(p.email || p.nickname || account.identity, privacyMode)}
@@ -48,12 +51,12 @@ export const MinimaxCodeDetailBody: React.FC<{
         </div>
         <div>
           <div className="text-[10px]" style={{ color: "var(--motehalo-text-tertiary)" }}>
-            每日签到
+            {t("minimaxcode:detail.dailyCheckin")}
           </div>
           <div className="mt-0.5 font-semibold">
             {p.checkin?.checkedInToday
-              ? `已签到 · 连签 ${p.checkin.streakDays ?? 0} 天`
-              : p.checkin?.lastMessage || "未签到"}
+              ? t("minimaxcode:detail.checkedInStreak", { days: p.checkin.streakDays ?? 0 })
+              : p.checkin?.lastMessage || t("minimaxcode:detail.notCheckedIn")}
           </div>
         </div>
       </div>
@@ -61,7 +64,7 @@ export const MinimaxCodeDetailBody: React.FC<{
       {q?.buckets && q.buckets.length > 0 && (
         <div className="flex flex-col gap-2">
           <div className="font-semibold" style={{ color: "var(--motehalo-text-secondary)" }}>
-            积分包明细
+            {t("minimaxcode:detail.bucketTitle")}
           </div>
           {q.buckets.map((bucket, idx) => {
             const pct = bucket.granted > 0 ? Math.min(100, Math.round((bucket.remaining / bucket.granted) * 100)) : 0;
@@ -81,9 +84,9 @@ export const MinimaxCodeDetailBody: React.FC<{
                   style={{ color: "var(--motehalo-text-tertiary)" }}
                 >
                   <span>
-                    剩余 {Math.round(bucket.remaining)} / 总额 {Math.round(bucket.granted)}
+                    {t("minimaxcode:detail.bucketStats", { remaining: Math.round(bucket.remaining), total: Math.round(bucket.granted) })}
                   </span>
-                  {bucket.expireAt ? <span>到期：{formatShortDateTime(bucket.expireAt)}</span> : null}
+                  {bucket.expireAt ? <span>{t("minimaxcode:detail.bucketExpires", { time: formatShortDateTime(bucket.expireAt) })}</span> : null}
                 </div>
               </div>
             );

@@ -1,5 +1,7 @@
+import "./locales/zh-CN";
 import React from "react";
 import { MoteHaloBadge, MoteHaloProgressBar } from "@motehalo/core-design-system";
+import { t, useAppLocale } from "@motehalo/core-i18n";
 import {
   formatShortDateTime,
   maskIdentity,
@@ -12,6 +14,7 @@ import { formatCodeBuddyPartitionLabel, type CodeBuddyPayload, type CodeBuddyQuo
 export const CodeBuddyDetailBody: React.FC<{
   readonly ctx: PlatformDetailRenderContext<CodeBuddyPayload, CodeBuddyQuota>;
 }> = ({ ctx }) => {
+  useAppLocale();
   const { account, privacyMode } = ctx;
   const p = account.payload ?? { partition: account.partitionKey || "codebuddy_cn" };
   const q = account.quota;
@@ -23,7 +26,7 @@ export const CodeBuddyDetailBody: React.FC<{
       <div className="grid grid-cols-2 gap-2">
         <div className="rounded-[9px] p-2.5" style={{ backgroundColor: "var(--motehalo-surface-subtle)" }}>
           <div className="text-[11px]" style={{ color: "var(--motehalo-text-tertiary)" }}>
-            账号 / 邮箱
+            {t("codebuddy:detail.accountEmail")}
           </div>
           <div className="mt-0.5 truncate font-semibold">
             {maskIdentity(p.email || p.nickname || account.identity, privacyMode)}
@@ -31,7 +34,7 @@ export const CodeBuddyDetailBody: React.FC<{
         </div>
         <div className="rounded-[9px] p-2.5" style={{ backgroundColor: "var(--motehalo-surface-subtle)" }}>
           <div className="text-[11px]" style={{ color: "var(--motehalo-text-tertiary)" }}>
-            分区 / 套餐
+            {t("codebuddy:detail.partitionPlan")}
           </div>
           <div className="mt-0.5 flex items-center gap-1.5">
             <MoteHaloBadge tone="neutral">{formatCodeBuddyPartitionLabel(part)}</MoteHaloBadge>
@@ -43,11 +46,17 @@ export const CodeBuddyDetailBody: React.FC<{
       {q?.hasUsage || q?.isUnlimited ? (
         <div className="flex flex-col gap-1.5 rounded-[10px] p-3" style={{ backgroundColor: "var(--motehalo-surface-subtle)" }}>
           <div className="flex items-center justify-between text-[11px]">
-            <span className="font-semibold">{q.isEnterprise ? "企业用量周期" : "资源包总积分"}</span>
+            <span className="font-semibold">
+              {q.isEnterprise ? t("codebuddy:detail.enterpriseCycle") : t("codebuddy:detail.packageTotal")}
+            </span>
             <span className="font-mono tabular-nums">
               {q.isUnlimited
-                ? "无限制"
-                : `剩余 ${Math.round(q.remainingCredits)} / ${Math.round(q.totalCredits)} (${q.remainingPercent}%)`}
+                ? t("codebuddy:detail.unlimited")
+                : t("codebuddy:detail.remainingSummary", {
+                    remaining: Math.round(q.remainingCredits),
+                    total: Math.round(q.totalCredits),
+                    pct: q.remainingPercent,
+                  })}
             </span>
           </div>
           <MoteHaloProgressBar
@@ -58,7 +67,7 @@ export const CodeBuddyDetailBody: React.FC<{
           {q.groups && q.groups.length > 0 ? (
             <div className="mt-1 flex flex-col gap-1.5 border-t pt-2" style={{ borderColor: "var(--motehalo-border)" }}>
               <div className="text-[11px] font-semibold" style={{ color: "var(--motehalo-text-secondary)" }}>
-                积分分组明细
+                {t("codebuddy:detail.groupBreakdown")}
               </div>
               {q.groups.map((grp, idx) => (
                 <div key={`${grp.key}-${idx}`} className="flex flex-col gap-1">
@@ -97,20 +106,20 @@ export const CodeBuddyDetailBody: React.FC<{
           className="rounded-[9px] px-3 py-2 text-[11px]"
           style={{ backgroundColor: "var(--motehalo-warning-soft)", color: "var(--motehalo-warning)" }}
         >
-          额度状态提醒：{q.dosageMessage || p.dosageNotifyZh}
+          {t("codebuddy:detail.dosageAlert", { message: q.dosageMessage || p.dosageNotifyZh || "" })}
         </div>
       ) : null}
 
       <div className="grid grid-cols-2 gap-2 text-[11px]" style={{ color: "var(--motehalo-text-tertiary)" }}>
-        <div>UID：{p.uid || "--"}</div>
-        <div>企业：{p.enterpriseName || p.enterpriseId || "个人版"}</div>
-        <div>周期重置：{q?.resetAtMs ? formatShortDateTime(q.resetAtMs) : "--"}</div>
-        <div>域名：{p.domain || (part === "codebuddy_cn" ? "www.codebuddy.cn" : "www.codebuddy.ai")}</div>
+        <div>{t("codebuddy:detail.uid", { value: p.uid || "--" })}</div>
+        <div>{t("codebuddy:detail.enterprise", { value: p.enterpriseName || p.enterpriseId || t("codebuddy:detail.personal") })}</div>
+        <div>{t("codebuddy:detail.resetAt", { value: q?.resetAtMs ? formatShortDateTime(q.resetAtMs) : "--" })}</div>
+        <div>{t("codebuddy:detail.domain", { value: p.domain || (part === "codebuddy_cn" ? "www.codebuddy.cn" : "www.codebuddy.ai") })}</div>
         {q?.paymentType || p.paymentType ? (
-          <div>计费方式：{q?.paymentType || p.paymentType}</div>
+          <div>{t("codebuddy:detail.billing", { value: q?.paymentType || p.paymentType || "" })}</div>
         ) : null}
         {q?.expiring24h && q.expiring24h > 0 ? (
-          <div>24h 内临期：{Math.round(q.expiring24h)}</div>
+          <div>{t("codebuddy:detail.expiring24h", { value: Math.round(q.expiring24h) })}</div>
         ) : null}
       </div>
     </div>

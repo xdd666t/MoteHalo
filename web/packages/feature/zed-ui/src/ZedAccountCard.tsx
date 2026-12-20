@@ -1,6 +1,8 @@
+import "./locales/zh-CN";
 import React from "react";
 import { Clock } from "lucide-react";
 import { MoteHaloBadge, MoteHaloProgressBar } from "@motehalo/core-design-system";
+import { t, useAppLocale } from "@motehalo/core-i18n";
 import {
   formatRemainingDuration,
   maskIdentity,
@@ -19,6 +21,7 @@ function formatCents(cents?: number): string {
 export const ZedAccountCard: React.FC<{
   readonly ctx: PlatformCardRenderContext<ZedPayload, ZedQuota>;
 }> = ({ ctx }) => {
+  useAppLocale();
   const { account } = ctx;
   const p = account.payload ?? {};
   const q = account.quota;
@@ -28,7 +31,7 @@ export const ZedAccountCard: React.FC<{
   const planBadge = (account.projection?.planLabel || q?.plan || p.planRaw || "FREE").toUpperCase();
   const subtitle = [
     p.displayName && p.displayName !== rawIdentity ? maskIdentity(p.displayName, ctx.privacyMode) : undefined,
-    p.hasOverdueInvoices ? "存在逾期账单" : undefined,
+    p.hasOverdueInvoices ? t("zed:card.overdueInvoices") : undefined,
     account.notes,
   ]
     .filter(Boolean)
@@ -59,7 +62,7 @@ export const ZedAccountCard: React.FC<{
         platform="zed"
         title={displayTitle}
         subtitle={subtitle || "Zed IDE"}
-        copyLabel="复制 Zed 账号"
+        copyLabel={t("zed:card.copyLabel")}
         errorReason={alertMessage && !hasReauthAction ? alertMessage : undefined}
         errorTestId={`zed-error-icon-${account.id}`}
         groupName={ctx.groupName}
@@ -71,7 +74,7 @@ export const ZedAccountCard: React.FC<{
             <MoteHaloBadge tone={planBadgeTone(planBadge)}>{planBadge}</MoteHaloBadge>
             {ctx.isActive && (
               <MoteHaloBadge tone="success" dot>
-                当前
+                {t("zed:common.active")}
               </MoteHaloBadge>
             )}
           </>
@@ -100,7 +103,7 @@ export const ZedAccountCard: React.FC<{
               <span style={{ color: "var(--motehalo-text-tertiary)" }}>Edit Predictions</span>
               <span className="font-mono font-semibold tabular-nums" style={{ color: "var(--motehalo-text-primary)" }}>
                 {q.editPredictionsUnlimited
-                  ? `已用 ${q.editPredictionsUsed ?? 0} / 无限`
+                  ? t("zed:card.editPredictionsUnlimited", { used: q.editPredictionsUsed ?? 0 })
                   : `${q.editPredictionsUsed ?? 0} / ${q.editPredictionsLimitRaw || "--"} (${q.editPredictionsPercent}%)`}
               </span>
             </div>
@@ -114,9 +117,9 @@ export const ZedAccountCard: React.FC<{
 
         {!q?.hasTokenSpend && !q?.hasEditPredictions ? (
           <div className="flex items-center justify-between gap-2 text-[11px]">
-            <span style={{ color: "var(--motehalo-text-tertiary)" }}>Zed 配额</span>
+            <span style={{ color: "var(--motehalo-text-tertiary)" }}>{t("zed:card.quotaLabel")}</span>
             <span className="font-mono font-semibold tabular-nums" style={{ color: "var(--motehalo-text-secondary)" }}>
-              {q?.isUnlimited ? "无限制" : q?.hasUsage ? `${q.remainingPercent}%` : "待刷新"}
+              {q?.isUnlimited ? t("zed:common.unlimited") : q?.hasUsage ? `${q.remainingPercent}%` : t("zed:common.pendingRefresh")}
             </span>
           </div>
         ) : null}
@@ -127,7 +130,7 @@ export const ZedAccountCard: React.FC<{
             style={{ color: "var(--motehalo-text-tertiary)" }}
           >
             <Clock size={9} />
-            {formatRemainingDuration(q.billingPeriodEndMs, nowMs)}后周期结束
+            {t("zed:card.periodEndsIn", { wait: formatRemainingDuration(q.billingPeriodEndMs, nowMs) })}
           </div>
         ) : null}
       </div>
@@ -144,7 +147,7 @@ export const ZedAccountCard: React.FC<{
               onClick={ctx.onReauth}
               className="shrink-0 font-semibold underline cursor-pointer"
             >
-              重新授权
+              {t("zed:common.reauthBtn")}
             </button>
           }
         />
@@ -156,8 +159,8 @@ export const ZedAccountCard: React.FC<{
         isRefreshing={isRefreshing}
         switchTitle={
           ctx.isActive
-            ? "当前已是此账号，点击可重写系统凭据并重启 Zed"
-            : "切到此账号并重启 Zed"
+            ? t("zed:card.switchActiveTitle")
+            : t("zed:card.switchTitle")
         }
         switchDisabled={isSwitching}
         onSwitch={ctx.onSwitch}

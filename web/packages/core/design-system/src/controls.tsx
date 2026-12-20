@@ -2,7 +2,9 @@ import React from "react";
 import * as Switch from "@radix-ui/react-switch";
 import { cva } from "class-variance-authority";
 import { Minus, Square, X } from "lucide-react";
+import { t, useAppLocale } from "@motehalo/core-i18n";
 import { cn } from "./cn";
+import "./locales/zh-CN";
 
 export type ButtonVariant = "primary" | "secondary" | "ghost" | "danger" | "soft";
 export type ButtonSize = "sm" | "md";
@@ -282,14 +284,16 @@ export const WindowControls: React.FC<{
   readonly onMinimize: () => void;
   readonly onMaximize: () => void;
   readonly onClose: () => void;
-}> = ({ maximized = false, onMinimize, onMaximize, onClose }) => (
+}> = ({ maximized = false, onMinimize, onMaximize, onClose }) => {
+  useAppLocale();
+  return (
   <div
     className="flex items-center shrink-0"
     style={{ WebkitAppRegion: "no-drag" } as React.CSSProperties}
   >
     <button
       type="button"
-      aria-label="最小化"
+      aria-label={t("designSystem:window.minimize")}
       onClick={onMinimize}
       className="h-7 w-9 inline-flex items-center justify-center rounded-[6px] cursor-pointer transition-colors hover:bg-[var(--motehalo-surface-subtle)]"
       style={{ color: "var(--motehalo-text-secondary)" }}
@@ -299,8 +303,8 @@ export const WindowControls: React.FC<{
     <button
       type="button"
       data-testid="window-maximize-btn"
-      aria-label={maximized ? "还原窗口" : "最大化窗口"}
-      title={maximized ? "还原" : "最大化"}
+      aria-label={maximized ? t("designSystem:window.restoreWindow") : t("designSystem:window.maximizeWindow")}
+      title={maximized ? t("designSystem:window.restore") : t("designSystem:window.maximize")}
       aria-pressed={maximized}
       onClick={onMaximize}
       className="h-7 w-9 inline-flex items-center justify-center rounded-[6px] cursor-pointer transition-colors hover:bg-[var(--motehalo-surface-subtle)]"
@@ -310,7 +314,7 @@ export const WindowControls: React.FC<{
     </button>
     <button
       type="button"
-      aria-label="关闭窗口"
+      aria-label={t("designSystem:window.closeWindow")}
       onClick={onClose}
       className="h-7 w-9 inline-flex items-center justify-center rounded-[6px] cursor-pointer transition-colors hover:bg-[var(--motehalo-danger)] hover:text-white"
       style={{ color: "var(--motehalo-text-secondary)" }}
@@ -318,4 +322,5 @@ export const WindowControls: React.FC<{
       <X size={14} strokeWidth={1.75} />
     </button>
   </div>
-);
+  );
+};

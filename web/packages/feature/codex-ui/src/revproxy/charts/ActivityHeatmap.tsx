@@ -1,4 +1,6 @@
+import "../../locales/zh-CN";
 import React, { useMemo, useState } from "react";
+import { getAppLocale, t, useAppLocale } from "@motehalo/core-i18n";
 import { formatCompactTokens, formatUsd, type Report } from "../types";
 
 export interface ActivityHeatmapProps {
@@ -6,9 +8,10 @@ export interface ActivityHeatmapProps {
   readonly onSelectDay: (range: { from: number; to: number }) => void;
 }
 
-const WEEK_LABELS = ["", "一", "", "三", "", "五", ""];
+const WEEK_LABEL_KEYS = ["", "codex:revproxy.charts.weekMon", "", "codex:revproxy.charts.weekWed", "", "codex:revproxy.charts.weekFri", ""];
 
 export const ActivityHeatmap: React.FC<ActivityHeatmapProps> = ({ yearReport, onSelectDay }) => {
+  const locale = useAppLocale();
   // @ephemeral-state: 当前悬停的日期格索引
   const [hoveredTs, setHoveredTs] = useState<number | null>(null);
 
@@ -37,7 +40,7 @@ export const ActivityHeatmap: React.FC<ActivityHeatmapProps> = ({ yearReport, on
           if (n > maxN) maxN = n;
           if (d === 0 && cursor.getMonth() !== lastMonth) {
             lastMonth = cursor.getMonth();
-            months.push({ col: colIdx, label: `${lastMonth + 1}月` });
+            months.push({ col: colIdx, label: t("codex:revproxy.charts.monthLabel", { m: lastMonth + 1 }) });
           }
         } else {
           col.push(0);
@@ -47,7 +50,7 @@ export const ActivityHeatmap: React.FC<ActivityHeatmapProps> = ({ yearReport, on
       cols.push(col);
     }
     return { weeks: cols, monthLabels: months, peak: maxN };
-  }, [yearReport]);
+  }, [yearReport, locale]);
 
   const levelBg = (n: number): string => {
     if (n <= 0) return "color-mix(in srgb, var(--motehalo-border) 68%, var(--motehalo-surface-subtle))";
@@ -64,11 +67,16 @@ export const ActivityHeatmap: React.FC<ActivityHeatmapProps> = ({ yearReport, on
       <div className="flex flex-wrap items-center justify-between gap-2 text-[11px]" style={{ color: "var(--motehalo-text-tertiary)" }}>
         <span>
           {hoveredTs
-            ? `${new Date(hoveredTs).toLocaleDateString("zh-CN")} · ${hovered?.n ?? 0} 次请求 · ${formatCompactTokens(hovered?.tokens ?? 0)} Token · ${formatUsd(hovered?.cost ?? 0)}`
-            : `近 365 天累计 ${yearReport?.total?.n ?? 0} 次调用 · 点击近 30 天有数据的日期可下钻`}
+            ? t("codex:revproxy.charts.heatmapHover", {
+                date: new Date(hoveredTs).toLocaleDateString(getAppLocale()),
+                n: hovered?.n ?? 0,
+                tokens: formatCompactTokens(hovered?.tokens ?? 0),
+                cost: formatUsd(hovered?.cost ?? 0),
+              })
+            : t("codex:revproxy.charts.heatmapSummary", { n: yearReport?.total?.n ?? 0 })}
         </span>
         <div className="flex items-center gap-1 text-[10px]">
-          <span>少</span>
+          <span>{t("codex:revproxy.charts.less")}</span>
           {[0, 0.2, 0.45, 0.72, 1].map((lv) => (
             <span
               key={lv}
@@ -76,7 +84,7 @@ export const ActivityHeatmap: React.FC<ActivityHeatmapProps> = ({ yearReport, on
               style={{ background: levelBg(lv * peak) }}
             />
           ))}
-          <span>多</span>
+          <span>{t("codex:revproxy.charts.more")}</span>
         </div>
       </div>
 
@@ -94,9 +102,9 @@ export const ActivityHeatmap: React.FC<ActivityHeatmapProps> = ({ yearReport, on
           </div>
           <div className="flex gap-1.5">
             <div className="flex flex-col justify-between py-0.5 text-[9.5px]" style={{ color: "var(--motehalo-text-tertiary)" }}>
-              {WEEK_LABELS.map((w, idx) => (
+              {WEEK_LABEL_KEYS.map((w, idx) => (
                 <span key={idx} className="h-[11px] leading-[11px]">
-                  {w}
+                  {w ? t(w) : ""}
                 </span>
               ))}
             </div>
@@ -115,7 +123,7 @@ export const ActivityHeatmap: React.FC<ActivityHeatmapProps> = ({ yearReport, on
                         onMouseEnter={() => setHoveredTs(ts)}
                         onFocus={() => setHoveredTs(ts)}
                         onClick={() => clickable && onSelectDay({ from: ts, to: ts + 86400000 })}
-                        aria-label={`${new Date(ts).toLocaleDateString("zh-CN")} ${n} 次`}
+                        aria-label={t("codex:revproxy.charts.heatmapAria", { date: new Date(ts).toLocaleDateString(getAppLocale()), n })}
                         className="h-[11px] w-[11px] rounded-[2.5px] transition-transform hover:scale-125 disabled:cursor-default disabled:hover:scale-100"
                         style={{ background: levelBg(n), opacity: 1 }}
                       />

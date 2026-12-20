@@ -1,3 +1,4 @@
+import { t } from "@motehalo/core-i18n";
 import type { AccountHealth, AccountProjection, PublicAccountEnvelope } from "./types";
 
 export type AISortBy =
@@ -525,7 +526,7 @@ export function buildSavedConfigPreset(
   const id = overwriteId || `preset_${Date.now().toString(36)}`;
   const entry: AIConfigPreset = {
     id,
-    name: name.trim() || "未命名方案",
+    name: name.trim() || t("aiSdk:filters.untitledPreset"),
     groupFilters: [...effectiveGroupFilters(cur)],
     tierFilters: [...cur.tierFilters],
     healthFilters: [...cur.healthFilters],

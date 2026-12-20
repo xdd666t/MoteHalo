@@ -12,6 +12,7 @@ import (
 	"strings"
 	"time"
 
+	"motehalo/backend/internal/core/i18n"
 	"motehalo/backend/internal/feature/codex/revproxy/gateway"
 )
 
@@ -59,7 +60,7 @@ func (m *Manager) UninstallEngine(ctx context.Context) (EngineInfo, error) {
 	m.mu.Lock()
 	if m.engineState.Downloading {
 		m.mu.Unlock()
-		return EngineInfo{}, errors.New("CLIProxyAPI 正在下载中，请稍候再卸载")
+		return EngineInfo{}, errors.New(i18n.T("codex.engineDownloadingUninstall"))
 	}
 	m.mu.Unlock()
 
@@ -72,7 +73,7 @@ func (m *Manager) UninstallEngine(ctx context.Context) (EngineInfo, error) {
 	}
 	if dir := gateway.ManagedEngineDir(m.store.RootDir()); dir != "" {
 		if err := gateway.RemoveManagedEngineDir(dir); err != nil {
-			return EngineInfo{}, fmt.Errorf("移除托管 CLIProxyAPI 引擎目录失败: %w", err)
+			return EngineInfo{}, fmt.Errorf("%s: %w", i18n.T("codex.engineRemoveManagedFailed"), err)
 		}
 	}
 	if strings.TrimSpace(cfg.CustomBinaryPath) != "" {
@@ -82,7 +83,7 @@ func (m *Manager) UninstallEngine(ctx context.Context) (EngineInfo, error) {
 			return nil
 		})
 		if err != nil {
-			return EngineInfo{}, fmt.Errorf("清除自定义二进制路径失败: %w", err)
+			return EngineInfo{}, fmt.Errorf("%s: %w", i18n.T("codex.engineClearCustomPathFailed"), err)
 		}
 	}
 
@@ -101,10 +102,10 @@ func (m *Manager) DownloadEngine(ctx context.Context) (EngineInfo, error) {
 	m.mu.Lock()
 	if m.engineState.Downloading {
 		m.mu.Unlock()
-		return EngineInfo{}, errors.New("CLIProxyAPI 正在下载中，请稍候")
+		return EngineInfo{}, errors.New(i18n.T("codex.engineDownloadingWait"))
 	}
 	m.engineState.Downloading, m.engineState.DownloadPercent = true, 5
-	m.engineState.DownloadStage, m.engineState.DownloadError = "正在获取 CLIProxyAPI 最新发布信息", ""
+	m.engineState.DownloadStage, m.engineState.DownloadError = i18n.T("codex.engineFetchingLatest"), ""
 	m.mu.Unlock()
 	m.emitUpdated()
 
@@ -127,7 +128,7 @@ func (m *Manager) DownloadEngine(ctx context.Context) (EngineInfo, error) {
 func (m *Manager) installExtractedBinary(vb gateway.VerifiedBinary, fail func(error) (EngineInfo, error)) (EngineInfo, error) {
 	dir := gateway.ManagedEngineDir(m.store.RootDir())
 	if dir == "" {
-		return fail(errors.New("无法解析本地数据目录"))
+		return fail(errors.New(i18n.T("codex.engineCannotResolveDataDir")))
 	}
 	if err := os.MkdirAll(dir, 0o700); err != nil {
 		return fail(err)
@@ -139,7 +140,7 @@ func (m *Manager) installExtractedBinary(vb gateway.VerifiedBinary, fail func(er
 		if err := m.waitForIdle(context.Background()); err != nil {
 			return fail(err)
 		}
-		m.setDownloadProgress(92, "正在暂停旧引擎以原子更新")
+		m.setDownloadProgress(92, i18n.T("codex.engineStoppingForUpdate"))
 		_ = m.stopProcessesOnly()
 	}
 	binPath := filepath.Join(dir, gateway.ManagedBinaryName(runtime.GOOS))

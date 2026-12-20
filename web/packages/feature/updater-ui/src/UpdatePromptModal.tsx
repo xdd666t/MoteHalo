@@ -2,6 +2,8 @@ import React, { useEffect, useMemo } from "react";
 import { AlertTriangle, CheckCircle2, Download, RefreshCw, Sparkles, X } from "lucide-react";
 import { useScopedStore, useStore } from "@motehalo/core-foundation";
 import { MoteHaloBadge, MoteHaloButton } from "@motehalo/core-design-system";
+import { t, useAppLocale } from "@motehalo/core-i18n";
+import "./locales/zh-CN";
 import type { UpdatePromptCallbacks, UpdaterPromptInfo } from "@motehalo/domain";
 import {
   createUpdatePromptStore,
@@ -31,6 +33,7 @@ export const UpdatePromptModalContent: React.FC<UpdatePromptModalContentProps> =
   onClose,
   callbacks,
 }) => {
+  const locale = useAppLocale();
   const store = useScopedStore(() =>
     createUpdatePromptStore({
       info,
@@ -49,7 +52,7 @@ export const UpdatePromptModalContent: React.FC<UpdatePromptModalContentProps> =
   const currentPrimaryLabel = useStore(store, (s) => s.primaryLabel);
   const view = useMemo(
     () => deriveUpdatePromptView(current, currentPrimaryLabel),
-    [current, currentPrimaryLabel],
+    [current, currentPrimaryLabel, locale],
   );
   const statusKind = view.statusKind;
   const notesHtml = useMemo(
@@ -104,21 +107,21 @@ export const UpdatePromptModalContent: React.FC<UpdatePromptModalContentProps> =
               <Sparkles size={13} />
             </span>
             <h2 className="text-[15px] font-semibold tracking-tight">{view.titleText}</h2>
-            {current.forceUpdate && <MoteHaloBadge tone="danger">强制更新</MoteHaloBadge>}
+            {current.forceUpdate && <MoteHaloBadge tone="danger">{t("updater:dialog.forceBadge")}</MoteHaloBadge>}
           </div>
           <div className="flex flex-wrap items-center gap-2 text-xs">
             <span className="font-mono" style={{ color: "var(--motehalo-text-tertiary)" }}>
-              当前 v{current.currentVersion || "-"}
+              {t("updater:dialog.currentVersion", { version: current.currentVersion || "-" })}
             </span>
             <span style={{ color: "var(--motehalo-text-tertiary)" }}>→</span>
-            <MoteHaloBadge tone="accent">最新 v{current.latestVersion || "-"}</MoteHaloBadge>
+            <MoteHaloBadge tone="accent">{t("updater:dialog.latestVersion", { version: current.latestVersion || "-" })}</MoteHaloBadge>
           </div>
         </div>
 
         {!current.forceUpdate && (
           <button
             type="button"
-            aria-label="关闭弹窗"
+            aria-label={t("updater:dialog.closeAria")}
             data-testid="updater-close-btn"
             onClick={() => store.getState().closeFromHeader()}
             className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-[8px] cursor-pointer transition-colors hover:bg-[var(--motehalo-surface-subtle)]"
@@ -167,7 +170,7 @@ export const UpdatePromptModalContent: React.FC<UpdatePromptModalContentProps> =
 
         <div className="flex flex-col gap-1.5">
           <div className="text-xs font-semibold" style={{ color: "var(--motehalo-text-secondary)" }}>
-            更新内容
+            {t("updater:dialog.releaseNotesHeading")}
           </div>
           <div
             className="max-h-[240px] overflow-y-auto rounded-[11px] p-3.5 text-[13px] leading-6"
@@ -183,7 +186,7 @@ export const UpdatePromptModalContent: React.FC<UpdatePromptModalContentProps> =
                 dangerouslySetInnerHTML={{ __html: notesHtml }}
               />
             ) : (
-              <div style={{ color: "var(--motehalo-text-tertiary)" }}>常规体验优化与问题修复</div>
+              <div style={{ color: "var(--motehalo-text-tertiary)" }}>{t("updater:dialog.defaultReleaseNotes")}</div>
             )}
           </div>
         </div>
@@ -206,7 +209,7 @@ export const UpdatePromptModalContent: React.FC<UpdatePromptModalContentProps> =
                 data-testid="updater-skip-btn"
                 onClick={() => store.getState().skipVersion()}
               >
-                跳过此版本
+                {t("updater:dialog.skipVersion")}
               </MoteHaloButton>
             )}
             <MoteHaloButton
@@ -215,7 +218,7 @@ export const UpdatePromptModalContent: React.FC<UpdatePromptModalContentProps> =
               data-testid="updater-later-btn"
               onClick={() => store.getState().snooze()}
             >
-              稍后更新
+              {t("updater:dialog.later")}
             </MoteHaloButton>
           </>
         )}

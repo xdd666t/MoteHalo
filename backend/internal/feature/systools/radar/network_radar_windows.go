@@ -14,6 +14,7 @@ import (
 
 	"golang.org/x/sys/windows/registry"
 
+	"motehalo/backend/internal/core/i18n"
 	"motehalo/backend/internal/core/process"
 	"motehalo/backend/internal/feature/systools/metrics"
 )
@@ -112,7 +113,7 @@ func ReadActiveAdapterDetail(selectedName string, adapters []metrics.NetworkAdap
 	}
 
 	detail := ActiveAdapterDetail{
-		Name:    "自动聚合",
+		Name:    i18n.T("systools.autoAggregate"),
 		Gateway: gwIP,
 	}
 	if chosenRow != nil {
@@ -231,13 +232,13 @@ func SetSystemProxyEnabled(enabled bool, adapters []metrics.NetworkAdapterInfo) 
 		registry.QUERY_VALUE|registry.SET_VALUE,
 	)
 	if err != nil {
-		return ReadSystemProxyStatus(adapters), fmt.Errorf("打开系统代理注册表项失败: %w", err)
+		return ReadSystemProxyStatus(adapters), fmt.Errorf("%s: %w", i18n.T("systools.openProxyRegFailed"), err)
 	}
 	defer key.Close()
 
 	server, _, _ := key.GetStringValue("ProxyServer")
 	if enabled && strings.TrimSpace(server) == "" {
-		return ReadSystemProxyStatus(adapters), fmt.Errorf("尚未配置系统代理服务器地址，请先在代理软件或系统设置中配置")
+		return ReadSystemProxyStatus(adapters), fmt.Errorf("%s", i18n.T("systools.proxyServerMissing"))
 	}
 
 	val := uint32(0)
@@ -245,7 +246,7 @@ func SetSystemProxyEnabled(enabled bool, adapters []metrics.NetworkAdapterInfo) 
 		val = 1
 	}
 	if err := key.SetDWordValue("ProxyEnable", val); err != nil {
-		return ReadSystemProxyStatus(adapters), fmt.Errorf("写入系统代理开关失败: %w", err)
+		return ReadSystemProxyStatus(adapters), fmt.Errorf("%s: %w", i18n.T("systools.writeProxySwitchFailed"), err)
 	}
 	_, _, _ = procInternetSetOptionW.Call(0, internetOptionSettingsChg, 0, 0)
 	_, _, _ = procInternetSetOptionW.Call(0, internetOptionRefresh, 0, 0)

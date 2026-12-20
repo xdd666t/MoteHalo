@@ -1,6 +1,7 @@
 import React from "react";
 import { Check, Edit3, Plus, Trash2, X } from "lucide-react";
 import { MoteHaloButton, MoteHaloIconButton, MoteHaloInput } from "@motehalo/core-design-system";
+import { t, useAppLocale } from "@motehalo/core-i18n";
 import type { AccountGroup, AccountTag } from "@motehalo/ai-sdk";
 
 export interface GroupsManagerTabProps {
@@ -33,7 +34,9 @@ export const GroupsManagerTab: React.FC<GroupsManagerTabProps> = ({
   onCancelEdit,
   onRenameGroup,
   onDeleteGroup,
-}) => (
+}) => {
+  useAppLocale();
+  return (
   <>
     <div className="flex items-center gap-2">
       <div className="flex-1">
@@ -47,7 +50,7 @@ export const GroupsManagerTab: React.FC<GroupsManagerTabProps> = ({
               onCreateGroup();
             }
           }}
-          placeholder={`新建 ${activeLabel} 分组名称`}
+          placeholder={t("aiWorkbench:groupTags.newGroupPlaceholder", { label: activeLabel })}
         />
       </div>
       <MoteHaloButton
@@ -58,7 +61,7 @@ export const GroupsManagerTab: React.FC<GroupsManagerTabProps> = ({
         icon={<Plus size={13} />}
         onClick={onCreateGroup}
       >
-        新建
+        {t("aiWorkbench:groupTags.createBtn")}
       </MoteHaloButton>
     </div>
 
@@ -71,7 +74,7 @@ export const GroupsManagerTab: React.FC<GroupsManagerTabProps> = ({
           color: "var(--motehalo-text-tertiary)",
         }}
       >
-        该平台暂无分组，可在上方新建或导入备份自动同步（删除分组不会移除账号）。
+        {t("aiWorkbench:groupTags.emptyGroups")}
       </div>
     ) : (
       <div className="flex flex-col gap-1.5">
@@ -97,10 +100,10 @@ export const GroupsManagerTab: React.FC<GroupsManagerTabProps> = ({
                     }
                   }}
                 />
-                <MoteHaloIconButton size="sm" title="确认重命名" aria-label="确认重命名" onClick={() => onRenameGroup(g.id)}>
+                <MoteHaloIconButton size="sm" title={t("aiWorkbench:groupTags.confirmRename")} aria-label={t("aiWorkbench:groupTags.confirmRename")} onClick={() => onRenameGroup(g.id)}>
                   <Check size={13} />
                 </MoteHaloIconButton>
-                <MoteHaloIconButton size="sm" title="取消重命名" aria-label="取消重命名" onClick={onCancelEdit}>
+                <MoteHaloIconButton size="sm" title={t("aiWorkbench:groupTags.cancelRename")} aria-label={t("aiWorkbench:groupTags.cancelRename")} onClick={onCancelEdit}>
                   <X size={13} />
                 </MoteHaloIconButton>
               </div>
@@ -110,10 +113,10 @@ export const GroupsManagerTab: React.FC<GroupsManagerTabProps> = ({
                   {g.name}
                 </span>
                 <div className="flex shrink-0 items-center gap-1">
-                  <MoteHaloIconButton size="sm" title="重命名" aria-label="重命名" onClick={() => onStartEdit(g.id, g.name)}>
+                  <MoteHaloIconButton size="sm" title={t("aiWorkbench:groupTags.rename")} aria-label={t("aiWorkbench:groupTags.rename")} onClick={() => onStartEdit(g.id, g.name)}>
                     <Edit3 size={12} />
                   </MoteHaloIconButton>
-                  <MoteHaloIconButton size="sm" variant="danger" title="删除分组" aria-label="删除分组" onClick={() => onDeleteGroup(g.id)}>
+                  <MoteHaloIconButton size="sm" variant="danger" title={t("aiWorkbench:groupTags.deleteGroup")} aria-label={t("aiWorkbench:groupTags.deleteGroup")} onClick={() => onDeleteGroup(g.id)}>
                     <Trash2 size={12} />
                   </MoteHaloIconButton>
                 </div>
@@ -124,7 +127,8 @@ export const GroupsManagerTab: React.FC<GroupsManagerTabProps> = ({
       </div>
     )}
   </>
-);
+  );
+};
 
 export interface TagsManagerTabProps {
   readonly activeLabel: string;
@@ -162,7 +166,9 @@ export const TagsManagerTab: React.FC<TagsManagerTabProps> = ({
   onRenameTag,
   onRequestDelete,
   onConfirmDeleteTag,
-}) => (
+}) => {
+  useAppLocale();
+  return (
   <>
     <div className="flex items-center gap-2">
       <div className="flex-1">
@@ -176,7 +182,7 @@ export const TagsManagerTab: React.FC<TagsManagerTabProps> = ({
               onCreateTag();
             }
           }}
-          placeholder={`新建 ${activeLabel} 标签名称`}
+          placeholder={t("aiWorkbench:groupTags.newTagPlaceholder", { label: activeLabel })}
         />
       </div>
       <MoteHaloButton
@@ -187,7 +193,7 @@ export const TagsManagerTab: React.FC<TagsManagerTabProps> = ({
         icon={<Plus size={13} />}
         onClick={onCreateTag}
       >
-        新建
+        {t("aiWorkbench:groupTags.createBtn")}
       </MoteHaloButton>
     </div>
 
@@ -200,7 +206,7 @@ export const TagsManagerTab: React.FC<TagsManagerTabProps> = ({
           color: "var(--motehalo-text-tertiary)",
         }}
       >
-        该平台暂无自定义标签，可在上方新建后用于账号编辑、批量打标与筛选。
+        {t("aiWorkbench:groupTags.emptyTags")}
       </div>
     ) : (
       <div className="flex flex-col gap-1.5">
@@ -231,14 +237,14 @@ export const TagsManagerTab: React.FC<TagsManagerTabProps> = ({
                   />
                   <MoteHaloIconButton
                     size="sm"
-                    title="确认重命名"
-                    aria-label="确认重命名"
+                    title={t("aiWorkbench:groupTags.confirmRename")}
+                    aria-label={t("aiWorkbench:groupTags.confirmRename")}
                     data-testid={`tag-manager-rename-confirm-${tag.id}`}
                     onClick={() => onRenameTag(tag.id)}
                   >
                     <Check size={13} />
                   </MoteHaloIconButton>
-                  <MoteHaloIconButton size="sm" title="取消重命名" aria-label="取消重命名" onClick={onCancelEdit}>
+                  <MoteHaloIconButton size="sm" title={t("aiWorkbench:groupTags.cancelRename")} aria-label={t("aiWorkbench:groupTags.cancelRename")} onClick={onCancelEdit}>
                     <X size={13} />
                   </MoteHaloIconButton>
                 </div>
@@ -248,7 +254,7 @@ export const TagsManagerTab: React.FC<TagsManagerTabProps> = ({
                   data-testid={`tag-manager-delete-confirm-${tag.id}`}
                 >
                   <span className="truncate text-[11px] font-medium" style={{ color: "var(--motehalo-danger)" }}>
-                    删除 #{tag.name} 并从 {count} 个账号移除？
+                    {t("aiWorkbench:groupTags.deleteTagConfirm", { name: tag.name, count })}
                   </span>
                   <div className="flex shrink-0 items-center gap-1">
                     <MoteHaloButton
@@ -258,10 +264,10 @@ export const TagsManagerTab: React.FC<TagsManagerTabProps> = ({
                       data-testid={`tag-manager-delete-yes-${tag.id}`}
                       onClick={() => onConfirmDeleteTag(tag.id)}
                     >
-                      确认删除
+                      {t("aiWorkbench:groupTags.confirmDelete")}
                     </MoteHaloButton>
                     <MoteHaloButton size="sm" variant="ghost" disabled={saving} onClick={() => onRequestDelete(null)}>
-                      取消
+                      {t("aiWorkbench:groupTags.cancel")}
                     </MoteHaloButton>
                   </div>
                 </div>
@@ -280,14 +286,14 @@ export const TagsManagerTab: React.FC<TagsManagerTabProps> = ({
                         border: "1px solid var(--motehalo-border)",
                       }}
                     >
-                      {count > 0 ? `${count} 个账号` : "未使用"}
+                      {count > 0 ? t("aiWorkbench:groupTags.tagCount", { count }) : t("aiWorkbench:groupTags.tagUnused")}
                     </span>
                   </div>
                   <div className="flex shrink-0 items-center gap-1">
                     <MoteHaloIconButton
                       size="sm"
-                      title="重命名标签"
-                      aria-label="重命名标签"
+                      title={t("aiWorkbench:groupTags.renameTag")}
+                      aria-label={t("aiWorkbench:groupTags.renameTag")}
                       data-testid={`tag-manager-edit-${tag.id}`}
                       onClick={() => onStartEdit(tag.id, tag.name)}
                     >
@@ -296,8 +302,8 @@ export const TagsManagerTab: React.FC<TagsManagerTabProps> = ({
                     <MoteHaloIconButton
                       size="sm"
                       variant="danger"
-                      title="删除标签"
-                      aria-label="删除标签"
+                      title={t("aiWorkbench:groupTags.deleteTag")}
+                      aria-label={t("aiWorkbench:groupTags.deleteTag")}
                       data-testid={`tag-manager-delete-${tag.id}`}
                       onClick={() => onRequestDelete(tag.id)}
                     >
@@ -312,4 +318,5 @@ export const TagsManagerTab: React.FC<TagsManagerTabProps> = ({
       </div>
     )}
   </>
-);
+  );
+};

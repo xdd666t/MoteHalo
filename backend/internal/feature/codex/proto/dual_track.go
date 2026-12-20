@@ -9,13 +9,14 @@ import (
 
 	"motehalo/backend/internal/ai/hostenv"
 	"motehalo/backend/internal/ai/spi"
+	"motehalo/backend/internal/core/i18n"
 )
 
 // UpsertAPIKey 新增或更新 Codex API Key（含中转站 Base URL、模型与可选双轨 OAuth 绑定）。
 func UpsertAPIKey(ctx context.Context, store spi.PlatformStore, host spi.HostServices, in APIKeyInput) (spi.StoredAccount, error) {
 	rawKey := strings.TrimSpace(in.APIKey)
 	if rawKey == "" && strings.TrimSpace(in.ID) == "" {
-		return spi.StoredAccount{}, errors.New("API Key 不能为空")
+		return spi.StoredAccount{}, errors.New(i18n.T("codex.apiKeyEmpty"))
 	}
 	var existing *spi.StoredAccount
 	if strings.TrimSpace(in.ID) != "" {
@@ -76,21 +77,21 @@ func ResolveBoundOAuthAccount(
 ) (Payload, Credentials, string, []string, error) {
 	id := strings.TrimSpace(boundAccountID)
 	if id == "" {
-		return Payload{}, Credentials{}, "", nil, errors.New("OAuth 账号 ID 不能为空")
+		return Payload{}, Credentials{}, "", nil, errors.New(i18n.T("codex.oauthIDEmpty"))
 	}
 	if store == nil {
-		return Payload{}, Credentials{}, "", nil, errors.New("账号存储尚未初始化")
+		return Payload{}, Credentials{}, "", nil, errors.New(i18n.T("codex.storeNotInitialized"))
 	}
 	boundAcc, found, err := store.GetAccount(ctx, id)
 	if err != nil || !found {
-		return Payload{}, Credentials{}, "", nil, errors.New("绑定的 Codex OAuth 账号不存在，请重新选择")
+		return Payload{}, Credentials{}, "", nil, errors.New(i18n.T("codex.boundOAuthMissing"))
 	}
 	boundPL := DecodePayload(boundAcc)
 	if strings.EqualFold(boundPL.AuthMode, "apikey") {
-		return Payload{}, Credentials{}, "", nil, errors.New("仅支持绑定 ChatGPT OAuth 账号，不能绑定 API Key 账号")
+		return Payload{}, Credentials{}, "", nil, errors.New(i18n.T("codex.boundOAuthMustBeOAuth"))
 	}
 	if err := ValidateSwitchPreconditions(boundAcc, boundPL); err != nil {
-		return Payload{}, Credentials{}, "", nil, fmt.Errorf("绑定的 OAuth 账号不可用: %w", err)
+		return Payload{}, Credentials{}, "", nil, fmt.Errorf("%s: %w", i18n.T("codex.boundOAuthUnavailable"), err)
 	}
 	if mismatchMsg := CheckCredentialIdentityMismatch(boundAcc, boundPL, openCreds(boundAcc)); mismatchMsg != "" {
 		return Payload{}, Credentials{}, "", nil, errors.New(mismatchMsg)
@@ -100,7 +101,7 @@ func ResolveBoundOAuthAccount(
 		return Payload{}, Credentials{}, "", nil, err
 	}
 	if strings.TrimSpace(boundCreds.AccessToken) == "" {
-		return Payload{}, Credentials{}, "", nil, errors.New("绑定的 OAuth 账号缺少有效 access_token")
+		return Payload{}, Credentials{}, "", nil, errors.New(i18n.T("codex.boundOAuthMissingAccessToken"))
 	}
 	return boundPL, boundCreds, spi.NonEmptyOr(boundAcc.Identity, boundAcc.DisplayName), warns, nil
 }
@@ -116,7 +117,7 @@ func BuildSwitchAuthAndBearer(
 ) (map[string]any, string, []string, error) {
 	if strings.EqualFold(pl.AuthMode, "apikey") && strings.TrimSpace(pl.APIBaseURL) != "" && strings.TrimSpace(pl.BoundOAuthAccountID) != "" {
 		if strings.TrimSpace(creds.APIKey) == "" {
-			return nil, "", nil, errors.New("API Key 账号缺少有效密钥")
+			return nil, "", nil, errors.New(i18n.T("codex.apiKeyMissingSecret"))
 		}
 		boundPL, boundCreds, _, warns, err := ResolveBoundOAuthAccount(ctx, store, pl.BoundOAuthAccountID, openCreds, refreshFn)
 		if err != nil {
@@ -183,18 +184,18 @@ type BindAPIKeyOAuthParams struct {
 func BindAPIKeyOAuth(ctx context.Context, p BindAPIKeyOAuthParams, accountID, oauthAccountID, taskID string) (bool, string, error) {
 	accID, oauthID := strings.TrimSpace(accountID), strings.TrimSpace(oauthAccountID)
 	if accID == "" {
-		return false, "", errors.New("目标 API Key 账号 ID 不能为空")
+		return false, "", errors.New(i18n.T("codex.targetAPIKeyIDEmpty"))
 	}
 	acc, found, err := p.Svc.Store.GetAccount(ctx, accID)
 	if err != nil || !found {
-		return false, "", errors.New("目标 API Key 账号不存在")
+		return false, "", errors.New(i18n.T("codex.targetAPIKeyMissing"))
 	}
 	pl := DecodePayload(acc)
 	if !strings.EqualFold(pl.AuthMode, "apikey") {
-		return false, "", errors.New("仅 API Key 账号支持绑定 OAuth 登录身份")
+		return false, "", errors.New(i18n.T("codex.bindAPIKeyOnly"))
 	}
 	if oauthID != "" && strings.TrimSpace(pl.APIBaseURL) == "" {
-		return false, "", errors.New("请先为该 API Key 账号填写自定义 Base URL（中转站地址）后再绑定 OAuth")
+		return false, "", errors.New(i18n.T("codex.bindAPIKeyNeedBaseURL"))
 	}
 	if oauthID != "" {
 		if _, _, _, _, err = ResolveBoundOAuthAccount(ctx, p.Svc.Store, oauthID, p.OpenCreds, p.RefreshFn); err != nil {
@@ -252,19 +253,19 @@ func hotApplyAPIKeyOAuth(ctx context.Context, p BindAPIKeyOAuthParams, updated s
 	}
 	if p.Svc.SwitchSafety != nil && opID != "" {
 		p.Svc.SwitchSafety.BeginCustomSwitchProgress(opID, PlatformID, updated.ID, label, "manual", []spi.SwitchProgressStep{
-			{Key: "prepare", Title: "校验 OAuth 绑定配置", Status: "running", Detail: "正在校验目标账号并留存切前快照"},
-			{Key: "stop_client", Title: "优雅退出 Codex 客户端", Status: rest},
-			{Key: "write_creds", Title: "热写入双轨登录凭据", Status: "pending"},
-			{Key: "cooldown", Title: "自然冷却等待", Status: rest},
-			{Key: "launch_client", Title: "模拟桌面启动", Status: rest},
-			{Key: "verify", Title: "核验状态就绪", Status: "pending"},
+			{Key: "prepare", Title: i18n.T("codex.stepPrepareOAuthBind"), Status: "running", Detail: i18n.T("codex.stepPrepareOAuthBindDetail")},
+			{Key: "stop_client", Title: i18n.T("codex.stepStopCodexClient"), Status: rest},
+			{Key: "write_creds", Title: i18n.T("codex.stepWriteDualTrackCreds"), Status: "pending"},
+			{Key: "cooldown", Title: i18n.T("codex.stepCooldown"), Status: rest},
+			{Key: "launch_client", Title: i18n.T("codex.stepSimulateLaunch"), Status: rest},
+			{Key: "verify", Title: i18n.T("codex.stepVerifyReady"), Status: "pending"},
 		})
 	}
 	res, sErr := p.SwitchFn(ctx, updated, spi.SwitchOptions{
 		Platform: PlatformID, AccountID: updated.ID, OperationID: opID, Trigger: "manual", AutoIdleWriteOnly: !p.RestartOnSwitch,
 	})
 	if p.Svc.SwitchSafety != nil && opID != "" {
-		msg := "已热更新 OAuth 绑定"
+		msg := i18n.T("codex.hotUpdatedOAuthBind")
 		if sErr != nil {
 			msg = sErr.Error()
 		}

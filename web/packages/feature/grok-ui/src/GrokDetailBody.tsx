@@ -1,5 +1,7 @@
+import "./locales/zh-CN";
 import React from "react";
 import { MoteHaloBadge, MoteHaloProgressBar } from "@motehalo/core-design-system";
+import { t, useAppLocale } from "@motehalo/core-i18n";
 import {
   formatShortDateTime,
   maskIdentity,
@@ -16,6 +18,7 @@ function formatCents(cents?: number): string {
 export const GrokDetailBody: React.FC<{
   readonly ctx: PlatformDetailRenderContext<GrokPayload, GrokQuota>;
 }> = ({ ctx }) => {
+  useAppLocale();
   const { account, privacyMode } = ctx;
   const p = account.payload ?? {};
   const q = account.quota;
@@ -27,7 +30,7 @@ export const GrokDetailBody: React.FC<{
       <div className="grid grid-cols-2 gap-2">
         <div className="rounded-[9px] p-2.5" style={{ backgroundColor: "var(--motehalo-surface-subtle)" }}>
           <div className="text-[11px]" style={{ color: "var(--motehalo-text-tertiary)" }}>
-            账号 / 标识
+            {t("grok:detail.identity")}
           </div>
           <div className="mt-0.5 truncate font-semibold">
             {maskIdentity(account.displayName || p.email || account.identity, privacyMode)}
@@ -35,7 +38,7 @@ export const GrokDetailBody: React.FC<{
         </div>
         <div className="rounded-[9px] p-2.5" style={{ backgroundColor: "var(--motehalo-surface-subtle)" }}>
           <div className="text-[11px]" style={{ color: "var(--motehalo-text-tertiary)" }}>
-            认证模式 / 套餐
+            {t("grok:detail.authAndPlan")}
           </div>
           <div className="mt-0.5 flex items-center gap-1.5">
             <MoteHaloBadge tone={isApiKey ? "neutral" : planBadgeTone(plan)}>{plan}</MoteHaloBadge>
@@ -46,10 +49,10 @@ export const GrokDetailBody: React.FC<{
 
       {isApiKey ? (
         <div className="flex flex-col gap-1.5 rounded-[10px] p-3 text-[11px]" style={{ backgroundColor: "var(--motehalo-surface-subtle)" }}>
-          <div>API Base URL：{p.apiBaseUrl || "xAI 官方默认端点"}</div>
-          <div>模型 ID：{p.apiModel || "默认模型"}</div>
+          <div>{t("grok:detail.apiBaseUrl", { url: p.apiBaseUrl || t("grok:detail.officialEndpoint") })}</div>
+          <div>{t("grok:detail.modelId", { model: p.apiModel || t("grok:detail.defaultModel") })}</div>
           <div style={{ color: "var(--motehalo-text-tertiary)" }}>
-            安全策略：API Key 仅加密存储于 MoteHalo 密钥库，多开或启动终端时通过 XAI_API_KEY 环境变量注入，不写入明文配置文件。
+            {t("grok:detail.securityNote")}
           </div>
         </div>
       ) : (
@@ -57,20 +60,21 @@ export const GrokDetailBody: React.FC<{
           {q?.hasUsage ? (
             <div className="flex flex-col gap-1.5 rounded-[10px] p-3" style={{ backgroundColor: "var(--motehalo-surface-subtle)" }}>
               <div className="flex items-center justify-between text-[11px]">
-                <span className="font-semibold">周期剩余额度</span>
+                <span className="font-semibold">{t("grok:detail.cycleRemaining")}</span>
                 <span className="font-mono font-semibold tabular-nums">{q.remainingPercent}%</span>
               </div>
               <MoteHaloProgressBar percent={q.remainingPercent} tone={quotaTone(q.remainingPercent)} height={6} />
               <div className="grid grid-cols-2 gap-2 pt-1 text-[11px]" style={{ color: "var(--motehalo-text-tertiary)" }}>
-                <div>预付余额：{q.prepaidBalanceCents !== undefined ? formatCents(q.prepaidBalanceCents) : "--"}</div>
+                <div>{t("grok:detail.prepaidLabel", { val: q.prepaidBalanceCents !== undefined ? formatCents(q.prepaidBalanceCents) : "--" })}</div>
                 <div>
-                  按需消耗：
-                  {q.onDemandUsedCents !== undefined
-                    ? `${formatCents(q.onDemandUsedCents)} / ${formatCents(q.onDemandCapCents)}`
-                    : "--"}
+                  {t("grok:detail.onDemandLabel", {
+                    val: q.onDemandUsedCents !== undefined
+                      ? `${formatCents(q.onDemandUsedCents)} / ${formatCents(q.onDemandCapCents)}`
+                      : "--",
+                  })}
                 </div>
-                <div>高频任务：{q.frequentLimit ? `${q.frequentUsage ?? 0} / ${q.frequentLimit}` : "--"}</div>
-                <div>周期重置：{q.periodEndMs ? formatShortDateTime(q.periodEndMs) : "--"}</div>
+                <div>{t("grok:detail.frequentLabel", { val: q.frequentLimit ? `${q.frequentUsage ?? 0} / ${q.frequentLimit}` : "--" })}</div>
+                <div>{t("grok:detail.resetLabel", { val: q.periodEndMs ? formatShortDateTime(q.periodEndMs) : "--" })}</div>
               </div>
               {q.products && q.products.length > 0 ? (
                 <div
@@ -78,7 +82,7 @@ export const GrokDetailBody: React.FC<{
                   style={{ borderColor: "var(--motehalo-border)" }}
                 >
                   <div className="text-[11px] font-semibold" style={{ color: "var(--motehalo-text-secondary)" }}>
-                    产品额度明细
+                    {t("grok:detail.productDetails")}
                   </div>
                   {q.products.map((prod, idx) => {
                     const usedPct =
@@ -97,7 +101,7 @@ export const GrokDetailBody: React.FC<{
                               ? `${Math.round(prod.used)} / ${Math.round(prod.total)}`
                               : ""}
                             {usedPct !== undefined
-                              ? `${prod.used !== undefined && prod.total !== undefined ? " · " : ""}已用 ${usedPct}%`
+                              ? `${prod.used !== undefined && prod.total !== undefined ? " · " : ""}${t("grok:detail.usedPct", { pct: usedPct })}`
                               : "--"}
                           </span>
                         </div>
@@ -112,8 +116,8 @@ export const GrokDetailBody: React.FC<{
             </div>
           ) : null}
           <div className="grid grid-cols-2 gap-2 text-[11px]" style={{ color: "var(--motehalo-text-tertiary)" }}>
-            <div>Principal ID：{p.principalId || "--"}</div>
-            <div>User ID：{p.userId || "--"}</div>
+            <div>{t("grok:detail.principalId", { id: p.principalId || "--" })}</div>
+            <div>{t("grok:detail.userId", { id: p.userId || "--" })}</div>
           </div>
         </>
       )}

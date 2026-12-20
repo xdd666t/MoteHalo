@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"motehalo/backend/internal/core/foundation"
+	"motehalo/backend/internal/core/i18n"
 )
 
 // EndpointInfo 描述本机运行中 MoteHalo 后台 IPC 服务的回环连接信息。
@@ -51,7 +52,7 @@ func DiscoverLocalEndpoint(dataDir string) (EndpointInfo, error) {
 	if resolvedDir == "" {
 		paths, err := foundation.ResolveAppPaths("")
 		if err != nil {
-			return EndpointInfo{}, fmt.Errorf("解析 MoteHalo 数据目录失败: %w", err)
+			return EndpointInfo{}, fmt.Errorf(i18n.T("desktopipc.client.resolveDataDirFailed"), err)
 		}
 		resolvedDir = paths.DataDir
 	} else {
@@ -67,14 +68,14 @@ func DiscoverLocalEndpoint(dataDir string) (EndpointInfo, error) {
 		return EndpointInfo{
 			DataDir:      resolvedDir,
 			EndpointPath: epPath,
-		}, fmt.Errorf("未检测到运行中的 MoteHalo 后台实例（缺少或无法解析 %s），请先启动 MoteHalo", epPath)
+		}, fmt.Errorf(i18n.T("desktopipc.client.daemonNotRunning"), epPath)
 	}
 	baseURL := strings.TrimRight(strings.TrimSpace(meta.BaseURL), "/")
 	if !isLoopbackBaseURL(baseURL) {
 		return EndpointInfo{
 			DataDir:      resolvedDir,
 			EndpointPath: epPath,
-		}, fmt.Errorf("拒绝连接非本机回环 IPC 地址: %s", baseURL)
+		}, fmt.Errorf(i18n.T("desktopipc.client.nonLoopbackRefused"), baseURL)
 	}
 	return EndpointInfo{
 		BaseURL:      baseURL,
@@ -119,7 +120,7 @@ func (c *Client) Endpoint() EndpointInfo {
 
 func (c *Client) Health(ctx context.Context) (HealthStatus, error) {
 	if c == nil || c.endpoint.BaseURL == "" {
-		return HealthStatus{}, errors.New("IPC 客户端未初始化")
+		return HealthStatus{}, errors.New(i18n.T("desktopipc.client.notInitialized"))
 	}
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, c.endpoint.BaseURL+"/api/health", nil)
 	if err != nil {
@@ -127,15 +128,15 @@ func (c *Client) Health(ctx context.Context) (HealthStatus, error) {
 	}
 	resp, err := c.httpClient.Do(req)
 	if err != nil {
-		return HealthStatus{}, fmt.Errorf("无法连接本机 MoteHalo 后台 (%s): %w", c.endpoint.BaseURL, err)
+		return HealthStatus{}, fmt.Errorf(i18n.T("desktopipc.client.connectFailed"), c.endpoint.BaseURL, err)
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode != http.StatusOK {
-		return HealthStatus{}, fmt.Errorf("本机 MoteHalo 后台健康检查返回 HTTP %d", resp.StatusCode)
+		return HealthStatus{}, fmt.Errorf(i18n.T("desktopipc.client.healthHttpError"), resp.StatusCode)
 	}
 	var status HealthStatus
 	if err := json.NewDecoder(io.LimitReader(resp.Body, 64*1024)).Decode(&status); err != nil {
-		return HealthStatus{}, fmt.Errorf("解析健康检查响应失败: %w", err)
+		return HealthStatus{}, fmt.Errorf(i18n.T("desktopipc.client.healthDecodeFailed"), err)
 	}
 	return status, nil
 }
@@ -149,11 +150,11 @@ type rawRPCResponse struct {
 
 func (c *Client) Call(ctx context.Context, method string, params any, out any) error {
 	if c == nil || c.endpoint.BaseURL == "" {
-		return errors.New("IPC 客户端未初始化")
+		return errors.New(i18n.T("desktopipc.client.notInitialized"))
 	}
 	cleanMethod := strings.TrimSpace(method)
 	if cleanMethod == "" {
-		return errors.New("RPC 方法名不能为空")
+		return errors.New(i18n.T("desktopipc.client.emptyMethod"))
 	}
 	var rawParams json.RawMessage
 	if params == nil {
@@ -161,7 +162,7 @@ func (c *Client) Call(ctx context.Context, method string, params any, out any) e
 	} else {
 		b, err := json.Marshal(params)
 		if err != nil {
-			return fmt.Errorf("序列化 RPC 参数失败: %w", err)
+			return fmt.Errorf(i18n.T("desktopipc.client.marshalParamsFailed"), err)
 		}
 		rawParams = b
 	}
@@ -184,27 +185,27 @@ func (c *Client) Call(ctx context.Context, method string, params any, out any) e
 	}
 	resp, err := c.httpClient.Do(req)
 	if err != nil {
-		return fmt.Errorf("调用 %s 失败（无法连接本机 MoteHalo 后台）: %w", cleanMethod, err)
+		return fmt.Errorf(i18n.T("desktopipc.client.callFailedConnect"), cleanMethod, err)
 	}
 	defer resp.Body.Close()
 
 	respBytes, err := io.ReadAll(io.LimitReader(resp.Body, maxRPCBodyBytes))
 	if err != nil {
-		return fmt.Errorf("读取 %s 响应失败: %w", cleanMethod, err)
+		return fmt.Errorf(i18n.T("desktopipc.client.readRespFailed"), cleanMethod, err)
 	}
 	var env rawRPCResponse
 	if err := json.Unmarshal(respBytes, &env); err != nil {
-		return fmt.Errorf("解析 %s 响应失败 (HTTP %d): %w", cleanMethod, resp.StatusCode, err)
+		return fmt.Errorf(i18n.T("desktopipc.client.parseRespFailed"), cleanMethod, resp.StatusCode, err)
 	}
 	if !env.OK {
 		if env.Error != nil && strings.TrimSpace(env.Error.Message) != "" {
 			return errors.New(strings.TrimSpace(env.Error.Message))
 		}
-		return fmt.Errorf("调用 %s 失败 (HTTP %d)", cleanMethod, resp.StatusCode)
+		return fmt.Errorf(i18n.T("desktopipc.client.callHttpError"), cleanMethod, resp.StatusCode)
 	}
 	if out != nil && len(env.Result) > 0 && string(bytes.TrimSpace(env.Result)) != "null" {
 		if err := json.Unmarshal(env.Result, out); err != nil {
-			return fmt.Errorf("解码 %s 结果失败: %w", cleanMethod, err)
+			return fmt.Errorf(i18n.T("desktopipc.client.decodeResultFailed"), cleanMethod, err)
 		}
 	}
 	return nil

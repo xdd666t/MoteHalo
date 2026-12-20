@@ -15,6 +15,7 @@ import (
 
 	"motehalo/backend/internal/ai/hostenv"
 	"motehalo/backend/internal/ai/spi"
+	"motehalo/backend/internal/core/i18n"
 )
 
 const (
@@ -63,7 +64,7 @@ func (p *Plugin) StartOAuth(_ context.Context, req spi.StartOAuthReq) (spi.OAuth
 		Mode:            "browser",
 		LoginID:         loginID,
 		AuthURL:         authURL,
-		CallbackHint:    "请在浏览器完成 Windsurf / Devin 登录，然后粘贴回调链接（含 code=）、auth1_ 令牌或 devin-session-token$ 凭据。",
+		CallbackHint:    i18n.T("windsurf.browserPrompt"),
 		ReauthAccountID: strings.TrimSpace(req.ReauthAccountID),
 		Status:          "pending",
 		ExpiresAt:       expiresAt,
@@ -84,7 +85,7 @@ func (p *Plugin) ClearPendingOAuth() {
 func (p *Plugin) SubmitOAuthCallback(ctx context.Context, loginID, callbackInput string) error {
 	raw := strings.TrimSpace(callbackInput)
 	if raw == "" {
-		return errors.New("请粘贴 Windsurf 回调链接、授权码或 auth1_/sk-ws- 令牌")
+		return errors.New(i18n.T("windsurf.pastePrompt"))
 	}
 	reauthID := ""
 	p.oauthMu.Lock()
@@ -133,7 +134,7 @@ func (p *Plugin) SubmitOAuthCallback(ctx context.Context, loginID, callbackInput
 func (p *Plugin) LoginDevinPassword(ctx context.Context, email, password string) (string, error) {
 	email = strings.TrimSpace(email)
 	if email == "" || password == "" {
-		return "", errors.New("邮箱和密码不能为空")
+		return "", errors.New(i18n.T("windsurf.emptyEmailPassword"))
 	}
 	reqBody, _ := json.Marshal(map[string]any{
 		"email":    email,
@@ -159,28 +160,28 @@ func (p *Plugin) LoginDevinPassword(ctx context.Context, email, password string)
 
 	resp, err := p.httpClient().Do(req)
 	if err != nil {
-		return "", fmt.Errorf("Devin 邮密登录请求失败: %w", err)
+		return "", fmt.Errorf("%s: %w", i18n.T("windsurf.devinLoginReqFailed"), err)
 	}
 	defer resp.Body.Close()
 	body, _ := io.ReadAll(io.LimitReader(resp.Body, 256*1024))
 	if resp.StatusCode == http.StatusNotFound {
-		return "", errors.New("邮箱未注册")
+		return "", errors.New(i18n.T("windsurf.emailNotRegistered"))
 	}
 	if resp.StatusCode == http.StatusUnauthorized || resp.StatusCode == http.StatusForbidden {
-		return "", errors.New("邮箱或密码错误")
+		return "", errors.New(i18n.T("windsurf.wrongEmailPassword"))
 	}
 	if resp.StatusCode == http.StatusTooManyRequests {
-		return "", errors.New("请求过于频繁，请稍后再试 (HTTP 429)")
+		return "", errors.New(i18n.T("windsurf.rateLimited429"))
 	}
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
-		return "", fmt.Errorf("Devin 登录失败 (HTTP %d)", resp.StatusCode)
+		return "", fmt.Errorf("%s", i18n.T("windsurf.devinLoginFailed", resp.StatusCode))
 	}
 	var parsed struct {
 		Token string `json:"token"`
 		Email string `json:"email"`
 	}
 	if err = json.Unmarshal(body, &parsed); err != nil || !strings.HasPrefix(parsed.Token, "auth1_") {
-		return "", errors.New("Devin 登录响应未返回有效 auth1_ 令牌")
+		return "", errors.New(i18n.T("windsurf.devinMissingAuth1"))
 	}
 	cmd, err := p.buildUpsertFromAuth1(ctx, spi.NonEmptyOr(parsed.Email, email), parsed.Token)
 	if err != nil {
@@ -196,16 +197,16 @@ func (p *Plugin) LoginDevinPassword(ctx context.Context, email, password string)
 func (p *Plugin) exchangeDevinDesktopCode(ctx context.Context, code string) (spi.UpsertAccountCmd, error) {
 	code = strings.TrimSpace(code)
 	if code == "" {
-		return spi.UpsertAccountCmd{}, errors.New("授权码不能为空")
+		return spi.UpsertAccountCmd{}, errors.New(i18n.T("windsurf.emptyAuthCode"))
 	}
 	base := p.legacyServerBase("")
 	exch, err := p.connectJSONPost(ctx, base+"/exa.seat_management_pb.SeatManagementService/ExchangeDevinCode", map[string]any{"code": code}, "")
 	if err != nil {
-		return spi.UpsertAccountCmd{}, fmt.Errorf("兑换 Windsurf 桌面授权码失败: %w", err)
+		return spi.UpsertAccountCmd{}, fmt.Errorf("%s: %w", i18n.T("windsurf.exchangeCodeFailed"), err)
 	}
 	sessTok := hostenv.FirstString(exch, "sessionToken", "session_token")
 	if !strings.HasPrefix(sessTok, "devin-session-token$") {
-		return spi.UpsertAccountCmd{}, errors.New("Windsurf 桌面授权响应缺少有效 sessionToken")
+		return spi.UpsertAccountCmd{}, errors.New(i18n.T("windsurf.exchangeMissingSession"))
 	}
 	acctID := hostenv.FirstString(exch, "accountId", "account_id")
 	orgID := hostenv.FirstString(exch, "primaryOrgId", "primary_org_id")
@@ -279,19 +280,19 @@ func (p *Plugin) postWindsurfPostAuth(ctx context.Context, auth1 string) (sessTo
 
 	resp, err := p.httpClient().Do(req)
 	if err != nil {
-		return "", "", "", "", true, fmt.Errorf("WindsurfPostAuth 失败: %w", err)
+		return "", "", "", "", true, fmt.Errorf("%s: %w", i18n.T("windsurf.postAuthFailed"), err)
 	}
 	paBytes, _ := io.ReadAll(io.LimitReader(resp.Body, 512*1024))
 	resp.Body.Close()
 	if resp.StatusCode == http.StatusUnauthorized || resp.StatusCode == http.StatusForbidden {
-		return "", "", "", "", false, errors.New("REAUTH: Windsurf auth1 凭据已失效")
+		return "", "", "", "", false, errors.New(i18n.T("windsurf.reauthAuth1Expired"))
 	}
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
-		return "", "", "", "", resp.StatusCode == http.StatusTooManyRequests || resp.StatusCode >= 500, fmt.Errorf("WindsurfPostAuth 返回 HTTP %d", resp.StatusCode)
+		return "", "", "", "", resp.StatusCode == http.StatusTooManyRequests || resp.StatusCode >= 500, fmt.Errorf("%s", i18n.T("windsurf.postAuthHTTP", resp.StatusCode))
 	}
 	sessTok, ok := protoFirstString(paBytes, 1)
 	if !ok || !strings.HasPrefix(sessTok, "devin-session-token$") {
-		return "", "", "", "", false, errors.New("WindsurfPostAuth 未返回有效 session_token")
+		return "", "", "", "", false, errors.New(i18n.T("windsurf.postAuthMissingToken"))
 	}
 	auth1Back, ok = protoFirstString(paBytes, 3)
 	if !ok || auth1Back == "" {
@@ -310,19 +311,19 @@ func (p *Plugin) fetchWindsurfOneTimeToken(ctx context.Context, sessTok, auth1Ba
 
 	resp, err := p.httpClient().Do(req)
 	if err != nil {
-		return "", true, fmt.Errorf("GetOneTimeAuthToken 失败: %w", err)
+		return "", true, fmt.Errorf("%s: %w", i18n.T("windsurf.getOttFailed"), err)
 	}
 	body, _ := io.ReadAll(io.LimitReader(resp.Body, 256*1024))
 	resp.Body.Close()
 	if resp.StatusCode == http.StatusUnauthorized || resp.StatusCode == http.StatusForbidden {
-		return "", false, fmt.Errorf("REAUTH: GetOneTimeAuthToken 返回 HTTP %d", resp.StatusCode)
+		return "", false, fmt.Errorf("%s", i18n.T("windsurf.reauthOttHTTP", resp.StatusCode))
 	}
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
-		return "", resp.StatusCode == http.StatusTooManyRequests || resp.StatusCode >= 500, fmt.Errorf("GetOneTimeAuthToken 返回 HTTP %d", resp.StatusCode)
+		return "", resp.StatusCode == http.StatusTooManyRequests || resp.StatusCode >= 500, fmt.Errorf("%s", i18n.T("windsurf.getOttHTTP", resp.StatusCode))
 	}
 	ott, ok := protoFirstString(body, 1)
 	if !ok || !strings.HasPrefix(ott, "ott$") {
-		return "", false, errors.New("GetOneTimeAuthToken 未返回有效 ott")
+		return "", false, errors.New(i18n.T("windsurf.getOttMissing"))
 	}
 	return ott, false, nil
 }
@@ -335,16 +336,16 @@ func (p *Plugin) registerWindsurfUser(ctx context.Context, ott string) (string, 
 	req.Header.Set("User-Agent", devinConnectUA)
 	resp, err := p.httpClient().Do(req)
 	if err != nil {
-		return "", true, fmt.Errorf("RegisterUser 失败: %w", err)
+		return "", true, fmt.Errorf("%s: %w", i18n.T("windsurf.registerUserFailed"), err)
 	}
 	body, _ := io.ReadAll(io.LimitReader(resp.Body, 512*1024))
 	resp.Body.Close()
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
-		return "", resp.StatusCode == http.StatusTooManyRequests || resp.StatusCode >= 500, fmt.Errorf("RegisterUser 返回 HTTP %d", resp.StatusCode)
+		return "", resp.StatusCode == http.StatusTooManyRequests || resp.StatusCode >= 500, fmt.Errorf("%s", i18n.T("windsurf.registerUserHTTP", resp.StatusCode))
 	}
 	ideToken, ok := extractASCIIPrefixedToken(body, "devin-session-token$")
 	if !ok {
-		return "", false, errors.New("RegisterUser 响应未包含 ide_token")
+		return "", false, errors.New(i18n.T("windsurf.registerUserMissingIDEToken"))
 	}
 	return ideToken, false, nil
 }

@@ -10,6 +10,7 @@ import (
 	"motehalo/backend/internal/ai/hostenv"
 	"motehalo/backend/internal/ai/spi"
 	"motehalo/backend/internal/core/contract"
+	"motehalo/backend/internal/core/i18n"
 )
 
 const (
@@ -45,9 +46,9 @@ func NormalizeRegion(raw string) string {
 
 func regionDisplayName(region string) string {
 	if NormalizeRegion(region) == PartitionEN {
-		return "国际区 (EN)"
+		return i18n.T("minimaxcode.regionEN")
 	}
-	return "国内区 (CN)"
+	return i18n.T("minimaxcode.regionCN")
 }
 
 type CheckinInfo struct {
@@ -147,7 +148,7 @@ func (p *Plugin) Descriptor() spi.PlatformDescriptor {
 		GlyphKind:       "minimaxcode",
 		GlyphLayers:     []contract.GlyphLayerSpec{{Path: minimaxBrandSVG, Opacity: 1.0}},
 		GlyphScale:      2.15,
-		Subtitle:        "MiniMax Code 国内 (CN) / 国际 (EN) PKCE 设备码登录、套餐积分监控、每日签到与 MINIMAX_DATA_DIR 隔离多开",
+		Subtitle:        i18n.T("minimaxcode.manifestDescription"),
 		Order:           110,
 		DefaultPinned:   false,
 		SupportsOAuth:          true,
@@ -156,11 +157,11 @@ func (p *Plugin) Descriptor() spi.PlatformDescriptor {
 		SupportsTokenKeepalive: true,
 		DefaultCurrency:        "CNY",
 		Partitions: []spi.PathKeySpec{
-			{Key: PartitionCN, Label: "国内区 (CN)"},
-			{Key: PartitionEN, Label: "国际区 (EN)"},
+			{Key: PartitionCN, Label: i18n.T("minimaxcode.regionCN")},
+			{Key: PartitionEN, Label: i18n.T("minimaxcode.regionEN")},
 		},
 		PathKeys: []spi.PathKeySpec{
-			{Key: PlatformID, Label: "MiniMax Code 客户端路径"},
+			{Key: PlatformID, Label: i18n.T("minimaxcode.clientPathLabel")},
 		},
 	}
 }
@@ -208,7 +209,7 @@ func decodeQuota(acc spi.StoredAccount) *Quota {
 func formatPlanLabel(raw string) string {
 	low := strings.ToLower(strings.TrimSpace(raw))
 	switch {
-	case strings.Contains(low, "enterprise") || strings.Contains(low, "企业"):
+	case strings.Contains(low, "enterprise") || strings.Contains(low, "企业"): // @i18n-ignore: upstream Chinese plan name token
 		return "ENTERPRISE"
 	case strings.Contains(low, "max") || strings.Contains(low, "ultra"):
 		return "MAX"
@@ -216,7 +217,7 @@ func formatPlanLabel(raw string) string {
 		return "PRO"
 	case strings.Contains(low, "plus") || strings.Contains(low, "starter"):
 		return "PLUS"
-	case low == "" || low == "0" || strings.Contains(low, "free") || strings.Contains(low, "免费"):
+	case low == "" || low == "0" || strings.Contains(low, "free") || strings.Contains(low, "免费"): // @i18n-ignore: upstream Chinese plan name token
 		return "FREE"
 	default:
 		return strings.ToUpper(strings.TrimSpace(raw))
@@ -265,7 +266,7 @@ func (p *Plugin) ProjectAccount(acc spi.StoredAccount, nowMs int64) spi.AccountP
 	}
 	if acc.RequiresReauth {
 		proj.Health, proj.Score = "abnormal", -100
-		proj.StatusWarning = spi.NonEmptyOr(acc.ReauthReason, "MiniMax Code 登录态已过期，请重新授权")
+		proj.StatusWarning = spi.NonEmptyOr(acc.ReauthReason, i18n.T("minimaxcode.loginExpiredReauth"))
 	} else if acc.QuotaError != "" {
 		proj.StatusWarning = acc.QuotaError
 	}
@@ -289,7 +290,7 @@ func (p *Plugin) ProjectAccount(acc spi.StoredAccount, nowMs int64) spi.AccountP
 		tone = "warning"
 	}
 	proj.QuotaChips = append(proj.QuotaChips, spi.QuotaChip{
-		Key: "credits", Label: "积分", Percentage: rem, ValueText: fmt.Sprintf("%d%%", rem),
+		Key: "credits", Label: i18n.T("minimaxcode.labelPoints"), Percentage: rem, ValueText: fmt.Sprintf("%d%%", rem),
 		ResetAtMs: q.ResetAtMs, ResetHint: resetHint, Tone: tone,
 	})
 	return proj

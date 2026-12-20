@@ -1,5 +1,7 @@
 import React from "react";
 import { AlertCircle, CheckCircle2, Loader2, Maximize2, X } from "lucide-react";
+import { t, useAppLocale } from "@motehalo/core-i18n";
+import "./locales/zh-CN";
 import { maskIdentity, useAIStore, type SwitchSessionState } from "@motehalo/ai-sdk";
 import { ProgressBanner } from "./components/ProgressBanner";
 
@@ -9,6 +11,7 @@ const MinimizedSwitchPill: React.FC<{
   readonly onRestore: () => void;
   readonly onDismiss: () => void;
 }> = ({ session, privacyMode, onRestore, onDismiss }) => {
+  useAppLocale();
   const running = session.status === "running";
   const failed = session.status === "failed";
   const color = failed ? "var(--motehalo-danger)" : running ? "var(--motehalo-accent)" : "var(--motehalo-success)";
@@ -16,10 +19,10 @@ const MinimizedSwitchPill: React.FC<{
   const label = maskIdentity(session.accountLabel, privacyMode);
   const custom = session.customTitles;
   const statusTitle = running
-    ? custom?.minimizedRunning || "正在切号"
+    ? custom?.minimizedRunning || t("aiWorkbench:banner.minimizedRunning")
     : failed
-      ? custom?.minimizedFailed || "切号失败"
-      : custom?.minimizedCompleted || "切号完成";
+      ? custom?.minimizedFailed || t("aiWorkbench:banner.minimizedFailed")
+      : custom?.minimizedCompleted || t("aiWorkbench:banner.minimizedCompleted");
 
   return (
     <div
@@ -55,7 +58,7 @@ const MinimizedSwitchPill: React.FC<{
             {statusTitle} · {label}
           </span>
           <span className="block truncate text-[11px]" style={{ color: "var(--motehalo-text-secondary)" }}>
-            {session.detail || session.message || "点击查看详情"}
+            {session.detail || session.message || t("aiWorkbench:banner.clickForDetails")}
           </span>
         </span>
       </button>
@@ -63,8 +66,8 @@ const MinimizedSwitchPill: React.FC<{
       <div className="flex shrink-0 items-center gap-1">
         <button
           type="button"
-          aria-label="展开切号进度弹窗"
-          title="展开详情"
+          aria-label={t("aiWorkbench:banner.expandSwitchDialog")}
+          title={t("aiWorkbench:banner.expandDetails")}
           onClick={onRestore}
           className="inline-flex h-6 w-6 cursor-pointer items-center justify-center rounded-[7px] transition-colors hover:bg-[var(--motehalo-surface-subtle)]"
           style={{ color: "var(--motehalo-text-secondary)" }}
@@ -74,7 +77,7 @@ const MinimizedSwitchPill: React.FC<{
         {!running && (
           <button
             type="button"
-            aria-label="关闭切号提示"
+            aria-label={t("aiWorkbench:banner.dismissSwitchHint")}
             onClick={onDismiss}
             className="inline-flex h-6 w-6 cursor-pointer items-center justify-center rounded-[7px] transition-colors hover:bg-[var(--motehalo-surface-subtle)]"
             style={{ color: "var(--motehalo-text-tertiary)" }}

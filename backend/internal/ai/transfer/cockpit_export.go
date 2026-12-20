@@ -10,6 +10,7 @@ import (
 
 	"motehalo/backend/internal/ai/spi"
 	"motehalo/backend/internal/core/foundation"
+	"motehalo/backend/internal/core/i18n"
 	"motehalo/backend/internal/core/persistence"
 )
 
@@ -40,7 +41,7 @@ func (s *Service) exportCockpitJSON(ctx context.Context, req spi.ExportRequest) 
 
 	byPlat, total := s.collectCockpitExportItems(accounts, idSet, stripPersonal)
 	if total == 0 {
-		return spi.ExportResult{}, errors.New("当前筛选范围内没有可导出的账号")
+		return spi.ExportResult{}, errors.New(i18n.T("ai.transfer.cockpitEmptyExport"))
 	}
 
 	payload := s.buildCockpitExportPayload(ctx, plat, byPlat, stripPersonal)
@@ -56,7 +57,7 @@ func (s *Service) exportCockpitJSON(ctx context.Context, req spi.ExportRequest) 
 	}
 	if savePath := strings.TrimSpace(req.SavePath); savePath != "" {
 		if err = persistence.AtomicWriteFile(savePath, append(encoded, '\n'), 0o600); err != nil {
-			return spi.ExportResult{}, fmt.Errorf("写入 Cockpit 导出文件失败: %w", err)
+			return spi.ExportResult{}, fmt.Errorf("%s", i18n.T("ai.transfer.writeCockpitExportErr", i18n.Vars{"err": err}))
 		}
 		res.SavedPath = savePath
 	} else {

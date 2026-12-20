@@ -1,5 +1,8 @@
 import React, { createContext, useContext, useEffect, useMemo, useState } from "react";
 
+import { t } from "@motehalo/core-i18n";
+import "./locales/zh-CN";
+
 export type MoteHaloThemeMode = "system" | "light" | "dark";
 
 export interface AccentPreset {
@@ -9,12 +12,12 @@ export interface AccentPreset {
 }
 
 export const AccentPresets: readonly AccentPreset[] = [
-  { id: "cobalt", label: "深海钴蓝", hex: "#2563EB" },
-  { id: "indigo", label: "静谧靛青", hex: "#4F46E5" },
-  { id: "teal", label: "冷泉碧青", hex: "#0D9488" },
-  { id: "violet", label: "星云紫罗", hex: "#7C3AED" },
-  { id: "rose", label: "绯红珊瑚", hex: "#E11D48" },
-  { id: "amber", label: "琥珀暖金", hex: "#D97706" },
+  { id: "cobalt", get label() { return t("designSystem:accent.cobalt"); }, hex: "#2563EB" },
+  { id: "indigo", get label() { return t("designSystem:accent.indigo"); }, hex: "#4F46E5" },
+  { id: "teal", get label() { return t("designSystem:accent.teal"); }, hex: "#0D9488" },
+  { id: "violet", get label() { return t("designSystem:accent.violet"); }, hex: "#7C3AED" },
+  { id: "rose", get label() { return t("designSystem:accent.rose"); }, hex: "#E11D48" },
+  { id: "amber", get label() { return t("designSystem:accent.amber"); }, hex: "#D97706" },
 ];
 
 export interface MoteHaloThemeState {

@@ -12,6 +12,7 @@ import (
 
 	"motehalo/backend/internal/ai/hostenv"
 	"motehalo/backend/internal/ai/spi"
+	"motehalo/backend/internal/core/i18n"
 	"motehalo/backend/internal/core/persistence"
 )
 
@@ -20,7 +21,7 @@ func ApplyVSCodeFingerprint(profileDir string, fp spi.DeviceFingerprintProfile, 
 	fp = NormalizeProfile(fp)
 	globalDir := filepath.Join(profileDir, "User", "globalStorage")
 	if err := os.MkdirAll(globalDir, 0o700); err != nil {
-		return fmt.Errorf("准备实例 globalStorage 目录失败: %w", err)
+		return fmt.Errorf("%s", i18n.T("ai.fingerprint.prepGlobalStorageErr", i18n.Vars{"err": err}))
 	}
 	storagePath := filepath.Join(globalDir, "storage.json")
 	doc := map[string]any{}
@@ -40,10 +41,10 @@ func ApplyVSCodeFingerprint(profileDir string, fp spi.DeviceFingerprintProfile, 
 		return err
 	}
 	if err = persistence.AtomicWriteFile(storagePath, append(encoded, '\n'), 0o600); err != nil {
-		return fmt.Errorf("写入实例 storage.json 设备指纹失败: %w", err)
+		return fmt.Errorf("%s", i18n.T("ai.fingerprint.writeStorageErr", i18n.Vars{"err": err}))
 	}
 	if err = persistence.AtomicWriteFile(filepath.Join(profileDir, "machineid"), []byte(fp.DevDeviceID), 0o600); err != nil {
-		return fmt.Errorf("写入实例 machineid 文件失败: %w", err)
+		return fmt.Errorf("%s", i18n.T("ai.fingerprint.writeMachineIDErr", i18n.Vars{"err": err}))
 	}
 	dbPath := filepath.Join(globalDir, "state.vscdb")
 	if hostenv.FileExistsRegular(dbPath) {

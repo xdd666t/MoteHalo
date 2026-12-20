@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"motehalo/backend/internal/ai/spi"
+	"motehalo/backend/internal/core/i18n"
 )
 
 func (s *Service) exportProxyBinding(cfg spi.ProxyBindingConfig) spi.PortableProxyBinding {
@@ -214,19 +215,19 @@ func (s *Service) diffInfraSyncModules(
 	diffIDs func(label string, localIDs, inIDs map[string]bool),
 ) {
 	locProxies, _ := s.repo.ListProxyProfiles(ctx)
-	diffIDs("代理池节点", idSetFromSlice(locProxies, func(p spi.StoredProxyProfile) string { return p.ID }), idSetFromSlice(incoming.Proxies, func(p spi.PortableProxyProfile) string { return p.ID }))
-	diffIDs("代理绑定策略", idSetFromMap(s.repo.ListAllProxyBindings(ctx)), idSetFromMap(incoming.ProxyBindings))
+	diffIDs(i18n.T("ai.transfer.diffProxies"), idSetFromSlice(locProxies, func(p spi.StoredProxyProfile) string { return p.ID }), idSetFromSlice(incoming.Proxies, func(p spi.PortableProxyProfile) string { return p.ID }))
+	diffIDs(i18n.T("ai.transfer.diffProxyBindings"), idSetFromMap(s.repo.ListAllProxyBindings(ctx)), idSetFromMap(incoming.ProxyBindings))
 
 	locFPs, _ := s.repo.ListFingerprintProfiles(ctx)
-	diffIDs("设备指纹库", idSetFromSlice(locFPs, func(f spi.DeviceFingerprintProfile) string { return f.ID }), idSetFromSlice(incoming.Fingerprints, func(f spi.DeviceFingerprintProfile) string { return f.ID }))
-	diffIDs("设备指纹绑定", idSetFromMap(s.repo.ListAllFingerprintBindings(ctx)), idSetFromMap(incoming.FingerprintBindings))
+	diffIDs(i18n.T("ai.transfer.diffFingerprints"), idSetFromSlice(locFPs, func(f spi.DeviceFingerprintProfile) string { return f.ID }), idSetFromSlice(incoming.Fingerprints, func(f spi.DeviceFingerprintProfile) string { return f.ID }))
+	diffIDs(i18n.T("ai.transfer.diffFingerprintBindings"), idSetFromMap(s.repo.ListAllFingerprintBindings(ctx)), idSetFromMap(incoming.FingerprintBindings))
 
 	locInsts, _ := s.repo.ListInstances(ctx, "all")
-	diffIDs("多开实例配置", idSetFromSlice(locInsts, func(i spi.ManagedInstance) string { return i.ID }), idSetFromSlice(incoming.Instances, func(i spi.PortableManagedInstance) string { return i.ID }))
-	diffIDs("每日签到计划", idSetFromMap(s.repo.ListAllCheckinSchedules(ctx)), idSetFromMap(incoming.CheckinSchedules))
+	diffIDs(i18n.T("ai.transfer.diffInstances"), idSetFromSlice(locInsts, func(i spi.ManagedInstance) string { return i.ID }), idSetFromSlice(incoming.Instances, func(i spi.PortableManagedInstance) string { return i.ID }))
+	diffIDs(i18n.T("ai.transfer.diffCheckinSchedules"), idSetFromMap(s.repo.ListAllCheckinSchedules(ctx)), idSetFromMap(incoming.CheckinSchedules))
 
 	prefKey := func(p spi.AccountUsagePref) string { return strings.ToLower(p.Platform) + "::" + strings.ToLower(p.AccountKey) }
-	diffIDs("账号用量偏好", idSetFromSlice(s.repo.ListAllAccountUsagePrefs(ctx), prefKey), idSetFromSlice(incoming.AccountUsagePrefs, prefKey))
+	diffIDs(i18n.T("ai.transfer.diffUsagePrefs"), idSetFromSlice(s.repo.ListAllAccountUsagePrefs(ctx), prefKey), idSetFromSlice(incoming.AccountUsagePrefs, prefKey))
 
 	locCalSet := make(map[string]bool)
 	if s.host != nil {
@@ -242,7 +243,7 @@ func (s *Service) diffInfraSyncModules(
 		DeviceLedgers: incoming.UsageDeviceCycleLedgers,
 		WeeklyHistory: incoming.UsageWeeklyHistory,
 	})
-	diffIDs("周额校准记忆与历史", locCalSet, inCalSet)
+	diffIDs(i18n.T("ai.transfer.diffCalibration"), locCalSet, inCalSet)
 }
 
 func cloneStringMap(in map[string]string) map[string]string {

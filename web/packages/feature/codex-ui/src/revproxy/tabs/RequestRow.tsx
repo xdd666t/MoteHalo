@@ -1,5 +1,7 @@
+import "../../locales/zh-CN";
 import React from "react";
 import { maskIdentity } from "@motehalo/ai-sdk";
+import { t, useAppLocale } from "@motehalo/core-i18n";
 import {
   formatCompactTokens as tokens,
   formatShortTime,
@@ -9,36 +11,37 @@ import {
 } from "../types";
 
 export const outcomes: Record<string, string> = {
-  active: "进行中",
-  ok: "成功",
-  rate_limit: "限流",
-  auth_error: "鉴权异常",
-  error: "错误",
-  canceled: "取消",
-  incomplete: "流未完成",
+  get active() { return t("codex:revproxy.tabs.logs.outActive"); },
+  get ok() { return t("codex:revproxy.tabs.logs.outOk"); },
+  get rate_limit() { return t("codex:revproxy.tabs.logs.outRateLimit"); },
+  get auth_error() { return t("codex:revproxy.tabs.logs.outAuthError"); },
+  get error() { return t("codex:revproxy.tabs.logs.outError"); },
+  get canceled() { return t("codex:revproxy.tabs.logs.outCanceled"); },
+  get incomplete() { return t("codex:revproxy.tabs.logs.outIncomplete"); },
 };
 
 export const timing = (v?: number) => (v && v > 0 ? (v >= 1000 ? `${(v / 1000).toFixed(2)}s` : `${v}ms`) : "—");
 
 export const client = (s: Snapshot, r: Row) =>
-  s.config.clients.find((c) => c.id === r.clientId)?.name ?? (r.clientId ? "已移除" : "未归属");
+  s.config.clients.find((c) => c.id === r.clientId)?.name ?? (r.clientId ? t("codex:revproxy.tabs.logs.clientRemoved") : t("codex:revproxy.tabs.logs.clientUnassigned"));
 
 export const transportLabel = (r: Row) =>
   r.method === "GET" || r.method === "WS" ? "WS" : r.stream ? "SSE" : "HTTP";
 
 export function RequestHeader() {
+  useAppLocale();
   return (
     <div className="rp-row text-[11px] font-medium text-ink-muted">
-      <span>时间</span>
-      <span>状态</span>
-      <span className="rp-extra">协议</span>
-      <span className="rp-extra">客户端</span>
-      <span>模型</span>
-      <span>账号</span>
-      <span className="rp-wide rp-extra">首字</span>
-      <span>耗时</span>
+      <span>{t("codex:revproxy.tabs.logs.hTime")}</span>
+      <span>{t("codex:revproxy.tabs.logs.hStatus")}</span>
+      <span className="rp-extra">{t("codex:revproxy.tabs.logs.hProto")}</span>
+      <span className="rp-extra">{t("codex:revproxy.tabs.logs.hClient")}</span>
+      <span>{t("codex:revproxy.tabs.logs.hModel")}</span>
+      <span>{t("codex:revproxy.tabs.logs.hAccount")}</span>
+      <span className="rp-wide rp-extra">{t("codex:revproxy.tabs.logs.hTtft")}</span>
+      <span>{t("codex:revproxy.tabs.logs.hLatency")}</span>
       <span className="rp-medium">Token</span>
-      <span className="rp-wide rp-extra">折算</span>
+      <span className="rp-wide rp-extra">{t("codex:revproxy.tabs.logs.hCost")}</span>
     </div>
   );
 }
@@ -50,6 +53,7 @@ export const RequestRow: React.FC<{
   readonly nowMs?: number;
   readonly onClick: () => void;
 }> = ({ s, row: r, privacy, nowMs, onClick }) => {
+  useAppLocale();
   const isLive = r.outcome === "active";
   const statusColor =
     r.outcome === "ok"
@@ -73,7 +77,7 @@ export const RequestRow: React.FC<{
           className={`h-1.5 w-1.5 shrink-0 rounded-full ${isLive ? "animate-pulse" : ""}`}
           style={{ backgroundColor: statusColor }}
         />
-        <span className="truncate">{outcomes[r.outcome] ?? "未知"}</span>
+        <span className="truncate">{outcomes[r.outcome] ?? t("codex:revproxy.tabs.logs.unknown")}</span>
       </span>
       <span className="rp-extra">
         <span
@@ -108,7 +112,7 @@ export const RequestRow: React.FC<{
       <span className="rp-medium inline-flex items-center gap-1 font-mono text-[11px]">
         <span>{tokens(r.totalTokens)}</span>
         {hitPct >= 20 && (
-          <span className="text-[9.5px]" style={{ color: "var(--motehalo-success)" }} title={`提示词缓存命中 ${hitPct}%`}>
+          <span className="text-[9.5px]" style={{ color: "var(--motehalo-success)" }} title={t("codex:revproxy.tabs.logs.cacheTip", { pct: hitPct })}>
             {hitPct}%
           </span>
         )}

@@ -1,6 +1,7 @@
 import React, { useState } from "react";
 import { Plus, ShieldCheck } from "lucide-react";
 import { MoteHaloButton } from "@motehalo/core-design-system";
+import { t, useAppLocale } from "@motehalo/core-i18n";
 import type { AccountRiskEvent, AccountRiskEventKind, AccountRiskSummary } from "@motehalo/ai-sdk";
 import {
   formatDurationZh,
@@ -26,12 +27,12 @@ export interface DetailRiskTimelineTabProps {
   readonly onDeleteManualEvent: (eventId: string) => Promise<boolean>;
 }
 
-const MANUAL_KIND_OPTIONS: ReadonlyArray<{ readonly value: AccountRiskEventKind; readonly label: string }> = [
-  { value: "risk_triggered", label: "风控受限" },
-  { value: "banned", label: "封禁 / 停用" },
-  { value: "reauth_required", label: "需重新授权" },
-  { value: "recovered", label: "已解除恢复" },
-  { value: "manual_note", label: "申诉 / 备注" },
+const MANUAL_KIND_OPTIONS: ReadonlyArray<{ readonly value: AccountRiskEventKind; readonly labelKey: string }> = [
+  { value: "risk_triggered", labelKey: "aiWorkbench:risk.kindRiskTriggered" },
+  { value: "banned", labelKey: "aiWorkbench:risk.kindBanned" },
+  { value: "reauth_required", labelKey: "aiWorkbench:risk.kindReauth" },
+  { value: "recovered", labelKey: "aiWorkbench:risk.kindRecoveredShort" },
+  { value: "manual_note", labelKey: "aiWorkbench:risk.kindAppealNote" },
 ];
 
 export const DetailRiskTimelineTab: React.FC<DetailRiskTimelineTabProps> = ({
@@ -45,6 +46,7 @@ export const DetailRiskTimelineTab: React.FC<DetailRiskTimelineTabProps> = ({
   onUpdateNote,
   onDeleteManualEvent,
 }) => {
+  useAppLocale();
   // @ephemeral-state: 弹窗内临时补录表单开关及输入草稿，不持久化
   const [composerOpen, setComposerOpen] = useState(false);
   const [draftKind, setDraftKind] = useState<AccountRiskEventKind>("manual_note");
@@ -93,31 +95,31 @@ export const DetailRiskTimelineTab: React.FC<DetailRiskTimelineTabProps> = ({
     <div className="flex flex-col gap-3.5" data-testid="account-detail-panel-risk">
       <div className="grid grid-cols-4 gap-2.5">
         <SummaryKpiCard
-          label="当前状态"
-          value={statusVisual ? statusVisual.label : "运行正常"}
-          sub={activeDur ? `已持续 ${activeDur}` : "当前无风控拦截"}
+          label={t("aiWorkbench:risk.kpiStatusLabel")}
+          value={statusVisual ? statusVisual.label : t("aiWorkbench:risk.kpiStatusNormal")}
+          sub={activeDur ? t("aiWorkbench:risk.kpiStatusActiveSub", { dur: activeDur }) : t("aiWorkbench:risk.kpiStatusClearSub")}
           tone={statusVisual ? statusVisual.tone : "success"}
         />
         <SummaryKpiCard
-          label="累计风控次数"
-          value={`${summary?.totalRiskCount ?? 0} 次`}
-          sub={summary?.lastRiskAt ? `最近 ${formatRelativeAgo(summary.lastRiskAt, nowMs)}` : "从未触发"}
+          label={t("aiWorkbench:risk.kpiTotalLabel")}
+          value={t("aiWorkbench:risk.kpiTimesValue", { count: summary?.totalRiskCount ?? 0 })}
+          sub={summary?.lastRiskAt ? t("aiWorkbench:risk.kpiRecentSub", { ago: formatRelativeAgo(summary.lastRiskAt, nowMs) }) : t("aiWorkbench:risk.kpiNeverSub")}
         />
         <SummaryKpiCard
-          label="累计解除 / 恢复"
-          value={`${summary?.recoveredCount ?? 0} 次`}
-          sub={summary?.lastRecoveredAt ? `最近 ${formatRelativeAgo(summary.lastRecoveredAt, nowMs)}` : "--"}
+          label={t("aiWorkbench:risk.kpiRecoveredLabel")}
+          value={t("aiWorkbench:risk.kpiTimesValue", { count: summary?.recoveredCount ?? 0 })}
+          sub={summary?.lastRecoveredAt ? t("aiWorkbench:risk.kpiRecentSub", { ago: formatRelativeAgo(summary.lastRecoveredAt, nowMs) }) : "--"}
         />
         <SummaryKpiCard
-          label="最近状态变动"
+          label={t("aiWorkbench:risk.kpiLastChangeLabel")}
           value={latestTs > 0 ? formatRelativeAgo(latestTs, nowMs) : "--"}
-          sub={latestTs > 0 ? formatFullDateTime(latestTs).slice(5, 16) : "静默守护中"}
+          sub={latestTs > 0 ? formatFullDateTime(latestTs).slice(5, 16) : t("aiWorkbench:risk.kpiSilentSub")}
         />
       </div>
 
       <div className="flex items-center justify-between gap-2">
         <span className="text-[11px]" style={{ color: "var(--motehalo-text-tertiary)" }}>
-          自动捕获真实状态跃迁（过滤纯网络超时噪音）· WebDAV 克制同步精简节点（单账号 ≤ 50 条）
+          {t("aiWorkbench:risk.autoCaptureHint")}
         </span>
         <MoteHaloButton
           size="sm"
@@ -126,7 +128,7 @@ export const DetailRiskTimelineTab: React.FC<DetailRiskTimelineTabProps> = ({
           data-testid="risk-add-manual-toggle"
           onClick={() => setComposerOpen((v) => !v)}
         >
-          {composerOpen ? "收起补录" : "手动补录"}
+          {composerOpen ? t("aiWorkbench:risk.collapseComposer") : t("aiWorkbench:risk.addManualBtn")}
         </MoteHaloButton>
       </div>
 
@@ -157,7 +159,7 @@ export const DetailRiskTimelineTab: React.FC<DetailRiskTimelineTabProps> = ({
                       : "1px solid var(--motehalo-border)",
                   }}
                 >
-                  {opt.label}
+                  {t(opt.labelKey)}
                 </button>
               );
             })}
@@ -166,7 +168,7 @@ export const DetailRiskTimelineTab: React.FC<DetailRiskTimelineTabProps> = ({
             type="text"
             value={draftSummary}
             onChange={(e) => setDraftSummary(e.target.value)}
-            placeholder="事件说明（例如：网页端提交官方申诉 / 人工确认已解封）"
+            placeholder={t("aiWorkbench:risk.summaryPlaceholder")}
             data-testid="risk-manual-summary-input"
             className="motehalo-focus-ring h-8 rounded-[8px] px-2.5 text-xs"
             style={{
@@ -179,7 +181,7 @@ export const DetailRiskTimelineTab: React.FC<DetailRiskTimelineTabProps> = ({
             type="text"
             value={draftNote}
             onChange={(e) => setDraftNote(e.target.value)}
-            placeholder="可选备注（申诉单号、使用代理节点、操作经过等）"
+            placeholder={t("aiWorkbench:risk.notePlaceholder")}
             data-testid="risk-manual-note-input"
             className="motehalo-focus-ring h-8 rounded-[8px] px-2.5 text-xs"
             style={{
@@ -190,7 +192,7 @@ export const DetailRiskTimelineTab: React.FC<DetailRiskTimelineTabProps> = ({
           />
           <div className="flex items-center justify-end gap-2">
             <MoteHaloButton size="sm" variant="ghost" type="button" onClick={() => setComposerOpen(false)}>
-              取消
+              {t("aiWorkbench:risk.cancel")}
             </MoteHaloButton>
             <MoteHaloButton
               size="sm"
@@ -199,7 +201,7 @@ export const DetailRiskTimelineTab: React.FC<DetailRiskTimelineTabProps> = ({
               disabled={mutating || !draftSummary.trim()}
               data-testid="risk-manual-submit"
             >
-              保存节点
+              {t("aiWorkbench:risk.saveNode")}
             </MoteHaloButton>
           </div>
         </form>
@@ -224,10 +226,10 @@ export const DetailRiskTimelineTab: React.FC<DetailRiskTimelineTabProps> = ({
         >
           <ShieldCheck size={24} style={{ color: "var(--motehalo-success)" }} />
           <div className="text-xs font-semibold" style={{ color: "var(--motehalo-text-primary)" }}>
-            暂无风控或异常记录
+            {t("aiWorkbench:risk.emptyTitle")}
           </div>
           <div className="max-w-[360px] text-[11px] leading-5" style={{ color: "var(--motehalo-text-tertiary)" }}>
-            该账号目前运行平稳。后续一旦触发风控、需验证、封禁或解除恢复，系统会自动按时间记录完整轨迹。
+            {t("aiWorkbench:risk.emptyDesc")}
           </div>
         </div>
       ) : (

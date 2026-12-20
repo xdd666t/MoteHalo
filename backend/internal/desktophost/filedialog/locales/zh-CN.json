@@ -1,0 +1,9 @@
+{
+  "pickFolderBtn": "选定文件夹",
+  "createDialogFailed": "创建原生文件选择窗失败 (0x%x)",
+  "queryCustomizeFailed": "查询文件对话框自定义接口失败 (0x%x)",
+  "addPickFolderBtnFailed": "添加选定文件夹按钮失败 (0x%x)",
+  "adviseEventsFailed": "绑定文件对话框事件失败 (0x%x)",
+  "initVtablesFailed": "初始化文件对话框 COM 回调表失败",
+  "allocEventFailed": "分配文件对话框事件对象内存失败"
+}

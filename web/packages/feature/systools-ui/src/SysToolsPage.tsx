@@ -1,6 +1,8 @@
+import "./locales/zh-CN";
 import React, { useEffect, useMemo, useState } from "react";
 import { useAppEnvironment, useRpcQuery, useTraceState } from "@motehalo/app-desktop-ipc";
 import { MoteHaloBadge, SplitWorkbenchLayout } from "@motehalo/core-design-system";
+import { t, useAppLocale } from "@motehalo/core-i18n";
 import { useMoteHaloNavigation } from "@motehalo/core-navigation";
 import { SysToolsTraceKeys } from "./generated/traceKeys";
 import {
@@ -28,22 +30,22 @@ const normalizeTool = (raw: string): SysToolsItemId =>
   VALID_TOOLS.has(raw as SysToolsItemId) ? (raw as SysToolsItemId) : "taskbar-monitor";
 
 const TOOL_GROUPS: readonly {
-  readonly title: string;
-  readonly items: readonly { id: SysToolsItemId; label: string; icon: React.ReactNode }[];
+  readonly titleKey: string;
+  readonly items: readonly { id: SysToolsItemId; labelKey: string; icon: React.ReactNode }[];
 }[] = [
   {
-    title: "桌面增强",
+    titleKey: "systools:page.groupDesktop",
     items: [
-      { id: "taskbar-monitor", label: "任务栏监控", icon: <TaskbarMonitorIcon size={15} /> },
-      { id: "file-unlocker", label: "文件解除占用", icon: <FileUnlockerIcon size={15} /> },
+      { id: "taskbar-monitor", labelKey: "systools:page.navTaskbar", icon: <TaskbarMonitorIcon size={15} /> },
+      { id: "file-unlocker", labelKey: "systools:page.navUnlocker", icon: <FileUnlockerIcon size={15} /> },
     ],
   },
   {
-    title: "系统运维",
+    titleKey: "systools:page.groupOps",
     items: [
-      { id: "ports", label: "端口与进程透视", icon: <PortsRadarIcon size={15} /> },
-      { id: "hosts", label: "Hosts 组合方案", icon: <HostsRouteIcon size={15} /> },
-      { id: "env", label: "双轨 PATH 环境", icon: <EnvPathIcon size={15} /> },
+      { id: "ports", labelKey: "systools:page.navPorts", icon: <PortsRadarIcon size={15} /> },
+      { id: "hosts", labelKey: "systools:page.navHosts", icon: <HostsRouteIcon size={15} /> },
+      { id: "env", labelKey: "systools:page.navEnv", icon: <EnvPathIcon size={15} /> },
     ],
   },
 ];
@@ -51,6 +53,7 @@ const TOOL_GROUPS: readonly {
 const EMPTY_HOST_PARAMS = {} as const;
 
 export const SysToolsPage: React.FC = () => {
+  const locale = useAppLocale();
   const env = useAppEnvironment();
   const nav = useMoteHaloNavigation();
   const [tool, setTool] = useTraceState<SysToolsItemId>(SysToolsTraceKeys.systoolsActiveTool, normalizeTool);
@@ -66,15 +69,23 @@ export const SysToolsPage: React.FC = () => {
     : hostOS === "windows";
 
   const visibleGroups = useMemo(() => {
-    const monitorLabel =
-      hostOS === "darwin" ? "菜单栏监控" : hostOS === "linux" ? "悬浮监控与托盘" : "任务栏监控";
+    const monitorLabel = t(
+      hostOS === "darwin"
+        ? "systools:page.navMenuBar"
+        : hostOS === "linux"
+          ? "systools:page.navFloatingTray"
+          : "systools:page.navTaskbar",
+    );
     return TOOL_GROUPS.map((group) => ({
-      ...group,
+      title: t(group.titleKey),
       items: group.items
         .filter((item) => supportsFileUnlocker || item.id !== "file-unlocker")
-        .map((item) => (item.id === "taskbar-monitor" ? { ...item, label: monitorLabel } : item)),
+        .map((item) => ({
+          ...item,
+          label: item.id === "taskbar-monitor" ? monitorLabel : t(item.labelKey),
+        })),
     })).filter((group) => group.items.length > 0);
-  }, [hostOS, supportsFileUnlocker]);
+  }, [hostOS, supportsFileUnlocker, locale]);
 
   useEffect(() => {
     if (!supportsFileUnlocker && tool === "file-unlocker") {
@@ -112,15 +123,17 @@ export const SysToolsPage: React.FC = () => {
       header={
         <>
           <div className="flex items-center gap-2 text-xs font-semibold">
-            <span>系统工具</span>
-            <MoteHaloBadge tone="accent">原生桌面增强 · 零管理员优先</MoteHaloBadge>
+            <span>{t("systools:page.title")}</span>
+            <MoteHaloBadge tone="accent">{t("systools:page.badge")}</MoteHaloBadge>
           </div>
           <span className="text-[11px]" style={{ color: "var(--motehalo-text-tertiary)" }}>
-            {supportsFileUnlocker
-              ? "任务栏三联胶囊 · 右键解除占用 · 端口 / Hosts / PATH"
-              : hostOS === "darwin"
-                ? "顶部菜单栏实时监控 · 端口 / Hosts / PATH"
-                : "托盘悬浮监控卡片 · 端口 / Hosts / PATH"}
+            {t(
+              supportsFileUnlocker
+                ? "systools:page.summaryWin"
+                : hostOS === "darwin"
+                  ? "systools:page.summaryMac"
+                  : "systools:page.summaryLinux",
+            )}
           </span>
         </>
       }

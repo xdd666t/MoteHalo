@@ -2,7 +2,6 @@ package telemetry
 
 import (
 	"context"
-	"fmt"
 	"hash/fnv"
 	"slices"
 	"strings"
@@ -12,6 +11,7 @@ import (
 
 	"motehalo/backend/internal/ai/spi"
 	"motehalo/backend/internal/ai/usage"
+	"motehalo/backend/internal/core/i18n"
 	"motehalo/backend/internal/feature/codex/proto"
 )
 
@@ -187,13 +187,13 @@ func (e *Engine) updateSmartStatusSnapshotLocked(acc spi.StoredAccount, pl proto
 
 func (e *Engine) triggerSmartRefreshIfDueLocked(q *proto.Quota, cfg proto.CodexSmartRefreshSettings, st *spi.SmartRefreshStatus, nowMs int64) (bool, string) {
 	if q.HourlyPresent && q.HourlyLive != nil && q.HourlyLive.Projected && q.HourlyLive.EstimatedDropPct >= cfg.Drop5hPct {
-		reason := fmt.Sprintf("Codex 5h 估算消耗 %.1f%% (>= %.1f%%)", q.HourlyLive.EstimatedDropPct, cfg.Drop5hPct)
+		reason := i18n.T("codex.smartDrop5h", q.HourlyLive.EstimatedDropPct, cfg.Drop5hPct)
 		st.LastTriggeredAtMs, st.LastTriggerReason, st.LastSkipReason = nowMs, reason, ""
 		e.smartHistory = append(e.smartHistory, nowMs)
 		return true, reason
 	}
 	if q.WeeklyPresent && q.WeeklyLive != nil && q.WeeklyLive.Projected && q.WeeklyLive.EstimatedDropPct >= cfg.DropWeeklyPct {
-		reason := fmt.Sprintf("Codex 周额度估算消耗 %.1f%% (>= %.1f%%)", q.WeeklyLive.EstimatedDropPct, cfg.DropWeeklyPct)
+		reason := i18n.T("codex.smartDrop7d", q.WeeklyLive.EstimatedDropPct, cfg.DropWeeklyPct)
 		st.LastTriggeredAtMs, st.LastTriggerReason, st.LastSkipReason = nowMs, reason, ""
 		e.smartHistory = append(e.smartHistory, nowMs)
 		return true, reason

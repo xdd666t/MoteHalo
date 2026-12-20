@@ -13,6 +13,7 @@ import (
 	"motehalo/backend/internal/ai/spi"
 	"motehalo/backend/internal/core/contract"
 	"motehalo/backend/internal/core/foundation"
+	"motehalo/backend/internal/core/i18n"
 )
 
 func (r *Runtime) registerOpsRPC(reg contract.RPCRegistrar, deps RPCDeps) {
@@ -101,7 +102,7 @@ func (r *Runtime) registerTransferAndBackupRPC(reg contract.RPCRegistrar) {
 		if strings.TrimSpace(p.FileBytesBase64) != "" {
 			decoded, dErr := base64.StdEncoding.DecodeString(strings.TrimSpace(p.FileBytesBase64))
 			if dErr != nil {
-				return spi.ImportPreviewResult{}, fmt.Errorf("解码上传文件内容失败: %w", dErr)
+				return spi.ImportPreviewResult{}, fmt.Errorf("%s", i18n.T("ai.runtime.decodeUploadErr", i18n.Vars{"err": dErr}))
 			}
 			return r.Transfer.PreviewImportBytes(ctx, p.FileName, decoded, p.PlatformHint, p.Passphrase)
 		}
@@ -186,7 +187,7 @@ func (r *Runtime) handleImportTokens(ctx context.Context, p importTokensReq) (sp
 		return spi.ImportCommitResult{}, err
 	}
 	if len(platforms) > 0 && res.ImportedCount == 0 && res.UpdatedCount == 0 {
-		return spi.ImportCommitResult{}, fmt.Errorf("未匹配到指定平台（%s）的有效账号凭据，请核对平台或分区选择", platforms[0])
+		return spi.ImportCommitResult{}, fmt.Errorf("%s", i18n.T("ai.runtime.importPlatformMismatch", i18n.Vars{"platform": platforms[0]}))
 	}
 	return res, nil
 }

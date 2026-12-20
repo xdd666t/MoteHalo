@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"motehalo/backend/internal/ai/spi"
+	"motehalo/backend/internal/core/i18n"
 )
 
 type pendingOAuth struct {
@@ -57,22 +58,22 @@ func (p *Plugin) StartOAuth(ctx context.Context, req spi.StartOAuthReq) (spi.OAu
 
 	resp, err := p.httpClient(ctx).Do(httpReq)
 	if err != nil {
-		return spi.OAuthSessionView{}, fmt.Errorf("请求 GitHub 设备码失败: %w", err)
+		return spi.OAuthSessionView{}, fmt.Errorf("%s: %w", i18n.T("copilot.reqDeviceCodeFailed"), err)
 	}
 	defer resp.Body.Close()
 	body, _ := io.ReadAll(io.LimitReader(resp.Body, 256*1024))
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
-		return spi.OAuthSessionView{}, fmt.Errorf("GitHub 设备码接口返回 HTTP %d", resp.StatusCode)
+		return spi.OAuthSessionView{}, fmt.Errorf("%s", i18n.T("copilot.deviceCodeHTTP", resp.StatusCode))
 	}
 	var dc deviceCodeResp
 	if err = json.Unmarshal(body, &dc); err != nil {
-		return spi.OAuthSessionView{}, fmt.Errorf("解析 GitHub 设备码响应失败: %w", err)
+		return spi.OAuthSessionView{}, fmt.Errorf("%s: %w", i18n.T("copilot.parseDeviceCodeFailed"), err)
 	}
 	if dc.Error != "" {
 		return spi.OAuthSessionView{}, errors.New(spi.NonEmptyOr(dc.ErrorDesc, dc.Error))
 	}
 	if strings.TrimSpace(dc.DeviceCode) == "" || strings.TrimSpace(dc.UserCode) == "" {
-		return spi.OAuthSessionView{}, errors.New("GitHub 设备码响应缺少 device_code 或 user_code")
+		return spi.OAuthSessionView{}, errors.New(i18n.T("copilot.deviceCodeMissing"))
 	}
 
 	expiresIn := dc.ExpiresIn
@@ -93,7 +94,7 @@ func (p *Plugin) StartOAuth(ctx context.Context, req spi.StartOAuthReq) (spi.OAu
 		LoginID:         loginID,
 		AuthURL:         verifyURL,
 		UserCode:        strings.TrimSpace(dc.UserCode),
-		CallbackHint:    "请打开 GitHub 验证页输入上方设备码完成授权，MoteHalo 将自动轮询并同步 Copilot 配额；也可直接粘贴 GitHub Token。",
+		CallbackHint:    i18n.T("copilot.browserPrompt"),
 		ReauthAccountID: strings.TrimSpace(req.ReauthAccountID),
 		Status:          "pending",
 		ExpiresAt:       expiresAt,
@@ -126,7 +127,7 @@ func (p *Plugin) pollDeviceToken(ctx context.Context, pend *pendingOAuth) {
 	endpoint := p.oauthBase() + "/login/oauth/access_token"
 	for {
 		if time.Now().UnixMilli() >= pend.ExpiresAt {
-			p.svc.OAuth.Finish(pend.LoginID, "failed", "GitHub 设备码授权已超时，请重新发起")
+			p.svc.OAuth.Finish(pend.LoginID, "failed", i18n.T("copilot.deviceCodeTimeout"))
 			return
 		}
 		select {
@@ -178,10 +179,10 @@ func (p *Plugin) pollDeviceToken(ctx context.Context, pend *pendingOAuth) {
 			interval += 5 * time.Second
 			continue
 		case "expired_token":
-			p.svc.OAuth.Finish(pend.LoginID, "failed", "GitHub 设备码已过期，请重新发起授权")
+			p.svc.OAuth.Finish(pend.LoginID, "failed", i18n.T("copilot.deviceCodeExpired"))
 			return
 		case "access_denied":
-			p.svc.OAuth.Finish(pend.LoginID, "failed", "用户取消了 GitHub 授权")
+			p.svc.OAuth.Finish(pend.LoginID, "failed", i18n.T("copilot.authCancelled"))
 			return
 		default:
 			p.svc.OAuth.Finish(pend.LoginID, "failed", spi.NonEmptyOr(tr.ErrorDesc, tr.Error))
@@ -213,7 +214,7 @@ func (p *Plugin) completeWithGitHubToken(ctx context.Context, loginID, accessTok
 func (p *Plugin) SubmitOAuthCallback(ctx context.Context, loginID, callbackURL string) error {
 	tok := strings.TrimSpace(callbackURL)
 	if tok == "" {
-		return errors.New("请输入有效的 GitHub Access Token")
+		return errors.New(i18n.T("copilot.enterValidToken"))
 	}
 	reauthID := ""
 	p.oauthMu.Lock()

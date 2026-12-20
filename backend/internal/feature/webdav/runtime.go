@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"motehalo/backend/internal/core/foundation"
+	"motehalo/backend/internal/core/i18n"
 	"motehalo/backend/internal/core/logging"
 	"motehalo/backend/internal/core/persistence"
 )
@@ -228,7 +229,7 @@ func (r *Runtime) sealVaultSecret(plain string) (string, error) {
 		return "", nil
 	}
 	if r.vault == nil {
-		return "", errors.New("本机加密密钥库未就绪，拒绝明文保存凭据")
+		return "", errors.New(i18n.T("webdav.vaultNotReady"))
 	}
 	return r.vault.Seal(plain)
 }
@@ -300,7 +301,7 @@ func (r *Runtime) recordSyncError(ctx context.Context, err error) {
 	_ = r.saveSyncStateLocked(ctx)
 	r.mu.Unlock()
 	if r.logger != nil {
-		r.logger.Warn("webdav", "WebDAV 同步异常: %s", msg)
+		r.logger.Warn("webdav", "%s", i18n.T("webdav.syncFailed", msg))
 	}
 }
 
@@ -387,13 +388,13 @@ func (r *Runtime) resolveCredentials(override *ConfigInput) (cfg persistedConfig
 		}
 	}
 	if strings.TrimSpace(cfg.URL) == "" {
-		return cfg, "", "", errors.New("请先填写 WebDAV 服务地址")
+		return cfg, "", "", errors.New(i18n.T("webdav.enterServerURL"))
 	}
 	if strings.TrimSpace(cfg.Username) == "" {
-		return cfg, "", "", errors.New("请先填写 WebDAV 账号用户名")
+		return cfg, "", "", errors.New(i18n.T("webdav.enterUsername"))
 	}
 	if strings.TrimSpace(webdavPass) == "" {
-		return cfg, "", "", errors.New("请先输入 WebDAV 应用专用密码")
+		return cfg, "", "", errors.New(i18n.T("webdav.enterAppPassword"))
 	}
 	return cfg, webdavPass, syncPass, nil
 }

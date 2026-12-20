@@ -1,6 +1,7 @@
 import React from "react";
 import { Coins, History } from "lucide-react";
 import { MoteHaloBadge } from "@motehalo/core-design-system";
+import { t, useAppLocale } from "@motehalo/core-i18n";
 import {
   formatCredits,
   formatCreditUnitRate,
@@ -15,6 +16,7 @@ export const BucketCreditsInlineBar: React.FC<{
   readonly currency: string;
   readonly fxRate: number;
 }> = ({ creditsUsed, creditsTotal, usdPer100Credits, currency, fxRate }) => {
+  useAppLocale();
   const remaining = Math.max(0, creditsTotal - creditsUsed);
   return (
     <div
@@ -27,10 +29,12 @@ export const BucketCreditsInlineBar: React.FC<{
     >
       <div className="flex flex-wrap items-center gap-x-2.5 gap-y-0.5">
         <span style={{ color: "var(--motehalo-text-secondary)" }}>
-          已耗 <strong className="font-semibold" style={{ color: "var(--motehalo-text-primary)" }}>{formatCredits(creditsUsed)}</strong> / {formatCredits(creditsTotal)} 积分
+          {t("aiUsage:tables.creditsInlineUsed")}{" "}
+          <strong className="font-semibold" style={{ color: "var(--motehalo-text-primary)" }}>{formatCredits(creditsUsed)}</strong>{" "}
+          {t("aiUsage:tables.creditsInlineTotal", { total: formatCredits(creditsTotal) })}
         </span>
         <span style={{ color: "var(--motehalo-text-tertiary)" }}>
-          余 {formatCredits(remaining)}
+          {t("aiUsage:tables.creditsInlineRem", { rem: formatCredits(remaining) })}
         </span>
       </div>
       <span
@@ -43,8 +47,8 @@ export const BucketCreditsInlineBar: React.FC<{
         }}
       >
         {usdPer100Credits != null && usdPer100Credits > 0
-          ? `100 积分 ≈ ${formatCreditUnitRate(usdPer100Credits, currency, fxRate)}`
-          : "100 积分待实测校准"}
+          ? t("aiUsage:strip.creditRateUnit", { rate: formatCreditUnitRate(usdPer100Credits, currency, fxRate) })
+          : t("aiUsage:tables.creditsRatePending")}
       </span>
     </div>
   );
@@ -71,6 +75,7 @@ export const UsageCreditsLedgerCard: React.FC<UsageCreditsLedgerCardProps> = ({
   currency,
   fxRate,
 }) => {
+  useAppLocale();
   const remaining = Math.max(0, creditsTotal - creditsUsed);
   const recent = entries.slice(0, 16);
   const hasRate = usdPer100Credits != null && usdPer100Credits > 0;
@@ -88,33 +93,39 @@ export const UsageCreditsLedgerCard: React.FC<UsageCreditsLedgerCardProps> = ({
         <div className="flex items-center gap-1.5">
           <Coins size={13} style={{ color: "var(--usage-primary, var(--motehalo-accent))" }} />
           <span className="text-[13px] font-medium" style={{ color: "var(--motehalo-text-primary)" }}>
-            积分消耗与扣减流水
+            {t("aiUsage:tables.creditsLedgerTitle")}
           </span>
         </div>
         <MoteHaloBadge tone={hasRate ? "accent" : "neutral"}>
-          {hasRate ? `100 积分 ≈ ${formatCreditUnitRate(usdPer100Credits, currency, fxRate)}` : "待实测校准"}
+          {hasRate
+            ? t("aiUsage:strip.creditRateUnit", { rate: formatCreditUnitRate(usdPer100Credits, currency, fxRate) })
+            : t("aiUsage:strip.pendingCalibration")}
         </MoteHaloBadge>
       </div>
 
       <div className="grid grid-cols-3 gap-2 text-[11.5px] tabular-nums">
         <div>
-          <div style={{ color: "var(--motehalo-text-tertiary)" }}>已耗 / 总积分</div>
+          <div style={{ color: "var(--motehalo-text-tertiary)" }}>{t("aiUsage:tables.creditsUsedOverTotal")}</div>
           <div className="font-semibold" style={{ color: "var(--motehalo-text-primary)" }}>
             {formatCredits(creditsUsed)} / {formatCredits(creditsTotal)}
           </div>
         </div>
         <div>
-          <div style={{ color: "var(--motehalo-text-tertiary)" }}>当前剩余</div>
+          <div style={{ color: "var(--motehalo-text-tertiary)" }}>{t("aiUsage:tables.creditsCurrentRem")}</div>
           <div className="font-semibold" style={{ color: "var(--usage-success-text, var(--motehalo-success))" }}>
-            {formatCredits(remaining)} 积分
+            {t("aiUsage:tables.creditsRemVal", { val: formatCredits(remaining) })}
           </div>
         </div>
         <div className="text-right">
-          <div style={{ color: "var(--motehalo-text-tertiary)" }}>日均消耗 / 续航</div>
+          <div style={{ color: "var(--motehalo-text-tertiary)" }}>{t("aiUsage:tables.creditsBurnRunway")}</div>
           <div style={{ color: "var(--motehalo-text-secondary)" }}>
             {dailyBurnCredits != null && dailyBurnCredits > 0
-              ? `${formatCredits(dailyBurnCredits)}/天${estDaysLeft != null && estDaysLeft > 0 ? ` · ~${Math.round(estDaysLeft)}天` : ""}`
-              : "待刷新积累"}
+              ? `${t("aiUsage:tables.creditsBurnVal", { val: formatCredits(dailyBurnCredits) })}${
+                  estDaysLeft != null && estDaysLeft > 0
+                    ? t("aiUsage:tables.creditsRunwaySuffix", { days: Math.round(estDaysLeft) })
+                    : ""
+                }`
+              : t("aiUsage:tables.creditsPendingAccum")}
           </div>
         </div>
       </div>
@@ -129,7 +140,7 @@ export const UsageCreditsLedgerCard: React.FC<UsageCreditsLedgerCardProps> = ({
         {recent.length === 0 ? (
           <div className="flex flex-1 items-center justify-center gap-1.5 py-4 text-[11px]" style={{ color: "var(--motehalo-text-tertiary)" }}>
             <History size={12} />
-            <span>刷新账号配额后将自动记录真实积分扣减流水</span>
+            <span>{t("aiUsage:tables.creditsEmptyHint")}</span>
           </div>
         ) : (
           recent.map((row) => {
@@ -151,10 +162,12 @@ export const UsageCreditsLedgerCard: React.FC<UsageCreditsLedgerCardProps> = ({
                       color: hasDelta ? "var(--usage-primary, var(--motehalo-accent))" : "var(--motehalo-text-tertiary)",
                     }}
                   >
-                    {hasDelta ? `-${formatCredits(row.deltaCredits)} 积分` : "快照锚点"}
+                    {hasDelta
+                      ? t("aiUsage:tables.creditsDelta", { val: formatCredits(row.deltaCredits) })
+                      : t("aiUsage:tables.creditsSnapshotAnchor")}
                   </span>
                   <span className="font-mono text-[10.5px]" style={{ color: "var(--motehalo-text-secondary)" }}>
-                    余 {formatCredits(rem)}
+                    {t("aiUsage:tables.creditsInlineRem", { rem: formatCredits(rem) })}
                   </span>
                 </div>
               </div>

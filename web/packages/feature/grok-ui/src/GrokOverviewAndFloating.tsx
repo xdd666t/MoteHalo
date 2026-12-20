@@ -1,7 +1,9 @@
+import "./locales/zh-CN";
 import React, { useState } from "react";
 import { Clock, KeyRound, Loader2 } from "lucide-react";
 import { useAppEnvironment } from "@motehalo/app-desktop-ipc";
 import { MoteHaloBadge, MoteHaloButton, MoteHaloInput, MoteHaloProgressBar, showMoteHaloToast } from "@motehalo/core-design-system";
+import { t, useAppLocale } from "@motehalo/core-i18n";
 import {
   formatRemainingDuration,
   maskIdentity,
@@ -53,13 +55,16 @@ const MiniCell: React.FC<{
 export const ActiveGrokSummary: React.FC<{
   readonly ctx: PlatformOverviewBodyContext<GrokPayload, GrokQuota>;
 }> = ({ ctx }) => {
+  useAppLocale();
   const { account, privacyMode, nowMs } = ctx;
   const p = account.payload ?? {};
   const q = account.quota;
   const isApiKey = p.authMode === "api_key";
   const plan = isApiKey ? "API KEY" : (account.projection?.planLabel || q?.plan || p.planType || "FREE").toUpperCase();
   const hint =
-    q?.periodEndMs && q.periodEndMs > nowMs ? `${formatRemainingDuration(q.periodEndMs, nowMs)}后重置` : "正常";
+    q?.periodEndMs && q.periodEndMs > nowMs
+      ? t("grok:common.resetIn", { wait: formatRemainingDuration(q.periodEndMs, nowMs) })
+      : t("grok:common.normal");
 
   return (
     <div className="flex flex-col gap-2">
@@ -71,13 +76,13 @@ export const ActiveGrokSummary: React.FC<{
       </div>
       {isApiKey ? (
         <div className="text-[11px]" style={{ color: "var(--motehalo-text-tertiary)" }}>
-          {p.apiModel ? `第三方模型：${p.apiModel}` : "xAI API Key 环境变量注入模式"}
+          {p.apiModel ? t("grok:overview.customModel", { model: p.apiModel }) : t("grok:overview.apiKeyModeDesc")}
         </div>
       ) : q?.hasUsage ? (
-        <MiniCell label="周期额度" pct={q.remainingPercent} hint={hint} />
+        <MiniCell label={t("grok:overview.cycleQuota")} pct={q.remainingPercent} hint={hint} />
       ) : (
         <div className="text-[11px]" style={{ color: "var(--motehalo-text-tertiary)" }}>
-          尚未拉取配额，点击右上角刷新
+          {t("grok:overview.noQuotaHint")}
         </div>
       )}
     </div>
@@ -87,13 +92,16 @@ export const ActiveGrokSummary: React.FC<{
 export const FloatingGrokBody: React.FC<{
   readonly ctx: PlatformOverviewBodyContext<GrokPayload, GrokQuota>;
 }> = ({ ctx }) => {
+  useAppLocale();
   const { account, privacyMode, nowMs, refreshing } = ctx;
   const p = account.payload ?? {};
   const q = account.quota;
   const isApiKey = p.authMode === "api_key";
   const plan = isApiKey ? "API KEY" : (account.projection?.planLabel || q?.plan || p.planType || "FREE").toUpperCase();
   const hint =
-    q?.periodEndMs && q.periodEndMs > nowMs ? `${formatRemainingDuration(q.periodEndMs, nowMs)}后重置` : "正常";
+    q?.periodEndMs && q.periodEndMs > nowMs
+      ? t("grok:common.resetIn", { wait: formatRemainingDuration(q.periodEndMs, nowMs) })
+      : t("grok:common.normal");
 
   return (
     <>
@@ -105,8 +113,8 @@ export const FloatingGrokBody: React.FC<{
           {refreshing && (
             <span
               role="status"
-              title="正在刷新配额"
-              aria-label="正在刷新配额"
+              title={t("grok:common.refreshingQuota")}
+              aria-label={t("grok:common.refreshingQuota")}
               data-testid="popover-active-refresh-spinner"
               className="inline-flex shrink-0 items-center"
             >
@@ -118,13 +126,13 @@ export const FloatingGrokBody: React.FC<{
       </div>
       {isApiKey ? (
         <div className="text-[11px]" style={{ color: "var(--motehalo-text-tertiary)" }}>
-          API Key 模式
+          {t("grok:overview.apiKeyModeShort")}
         </div>
       ) : q?.hasUsage ? (
-        <MiniCell label="额度" pct={q.remainingPercent} hint={hint} compact />
+        <MiniCell label={t("grok:plugin.chipQuota")} pct={q.remainingPercent} hint={hint} compact />
       ) : (
         <div className="text-[11px]" style={{ color: "var(--motehalo-text-tertiary)" }}>
-          待刷新配额
+          {t("grok:common.pendingRefreshQuota")}
         </div>
       )}
     </>
@@ -134,6 +142,7 @@ export const FloatingGrokBody: React.FC<{
 export const GrokApiKeyExtra: React.FC<{
   readonly ctx: PlatformImportTabExtraContext;
 }> = ({ ctx }) => {
+  useAppLocale();
   const { backend } = useAppEnvironment();
   // @ephemeral-state: 敏感 API Key 输入草稿，严禁持久化
   const [apiKey, setApiKey] = useState("");
@@ -148,7 +157,7 @@ export const GrokApiKeyExtra: React.FC<{
 
   const handleSubmit = async () => {
     if (!apiKey.trim()) {
-      showMoteHaloToast("请填写 xAI 或兼容 API Key", { tone: "warning" });
+      showMoteHaloToast(t("grok:overview.apiKeyRequired"), { tone: "warning" });
       return;
     }
     setSubmitting(true);
@@ -160,10 +169,10 @@ export const GrokApiKeyExtra: React.FC<{
         label: label.trim() || undefined,
       });
       setApiKey("");
-      showMoteHaloToast("Grok API Key 账号已加密保存", { tone: "success" });
+      showMoteHaloToast(t("grok:overview.apiKeySaved"), { tone: "success" });
       ctx.onDone();
     } catch (err) {
-      showMoteHaloToast(err instanceof Error ? err.message : "添加 Grok API Key 失败", { tone: "error" });
+      showMoteHaloToast(err instanceof Error ? err.message : t("grok:overview.apiKeyAddFailed"), { tone: "error" });
     } finally {
       setSubmitting(false);
     }
@@ -176,38 +185,38 @@ export const GrokApiKeyExtra: React.FC<{
     >
       <div className="flex items-center gap-1.5 text-xs font-semibold">
         <KeyRound size={13} style={{ color: "var(--motehalo-accent)" }} />
-        <span>添加 xAI API Key / 第三方 OpenAI 兼容模型</span>
+        <span>{t("grok:overview.addHeading")}</span>
       </div>
       <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
         <MoteHaloInput
           type="password"
           value={apiKey}
           onChange={(e) => setApiKey(e.target.value)}
-          placeholder="API Key（必填，加密存储）"
+          placeholder={t("grok:overview.apiKeyPlaceholder")}
           disabled={submitting}
         />
         <MoteHaloInput
           value={label}
           onChange={(e) => setLabel(e.target.value)}
-          placeholder="备注名（可选）"
+          placeholder={t("grok:overview.labelPlaceholder")}
           disabled={submitting}
         />
         <MoteHaloInput
           value={apiBaseUrl}
           onChange={(e) => setApiBaseUrl(e.target.value)}
-          placeholder="第三方 Base URL（留空走官方 xAI）"
+          placeholder={t("grok:overview.baseUrlPlaceholder")}
           disabled={submitting}
         />
         <MoteHaloInput
           value={apiModel}
           onChange={(e) => setApiModel(e.target.value)}
-          placeholder="第三方模型 ID（配合 Base URL 使用）"
+          placeholder={t("grok:overview.modelPlaceholder")}
           disabled={submitting}
         />
       </div>
       <div className="flex justify-end">
         <MoteHaloButton size="sm" variant="primary" disabled={submitting} onClick={() => void handleSubmit()}>
-          {submitting ? "保存中..." : "添加 API Key 账号"}
+          {submitting ? t("grok:overview.saving") : t("grok:overview.addBtn")}
         </MoteHaloButton>
       </div>
     </div>

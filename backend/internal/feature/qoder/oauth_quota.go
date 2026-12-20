@@ -15,6 +15,7 @@ import (
 	"motehalo/backend/internal/ai/hostenv"
 	"motehalo/backend/internal/ai/oauth"
 	"motehalo/backend/internal/ai/spi"
+	"motehalo/backend/internal/core/i18n"
 )
 
 const (
@@ -94,7 +95,7 @@ func (p *Plugin) StartOAuth(_ context.Context, req spi.StartOAuthReq) (spi.OAuth
 }
 
 func (p *Plugin) SubmitOAuthCallback(_ context.Context, _, _ string) error {
-	return errors.New("Qoder 采用设备轮询 OAuth，无需手工提交回调链接")
+	return errors.New(i18n.T("qoder.devicePollingOAuth"))
 }
 
 func (p *Plugin) ClearPendingOAuth() {
@@ -112,7 +113,7 @@ func (p *Plugin) pollOAuthLoop(ctx context.Context, pending *pendingOAuth) {
 			return
 		case <-ticker.C:
 			if time.Now().UnixMilli() > pending.ExpiresAt {
-				p.svc.OAuth.Finish(pending.LoginID, "failed", "Qoder OAuth 授权超时，请重试")
+				p.svc.OAuth.Finish(pending.LoginID, "failed", i18n.T("qoder.oauthTimeout"))
 				return
 			}
 			tok, done, err := p.pollDeviceTokenOnce(ctx, pending)
@@ -234,7 +235,7 @@ func (p *Plugin) RefreshAccount(ctx context.Context, acc spi.StoredAccount, _ bo
 	refreshTok := strings.TrimSpace(creds.RefreshToken)
 
 	if accessTok == "" {
-		reason := "Qoder 缺少 accessToken，请重新登录"
+		reason := i18n.T("qoder.missingAccessTokenRelogin")
 		return spi.AccountMutation{
 			RequiresReauth: hostenv.BoolPtr(true), ReauthReason: &reason, QuotaError: &reason, TouchedRefreshed: true,
 		}, errors.New(reason)
@@ -258,7 +259,7 @@ func (p *Plugin) RefreshAccount(ctx context.Context, acc spi.StoredAccount, _ bo
 	pl.StatusReason = ""
 
 	if stUID := hostenv.FirstString(userStatus, "id", "user_id"); stUID != "" && pl.UserID != "" && !strings.EqualFold(stUID, pl.UserID) {
-		return spi.AccountMutation{}, fmt.Errorf("Qoder 接口返回账号与目标不一致 (target=%s, actual=%s)", pl.UserID, stUID)
+		return spi.AccountMutation{}, errors.New(i18n.T("qoder.accountMismatch", pl.UserID, stUID))
 	}
 	_, _ = p.fetchJSON(ctx, endpoint, qoderDataPolicyPath+"?requestId="+spi.RandomUUIDv4(), accessTok, true)
 	userPlan, _ := p.fetchJSON(ctx, endpoint, qoderUserPlanPath, accessTok, true)
@@ -297,7 +298,7 @@ func (p *Plugin) proactiveRenewToken(ctx context.Context, accID, endpoint, acces
 		return at, rt, nil, nil
 	}
 	if err != nil && strings.Contains(err.Error(), "QODER_REAUTH_REQUIRED") {
-		reason := "Qoder RefreshToken 已失效，请重新登录"
+		reason := i18n.T("qoder.refreshTokenInvalid")
 		mut := spi.AccountMutation{
 			RequiresReauth: hostenv.BoolPtr(true), ReauthReason: &reason, QuotaError: &reason, TouchedRefreshed: true,
 		}
@@ -313,7 +314,7 @@ func (p *Plugin) fetchUserStatusWithRenew(ctx context.Context, accID, endpoint, 
 		if rErr != nil {
 			errStr := rErr.Error()
 			if strings.Contains(errStr, "QODER_REAUTH_REQUIRED") {
-				reason := "Qoder 授权已过期，请重新登录"
+				reason := i18n.T("qoder.authExpiredRelogin")
 				mut := spi.AccountMutation{RequiresReauth: hostenv.BoolPtr(true), ReauthReason: &reason, QuotaError: &errStr, TouchedRefreshed: true}
 				return nil, accessTok, refreshTok, &mut, rErr
 			}
@@ -329,7 +330,7 @@ func (p *Plugin) fetchUserStatusWithRenew(ctx context.Context, accID, endpoint, 
 			p.svc.Host.RecordRateLimit(PlatformID, accID, 0, "qoder_429", true)
 		}
 		if errors.Is(err, errQoderUnauthorized) {
-			reason := "Qoder 授权已过期，请重新登录"
+			reason := i18n.T("qoder.authExpiredRelogin")
 			mut := spi.AccountMutation{RequiresReauth: hostenv.BoolPtr(true), ReauthReason: &reason, QuotaError: &errStr, TouchedRefreshed: true}
 			return nil, accessTok, refreshTok, &mut, err
 		}

@@ -17,6 +17,7 @@ import (
 	"time"
 
 	"motehalo/backend/internal/ai/spi"
+	"motehalo/backend/internal/core/i18n"
 )
 
 // LocalProxyBridge 在 127.0.0.1:<ephemeral> 提供零明文凭据的 HTTP CONNECT / HTTP 转发桥，
@@ -32,11 +33,11 @@ type LocalProxyBridge struct {
 
 func StartLocalProxyBridge(upstream spi.ResolvedProxySpec) (*LocalProxyBridge, error) {
 	if upstream.Mode != spi.ProxyModeCustom || upstream.Host == "" || upstream.Port <= 0 {
-		return nil, errors.New("上游代理配置不完整，无法启动本地转发桥")
+		return nil, errors.New(i18n.T("ai.proxy.upstreamIncomplete"))
 	}
 	ln, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
-		return nil, fmt.Errorf("监听本地回环代理桥失败: %w", err)
+		return nil, fmt.Errorf("%s", i18n.T("ai.proxy.bridgeListenErr", i18n.Vars{"err": err}))
 	}
 	ctx, cancel := context.WithCancel(context.Background())
 	b := &LocalProxyBridge{
@@ -227,7 +228,7 @@ func dialViaHTTPConnect(ctx context.Context, upstream spi.ResolvedProxySpec, tar
 	_ = resp.Body.Close()
 	if resp.StatusCode != http.StatusOK {
 		_ = conn.Close()
-		return nil, fmt.Errorf("上游 HTTP 代理 CONNECT 失败: %s", resp.Status)
+		return nil, fmt.Errorf("%s", i18n.T("ai.proxy.httpConnectErr", i18n.Vars{"status": resp.Status}))
 	}
 	_ = conn.SetDeadline(time.Time{})
 	if br.Buffered() > 0 {
@@ -239,17 +240,17 @@ func dialViaHTTPConnect(ctx context.Context, upstream spi.ResolvedProxySpec, tar
 func dialViaSOCKS5(ctx context.Context, upstream spi.ResolvedProxySpec, targetAddr string) (net.Conn, error) {
 	host, portStr, err := net.SplitHostPort(targetAddr)
 	if err != nil {
-		return nil, fmt.Errorf("无效目标地址 %s: %w", targetAddr, err)
+		return nil, fmt.Errorf("%s", i18n.T("ai.proxy.invalidTargetAddr", i18n.Vars{"addr": targetAddr, "err": err}))
 	}
 	portNum, err := strconv.Atoi(portStr)
 	if err != nil || portNum < 1 || portNum > 65535 {
-		return nil, fmt.Errorf("无效目标端口 %s", portStr)
+		return nil, fmt.Errorf("%s", i18n.T("ai.proxy.invalidTargetPort", i18n.Vars{"port": portStr}))
 	}
 	proxyAddr := net.JoinHostPort(upstream.Host, strconv.Itoa(upstream.Port))
 	dialer := &net.Dialer{Timeout: 12 * time.Second, KeepAlive: 30 * time.Second}
 	conn, err := dialer.DialContext(ctx, "tcp", proxyAddr)
 	if err != nil {
-		return nil, fmt.Errorf("连接 SOCKS5 代理失败: %w", err)
+		return nil, fmt.Errorf("%s", i18n.T("ai.proxy.socks5DialErr", i18n.Vars{"err": err}))
 	}
 	_ = conn.SetDeadline(time.Now().Add(15 * time.Second))
 
@@ -278,14 +279,14 @@ func socks5Handshake(conn net.Conn, upstream spi.ResolvedProxySpec) error {
 		return err
 	}
 	if methodResp[0] != 0x05 {
-		return errors.New("上游 SOCKS5 协议版本非法")
+		return errors.New(i18n.T("ai.proxy.socks5VersionErr"))
 	}
 	switch methodResp[1] {
 	case 0x00:
 		return nil
 	case 0x02:
 		if len(upstream.Username) > 255 || len(upstream.Password) > 255 {
-			return errors.New("SOCKS5 用户名或密码超过 255 字节上限")
+			return errors.New(i18n.T("ai.proxy.socks5CredLenErr"))
 		}
 		authBuf := make([]byte, 0, 3+len(upstream.Username)+len(upstream.Password))
 		authBuf = append(authBuf, 0x01, byte(len(upstream.Username)))
@@ -300,11 +301,11 @@ func socks5Handshake(conn net.Conn, upstream spi.ResolvedProxySpec) error {
 			return err
 		}
 		if authResp[1] != 0x00 {
-			return errors.New("SOCKS5 代理鉴权失败")
+			return errors.New(i18n.T("ai.proxy.socks5AuthErr"))
 		}
 		return nil
 	default:
-		return fmt.Errorf("SOCKS5 代理不支持协商认证方式 (0x%02x)", methodResp[1])
+		return fmt.Errorf("%s", i18n.T("ai.proxy.socks5AuthMethodErr", i18n.Vars{"method": fmt.Sprintf("%02x", methodResp[1])}))
 	}
 }
 
@@ -321,7 +322,7 @@ func socks5ConnectTarget(conn net.Conn, host string, portNum int) error {
 		}
 	} else {
 		if len(host) > 255 {
-			return errors.New("目标域名长度超过 255 字节")
+			return errors.New(i18n.T("ai.proxy.socks5DomainLenErr"))
 		}
 		reqBuf = append(reqBuf, 0x03, byte(len(host)))
 		reqBuf = append(reqBuf, host...)
@@ -337,7 +338,7 @@ func socks5ConnectTarget(conn net.Conn, host string, portNum int) error {
 		return err
 	}
 	if head[0] != 0x05 || head[1] != 0x00 {
-		return fmt.Errorf("SOCKS5 CONNECT 被拒 (REP=0x%02x)", head[1])
+		return fmt.Errorf("%s", i18n.T("ai.proxy.socks5ConnectRejected", i18n.Vars{"rep": fmt.Sprintf("%02x", head[1])}))
 	}
 	switch head[3] {
 	case 0x01:
@@ -357,7 +358,7 @@ func socks5ConnectTarget(conn net.Conn, host string, portNum int) error {
 		_, err := io.ReadFull(conn, skip[:])
 		return err
 	default:
-		return fmt.Errorf("未知 SOCKS5 响应地址类型 0x%02x", head[3])
+		return fmt.Errorf("%s", i18n.T("ai.proxy.socks5UnknownAddrType", i18n.Vars{"atyp": fmt.Sprintf("%02x", head[3])}))
 	}
 }
 

@@ -18,6 +18,7 @@ import (
 
 	_ "modernc.org/sqlite"
 
+	"motehalo/backend/internal/core/i18n"
 	"motehalo/backend/internal/core/process"
 )
 
@@ -242,7 +243,7 @@ func parseOpenCodeIntegrationIDs(stdout []byte, integrationID string) ([]string,
 		} `json:"connections"`
 	}
 	if err := json.Unmarshal(stdout, &integrations); err != nil {
-		return nil, errors.New("OpenCode auth list 未返回有效 JSON 集成数据")
+		return nil, errors.New(i18n.T("ai.hostenv.openCodeV2InvalidList"))
 	}
 	var ids []string
 	for _, it := range integrations {
@@ -302,7 +303,7 @@ func runOpenCodeV2AuthCLI(ctx context.Context, cli, dataDir string, args []strin
 		if len(args) > 1 {
 			action = args[1]
 		}
-		return res, fmt.Errorf("OpenCode V2 auth %s 执行失败 (exit=%d)", action, res.ExitCode)
+		return res, fmt.Errorf("%s", i18n.T("ai.hostenv.openCodeV2AuthFail", i18n.Vars{"action": action, "code": res.ExitCode}))
 	}
 	return res, nil
 }
@@ -312,14 +313,14 @@ func runOpenCodeV2AuthCLI(ctx context.Context, cli, dataDir string, args []strin
 func SyncOpenCodeV2Credential(ctx context.Context, p OpenCodeV2SyncParams) (bool, string, error) {
 	integrationID := strings.TrimSpace(p.IntegrationID)
 	if integrationID == "" {
-		return false, "", errors.New("OpenCode V2 integrationID 不能为空")
+		return false, "", errors.New(i18n.T("ai.hostenv.openCodeV2IntegrationEmpty"))
 	}
 	if strings.TrimSpace(p.RefreshToken) == "" {
-		return false, "", errors.New("OpenCode V2 同步缺少 refresh_token")
+		return false, "", errors.New(i18n.T("ai.hostenv.openCodeV2MissingRefresh"))
 	}
 	dataDir := ResolveOpenCodeDataDir(p.HomeDir, p.AppDataDir, p.Isolated)
 	if dataDir == "" {
-		return false, "", errors.New("无法解析 OpenCode 数据目录")
+		return false, "", errors.New(i18n.T("ai.hostenv.openCodeV2DataDirErr"))
 	}
 	cli := strings.TrimSpace(p.CLIPathOverride)
 	if cli == "" {
@@ -327,7 +328,7 @@ func SyncOpenCodeV2Credential(ctx context.Context, p OpenCodeV2SyncParams) (bool
 	}
 	if cli == "" {
 		if HasOpenCodeV2DB(dataDir, p.Isolated) {
-			return true, "", errors.New("检测到 OpenCode V2 凭据数据库但未找到 OpenCode V2 CLI")
+			return true, "", errors.New(i18n.T("ai.hostenv.openCodeV2MissingCLI"))
 		}
 		return false, "", nil
 	}
@@ -360,7 +361,7 @@ func SyncOpenCodeV2Credential(ctx context.Context, p OpenCodeV2SyncParams) (bool
 		return true, "", err
 	}
 	if len(stored) == 0 || stored[0] != credID {
-		return true, "", errors.New("OpenCode V2 未确认目标凭据为激活状态")
+		return true, "", errors.New(i18n.T("ai.hostenv.openCodeV2ActivateUnconfirmed"))
 	}
 	for _, oldID := range stored[1:] {
 		if oldID != credID && isManagedOpenCodeV2ID(oldID, prefix) {

@@ -1,6 +1,8 @@
+import "./locales/zh-CN";
 import React from "react";
 import { Clock, Coins } from "lucide-react";
 import { MoteHaloBadge, MoteHaloProgressBar } from "@motehalo/core-design-system";
+import { t, useAppLocale } from "@motehalo/core-i18n";
 import {
   formatCredits,
   formatRemainingDuration,
@@ -22,6 +24,7 @@ import {
 export const WorkBuddyAccountCard: React.FC<{
   readonly ctx: PlatformCardRenderContext<WorkBuddyPayload, WorkBuddyQuota>;
 }> = ({ ctx }) => {
+  useAppLocale();
   const { account } = ctx;
   const p = account.payload ?? {};
   const q = account.quota;
@@ -64,7 +67,7 @@ export const WorkBuddyAccountCard: React.FC<{
         platform="workbuddy"
         title={displayTitle}
         subtitle={subtitle}
-        copyLabel="复制账号标识"
+        copyLabel={t("workbuddy:card.copyLabel")}
         errorReason={alertMessage && !hasReauthAction ? alertMessage : undefined}
         errorTestId={`wb-error-icon-${account.id}`}
         groupName={ctx.groupName}
@@ -73,11 +76,11 @@ export const WorkBuddyAccountCard: React.FC<{
         badges={
           <>
             {authAlert && <MoteHaloBadge tone="danger">{authAlert.badgeLabel}</MoteHaloBadge>}
-            {!isCN && <MoteHaloBadge tone="neutral">AI 国际版</MoteHaloBadge>}
-            <MoteHaloBadge tone={planBadgeTone(q?.planBadge)}>{q?.planLabel || "待刷新"}</MoteHaloBadge>
+            {!isCN && <MoteHaloBadge tone="neutral">{t("workbuddy:card.globalBadge")}</MoteHaloBadge>}
+            <MoteHaloBadge tone={planBadgeTone(q?.planBadge)}>{q?.planLabel || t("workbuddy:card.pendingRefresh")}</MoteHaloBadge>
             {ctx.isActive && (
               <MoteHaloBadge tone="success" dot>
-                当前
+                {t("workbuddy:card.active")}
               </MoteHaloBadge>
             )}
           </>
@@ -91,14 +94,14 @@ export const WorkBuddyAccountCard: React.FC<{
       >
         <div className="min-w-0">
           <div className="text-[11px]" style={{ color: "var(--motehalo-text-tertiary)" }}>
-            可用总积分
+            {t("workbuddy:card.availableTotal")}
           </div>
           <div className="mt-0.5 flex items-baseline gap-2">
             <span
               className="font-mono text-[20px] font-bold leading-none tabular-nums"
               style={{ color: "var(--motehalo-text-primary)" }}
             >
-              {q?.unlimited ? "无限制" : q?.hasTotalLeft ? formatCredits(q.totalLeft) : "--"}
+              {q?.unlimited ? t("workbuddy:card.unlimited") : q?.hasTotalLeft ? formatCredits(q.totalLeft) : "--"}
             </span>
             {q && !q.dosageNormal && q.dosageMessage && (
               <span
@@ -112,7 +115,9 @@ export const WorkBuddyAccountCard: React.FC<{
         </div>
         <div className="flex shrink-0 flex-col items-end gap-1">
           {hasExpiring24h && (
-            <MoteHaloBadge tone="warning">24h 到期 {formatCredits(q?.expiring24h)}</MoteHaloBadge>
+            <MoteHaloBadge tone="warning">
+              {t("workbuddy:card.expiring24h", { value: formatCredits(q?.expiring24h) })}
+            </MoteHaloBadge>
           )}
           {q?.packages && q.packages.length > 0 && (
             <button
@@ -123,7 +128,7 @@ export const WorkBuddyAccountCard: React.FC<{
               style={{ color: "var(--motehalo-accent)" }}
             >
               <Coins size={11} />
-              查看 {q.packages.length} 个积分包
+              {t("workbuddy:card.viewPackages", { count: q.packages.length })}
             </button>
           )}
         </div>
@@ -150,13 +155,15 @@ export const WorkBuddyAccountCard: React.FC<{
                           color: "var(--motehalo-warning)",
                         }}
                       >
-                        临期
+                        {t("workbuddy:card.expiringTag")}
                       </span>
                     )}
                   </span>
                   <div className="flex shrink-0 items-center gap-2 font-mono tabular-nums">
                     <span style={{ color: "var(--motehalo-text-primary)" }}>
-                      {g.unlimited ? "无限" : `${formatCredits(g.left)} / ${formatCredits(g.total)}`}
+                      {g.unlimited
+                        ? t("workbuddy:card.infiniteShort")
+                        : `${formatCredits(g.left)} / ${formatCredits(g.total)}`}
                     </span>
                     {g.timeMs && g.timeMs > nowMs && (
                       <span
@@ -191,7 +198,7 @@ export const WorkBuddyAccountCard: React.FC<{
               onClick={ctx.onReauth}
               className="shrink-0 font-semibold underline cursor-pointer"
             >
-              重新登录
+              {t("workbuddy:card.relogin")}
             </button>
           }
         />
@@ -216,18 +223,14 @@ export const WorkBuddyAccountCard: React.FC<{
         isActive={ctx.isActive}
         isSwitching={isSwitching}
         isRefreshing={isRefreshing}
-        switchTitle={
-          ctx.isActive
-            ? "当前已是此账号，点击可再次切号并重启客户端"
-            : "切到此账号并重启客户端"
-        }
+        switchTitle={t(ctx.isActive ? "workbuddy:card.switchTitleActive" : "workbuddy:card.switchTitle")}
         switchDisabled={isSwitching}
         onSwitch={ctx.onSwitch}
         onOpenLaunchOptions={() => ctx.onOpenLaunch(rawIdentity)}
         exportTestId={`wb-export-${account.id}`}
         onExport={ctx.onExport ? () => ctx.onExport?.(rawIdentity) : undefined}
-        refreshTitle="刷新积分与签到状态"
-        refreshAriaLabel="刷新积分与签到状态"
+        refreshTitle={t("workbuddy:card.refreshTitle")}
+        refreshAriaLabel={t("workbuddy:card.refreshTitle")}
         onRefresh={ctx.onRefresh}
         moreButtonTestId={`wb-more-${account.id}`}
         selected={ctx.isSelected}
@@ -243,7 +246,7 @@ export const WorkBuddyAccountCard: React.FC<{
               }
             : undefined
         }
-        detailLabel="查看详情"
+        detailLabel={t("workbuddy:card.detailLabel")}
         onOpenDetail={() => ctx.onOpenDetail()}
         onEdit={ctx.onOpenMeta}
         onDelete={() => ctx.onDelete(rawIdentity)}

@@ -1,7 +1,9 @@
 import React from "react";
 import { AlertTriangle, RotateCcw } from "lucide-react";
+import { t } from "@motehalo/core-i18n";
 import { isDynamicImportError } from "./chunkLoadRecovery";
 import { MoteHaloButton } from "./controls";
+import "./locales/zh-CN";
 
 export interface MoteHaloErrorBoundaryProps {
   readonly title?: string;
@@ -67,11 +69,13 @@ export class MoteHaloErrorBoundary extends React.Component<
     }
 
     const isChunkError = isDynamicImportError(error);
-    const title = this.props.title ?? "当前页面渲染异常";
+    const title = this.props.title ?? t("designSystem:errorBoundary.title");
     const description = isChunkError
-      ? "页面静态资源版本已变更或加载中断，重新加载窗口即可恢复。"
-      : (this.props.description ?? "组件渲染时遇到意外错误，已自动隔离以防整窗白屏。");
-    const retryLabel = isChunkError ? "重新加载窗口" : "重试加载";
+      ? t("designSystem:errorBoundary.chunkDescription")
+      : (this.props.description ?? t("designSystem:errorBoundary.description"));
+    const retryLabel = isChunkError
+      ? t("designSystem:errorBoundary.reloadWindow")
+      : t("designSystem:errorBoundary.retry");
 
     return (
       <div

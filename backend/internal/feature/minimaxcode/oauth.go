@@ -18,6 +18,7 @@ import (
 
 	"motehalo/backend/internal/ai/hostenv"
 	"motehalo/backend/internal/ai/spi"
+	"motehalo/backend/internal/core/i18n"
 )
 
 type pendingOAuth struct {
@@ -59,7 +60,7 @@ func parseDeviceAuthResponse(body map[string]any, nowMs int64) (pollField, pollV
 	deviceCode := hostenv.FirstString(body, "device_code", "deviceCode")
 	verifyURI = hostenv.FirstString(body, "verification_uri_complete", "verification_uri", "verification_url")
 	if verifyURI == "" {
-		return "", "", "", "", 0, 0, errors.New("MiniMax Code 设备授权响应缺少验证链接")
+		return "", "", "", "", 0, 0, errors.New(i18n.T("minimaxcode.deviceAuthMissingURL"))
 	}
 	usesUserCode := false
 	if deviceCode != "" {
@@ -68,7 +69,7 @@ func parseDeviceAuthResponse(body map[string]any, nowMs int64) (pollField, pollV
 		pollField, pollVal = "user_code", userCode
 		usesUserCode = true
 	} else {
-		return "", "", "", "", 0, 0, errors.New("MiniMax Code 设备授权响应缺少 device_code / user_code")
+		return "", "", "", "", 0, 0, errors.New(i18n.T("minimaxcode.deviceAuthMissingCodes"))
 	}
 
 	interval = 5 * time.Second
@@ -88,7 +89,7 @@ func parseDeviceAuthResponse(body map[string]any, nowMs int64) (pollField, pollV
 	} else if expiredIn, ok := hostenv.JSONInt64Field(body, "expired_in"); ok && expiredIn > 0 {
 		if expiredIn > 100_000_000_000 {
 			if expiredIn <= nowMs {
-				return "", "", "", "", 0, 0, errors.New("MiniMax Code 设备授权码已过期")
+				return "", "", "", "", 0, 0, errors.New(i18n.T("minimaxcode.deviceCodeExpired"))
 			}
 			expiresAtMs = expiredIn
 		} else {
@@ -133,16 +134,16 @@ func (p *Plugin) StartOAuth(ctx context.Context, req spi.StartOAuthReq) (spi.OAu
 
 	resp, err := p.httpClient().Do(httpReq)
 	if err != nil {
-		return spi.OAuthSessionView{}, fmt.Errorf("请求 MiniMax Code 设备授权失败: %w", err)
+		return spi.OAuthSessionView{}, fmt.Errorf("%s: %w", i18n.T("minimaxcode.reqDeviceAuthFailed"), err)
 	}
 	defer resp.Body.Close()
 	rawBody, _ := io.ReadAll(io.LimitReader(resp.Body, 512<<10))
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
-		return spi.OAuthSessionView{}, fmt.Errorf("请求 MiniMax Code 设备授权失败: HTTP %d", resp.StatusCode)
+		return spi.OAuthSessionView{}, fmt.Errorf("%s", i18n.T("minimaxcode.reqDeviceAuthHTTP", resp.StatusCode))
 	}
 	var body map[string]any
 	if err := json.Unmarshal(rawBody, &body); err != nil {
-		return spi.OAuthSessionView{}, fmt.Errorf("解析 MiniMax Code 设备授权响应失败: %w", err)
+		return spi.OAuthSessionView{}, fmt.Errorf("%s: %w", i18n.T("minimaxcode.parseDeviceAuthFailed"), err)
 	}
 	pollField, pollVal, userCode, verifyURI, interval, expiresAtMs, err := parseDeviceAuthResponse(body, time.Now().UnixMilli())
 	if err != nil {
@@ -156,7 +157,7 @@ func (p *Plugin) StartOAuth(ctx context.Context, req spi.StartOAuthReq) (spi.OAu
 		LoginID:         loginID,
 		AuthURL:         verifyURI,
 		UserCode:        userCode,
-		CallbackHint:    fmt.Sprintf("请在浏览器完成 MiniMax Code (%s) 授权确认，MoteHalo 将自动轮询完成登录。", regionDisplayName(region)),
+		CallbackHint:    i18n.T("minimaxcode.browserPrompt", regionDisplayName(region)),
 		ReauthAccountID: strings.TrimSpace(req.ReauthAccountID),
 		Status:          "pending",
 		ExpiresAt:       expiresAtMs,
@@ -202,22 +203,22 @@ func classifyPollResponse(statusCode int, body map[string]any) (state string, er
 		return "slow_down", ""
 	}
 	if statusField == "denied" || errField == "access_denied" {
-		return "error", "MiniMax Code 授权已被拒绝"
+		return "error", i18n.T("minimaxcode.authDenied")
 	}
 	if statusField == "expired" || errField == "expired_token" {
-		return "error", "MiniMax Code 设备授权码已过期"
+		return "error", i18n.T("minimaxcode.deviceCodeExpired")
 	}
 	if statusField == "failed" || statusField == "error" || statusField == "cancelled" || statusField == "canceled" {
-		return "error", "MiniMax Code 设备授权已终止 (" + statusField + ")"
+		return "error", i18n.T("minimaxcode.deviceAuthAbortedPrefix") + statusField + ")"
 	}
 	if errField != "" {
-		return "error", "MiniMax Code 授权失败: " + errField
+		return "error", i18n.T("minimaxcode.authFailedPrefix") + errField
 	}
 	if statusCode >= 200 && statusCode < 300 && hostenv.FirstString(body, "access_token") != "" {
 		return "granted", ""
 	}
 	if statusCode == http.StatusUnauthorized || statusCode == http.StatusForbidden {
-		return "error", fmt.Sprintf("MiniMax Code 授权失败 (HTTP %d)", statusCode)
+		return "error", i18n.T("minimaxcode.authFailedHTTP", statusCode)
 	}
 	return "waiting", ""
 }
@@ -228,7 +229,7 @@ func (p *Plugin) pollDeviceToken(ctx context.Context, pend *pendingOAuth) {
 	for {
 		if time.Now().UnixMilli() > pend.ExpiresAt {
 			p.ClearPendingOAuth()
-			p.svc.OAuth.Finish(pend.LoginID, "expired", "MiniMax Code 设备授权已超时")
+			p.svc.OAuth.Finish(pend.LoginID, "expired", i18n.T("minimaxcode.deviceAuthTimeout"))
 			return
 		}
 		select {
@@ -284,7 +285,7 @@ func (p *Plugin) pollDeviceToken(ctx context.Context, pend *pendingOAuth) {
 func (p *Plugin) completeTokenLogin(ctx context.Context, region, reauthID string, tokenBody map[string]any) error {
 	accessTok := hostenv.FirstString(tokenBody, "access_token", "accessToken")
 	if accessTok == "" {
-		return errors.New("MiniMax Code 令牌响应缺少 access_token")
+		return errors.New(i18n.T("minimaxcode.tokenMissingAccessToken"))
 	}
 	refreshTok := hostenv.FirstString(tokenBody, "refresh_token", "refreshToken")
 	tokenType := spi.NonEmptyOr(hostenv.FirstString(tokenBody, "token_type", "tokenType"), "Bearer")
@@ -336,7 +337,7 @@ func (p *Plugin) completeTokenLogin(ctx context.Context, region, reauthID string
 func (p *Plugin) SubmitOAuthCallback(ctx context.Context, loginID, callbackInput string) error {
 	raw := strings.TrimSpace(callbackInput)
 	if raw == "" {
-		return errors.New("请粘贴 MiniMax Code Access Token 或 JSON")
+		return errors.New(i18n.T("minimaxcode.pasteTokenPrompt"))
 	}
 	region := PartitionCN
 	reauthID := ""
@@ -386,7 +387,7 @@ func (p *Plugin) refreshAccessToken(ctx context.Context, refreshToken, region st
 	req.Header.Set("User-Agent", minimaxCodeUA)
 	resp, err := p.httpClient().Do(req)
 	if err != nil {
-		return "", "", 0, fmt.Errorf("刷新 MiniMax Code 令牌失败: %w", err)
+		return "", "", 0, fmt.Errorf("%s: %w", i18n.T("minimaxcode.refreshTokenFailed"), err)
 	}
 	defer resp.Body.Close()
 	raw, _ := io.ReadAll(io.LimitReader(resp.Body, 512<<10))
@@ -397,17 +398,17 @@ func (p *Plugin) refreshAccessToken(ctx context.Context, refreshToken, region st
 		if detail == "" {
 			detail = fmt.Sprintf("HTTP %d", resp.StatusCode)
 		}
-		return "", "", 0, fmt.Errorf("刷新 MiniMax Code 令牌失败 (HTTP %d: %s)", resp.StatusCode, detail)
+		return "", "", 0, fmt.Errorf("%s", i18n.T("minimaxcode.refreshTokenHTTP", resp.StatusCode, detail))
 	}
 	if parseErr != nil {
-		return "", "", 0, fmt.Errorf("解析 MiniMax Code 刷新响应失败: %w", parseErr)
+		return "", "", 0, fmt.Errorf("%s: %w", i18n.T("minimaxcode.parseRefreshFailed"), parseErr)
 	}
 	if errCode := hostenv.FirstString(body, "error"); errCode != "" {
-		return "", "", 0, fmt.Errorf("刷新 MiniMax Code 令牌失败 (%s)", errCode)
+		return "", "", 0, fmt.Errorf("%s", i18n.T("minimaxcode.refreshTokenFailedMsg", errCode))
 	}
 	accessTok = hostenv.FirstString(body, "access_token")
 	if accessTok == "" {
-		return "", "", 0, errors.New("MiniMax Code 刷新响应缺少 access_token")
+		return "", "", 0, errors.New(i18n.T("minimaxcode.refreshMissingAccessToken"))
 	}
 	newRefresh = hostenv.FirstString(body, "refresh_token")
 	if expIn, ok := hostenv.JSONInt64Field(body, "expires_in"); ok && expIn > 0 {

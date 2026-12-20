@@ -13,6 +13,7 @@ import (
 	"motehalo/backend/internal/ai/hostenv"
 	"motehalo/backend/internal/ai/spi"
 	"motehalo/backend/internal/core/contract"
+	"motehalo/backend/internal/core/i18n"
 	"motehalo/backend/internal/core/process"
 	"motehalo/backend/internal/feature/antigravity/hub"
 	"motehalo/backend/internal/feature/antigravity/proto"
@@ -257,25 +258,25 @@ func (p *Plugin) buildReconcileWarningsAndDetail(
 		warnings = append(warnings, splitMsg)
 	}
 	if deskID != "" && ideID != "" && deskID != ideID {
-		msg := "Desktop 与 IDE 本机凭据账号不一致"
+		msg := i18n.T("antigravity.desktopIDEMismatch")
 		if ideRun {
-			msg += "（IDE 正在运行，切换后需重启 IDE 生效）"
+			msg += i18n.T("antigravity.ideRunningRestartHint")
 		}
 		warnings = append(warnings, msg)
 	} else if ideRun && ideID != "" && effectiveActive != "" && ideID != effectiveActive {
-		warnings = append(warnings, "IDE 正在运行且登录账号与当前激活账号不一致")
+		warnings = append(warnings, i18n.T("antigravity.ideMismatchActive"))
 	}
 	if cliID != "" && effectiveActive != "" && cliID != effectiveActive {
-		warnings = append(warnings, "agy CLI 本机凭据与当前激活账号不一致")
+		warnings = append(warnings, i18n.T("antigravity.cliMismatchActive"))
 	} else if cliEmail != "" && keyringEmail != "" && !strings.EqualFold(cliEmail, keyringEmail) {
-		warnings = append(warnings, fmt.Sprintf("agy CLI 凭据 (%s) 与系统凭据 (%s) 不一致", cliEmail, keyringEmail))
+		warnings = append(warnings, i18n.T("antigravity.cliKeyringMismatch", cliEmail, keyringEmail))
 	}
 	var detail string
 	if p.svc.Host != nil && !p.svc.Host.IsolatedHost() {
 		if extSummary := hub.FormatExternalSharedSummary(hub.FindRunningExternalACPProcesses()); extSummary != "" {
-			detail = "外部 ACP/CLI 进程: " + extSummary
+			detail = i18n.T("antigravity.externalACPDetailPrefix") + extSummary
 			if len(warnings) > 0 {
-				warnings = append(warnings, fmt.Sprintf("检测到外部 ACP/CLI 进程（%s），可能定时刷新并覆盖凭据", extSummary))
+				warnings = append(warnings, i18n.T("antigravity.externalACPWarning", extSummary))
 			}
 		}
 	}
@@ -292,9 +293,9 @@ func detectDesktopCredentialSplit(keyringRT, keyringID, keyringLabel, keyringEma
 	if !mismatch {
 		return false, ""
 	}
-	left := spi.NonEmptyOr(keyringLabel, spi.NonEmptyOr(keyringEmail, "系统凭据账号"))
-	right := spi.NonEmptyOr(fbLabel, spi.NonEmptyOr(fbEmail, "回退凭据账号"))
-	return true, fmt.Sprintf("检测到凭据脑裂：系统凭据为 %s，桌面回退文件 (jetski) 为 %s，请重新切号对齐", left, right)
+	left := spi.NonEmptyOr(keyringLabel, spi.NonEmptyOr(keyringEmail, i18n.T("antigravity.keyringAccountFallback")))
+	right := spi.NonEmptyOr(fbLabel, spi.NonEmptyOr(fbEmail, i18n.T("antigravity.fallbackAccountFallback")))
+	return true, i18n.T("antigravity.credentialSplitMsg", left, right)
 }
 
 func shortAGBucketTag(b QuotaBucket) string {

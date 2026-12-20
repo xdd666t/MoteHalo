@@ -4,6 +4,8 @@ import (
 	"errors"
 	"fmt"
 	"strings"
+
+	"motehalo/backend/internal/core/i18n"
 )
 
 type Client struct {
@@ -104,11 +106,11 @@ func ValidateServiceTier(v string) bool {
 
 func ValidateAliases(m map[string]string) error {
 	if len(m) > 64 {
-		return errors.New("模型别名规则最多支持 64 条")
+		return errors.New(i18n.T("codex.gwAliasLimit"))
 	}
 	for k, v := range m {
 		if strings.TrimSpace(k) == "" || strings.TrimSpace(v) == "" {
-			return errors.New("模型别名的源名称与目标模型均不能为空")
+			return errors.New(i18n.T("codex.gwAliasEmpty"))
 		}
 	}
 	return nil
@@ -116,13 +118,13 @@ func ValidateAliases(m map[string]string) error {
 
 func (c Client) ValidatePolicy() error {
 	if c.DailyCostLimitUSD < 0 || c.MonthlyCostLimitUSD < 0 || c.DailyTokenLimit < 0 {
-		return errors.New("客户端预算上限不能为负数")
+		return errors.New(i18n.T("codex.gwClientBudgetNegative"))
 	}
 	if !ValidateReasoning(c.DefaultReasoning) {
-		return errors.New("未知推理强度选项")
+		return errors.New(i18n.T("codex.gwUnknownReasoning"))
 	}
 	if !ValidateServiceTier(c.DefaultServiceTier) {
-		return errors.New("未知服务层级选项")
+		return errors.New(i18n.T("codex.gwUnknownServiceTier"))
 	}
 	return ValidateAliases(c.ModelAliases)
 }
@@ -130,28 +132,28 @@ func (c Client) ValidatePolicy() error {
 func (o Options) Validate() error {
 	if o.Minutes < 1 || o.Minutes > 1440 || o.Retries < 0 || o.Retries > 5 || o.Wait < 0 || o.Wait > 120 ||
 		o.SSE < 0 || o.SSE > 120 || o.KeepAlive < 0 || o.KeepAlive > 120 || o.TLS < 0 || o.TLS > 120 {
-		return errors.New("会话时长需在 1–1440 分钟，重试次数 0–5，等待与保活 0–120 秒")
+		return errors.New(i18n.T("codex.gwOptionsRangeInvalid"))
 	}
 	if o.LowQuotaThreshold < 0 || o.LowQuotaThreshold > 50 {
-		return errors.New("低余量保护阈值需在 0–50% 之间")
+		return errors.New(i18n.T("codex.gwLowQuotaThresholdRange"))
 	}
 	if !ValidateReasoning(o.DefaultReasoning) {
-		return errors.New("未知全局推理强度选项")
+		return errors.New(i18n.T("codex.gwUnknownGlobalReasoning"))
 	}
 	if !ValidateServiceTier(o.DefaultServiceTier) {
-		return errors.New("未知全局服务层级选项")
+		return errors.New(i18n.T("codex.gwUnknownGlobalServiceTier"))
 	}
 	if err := ValidateAliases(o.ModelAliases); err != nil {
 		return err
 	}
 	for _, v := range o.Weights {
 		if v < 1 || v > 1000 {
-			return errors.New("账号权重需在 1–1000")
+			return errors.New(i18n.T("codex.gwWeightRange"))
 		}
 	}
 	for _, v := range o.Priorities {
 		if v < 0 || v > 100 {
-			return errors.New("优先级需在 0–100")
+			return errors.New(i18n.T("codex.gwPriorityRange"))
 		}
 	}
 	return nil

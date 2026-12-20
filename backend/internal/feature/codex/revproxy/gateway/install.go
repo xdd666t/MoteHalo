@@ -4,13 +4,14 @@ import (
 	"bytes"
 	"context"
 	"errors"
-	"fmt"
 	"io"
-	"motehalo/backend/internal/core/persistence"
 	"net/http"
 	"os"
 	"path/filepath"
 	"time"
+
+	"motehalo/backend/internal/core/i18n"
+	"motehalo/backend/internal/core/persistence"
 )
 
 func Install(path string, bin, meta []byte, restart func() error) error {
@@ -64,7 +65,7 @@ func Download(client *http.Client, ctx context.Context, url string, maxBytes int
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
-		return nil, fmt.Errorf("下载返回 HTTP %d", resp.StatusCode)
+		return nil, errors.New(i18n.T("codex.gwDownloadHTTP", resp.StatusCode))
 	}
 	var out bytes.Buffer
 	buf := make([]byte, 32*1024)
@@ -76,7 +77,7 @@ func Download(client *http.Client, ctx context.Context, url string, maxBytes int
 		if n > 0 {
 			readTotal += int64(n)
 			if readTotal > maxBytes {
-				return nil, errors.New("下载产物超出安全大小上限")
+				return nil, errors.New(i18n.T("codex.gwDownloadTooLarge"))
 			}
 			out.Write(buf[:n])
 			if onProgress != nil && time.Since(lastTick) >= 180*time.Millisecond {

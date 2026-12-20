@@ -16,6 +16,7 @@ import (
 	"strings"
 
 	"motehalo/backend/internal/ai/spi"
+	"motehalo/backend/internal/core/i18n"
 	"motehalo/backend/internal/core/platform"
 )
 
@@ -69,19 +70,19 @@ func fallbackCredentialKey(homeDir string) [32]byte {
 func encryptPayloadGCM(plain string, key [32]byte) (string, error) {
 	block, err := aes.NewCipher(key[:])
 	if err != nil {
-		return "", fmt.Errorf("初始化 ZCode 凭据加密器失败: %w", err)
+		return "", fmt.Errorf("%s: %w", i18n.T("zcode.initCipherFailed"), err)
 	}
 	gcm, err := cipher.NewGCM(block)
 	if err != nil {
-		return "", fmt.Errorf("初始化 ZCode GCM 加密器失败: %w", err)
+		return "", fmt.Errorf("%s: %w", i18n.T("zcode.initGCMFailed"), err)
 	}
 	nonce := make([]byte, 12)
 	if _, err := io.ReadFull(rand.Reader, nonce); err != nil {
-		return "", fmt.Errorf("生成 ZCode 加密随机数失败: %w", err)
+		return "", fmt.Errorf("%s: %w", i18n.T("zcode.genNonceFailed"), err)
 	}
 	sealed := gcm.Seal(nil, nonce, []byte(plain), nil)
 	if len(sealed) < 16 {
-		return "", errors.New("ZCode 凭据加密结果无效")
+		return "", errors.New(i18n.T("zcode.encryptResultInvalid"))
 	}
 	ct := sealed[:len(sealed)-16]
 	tag := sealed[len(sealed)-16:]
@@ -92,38 +93,38 @@ func encryptPayloadGCM(plain string, key [32]byte) (string, error) {
 func decryptPayloadGCM(payload string, key [32]byte) (string, error) {
 	parts := strings.Split(payload, ".")
 	if len(parts) != 3 {
-		return "", errors.New("ZCode 凭据密文格式无效")
+		return "", errors.New(i18n.T("zcode.ciphertextFormatInvalid"))
 	}
 	dec := base64.RawURLEncoding
 	nonce, err := dec.DecodeString(parts[0])
 	if err != nil {
-		return "", fmt.Errorf("解析 ZCode 凭据 nonce 失败: %w", err)
+		return "", fmt.Errorf("%s: %w", i18n.T("zcode.parseNonceFailed"), err)
 	}
 	tag, err := dec.DecodeString(parts[1])
 	if err != nil {
-		return "", fmt.Errorf("解析 ZCode 凭据 tag 失败: %w", err)
+		return "", fmt.Errorf("%s: %w", i18n.T("zcode.parseTagFailed"), err)
 	}
 	ct, err := dec.DecodeString(parts[2])
 	if err != nil {
-		return "", fmt.Errorf("解析 ZCode 凭据密文失败: %w", err)
+		return "", fmt.Errorf("%s: %w", i18n.T("zcode.parseCiphertextFailed"), err)
 	}
 	if len(nonce) != 12 || len(tag) != 16 {
-		return "", errors.New("ZCode 凭据密文参数无效")
+		return "", errors.New(i18n.T("zcode.ciphertextParamsInvalid"))
 	}
 	combined := make([]byte, 0, len(ct)+len(tag))
 	combined = append(combined, ct...)
 	combined = append(combined, tag...)
 	block, err := aes.NewCipher(key[:])
 	if err != nil {
-		return "", fmt.Errorf("初始化 ZCode 解密器失败: %w", err)
+		return "", fmt.Errorf("%s: %w", i18n.T("zcode.initDecipherFailed"), err)
 	}
 	gcm, err := cipher.NewGCM(block)
 	if err != nil {
-		return "", fmt.Errorf("初始化 ZCode GCM 解密器失败: %w", err)
+		return "", fmt.Errorf("%s: %w", i18n.T("zcode.initDecryptGCMFailed"), err)
 	}
 	plain, err := gcm.Open(nil, nonce, combined, nil)
 	if err != nil {
-		return "", errors.New("ZCode 凭据解密失败，当前用户或 HOME 与写入环境不一致")
+		return "", errors.New(i18n.T("zcode.decryptFailedEnvMismatch"))
 	}
 	return string(plain), nil
 }
@@ -139,7 +140,7 @@ func encryptCredentialV1(plain, homeDir string) (string, error) {
 func zcodeKeyringAccount(credentialsPath string) (string, error) {
 	absPath, err := filepath.Abs(credentialsPath)
 	if err != nil {
-		return "", errors.New("无法解析 ZCode 凭据文件路径")
+		return "", errors.New(i18n.T("zcode.resolveCredPathFailed"))
 	}
 	resolved := filepath.Clean(absPath)
 	if runtime.GOOS == "windows" {
@@ -155,7 +156,7 @@ func readZCodeV2ManagedKey(credentialsPath string) ([32]byte, error) {
 	envFile := os.Getenv("ZCODE_CREDENTIAL_SECRET_FILE")
 	if envSecret != "" {
 		if envFile != "" {
-			return zero, errors.New("ZCode 的环境密钥和密钥文件不能同时配置")
+			return zero, errors.New(i18n.T("zcode.envAndKeyFileConflict"))
 		}
 		return sha256.Sum256([]byte(envSecret)), nil
 	}
@@ -165,14 +166,14 @@ func readZCodeV2ManagedKey(credentialsPath string) ([32]byte, error) {
 	}
 	info, err := os.Stat(secretPath)
 	if err != nil || info.IsDir() {
-		return zero, errors.New("找不到可读的 ZCode 凭据密钥文件")
+		return zero, errors.New(i18n.T("zcode.keyFileNotFound"))
 	}
 	if info.Size() < 32 || info.Size() > 4096 {
-		return zero, errors.New("ZCode 凭据密钥文件必须为 32–4096 字节")
+		return zero, errors.New(i18n.T("zcode.keyFileLengthInvalid"))
 	}
 	raw, err := os.ReadFile(secretPath)
 	if err != nil || len(raw) < 32 || len(raw) > 4096 {
-		return zero, errors.New("无法读取 ZCode 凭据密钥文件")
+		return zero, errors.New(i18n.T("zcode.keyFileReadFailed"))
 	}
 	return sha256.Sum256(raw), nil
 }
@@ -195,7 +196,7 @@ func zcodeV2CredSpecs(account string) []platform.CredentialSpec {
 func readZCodeV2SystemKey(credentialsPath string, creds spi.CredentialStore) ([32]byte, error) {
 	var zero [32]byte
 	if creds == nil {
-		return zero, errors.New("当前宿主未提供系统凭据库读取能力")
+		return zero, errors.New(i18n.T("zcode.hostNoKeyring"))
 	}
 	account, err := zcodeKeyringAccount(credentialsPath)
 	if err != nil {
@@ -212,11 +213,11 @@ func readZCodeV2SystemKey(credentialsPath string, creds spi.CredentialStore) ([3
 		}
 	}
 	if !found {
-		return zero, errors.New("系统凭据库中缺少该 ZCode 文件对应的密钥")
+		return zero, errors.New(i18n.T("zcode.keyringMissingFileKey"))
 	}
 	decoded, err := base64.RawURLEncoding.DecodeString(strings.TrimSpace(string(raw)))
 	if err != nil || len(decoded) != 32 {
-		return zero, errors.New("ZCode 系统凭据密钥长度无效")
+		return zero, errors.New(i18n.T("zcode.keyringKeyLengthInvalid"))
 	}
 	var key [32]byte
 	copy(key[:], decoded)
@@ -245,11 +246,11 @@ func decryptCredentialValue(
 		rest := strings.TrimPrefix(value, credentialV2Prefix)
 		parts := strings.SplitN(rest, ":", 3)
 		if len(parts) != 3 {
-			return "", errors.New("ZCode v2 凭据密文格式无效")
+			return "", errors.New(i18n.T("zcode.v2CiphertextFormatInvalid"))
 		}
 		source, fp, payload := parts[0], parts[1], parts[2]
 		if !isValidHex24(fp) {
-			return "", errors.New("ZCode v2 凭据的密钥指纹无效")
+			return "", errors.New(i18n.T("zcode.v2KeyFingerprintInvalid"))
 		}
 		var key [32]byte
 		var ok bool
@@ -264,7 +265,7 @@ func decryptCredentialValue(
 			case "env":
 				key, err = readZCodeV2ManagedKey(credsPath)
 			default:
-				return "", errors.New("不支持的 ZCode v2 密钥来源")
+				return "", errors.New(i18n.T("zcode.v2UnsupportedKeySource"))
 			}
 			if err != nil {
 				return "", err
@@ -275,7 +276,7 @@ func decryptCredentialValue(
 		}
 		sum := sha256.Sum256(key[:])
 		if hex.EncodeToString(sum[:])[:24] != fp {
-			return "", errors.New("ZCode v2 凭据的密钥指纹不匹配")
+			return "", errors.New(i18n.T("zcode.v2KeyFingerprintMismatch"))
 		}
 		return decryptPayloadGCM(payload, key)
 	}
@@ -293,7 +294,7 @@ func decryptCredentialValue(
 		return "", err
 	}
 	if strings.HasPrefix(value, "enc:") {
-		return "", errors.New("不支持的 ZCode 凭据密文版本")
+		return "", errors.New(i18n.T("zcode.unsupportedCipherVersion"))
 	}
 	return value, nil
 }

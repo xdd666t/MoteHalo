@@ -19,6 +19,7 @@ import (
 	"motehalo/backend/internal/ai/hostenv"
 	"motehalo/backend/internal/ai/spi"
 	"motehalo/backend/internal/ai/store"
+	"motehalo/backend/internal/core/i18n"
 )
 
 type accountProxyCtxKey struct{}
@@ -150,7 +151,7 @@ func (rt *AccountProxyRoundTripper) RoundTrip(req *http.Request) (*http.Response
 	if rt.Pool != nil {
 		if spec, ok := ResolvedProxyFromContext(req.Context()); ok {
 			if spec.Mode == spi.ProxyModeProfile && spec.FailClosed {
-				return nil, errors.New("账号绑定的代理档案已失效且启用了 Fail-Closed 阻断，已拒绝回落直连")
+				return nil, errors.New(i18n.T("ai.proxy.profileBrokenFailClosed"))
 			}
 			if spec.Mode == spi.ProxyModeDirect || (spec.Mode == spi.ProxyModeCustom && spec.Host != "" && spec.Port > 0) {
 				if !rt.Pool.AllowLoopback && IsLoopbackHost(req.URL.Hostname()) {
@@ -246,7 +247,7 @@ func (s *Service) ProbeProfile(ctx context.Context, profileID string) (spi.Proxy
 		return spi.ProxyProbeResult{}, err
 	}
 	if !found {
-		return spi.ProxyProbeResult{}, fmt.Errorf("未找到代理档案: %s", profileID)
+		return spi.ProxyProbeResult{}, fmt.Errorf("%s", i18n.T("ai.proxy.profileNotFound", i18n.Vars{"id": profileID}))
 	}
 	spec := spi.ResolvedProxySpec{
 		Mode: spi.ProxyModeCustom, ProfileID: prof.ID, Label: prof.Name,
@@ -315,7 +316,7 @@ func (s *Service) ProbeBinding(ctx context.Context, cfg spi.ProxyBindingConfig, 
 func (s *Service) ProbeResolved(ctx context.Context, spec spi.ResolvedProxySpec) spi.ProxyProbeResult {
 	nowMs := time.Now().UnixMilli()
 	if spec.Mode == spi.ProxyModeProfile && spec.Host == "" {
-		return spi.ProxyProbeResult{Reachable: false, Error: "所绑定的代理池档案不存在或已被删除", CheckedAt: nowMs}
+		return spi.ProxyProbeResult{Reachable: false, Error: i18n.T("ai.proxy.bindingDeleted"), CheckedAt: nowMs}
 	}
 	probeCtx, cancel := context.WithTimeout(ctx, 10*time.Second)
 	defer cancel()
@@ -355,12 +356,12 @@ func (s *Service) ProbeResolved(ctx context.Context, spec spi.ResolvedProxySpec)
 		body, _ := io.ReadAll(io.LimitReader(resp.Body, 32*1024))
 		_ = resp.Body.Close()
 		if resp.StatusCode < 200 || resp.StatusCode >= 300 {
-			lastErr = fmt.Errorf("探测端返回 HTTP %d", resp.StatusCode)
+			lastErr = fmt.Errorf("%s", i18n.T("ai.proxy.probeHTTPStatus", i18n.Vars{"status": resp.StatusCode}))
 			continue
 		}
 		parsed, ok := parseGeoIPProbeBody(body)
 		if !ok {
-			lastErr = errors.New("探测响应未包含有效出口 IP 信息")
+			lastErr = errors.New(i18n.T("ai.proxy.probeInvalidIP"))
 			continue
 		}
 		parsed.Reachable = true
@@ -370,7 +371,7 @@ func (s *Service) ProbeResolved(ctx context.Context, spec spi.ResolvedProxySpec)
 		parsed.CountryMatched = exp == "" || strings.EqualFold(parsed.CountryCode, exp)
 		return parsed
 	}
-	errMsg := "代理连接探测失败"
+	errMsg := i18n.T("ai.proxy.probeFailed")
 	if lastErr != nil {
 		errMsg = lastErr.Error()
 	}

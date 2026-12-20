@@ -2,8 +2,10 @@ import React, { useState } from "react";
 import { Download, FolderOpen, Shield, Upload } from "lucide-react";
 import { useAppEnvironment } from "@motehalo/app-desktop-ipc";
 import { formatBytes } from "@motehalo/core-foundation";
+import { t, useAppLocale } from "@motehalo/core-i18n";
 import type { BackupPreviewResult } from "@motehalo/domain";
 import { MoteHaloBadge, MoteHaloButton, MoteHaloCard, MoteHaloInput, showMoteHaloToast } from "@motehalo/core-design-system";
+import "./locales/zh-CN";
 
 export interface BackupLocalSectionProps {
   readonly dataDir: string;
@@ -18,6 +20,7 @@ export const BackupLocalSection: React.FC<BackupLocalSectionProps> = ({
   backupsDir,
   onRestored,
 }) => {
+  useAppLocale();
   const env = useAppEnvironment();
   const [backupPassphrase, setBackupPassphrase] = useState("");
   const [lastBackupResult, setLastBackupResult] = useState<{
@@ -34,7 +37,7 @@ export const BackupLocalSection: React.FC<BackupLocalSectionProps> = ({
   const handleExportBackup = async (encrypted: boolean) => {
     if (exportBusy) return;
     if (encrypted && !backupPassphrase.trim()) {
-      showMoteHaloToast("请先输入加密主密码");
+      showMoteHaloToast(t("settings:localBackup.exportPassRequired"));
       return;
     }
     setExportBusy(true);
@@ -44,9 +47,9 @@ export const BackupLocalSection: React.FC<BackupLocalSectionProps> = ({
       });
       setLastBackupResult(res);
       setBackupPassphrase("");
-      showMoteHaloToast(encrypted ? "已导出加密快照及离线单 HTML 解密器" : "已导出明文 JSON 备份");
+      showMoteHaloToast(encrypted ? t("settings:localBackup.exportEncryptedToast") : t("settings:localBackup.exportPlainToast"));
     } catch (err) {
-      showMoteHaloToast(err instanceof Error ? err.message : "导出备份失败");
+      showMoteHaloToast(err instanceof Error ? err.message : t("settings:localBackup.exportFailed"));
     } finally {
       setExportBusy(false);
     }
@@ -55,7 +58,7 @@ export const BackupLocalSection: React.FC<BackupLocalSectionProps> = ({
   const handlePreviewBackup = async (targetPath?: string, withPassword = false) => {
     const clean = (targetPath ?? importPath).trim();
     if (!clean) {
-      showMoteHaloToast("请先选择或输入备份文件路径");
+      showMoteHaloToast(t("settings:localBackup.importPathRequired"));
       return;
     }
     const effectivePass = withPassword ? importPass.trim() : "";
@@ -71,10 +74,10 @@ export const BackupLocalSection: React.FC<BackupLocalSectionProps> = ({
       });
       setImportPreview(prev);
       if (prev.needsPassword) {
-        showMoteHaloToast("检测到加密备份，请输入主密码后点击「验证解密」");
+        showMoteHaloToast(t("settings:localBackup.needsPassToast"));
       }
     } catch (err) {
-      const msg = err instanceof Error ? err.message : "解析备份失败";
+      const msg = err instanceof Error ? err.message : t("settings:localBackup.parseFailed");
       if (withPassword && importPreview?.needsPassword) {
         setImportError(msg);
       } else {
@@ -99,9 +102,9 @@ export const BackupLocalSection: React.FC<BackupLocalSectionProps> = ({
       setImportPreview(null);
       setImportPass("");
       await onRestored?.();
-      showMoteHaloToast(`恢复成功：已合并 ${res.restoredAccounts} 个 AI 账号`);
+      showMoteHaloToast(t("settings:localBackup.importSuccessToast", { count: res.restoredAccounts }));
     } catch (err) {
-      showMoteHaloToast(err instanceof Error ? err.message : "恢复备份失败");
+      showMoteHaloToast(err instanceof Error ? err.message : t("settings:localBackup.importFailed"));
     } finally {
       setImportBusy(false);
     }
@@ -110,12 +113,12 @@ export const BackupLocalSection: React.FC<BackupLocalSectionProps> = ({
   return (
     <div className="flex flex-col gap-3.5" data-testid="settings-local-backup-section">
       <MoteHaloCard className="flex flex-col gap-3 p-5">
-        <div className="text-[14px] font-semibold">本地数据目录</div>
+        <div className="text-[14px] font-semibold">{t("settings:localBackup.dirsTitle")}</div>
         <div className="grid gap-2.5 text-xs sm:grid-cols-3">
           {[
-            { label: "数据根目录", path: dataDir },
-            { label: "扩展引擎目录", path: enginesDir },
-            { label: "安全快照与备份", path: backupsDir },
+            { label: t("settings:localBackup.dataDir"), path: dataDir },
+            { label: t("settings:localBackup.enginesDir"), path: enginesDir },
+            { label: t("settings:localBackup.backupsDir"), path: backupsDir },
           ].map((row) => (
             <div
               key={row.label}
@@ -133,11 +136,11 @@ export const BackupLocalSection: React.FC<BackupLocalSectionProps> = ({
                 icon={<FolderOpen size={12} />}
                 onClick={() =>
                   void env.backend.call("host.openPath", { path: row.path }).catch((err) => {
-                    showMoteHaloToast(err instanceof Error ? err.message : "打开目录失败");
+                    showMoteHaloToast(err instanceof Error ? err.message : t("settings:localBackup.openDirFailed"));
                   })
                 }
               >
-                打开目录
+                {t("settings:localBackup.openDirBtn")}
               </MoteHaloButton>
             </div>
           ))}
@@ -148,11 +151,11 @@ export const BackupLocalSection: React.FC<BackupLocalSectionProps> = ({
         <div className="flex items-center gap-2">
           <Shield size={16} style={{ color: "var(--motehalo-accent)" }} />
           <span className="text-[14px] font-semibold">
-            加密备份与离线解密器
+            {t("settings:localBackup.exportTitle")}
           </span>
         </div>
         <p className="text-xs leading-5" style={{ color: "var(--motehalo-text-secondary)" }}>
-          使用主密码本地加密导出全部配置与凭据，并同目录生成单文件离线 .html 解密页，换机断网也能完整还原。
+          {t("settings:localBackup.exportDesc")}
         </p>
         <div className="flex flex-wrap items-center gap-2">
           <div className="min-w-[240px] flex-1">
@@ -166,14 +169,14 @@ export const BackupLocalSection: React.FC<BackupLocalSectionProps> = ({
                   void handleExportBackup(true);
                 }
               }}
-              placeholder="设置加密主密码（留空可明文导出）"
+              placeholder={t("settings:localBackup.exportPassPlaceholder")}
             />
           </div>
           <MoteHaloButton variant="primary" disabled={exportBusy} icon={<Download size={14} />} onClick={() => void handleExportBackup(true)}>
-            {exportBusy ? "导出中..." : "加密导出 + 解密器"}
+            {exportBusy ? t("settings:localBackup.exportingBtn") : t("settings:localBackup.exportEncryptedBtn")}
           </MoteHaloButton>
           <MoteHaloButton variant="secondary" disabled={exportBusy} onClick={() => void handleExportBackup(false)}>
-            明文 JSON
+            {t("settings:localBackup.exportPlainBtn")}
           </MoteHaloButton>
         </div>
         {lastBackupResult && (
@@ -181,9 +184,9 @@ export const BackupLocalSection: React.FC<BackupLocalSectionProps> = ({
             className="rounded-[11px] p-3 text-xs"
             style={{ backgroundColor: "var(--motehalo-success-soft)", color: "var(--motehalo-success)" }}
           >
-            <div>备份文件：{lastBackupResult.backupPath}</div>
+            <div>{t("settings:localBackup.exportedFile", { path: lastBackupResult.backupPath })}</div>
             {lastBackupResult.decryptorHtmlPath && (
-              <div className="mt-1">离线解密器：{lastBackupResult.decryptorHtmlPath}</div>
+              <div className="mt-1">{t("settings:localBackup.exportedDecryptor", { path: lastBackupResult.decryptorHtmlPath })}</div>
             )}
           </div>
         )}
@@ -192,7 +195,7 @@ export const BackupLocalSection: React.FC<BackupLocalSectionProps> = ({
       <MoteHaloCard className="flex flex-col gap-3.5 p-5">
         <div className="flex items-center gap-2">
           <Upload size={16} style={{ color: "var(--motehalo-accent)" }} />
-          <span className="text-[14px] font-semibold">导入与恢复备份（恢复前强制校验预览）</span>
+          <span className="text-[14px] font-semibold">{t("settings:localBackup.importTitle")}</span>
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <div className="min-w-[240px] flex-1">
@@ -210,7 +213,7 @@ export const BackupLocalSection: React.FC<BackupLocalSectionProps> = ({
                   void handlePreviewBackup(undefined, false);
                 }
               }}
-              placeholder="选择 .json 或 .motehalo.enc.json 备份文件路径..."
+              placeholder={t("settings:localBackup.importPathPlaceholder")}
             />
           </div>
           <MoteHaloButton
@@ -218,7 +221,7 @@ export const BackupLocalSection: React.FC<BackupLocalSectionProps> = ({
             icon={<FolderOpen size={13} />}
             onClick={async () => {
               try {
-                const res = await env.backend.call("host.pickFile", { title: "选择 MoteHalo 备份文件" });
+                const res = await env.backend.call("host.pickFile", { title: t("settings:localBackup.pickBackupTitle") });
                 if (res.path) {
                   setImportPath(res.path);
                   setImportPass("");
@@ -226,14 +229,14 @@ export const BackupLocalSection: React.FC<BackupLocalSectionProps> = ({
                   void handlePreviewBackup(res.path, false);
                 }
               } catch (err) {
-                showMoteHaloToast(err instanceof Error ? err.message : "选择备份文件失败");
+                showMoteHaloToast(err instanceof Error ? err.message : t("settings:localBackup.pickBackupFailed"));
               }
             }}
           >
-            选择备份
+            {t("settings:localBackup.pickBackupBtn")}
           </MoteHaloButton>
           <MoteHaloButton variant="secondary" disabled={importBusy || !importPath.trim()} onClick={() => void handlePreviewBackup(undefined, false)}>
-            校验预览
+            {t("settings:localBackup.verifyPreviewBtn")}
           </MoteHaloButton>
         </div>
 
@@ -254,11 +257,11 @@ export const BackupLocalSection: React.FC<BackupLocalSectionProps> = ({
                       void handlePreviewBackup(undefined, true);
                     }
                   }}
-                  placeholder="输入该加密备份的主密码进行解密预览..."
+                  placeholder={t("settings:localBackup.decryptPassPlaceholder")}
                 />
               </div>
               <MoteHaloButton variant="primary" disabled={importBusy || !importPass.trim()} onClick={() => void handlePreviewBackup(undefined, true)}>
-                验证解密
+                {t("settings:localBackup.decryptBtn")}
               </MoteHaloButton>
             </div>
             {importError && (
@@ -278,24 +281,26 @@ export const BackupLocalSection: React.FC<BackupLocalSectionProps> = ({
               <div className="flex items-center gap-2 font-semibold">
                 <span>{importPreview.fileName}</span>
                 <MoteHaloBadge tone={importPreview.encrypted ? "accent" : "neutral"}>
-                  {importPreview.encrypted ? "已解密验证" : "明文备份"}
+                  {importPreview.encrypted ? t("settings:localBackup.badgeEncrypted") : t("settings:localBackup.badgePlain")}
                 </MoteHaloBadge>
                 <span className="font-mono text-[11px]" style={{ color: "var(--motehalo-text-tertiary)" }}>
                   {formatBytes(importPreview.sizeBytes)}
                 </span>
               </div>
               <div style={{ color: "var(--motehalo-text-secondary)" }}>
-                导出时间：{importPreview.exportedAt || "--"} · 包含设置：{importPreview.hasSettings ? "是" : "否"}
-                {importPreview.hasTaskbarConfig ? " · 任务栏配置：是" : ""} · AI 账号：{importPreview.accountCount} 个
-                {importPreview.hostsProfileCount ? ` · Hosts ${importPreview.hostsProfileCount} 套` : ""}
-                {importPreview.freebiesKeyCount
-                  ? ` · 羊毛 Key 保险箱 ${importPreview.freebiesKeyCount} 个`
-                  : ""}
-                {importPreview.traceKeyCount ? ` · 操作记忆 ${importPreview.traceKeyCount} 项` : ""}
+                {t("settings:localBackup.summaryBase", {
+                  time: importPreview.exportedAt || "--",
+                  hasSettings: importPreview.hasSettings ? t("settings:localBackup.yes") : t("settings:localBackup.no"),
+                })}
+                {importPreview.hasTaskbarConfig ? t("settings:localBackup.summaryTaskbar") : ""}
+                {t("settings:localBackup.summaryAccounts", { count: importPreview.accountCount })}
+                {importPreview.hostsProfileCount ? t("settings:localBackup.summaryHosts", { count: importPreview.hostsProfileCount }) : ""}
+                {importPreview.freebiesKeyCount ? t("settings:localBackup.summaryFreebies", { count: importPreview.freebiesKeyCount }) : ""}
+                {importPreview.traceKeyCount ? t("settings:localBackup.summaryTrace", { count: importPreview.traceKeyCount }) : ""}
               </div>
             </div>
             <MoteHaloButton variant="primary" size="sm" disabled={importBusy} onClick={() => void handleConfirmImport()}>
-              确认合并恢复
+              {t("settings:localBackup.confirmImportBtn")}
             </MoteHaloButton>
           </div>
         )}

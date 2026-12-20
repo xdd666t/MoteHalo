@@ -17,6 +17,7 @@ import (
 	"motehalo/backend/internal/ai/hostenv"
 	"motehalo/backend/internal/ai/oauth"
 	"motehalo/backend/internal/ai/spi"
+	"motehalo/backend/internal/core/i18n"
 	"motehalo/backend/internal/feature/trae/codec"
 )
 
@@ -53,7 +54,7 @@ func (p *Plugin) StartOAuth(ctx context.Context, req spi.StartOAuthReq) (spi.OAu
 
 	ln, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
-		return spi.OAuthSessionView{}, fmt.Errorf("监听 Trae OAuth 本地回调端口失败: %w", err)
+		return spi.OAuthSessionView{}, fmt.Errorf("%s: %w", i18n.T("trae.listenCallbackFailed"), err)
 	}
 	port := ln.Addr().(*net.TCPAddr).Port
 	callbackURL := fmt.Sprintf("http://127.0.0.1:%d%s", port, traeCallbackPath)
@@ -101,11 +102,11 @@ func (p *Plugin) SubmitOAuthCallback(ctx context.Context, loginID, rawCallback s
 	pend := p.pending
 	p.oauthMu.Unlock()
 	if pend == nil || (loginID != "" && pend.LoginID != loginID) {
-		return errors.New("当前没有进行中的 Trae 授权会话")
+		return errors.New(i18n.T("trae.noActiveOAuth"))
 	}
 	u, err := url.Parse(strings.TrimSpace(rawCallback))
 	if err != nil {
-		return fmt.Errorf("回调链接格式无效: %w", err)
+		return fmt.Errorf("%s: %w", i18n.T("trae.invalidCallbackURL"), err)
 	}
 	_, err = p.completeCallback(ctx, pend, u)
 	return err
@@ -168,14 +169,14 @@ func (p *Plugin) requestLoginGuidance(ctx context.Context, variant, traceID stri
 func (p *Plugin) completeCallback(ctx context.Context, pend *pendingOAuth, reqURL *url.URL) (string, error) {
 	q := reqURL.Query()
 	if strings.EqualFold(q.Get("isRedirect"), "false") {
-		err := errors.New("Trae 回调返回 isRedirect=false")
+		err := errors.New(i18n.T("trae.callbackRedirectFalse"))
 		p.svc.OAuth.Finish(pend.LoginID, "failed", err.Error())
 		return "", err
 	}
 	refreshTok := codec.FirstQueryVal(q, "refreshToken", "refresh_token", "RefreshToken", "refresh-token")
 	authCode := codec.ExtractCallbackAuthCode(q)
 	if refreshTok == "" && authCode == "" {
-		err := errors.New("Trae 回调缺少 AuthCode 或 refreshToken")
+		err := errors.New(i18n.T("trae.callbackMissingTokens"))
 		p.svc.OAuth.Finish(pend.LoginID, "failed", err.Error())
 		return "", err
 	}
@@ -270,7 +271,7 @@ func (p *Plugin) exchangeOAuthCallbackTokens(ctx context.Context, pend *pendingO
 		out.expiresAt = hostenv.ExtractNestedTimestampMs(exResp, []string{"Result", "TokenExpireAt"}, []string{"Result", "ExpiresAt"}, []string{"expiresAt"})
 	}
 	if out.accessTok == "" {
-		return out, errors.New("Trae ExchangeToken 响应缺少 accessToken")
+		return out, errors.New(i18n.T("trae.exchangeMissingAccessToken"))
 	}
 	return out, nil
 }
@@ -362,7 +363,7 @@ func (p *Plugin) postJSONWithCookie(ctx context.Context, endpoint, accessTok, au
 		}
 		var out map[string]any
 		if uErr := json.Unmarshal(body, &out); uErr != nil {
-			return nil, resp.StatusCode, fmt.Errorf("解析 Trae 响应失败: %w", uErr)
+			return nil, resp.StatusCode, fmt.Errorf("%s: %w", i18n.T("trae.parseRespFailed"), uErr)
 		}
 		return out, resp.StatusCode, nil
 	}

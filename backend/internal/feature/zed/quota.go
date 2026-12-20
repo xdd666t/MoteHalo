@@ -14,6 +14,7 @@ import (
 
 	"motehalo/backend/internal/ai/hostenv"
 	"motehalo/backend/internal/ai/spi"
+	"motehalo/backend/internal/core/i18n"
 )
 
 func (p *Plugin) httpClient() *http.Client {
@@ -45,22 +46,22 @@ func (p *Plugin) fetchUserMe(ctx context.Context, userID, accessToken string) (m
 
 	resp, err := p.httpClient().Do(req)
 	if err != nil {
-		return nil, 0, fmt.Errorf("请求 Zed /client/users/me 失败: %w", err)
+		return nil, 0, fmt.Errorf("%s: %w", i18n.T("zed.reqMeFailed"), err)
 	}
 	defer resp.Body.Close()
 	body, _ := io.ReadAll(io.LimitReader(resp.Body, 512*1024))
 	if resp.StatusCode == http.StatusUnauthorized {
-		return nil, resp.StatusCode, fmt.Errorf("Zed 凭据已失效 (HTTP 401)%s", zedSanitizedBodyPreview(body))
+		return nil, resp.StatusCode, fmt.Errorf("%s", i18n.T("zed.authExpired401", zedSanitizedBodyPreview(body)))
 	}
 	if resp.StatusCode == http.StatusForbidden {
-		return nil, resp.StatusCode, fmt.Errorf("Zed 拒绝访问当前账号或缺少权限 (HTTP 403)%s", zedSanitizedBodyPreview(body))
+		return nil, resp.StatusCode, fmt.Errorf("%s", i18n.T("zed.forbidden403", zedSanitizedBodyPreview(body)))
 	}
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
-		return nil, resp.StatusCode, fmt.Errorf("Zed /client/users/me 返回 HTTP %d%s", resp.StatusCode, zedSanitizedBodyPreview(body))
+		return nil, resp.StatusCode, fmt.Errorf("%s", i18n.T("zed.meHTTP", resp.StatusCode, zedSanitizedBodyPreview(body)))
 	}
 	var obj map[string]any
 	if err = json.Unmarshal(body, &obj); err != nil {
-		return nil, resp.StatusCode, fmt.Errorf("解析 Zed 用户响应失败: %w", err)
+		return nil, resp.StatusCode, fmt.Errorf("%s: %w", i18n.T("zed.parseUserFailed"), err)
 	}
 	return obj, resp.StatusCode, nil
 }
@@ -301,7 +302,7 @@ func (p *Plugin) buildUpsertFromCredentials(ctx context.Context, userID, accessT
 	userID = strings.TrimSpace(userID)
 	accessToken = strings.TrimSpace(accessToken)
 	if userID == "" || accessToken == "" {
-		return spi.UpsertAccountCmd{}, errors.New("Zed user_id 与 access_token 均不能为空")
+		return spi.UpsertAccountCmd{}, errors.New(i18n.T("zed.emptyUserOrToken"))
 	}
 	raw, _, err := p.fetchUserMe(ctx, userID, accessToken)
 	if err != nil {
@@ -331,7 +332,7 @@ func (p *Plugin) RefreshAccount(ctx context.Context, acc spi.StoredAccount, _ bo
 	userID := spi.NonEmptyOr(creds.UserID, pl.UserID)
 	if userID == "" || creds.AccessToken == "" {
 		reauth := true
-		reason := "缺少 Zed user_id 或 access_token，请重新登录"
+		reason := i18n.T("zed.missingUserOrTokenRelogin")
 		return spi.AccountMutation{
 			RequiresReauth:   &reauth,
 			ReauthReason:     &reason,
@@ -349,7 +350,7 @@ func (p *Plugin) RefreshAccount(ctx context.Context, acc spi.StoredAccount, _ bo
 		}
 		if status == http.StatusUnauthorized {
 			reauth := true
-			reason := "Zed 登录态已过期，请重新授权"
+			reason := i18n.T("zed.sessionExpiredReauth")
 			return spi.AccountMutation{
 				RequiresReauth:   &reauth,
 				ReauthReason:     &reason,

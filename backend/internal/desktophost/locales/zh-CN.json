@@ -1,0 +1,52 @@
+{
+  "tray": {
+    "defaultTooltip": "MoteHalo - 本地全能硬核工具箱",
+    "showWindow": "打开 MoteHalo 主窗口",
+    "checkUpdate": "检查更新…",
+    "exitApp": "彻底退出 MoteHalo"
+  },
+  "window": {
+    "popoverNet": "MoteHalo 网络雷达",
+    "popoverPerf": "MoteHalo 性能与进程",
+    "popoverAI": "MoteHalo AI 快捷切号",
+    "unlocker": "MoteHalo 文件解除占用",
+    "usage": "MoteHalo AI 用量统计",
+    "service": "MoteHalo 本地服务",
+    "oauthDefault": "授权登录"
+  },
+  "startup": {
+    "blocked": "开机自启已被 Windows 任务管理器或系统启动设置禁用",
+    "stale": "系统自启项指向旧安装路径，点击修复即可同步到当前程序",
+    "enabled": "已生效，系统登录后自动启动当前程序",
+    "disabled": "未启用开机自启"
+  },
+  "errors": {
+    "ipcNotReady": "本地 IPC 服务尚未就绪",
+    "ipcEmptyMethod": "IPC 方法名不能为空",
+    "ipcMarshalFailed": "序列化 IPC 结果失败 (%s): %w",
+    "oauthMissingLoginId": "OAuth 窗口缺少 loginId",
+    "oauthInvalidUrl": "OAuth 授权地址格式无效",
+    "oauthHttpOnly": "OAuth 窗口仅允许打开 http/https 授权地址",
+    "oauthMissingHost": "OAuth 授权地址缺少主机名"
+  },
+  "desktopBin": {
+    "flagAddr": "本地无头 IPC 监听地址",
+    "flagDataDir": "自定义本地数据目录",
+    "flagStaticDir": "前端静态产物目录 (web/dist)",
+    "flagNoWindow": "仅无头后台启动（不挂载 WebView）",
+    "flagSilent": "静默后台自启进入托盘",
+    "flagStartup": "开机自启静默拉起",
+    "flagSmokeVerify": "执行启动->卸载WebView->健康核对->优雅退出的打包自检",
+    "flagDevNoToken": "本地浏览器开发联调模式（免会话 Token）",
+    "flagUnlock": "直接打开独立文件解除占用弹窗并扫描指定路径",
+    "flagElevatedUnlockerOp": "按需单次 UAC 提权执行受控解锁任务文件后立即退出",
+    "flagApplyStagedUpdate": "执行退出后暂存热更新替换任务并拉起新版本",
+    "stagedUpdateFailed": "执行暂存更新替换任务失败: %v\n",
+    "elevatedUnlockerFailed": "执行按需提权解锁任务失败: %v\n",
+    "initDataDirFailed": "初始化 MoteHalo 本地目录失败: %v\n",
+    "staticBuildMissing": "未找到前端构建产物: %v\n",
+    "startRuntimeFailed": "启动 MoteHalo 运行时失败: %v\n",
+    "runtimeExitedAbnormal": "MoteHalo 运行时异常退出: %v\n",
+    "indexHTMLNotFound": "未找到 index.html，已检查: %v"
+  }
+}

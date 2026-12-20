@@ -12,6 +12,7 @@ import (
 
 	"motehalo/backend/internal/ai/proxy"
 	"motehalo/backend/internal/ai/spi"
+	"motehalo/backend/internal/core/i18n"
 	"motehalo/backend/internal/core/logging"
 	"motehalo/backend/internal/core/persistence"
 	"motehalo/backend/internal/feature/codex/proto"
@@ -24,14 +25,14 @@ func (m *Manager) ManagedAccountHome(accountID string) (string, bool, error) {
 		dataDir := m.deps.Svc.Host.Paths().DataDir
 		dir := filepath.Join(dataDir, "codex_cli_homes", safeID)
 		if err := os.MkdirAll(dir, 0o700); err != nil {
-			return "", false, fmt.Errorf("创建隔离 CODEX_HOME 失败: %w", err)
+			return "", false, fmt.Errorf("%s: %w", i18n.T("codex.homeCreateIsolatedFailed"), err)
 		}
 		migrateLegacyHomeSeed(filepath.Join(dataDir, "codex_wakeup_homes", safeID), dir)
 		return dir, false, nil
 	}
 	tmp, err := os.MkdirTemp("", "motehalo-codex-cli-"+safeID+"-*")
 	if err != nil {
-		return "", false, fmt.Errorf("创建临时 CODEX_HOME 失败: %w", err)
+		return "", false, fmt.Errorf("%s: %w", i18n.T("codex.homeCreateTempFailed"), err)
 	}
 	return tmp, true, nil
 }
@@ -193,21 +194,21 @@ func (m *Manager) prepareAccountCreds(ctx context.Context, acc spi.StoredAccount
 	}
 	pl := proto.DecodePayload(acc)
 	if pl.AuthMode == "apikey" {
-		return acc, pl, proto.Credentials{}, false, errors.New("仅支持 Codex OAuth 账号（API Key 账号不参与）")
+		return acc, pl, proto.Credentials{}, false, errors.New(i18n.T("codex.homeOAuthOnly"))
 	}
 	if acc.RequiresReauth || acc.Status == "disabled" || acc.Status == "banned" || pl.DeviceRestricted || pl.TokenRevoked {
-		return acc, pl, proto.Credentials{}, false, errors.New("账号当前状态不可执行，请先检查或重新授权")
+		return acc, pl, proto.Credentials{}, false, errors.New(i18n.T("codex.homeAccountUnusable"))
 	}
 	creds := m.openCreds(acc)
 	if mismatchMsg := proto.CheckCredentialIdentityMismatch(acc, pl, creds); mismatchMsg != "" {
 		return acc, pl, creds, false, proto.IdentityMismatchError{Message: mismatchMsg}
 	}
 	if strings.TrimSpace(creds.AccessToken) == "" && strings.TrimSpace(creds.RefreshToken) == "" {
-		return acc, pl, creds, false, errors.New("账号缺少有效 OAuth 凭据，请先重新授权")
+		return acc, pl, creds, false, errors.New(i18n.T("codex.homeMissingOAuthCreds"))
 	}
 	officialUsing := m.deps.IsUsedByClient != nil && m.deps.IsUsedByClient(acc, pl)
 	if officialUsing && !opts.AllowExpiredWhenOfficialUsing && (strings.TrimSpace(creds.AccessToken) == "" || proto.IsJWTExpired(creds.AccessToken)) {
-		return acc, pl, creds, true, errors.New("官方 Codex 客户端正在使用该账号且令牌暂未续期，请等待官方客户端自动刷新后再试")
+		return acc, pl, creds, true, errors.New(i18n.T("codex.homeOfficialClientUsing"))
 	}
 	return acc, pl, creds, officialUsing, nil
 }
@@ -220,7 +221,7 @@ func (m *Manager) prepareIsolatedHome(accID string, pl proto.Payload, creds prot
 	}
 	authPayload, err := proto.BuildAuthPayload(pl, effectiveCreds)
 	if err != nil {
-		return "", "", func() {}, fmt.Errorf("构建隔离 auth.json 失败: %w", err)
+		return "", "", func() {}, fmt.Errorf("%s: %w", i18n.T("codex.homeBuildAuthFailed"), err)
 	}
 	managedHome, shouldRemove, err := m.ManagedAccountHome(accID)
 	if err != nil {
@@ -231,14 +232,14 @@ func (m *Manager) prepareIsolatedHome(accID string, pl proto.Payload, creds prot
 		if shouldRemove {
 			_ = os.RemoveAll(managedHome)
 		}
-		return "", "", func() {}, fmt.Errorf("创建隔离工作区失败: %w", err)
+		return "", "", func() {}, fmt.Errorf("%s: %w", i18n.T("codex.homeCreateWorkspaceFailed"), err)
 	}
 	minimalCfg := "cli_auth_credentials_store = \"file\"\n"
 	if err := persistence.AtomicWriteFile(filepath.Join(managedHome, "config.toml"), []byte(minimalCfg), 0o600); err != nil {
 		if shouldRemove {
 			_ = os.RemoveAll(managedHome)
 		}
-		return "", "", func() {}, fmt.Errorf("写入隔离 config.toml 失败: %w", err)
+		return "", "", func() {}, fmt.Errorf("%s: %w", i18n.T("codex.homeWriteConfigFailed"), err)
 	}
 	authPath := filepath.Join(managedHome, "auth.json")
 	merged := proto.MergeAuthJSON(authPath, authPayload)
@@ -247,7 +248,7 @@ func (m *Manager) prepareIsolatedHome(accID string, pl proto.Payload, creds prot
 		if shouldRemove {
 			_ = os.RemoveAll(managedHome)
 		}
-		return "", "", func() {}, fmt.Errorf("写入隔离 auth.json 失败: %w", err)
+		return "", "", func() {}, fmt.Errorf("%s: %w", i18n.T("codex.homeWriteAuthFailed"), err)
 	}
 	cleanup = func() {
 		if shouldRemove {
@@ -266,13 +267,13 @@ func (m *Manager) buildSessionEnv(accID, managedHome string) (extraEnv, removeEn
 	}
 	proxySpec := m.deps.Svc.Proxy.ResolveEffectiveForAccount(proto.PlatformID, accID)
 	if proxySpec.FailClosed && proxySpec.Mode == spi.ProxyModeProfile && proxySpec.Host == "" {
-		return nil, nil, closeBridge, errors.New("已开启 Fail-Closed 但绑定代理档案不存在")
+		return nil, nil, closeBridge, errors.New(i18n.T("codex.homeFailClosedNoProxy"))
 	}
 	bridgeURL := ""
 	if proxySpec.NeedsLocalBridge() {
 		br, brErr := proxy.StartLocalProxyBridge(proxySpec)
 		if brErr != nil {
-			return nil, nil, closeBridge, fmt.Errorf("启动本地代理桥失败: %w", brErr)
+			return nil, nil, closeBridge, fmt.Errorf("%s: %w", i18n.T("codex.homeStartProxyBridgeFailed"), brErr)
 		}
 		closeBridge = br.Close
 		bridgeURL = br.ProxyURL()

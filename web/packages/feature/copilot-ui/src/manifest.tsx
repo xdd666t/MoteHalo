@@ -1,4 +1,6 @@
+import "./locales/zh-CN";
 import { defineStandardPlatformFeature } from "@motehalo/ai-workbench";
+import { t } from "@motehalo/core-i18n";
 import { CopilotIcon } from "./CopilotIcon";
 
 const feature = defineStandardPlatformFeature({
@@ -7,8 +9,11 @@ const feature = defineStandardPlatformFeature({
   defaultPinned: false,
   label: "GitHub Copilot",
   shortLabel: "Copilot",
-  description: "GitHub Copilot 设备码授权、高级模型/Chat/补全配额与 VS Code 加密切号多开",
-  keywords: ["copilot", "github", "vscode", "ghcp", "补全"],
+  get description() {
+    return t("copilot:manifest.description");
+  },
+  // @i18n-ignore: bilingual command palette search keywords
+  keywords: ["copilot", "github", "vscode", "ghcp", "补全", "completion"],
   icon: ({ size }) => <CopilotIcon size={size} />,
 });
 

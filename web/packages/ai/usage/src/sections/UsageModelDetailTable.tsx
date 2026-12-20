@@ -1,5 +1,6 @@
 import React from "react";
 import { ArrowUpRight } from "lucide-react";
+import { t, useAppLocale } from "@motehalo/core-i18n";
 import {
   cacheHitColor,
   formatTtftShort,
@@ -25,6 +26,7 @@ export const UsageModelDetailTable: React.FC<UsageModelDetailTableProps> = ({
   hasLatencyMetrics = true,
   onDrillDown,
 }) => {
+  useAppLocale();
   const hasAnyTtft = models.some((m) => m.avgTtftMs != null);
   const hasAnySpeed = models.some((m) => m.avgTps != null || m.peakTps != null);
   const showSpeedCols = hasAnySpeed || hasLatencyMetrics;
@@ -43,15 +45,15 @@ export const UsageModelDetailTable: React.FC<UsageModelDetailTableProps> = ({
       style={{ borderBottom: "1px solid var(--usage-card-border, var(--motehalo-border))" }}
     >
       <h2 className="text-[14px] font-medium leading-[1.35]" style={{ color: "var(--motehalo-text-primary)" }}>
-        模型数据明细
+        {t("aiUsage:tables.modelDetailTitle")}
       </h2>
       <span className="text-[11.5px]" style={{ color: "var(--motehalo-text-tertiary)" }}>
-        点击任意行可下钻筛选请求事件
+        {t("aiUsage:tables.modelDetailHint")}
       </span>
     </div>
     {models.length === 0 ? (
       <div className="py-6 text-center text-xs" style={{ color: "var(--motehalo-text-tertiary)" }}>
-        此时间范围内暂无模型明细
+        {t("aiUsage:tables.modelDetailEmpty")}
       </div>
     ) : (
       <div className="overflow-x-auto">
@@ -64,16 +66,16 @@ export const UsageModelDetailTable: React.FC<UsageModelDetailTableProps> = ({
                 borderBottom: "1px solid var(--usage-card-border, var(--motehalo-border))",
               }}
             >
-              <th className="px-4 font-normal">模型</th>
-              <th className="px-3 text-right font-normal">请求次数</th>
-              <th className="px-3 text-right font-normal">Token</th>
-              <th className="px-3 text-right font-normal">缓存命中</th>
-              <th className={`${showSpeedCols || showTtftCol ? "px-3" : "px-4"} text-right font-normal`}>费用</th>
-              {showTtftCol && <th className="px-3 text-right font-normal">平均首字</th>}
+              <th className="px-4 font-normal">{t("aiUsage:tables.colModel")}</th>
+              <th className="px-3 text-right font-normal">{t("aiUsage:tables.colRequests")}</th>
+              <th className="px-3 text-right font-normal">{t("aiUsage:tables.colTokens")}</th>
+              <th className="px-3 text-right font-normal">{t("aiUsage:tables.colCacheHit")}</th>
+              <th className={`${showSpeedCols || showTtftCol ? "px-3" : "px-4"} text-right font-normal`}>{t("aiUsage:tables.colCost")}</th>
+              {showTtftCol && <th className="px-3 text-right font-normal">{t("aiUsage:tables.colAvgTtft")}</th>}
               {showSpeedCols && (
                 <>
-                  <th className="px-3 text-right font-normal">平均速度</th>
-                  <th className="px-4 text-right font-normal">峰值速度</th>
+                  <th className="px-3 text-right font-normal">{t("aiUsage:tables.colAvgSpeed")}</th>
+                  <th className="px-4 text-right font-normal">{t("aiUsage:tables.colPeakSpeed")}</th>
                 </>
               )}
             </tr>
@@ -94,7 +96,7 @@ export const UsageModelDetailTable: React.FC<UsageModelDetailTableProps> = ({
                         backgroundColor: `color-mix(in oklab, ${modelChartColor(idx)} 82%, var(--motehalo-surface))`,
                       }}
                     />
-                    <span>{m.id || "未知模型"}</span>
+                    <span>{m.id || t("aiUsage:tables.unknownModel")}</span>
                     <ArrowUpRight size={12} className="opacity-35 transition-opacity group-hover:opacity-80" />
                   </span>
                 </td>

@@ -14,6 +14,7 @@ import (
 
 	"motehalo/backend/internal/ai/hostenv"
 	"motehalo/backend/internal/ai/spi"
+	"motehalo/backend/internal/core/i18n"
 )
 
 const deviceGrantType = "urn:ietf:params:oauth:grant-type:device_code"
@@ -83,22 +84,22 @@ func (p *Plugin) discoverOIDC(ctx context.Context) (oidcDiscoveryResp, error) {
 	req.Header.Set("Accept", "application/json")
 	resp, err := p.httpClient(ctx).Do(req)
 	if err != nil {
-		return oidcDiscoveryResp{}, fmt.Errorf("请求 xAI OIDC Discovery 失败: %w", err)
+		return oidcDiscoveryResp{}, fmt.Errorf("%s: %w", i18n.T("grok.oidcDiscoveryReqFailed"), err)
 	}
 	defer resp.Body.Close()
 	body, _ := io.ReadAll(io.LimitReader(resp.Body, 256*1024))
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
-		return oidcDiscoveryResp{}, fmt.Errorf("xAI OIDC Discovery 返回 HTTP %d", resp.StatusCode)
+		return oidcDiscoveryResp{}, fmt.Errorf("%s", i18n.T("grok.oidcDiscoveryHTTP", resp.StatusCode))
 	}
 	var out oidcDiscoveryResp
 	if err = json.Unmarshal(body, &out); err != nil {
-		return oidcDiscoveryResp{}, fmt.Errorf("解析 xAI OIDC Discovery 失败: %w", err)
+		return oidcDiscoveryResp{}, fmt.Errorf("%s: %w", i18n.T("grok.oidcDiscoveryParseFailed"), err)
 	}
 	if strings.TrimSpace(out.DeviceAuthEndpoint) == "" || strings.TrimSpace(out.TokenEndpoint) == "" {
-		return oidcDiscoveryResp{}, errors.New("xAI OIDC Discovery 缺少设备授权或令牌端点")
+		return oidcDiscoveryResp{}, errors.New(i18n.T("grok.oidcDiscoveryMissingEndpoints"))
 	}
 	if !isAllowedXAIEndpoint(out.DeviceAuthEndpoint, p.OIDCIssuerURL) || !isAllowedXAIEndpoint(out.TokenEndpoint, p.OIDCIssuerURL) {
-		return oidcDiscoveryResp{}, errors.New("xAI OIDC Discovery 返回了不受信任的端点域名")
+		return oidcDiscoveryResp{}, errors.New(i18n.T("grok.oidcDiscoveryUntrustedDomain"))
 	}
 	if strings.TrimSpace(out.UserinfoEndpoint) != "" && !isAllowedXAIEndpoint(out.UserinfoEndpoint, p.OIDCIssuerURL) {
 		out.UserinfoEndpoint = ""
@@ -178,19 +179,19 @@ func (p *Plugin) StartOAuth(ctx context.Context, req spi.StartOAuthReq) (spi.OAu
 
 	resp, err := p.httpClient(ctx).Do(httpReq)
 	if err != nil {
-		return spi.OAuthSessionView{}, fmt.Errorf("发起 Grok OIDC 设备授权失败: %w", err)
+		return spi.OAuthSessionView{}, fmt.Errorf("%s: %w", i18n.T("grok.deviceAuthReqFailed"), err)
 	}
 	defer resp.Body.Close()
 	body, _ := io.ReadAll(io.LimitReader(resp.Body, 256*1024))
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
-		return spi.OAuthSessionView{}, fmt.Errorf("Grok OIDC 设备授权返回 HTTP %d", resp.StatusCode)
+		return spi.OAuthSessionView{}, fmt.Errorf("%s", i18n.T("grok.deviceAuthHTTP", resp.StatusCode))
 	}
 	var dc oidcDeviceResp
 	if err = json.Unmarshal(body, &dc); err != nil {
-		return spi.OAuthSessionView{}, fmt.Errorf("解析 Grok 设备授权响应失败: %w", err)
+		return spi.OAuthSessionView{}, fmt.Errorf("%s: %w", i18n.T("grok.deviceAuthParseFailed"), err)
 	}
 	if strings.TrimSpace(dc.DeviceCode) == "" || strings.TrimSpace(dc.UserCode) == "" {
-		return spi.OAuthSessionView{}, errors.New("Grok 设备授权响应缺少 device_code 或 user_code")
+		return spi.OAuthSessionView{}, errors.New(i18n.T("grok.deviceAuthMissingCodes"))
 	}
 
 	expiresIn := dc.ExpiresIn
@@ -220,7 +221,7 @@ func (p *Plugin) StartOAuth(ctx context.Context, req spi.StartOAuthReq) (spi.OAu
 		LoginID:         loginID,
 		AuthURL:         authURL,
 		UserCode:        strings.TrimSpace(dc.UserCode),
-		CallbackHint:    "请在浏览器打开 xAI 验证页完成登录并确认设备码，MoteHalo 将自动轮询并同步 Grok 账单配额。",
+		CallbackHint:    i18n.T("grok.browserPrompt"),
 		ReauthAccountID: strings.TrimSpace(req.ReauthAccountID),
 		Status:          "pending",
 		ExpiresAt:       expiresAt,
@@ -256,14 +257,14 @@ func (p *Plugin) ClearPendingOAuth() {
 func (p *Plugin) SubmitOAuthCallback(ctx context.Context, loginID, callbackInput string) error {
 	raw := strings.TrimSpace(callbackInput)
 	if raw == "" {
-		return errors.New("请粘贴 Grok auth.json 或 Access Token")
+		return errors.New(i18n.T("grok.pasteAuthPrompt"))
 	}
 	added, updated, err := p.ImportTokens(ctx, raw)
 	if err != nil {
 		return err
 	}
 	if added+updated == 0 {
-		return errors.New("未能从输入内容解析出 Grok 账号")
+		return errors.New(i18n.T("grok.parseAccountFailed"))
 	}
 	p.ClearPendingOAuth()
 	if loginID != "" {
@@ -281,7 +282,7 @@ func (p *Plugin) pollDeviceToken(ctx context.Context, pend *pendingOAuth) {
 	transportErrs := 0
 	for {
 		if time.Now().UnixMilli() >= pend.ExpiresAt {
-			p.svc.OAuth.Finish(pend.LoginID, "expired", "Grok 设备码授权已超时")
+			p.svc.OAuth.Finish(pend.LoginID, "expired", i18n.T("grok.deviceAuthTimeout"))
 			p.ClearPendingOAuth()
 			return
 		}
@@ -308,7 +309,7 @@ func (p *Plugin) pollDeviceToken(ctx context.Context, pend *pendingOAuth) {
 		if err != nil {
 			transportErrs++
 			if transportErrs >= 3 {
-				p.svc.OAuth.Finish(pend.LoginID, "failed", "轮询 Grok OAuth 令牌失败: "+err.Error())
+				p.svc.OAuth.Finish(pend.LoginID, "failed", i18n.T("grok.pollTokenFailedPrefix")+err.Error())
 				p.ClearPendingOAuth()
 				return
 			}
@@ -337,17 +338,17 @@ func (p *Plugin) pollDeviceToken(ctx context.Context, pend *pendingOAuth) {
 			transportErrs = 0
 			interval += 5 * time.Second
 		case "access_denied":
-			p.svc.OAuth.Finish(pend.LoginID, "failed", "Grok 授权已被拒绝")
+			p.svc.OAuth.Finish(pend.LoginID, "failed", i18n.T("grok.authDenied"))
 			p.ClearPendingOAuth()
 			return
 		case "expired_token":
-			p.svc.OAuth.Finish(pend.LoginID, "expired", "Grok 设备验证码已过期")
+			p.svc.OAuth.Finish(pend.LoginID, "expired", i18n.T("grok.deviceCodeExpired"))
 			p.ClearPendingOAuth()
 			return
 		default:
 			msg := spi.NonEmptyOr(tr.ErrorDescription, tr.Error)
 			if msg == "" {
-				msg = fmt.Sprintf("Grok OAuth 返回 HTTP %d", resp.StatusCode)
+				msg = i18n.T("grok.oauthHTTP", resp.StatusCode)
 			}
 			p.svc.OAuth.Finish(pend.LoginID, "failed", msg)
 			p.ClearPendingOAuth()
@@ -415,7 +416,7 @@ func (p *Plugin) completeDeviceToken(ctx context.Context, pend *pendingOAuth, tr
 
 func (p *Plugin) refreshOIDCToken(ctx context.Context, refreshToken, tokenEndpoint, clientID string) (oidcTokenResp, error) {
 	if strings.TrimSpace(refreshToken) == "" {
-		return oidcTokenResp{}, errors.New("缺少 Grok refresh_token")
+		return oidcTokenResp{}, errors.New(i18n.T("grok.missingRefreshToken"))
 	}
 	ep := spi.NonEmptyOr(strings.TrimSpace(tokenEndpoint), p.oidcIssuer()+"/oauth2/token")
 	cid := spi.NonEmptyOr(strings.TrimSpace(clientID), defaultOIDCClientID)
@@ -433,7 +434,7 @@ func (p *Plugin) refreshOIDCToken(ctx context.Context, refreshToken, tokenEndpoi
 
 	resp, err := p.httpClient(ctx).Do(req)
 	if err != nil {
-		return oidcTokenResp{}, fmt.Errorf("刷新 Grok OIDC 令牌失败: %w", err)
+		return oidcTokenResp{}, fmt.Errorf("%s: %w", i18n.T("grok.refreshOIDCFailed"), err)
 	}
 	defer resp.Body.Close()
 	body, _ := io.ReadAll(io.LimitReader(resp.Body, 256*1024))
@@ -444,7 +445,7 @@ func (p *Plugin) refreshOIDCToken(ctx context.Context, refreshToken, tokenEndpoi
 		if msg == "" {
 			msg = fmt.Sprintf("HTTP %d", resp.StatusCode)
 		}
-		return oidcTokenResp{}, fmt.Errorf("刷新 Grok 令牌失败: %s", msg)
+		return oidcTokenResp{}, fmt.Errorf("%s", i18n.T("grok.refreshTokenFailed", msg))
 	}
 	return tr, nil
 }

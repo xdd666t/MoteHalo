@@ -9,6 +9,7 @@ import (
 	"motehalo/backend/internal/ai/hostenv"
 	"motehalo/backend/internal/ai/spi"
 	"motehalo/backend/internal/ai/store"
+	"motehalo/backend/internal/core/i18n"
 )
 
 const (
@@ -76,7 +77,7 @@ func (s *Service) parseCockpitZipIntoPreview(data []byte, platformHint, passphra
 			} else {
 				var arr []any
 				if json.Unmarshal(bytesTrimBOM(e.Raw), &arr) == nil && len(arr) > 0 {
-					pv.recordSkippedPlatform(stem, len(arr), "当前版本暂未接入该平台插件")
+					pv.recordSkippedPlatform(stem, len(arr), i18n.T("ai.transfer.skippedPluginUnsupported"))
 				}
 			}
 			continue
@@ -128,7 +129,7 @@ func (s *Service) parseCockpitPlatformsMap(raw any, pv *pendingPreview) {
 		}
 		hint := strings.ToLower(strings.TrimSpace(k))
 		if _, known := s.resolvePluginByHint(hint); !known {
-			pv.recordSkippedPlatform(k, len(items), "当前版本暂未接入该平台插件")
+			pv.recordSkippedPlatform(k, len(items), i18n.T("ai.transfer.skippedPluginUnsupported"))
 			continue
 		}
 		claimedAny := false
@@ -138,7 +139,7 @@ func (s *Service) parseCockpitPlatformsMap(raw any, pv *pendingPreview) {
 			}
 		}
 		if !claimedAny {
-			pv.recordSkippedPlatform(k, len(items), "未识别到有效账号凭据")
+			pv.recordSkippedPlatform(k, len(items), i18n.T("ai.transfer.skippedNoCredentials"))
 		}
 	}
 }

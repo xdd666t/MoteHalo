@@ -12,6 +12,14 @@ import {
   MoteHaloThemeProvider,
   useMoteHaloTheme,
 } from "@motehalo/core-design-system";
+import {
+  MoteHaloI18nProvider,
+  normalizeLocale,
+  setAppLocale,
+  t,
+  useAppLocale,
+} from "@motehalo/core-i18n";
+import "./locales/zh-CN";
 import { getRegisteredExtraView, registerFeatureManifests } from "@motehalo/core-navigation";
 import { OperationTraceKeys, OperationTraceManager } from "@motehalo/core-persistence";
 import {
@@ -64,29 +72,78 @@ async function ensureExtraViewRegistered(viewKey: string): Promise<void> {
 const ThemeSynchronizer: React.FC<{ readonly children: React.ReactNode }> = ({ children }) => {
   const env = useAppEnvironment();
   const { applyAppearance } = useMoteHaloTheme();
+  const [localeReady, setLocaleReady] = useState(
+    () => normalizeLocale(env.traceManager.get(OperationTraceKeys.settingsLocale)) === "zh-CN",
+  );
 
   useEffect(() => {
     let cancelled = false;
+    const syncLocale = (raw: unknown, releaseBoot = false) => {
+      const target = normalizeLocale(raw);
+      void setAppLocale(target).finally(() => {
+        if (!cancelled && releaseBoot) setLocaleReady(true);
+      });
+    };
+    const cachedLocale = normalizeLocale(env.traceManager.get(OperationTraceKeys.settingsLocale));
+    if (cachedLocale === "en-US") {
+      syncLocale(cachedLocale, true);
+    }
+
     void env.backend
       .call("settings.snapshot", {})
       .then((raw) => {
         if (cancelled) return;
         const norm = normalizeSettingsSnapshot(raw);
         applyAppearance(norm.settings.appearance);
+        if (norm.settings.locale) {
+          env.traceManager.set(OperationTraceKeys.settingsLocale, norm.settings.locale);
+          syncLocale(norm.settings.locale, true);
+        }
       })
-      .catch(() => {});
+      .catch(() => {
+        if (!cancelled) setLocaleReady(true);
+      });
 
-    const unsub = env.backend.subscribe("settings.updated", (payload) => {
+    const unsubSettings = env.backend.subscribe("settings.updated", (payload) => {
       const norm = normalizeSettingsSnapshot(payload);
       applyAppearance(norm.settings.appearance);
+      if (norm.settings.locale) {
+        env.traceManager.set(OperationTraceKeys.settingsLocale, norm.settings.locale);
+        syncLocale(norm.settings.locale);
+      }
+    });
+    const unsubTrace = env.traceManager.subscribeKey(OperationTraceKeys.settingsLocale, () => {
+      syncLocale(env.traceManager.get(OperationTraceKeys.settingsLocale));
     });
     return () => {
       cancelled = true;
-      unsub();
+      unsubSettings();
+      unsubTrace();
     };
   }, [env, applyAppearance]);
 
+  if (!localeReady) return null;
   return <>{children}</>;
+};
+
+const LocalizedErrorBoundary: React.FC<{ readonly children: React.ReactNode }> = ({
+  children,
+}) => {
+  useAppLocale();
+  return (
+    <MoteHaloErrorBoundary
+      title={t("desktopApp:errorBoundary.title")}
+      description={t("desktopApp:errorBoundary.description")}
+      fallbackActionLabel={t("desktopApp:errorBoundary.reloadWindow")}
+      onFallbackAction={() => {
+        if (typeof window !== "undefined") {
+          window.location.reload();
+        }
+      }}
+    >
+      {children}
+    </MoteHaloErrorBoundary>
+  );
 };
 
 const TASKBAR_POPOVER_VIEWS = new Set([
@@ -200,7 +257,8 @@ export const App: React.FC = () => {
   }, [env]);
 
   return (
-    <AppEnvironmentProvider value={env}>
+    <MoteHaloI18nProvider>
+      <AppEnvironmentProvider value={env}>
       <MoteHaloThemeProvider
         initialThemeMode={initialAppearance.themeMode}
         initialAccentColor={initialAppearance.accentColor}
@@ -209,16 +267,7 @@ export const App: React.FC = () => {
       >
         <ThemeSynchronizer>
           <MoteHaloOverlayProvider>
-            <MoteHaloErrorBoundary
-              title="应用界面渲染异常"
-              description="窗口遇到意外错误，点击下方按钮即可重新加载恢复。"
-              fallbackActionLabel="重新加载窗口"
-              onFallbackAction={() => {
-                if (typeof window !== "undefined") {
-                  window.location.reload();
-                }
-              }}
-            >
+            <LocalizedErrorBoundary>
               {isExtraViewWindow ? (
                 isTaskbarPopoverHost ? (
                   <div
@@ -237,10 +286,11 @@ export const App: React.FC = () => {
                   <LazyMainShellRoot />
                 </Suspense>
               )}
-            </MoteHaloErrorBoundary>
+            </LocalizedErrorBoundary>
           </MoteHaloOverlayProvider>
         </ThemeSynchronizer>
       </MoteHaloThemeProvider>
     </AppEnvironmentProvider>
+    </MoteHaloI18nProvider>
   );
 };

@@ -247,6 +247,7 @@ func ParseChildCollectionNames(xmlBody, baseDirURL string) []string {
 
 	priority := func(name string) int {
 		switch strings.ToLower(name) {
+		// @i18n-ignore: Jianguoyun/Nutstore server default Chinese root folder name
 		case "我的坚果云":
 			return 0
 		case "my nutstore":

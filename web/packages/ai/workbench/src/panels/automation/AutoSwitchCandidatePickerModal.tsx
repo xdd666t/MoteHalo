@@ -1,5 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { RotateCcw, UserCheck, Users } from "lucide-react";
+import { t, useAppLocale } from "@motehalo/core-i18n";
+import "../../locales/zh-CN";
 import { MoteHaloButton, MoteHaloDialogFrame } from "@motehalo/core-design-system";
 import type {
   AccountGroup,
@@ -59,6 +61,7 @@ export const AutoSwitchCandidatePickerModal: React.FC<AutoSwitchCandidatePickerM
   onApplySelected,
   onResetAll,
 }) => {
+  useAppLocale();
   // @ephemeral-state: 弹窗打开期间的候选账号勾选草稿，点击确认后写入平台设置
   const [draftIds, setDraftIds] = useState<string[]>([]);
   // @ephemeral-state: 弹窗内临时搜索词，关闭弹窗即释放
@@ -172,18 +175,18 @@ export const AutoSwitchCandidatePickerModal: React.FC<AutoSwitchCandidatePickerM
     tagFilters.length > 0;
 
   const filterTabs: readonly { readonly id: CandidatePickerFilterTab; readonly label: string }[] = [
-    { id: "all", label: `全部 ${counts.total}` },
-    { id: "healthy", label: `健康 ${counts.healthy}` },
-    { id: "selected", label: `已选 ${draftIds.length}` },
-    { id: "skipped", label: `受限/跳过 ${counts.skipped}` },
+    { id: "all", label: t("aiWorkbench:candidatePicker.tabAll", { count: counts.total }) },
+    { id: "healthy", label: t("aiWorkbench:candidatePicker.tabHealthy", { count: counts.healthy }) },
+    { id: "selected", label: t("aiWorkbench:candidatePicker.tabSelected", { count: draftIds.length }) },
+    { id: "skipped", label: t("aiWorkbench:candidatePicker.tabSkipped", { count: counts.skipped }) },
   ];
 
   return (
     <MoteHaloDialogFrame
       open={open}
       onClose={onClose}
-      title={`自定义 ${displayName} 候选账号池`}
-      subtitle="按 ULTRA → PRO → FREE 排序（FREE 默认不自动选中），支持按套餐、分组、标签组合筛选"
+      title={t("aiWorkbench:candidatePicker.dialogTitle", { name: displayName })}
+      subtitle={t("aiWorkbench:candidatePicker.dialogSubtitle")}
       icon={<UserCheck size={16} />}
       size="lg"
       fixedHeight="min(640px, 82vh)"
@@ -194,11 +197,11 @@ export const AutoSwitchCandidatePickerModal: React.FC<AutoSwitchCandidatePickerM
         <div className="flex w-full flex-wrap items-center justify-between gap-2">
           <div className="flex flex-wrap items-center gap-2 text-xs">
             <span style={{ color: "var(--motehalo-text-secondary)" }}>
-              已选{" "}
+              {t("aiWorkbench:candidatePicker.selectedSummaryPrefix")}{" "}
               <strong className="font-mono tabular-nums" style={{ color: "var(--motehalo-text-primary)" }}>
                 {draftIds.length}
               </strong>{" "}
-              / {counts.switchable} 个可切换账号
+              {t("aiWorkbench:candidatePicker.selectedSummarySuffix", { total: counts.switchable })}
             </span>
             {scopeMode !== "all" && (
               <MoteHaloButton
@@ -211,13 +214,13 @@ export const AutoSwitchCandidatePickerModal: React.FC<AutoSwitchCandidatePickerM
                   onClose();
                 }}
               >
-                恢复全部健康账号
+                {t("aiWorkbench:candidatePicker.resetAllBtn")}
               </MoteHaloButton>
             )}
           </div>
           <div className="flex items-center gap-2">
             <MoteHaloButton size="sm" variant="secondary" onClick={onClose}>
-              取消
+              {t("aiWorkbench:candidatePicker.cancel")}
             </MoteHaloButton>
             <MoteHaloButton
               size="sm"
@@ -229,7 +232,7 @@ export const AutoSwitchCandidatePickerModal: React.FC<AutoSwitchCandidatePickerM
                 onClose();
               }}
             >
-              应用所选 ({draftIds.length})
+              {t("aiWorkbench:candidatePicker.applyBtn", { count: draftIds.length })}
             </MoteHaloButton>
           </div>
         </div>
@@ -272,7 +275,7 @@ export const AutoSwitchCandidatePickerModal: React.FC<AutoSwitchCandidatePickerM
               }}
             >
               <Users size={18} />
-              <span>当前筛选条件下没有匹配的账号</span>
+              <span>{t("aiWorkbench:candidatePicker.emptyMatch")}</span>
             </div>
           ) : (
             <div className="flex flex-col gap-1.5" data-testid="candidate-picker-list">

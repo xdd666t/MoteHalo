@@ -1,6 +1,7 @@
 import React, { useMemo, useRef, useState } from "react";
 import { Ban, Check, Plus, Search, Tags, X } from "lucide-react";
 import { MoteHaloAnchoredSurface } from "@motehalo/core-design-system";
+import { t, useAppLocale } from "@motehalo/core-i18n";
 
 export interface FilterTagSectionProps {
   readonly allTags: readonly string[];
@@ -28,6 +29,7 @@ export const FilterTagSection: React.FC<FilterTagSectionProps> = ({
   onOpenTagManager,
   onClosePopover,
 }) => {
+  useAppLocale();
   // @ephemeral-state: 标签选择悬浮窗开关与当前包含/排除模式游标，真实筛选列表由 OperationTrace 持久化
   const [pickerOpen, setPickerOpen] = useState(false);
   // @ephemeral-state: 标签选择悬浮窗内的包含/排除 Tab 游标
@@ -63,7 +65,7 @@ export const FilterTagSection: React.FC<FilterTagSectionProps> = ({
         <div className="flex items-center gap-1.5">
           <Tags size={12} style={{ color: "var(--motehalo-text-tertiary)" }} />
           <span className="text-[11px] font-semibold" style={{ color: "var(--motehalo-text-secondary)" }}>
-            自定义标签
+            {t("aiWorkbench:filter.tagSectionTitle")}
           </span>
         </div>
 
@@ -79,7 +81,7 @@ export const FilterTagSection: React.FC<FilterTagSectionProps> = ({
             className="motehalo-focus-ring inline-flex items-center gap-1 text-[11px] font-medium cursor-pointer hover:underline"
             style={{ color: "var(--motehalo-accent)" }}
           >
-            管理标签
+            {t("aiWorkbench:filter.manageTags")}
           </button>
         )}
       </div>
@@ -92,7 +94,7 @@ export const FilterTagSection: React.FC<FilterTagSectionProps> = ({
               type="button"
               data-testid={`filter-active-include-${tag}`}
               onClick={() => onToggleIncludeTag(tag)}
-              title={`包含 #${tag}，点击移除`}
+              title={t("aiWorkbench:filter.includeTitle", { tag })}
               className="motehalo-focus-ring inline-flex h-7 items-center gap-1 rounded-[8px] px-2 text-[11px] font-medium cursor-pointer transition-opacity hover:opacity-85"
               style={{
                 backgroundColor: "var(--motehalo-accent-soft)",
@@ -101,7 +103,7 @@ export const FilterTagSection: React.FC<FilterTagSectionProps> = ({
               }}
             >
               <Check size={11} className="shrink-0" />
-              <span>含 #{tag}</span>
+              <span>{t("aiWorkbench:filter.includeLabel", { tag })}</span>
               <X size={11} className="ml-0.5 shrink-0 opacity-75" />
             </button>
           ))}
@@ -112,7 +114,7 @@ export const FilterTagSection: React.FC<FilterTagSectionProps> = ({
               type="button"
               data-testid={`filter-active-exclude-${tag}`}
               onClick={() => onToggleExcludeTag?.(tag)}
-              title={`排除 #${tag}，点击移除`}
+              title={t("aiWorkbench:filter.excludeTitle", { tag })}
               className="motehalo-focus-ring inline-flex h-7 items-center gap-1 rounded-[8px] px-2 text-[11px] font-medium cursor-pointer transition-opacity hover:opacity-85"
               style={{
                 backgroundColor: "var(--motehalo-danger-soft)",
@@ -121,7 +123,7 @@ export const FilterTagSection: React.FC<FilterTagSectionProps> = ({
               }}
             >
               <Ban size={11} className="shrink-0" />
-              <span>不含 #{tag}</span>
+              <span>{t("aiWorkbench:filter.excludeLabel", { tag })}</span>
               <X size={11} className="ml-0.5 shrink-0 opacity-75" />
             </button>
           ))}
@@ -132,8 +134,8 @@ export const FilterTagSection: React.FC<FilterTagSectionProps> = ({
             data-testid="filter-tag-add-btn"
             aria-expanded={pickerOpen}
             aria-haspopup="dialog"
-            aria-label="添加包含或排除标签"
-            title="添加包含或排除标签"
+            aria-label={t("aiWorkbench:filter.addTagAria")}
+            title={t("aiWorkbench:filter.addTagAria")}
             onClick={() => setPickerOpen((prev) => !prev)}
             className={`motehalo-focus-ring inline-flex h-7 items-center justify-center gap-1 rounded-[8px] text-[11px] font-medium cursor-pointer transition-colors hover:border-[var(--motehalo-accent)] hover:text-[var(--motehalo-accent)] ${
               hasAnyTagFilter ? "w-7" : "px-2.5"
@@ -145,7 +147,7 @@ export const FilterTagSection: React.FC<FilterTagSectionProps> = ({
             }}
           >
             <Plus size={13} className="shrink-0" />
-            {!hasAnyTagFilter && <span>添加标签</span>}
+            {!hasAnyTagFilter && <span>{t("aiWorkbench:filter.addTagBtn")}</span>}
           </button>
 
           <MoteHaloAnchoredSurface
@@ -156,7 +158,7 @@ export const FilterTagSection: React.FC<FilterTagSectionProps> = ({
             align="start"
             sideOffset={8}
             role="dialog"
-            ariaLabel="选择包含或排除标签"
+            ariaLabel={t("aiWorkbench:filter.tagPickerAria")}
             testId="filter-tag-picker-popover"
             className="flex w-[320px] max-w-[90vw] flex-col overflow-hidden rounded-[14px]"
             style={{
@@ -173,7 +175,7 @@ export const FilterTagSection: React.FC<FilterTagSectionProps> = ({
               {onToggleExcludeTag ? (
                 <div
                   role="tablist"
-                  aria-label="标签筛选模式"
+                  aria-label={t("aiWorkbench:filter.tagModeAria")}
                   data-testid="filter-tag-mode-switch"
                   className="inline-flex h-7 items-center gap-0.5 rounded-[8px] p-0.5"
                   style={{
@@ -198,7 +200,7 @@ export const FilterTagSection: React.FC<FilterTagSectionProps> = ({
                     }
                   >
                     <Plus size={11} />
-                    <span>包含</span>
+                    <span>{t("aiWorkbench:filter.tagInclude")}</span>
                   </button>
                   <button
                     type="button"
@@ -217,19 +219,19 @@ export const FilterTagSection: React.FC<FilterTagSectionProps> = ({
                     }
                   >
                     <Ban size={11} />
-                    <span>排除</span>
+                    <span>{t("aiWorkbench:filter.tagExclude")}</span>
                   </button>
                 </div>
               ) : (
                 <span className="text-[11.5px] font-semibold" style={{ color: "var(--motehalo-text-primary)" }}>
-                  选择包含标签
+                  {t("aiWorkbench:filter.tagSelectIncludeTitle")}
                 </span>
               )}
 
               <button
                 type="button"
                 data-testid="filter-tag-picker-close"
-                aria-label="关闭标签选择弹窗"
+                aria-label={t("aiWorkbench:filter.tagPickerCloseAria")}
                 onClick={() => setPickerOpen(false)}
                 className="motehalo-focus-ring inline-flex h-6 w-6 items-center justify-center rounded-[7px] cursor-pointer transition-colors hover:bg-[var(--motehalo-surface-subtle)]"
                 style={{ color: "var(--motehalo-text-tertiary)" }}
@@ -243,8 +245,8 @@ export const FilterTagSection: React.FC<FilterTagSectionProps> = ({
               {onToggleExcludeTag && (
                 <div className="text-[10.5px] leading-4" style={{ color: "var(--motehalo-text-tertiary)" }}>
                   {effectiveMode === "exclude"
-                    ? "排除模式：点击标签隐藏带有该标签的账号"
-                    : "包含模式：点击标签筛选带有任意所选标签的账号"}
+                    ? t("aiWorkbench:filter.tagExcludeHint")
+                    : t("aiWorkbench:filter.tagIncludeHint")}
                 </div>
               )}
 
@@ -261,7 +263,7 @@ export const FilterTagSection: React.FC<FilterTagSectionProps> = ({
                     type="text"
                     value={tagSearch}
                     onChange={(e) => setTagSearch(e.target.value)}
-                    placeholder="筛选标签名称..."
+                    placeholder={t("aiWorkbench:filter.tagSearchPlaceholder")}
                     className="h-full min-w-0 flex-1 bg-transparent text-[11px] outline-none placeholder:text-[var(--motehalo-text-tertiary)]"
                     style={{ color: "var(--motehalo-text-primary)" }}
                   />
@@ -269,7 +271,7 @@ export const FilterTagSection: React.FC<FilterTagSectionProps> = ({
                     <button
                       type="button"
                       onClick={() => setTagSearch("")}
-                      aria-label="清空标签搜索"
+                      aria-label={t("aiWorkbench:filter.clearTagSearchAria")}
                       className="cursor-pointer opacity-70 hover:opacity-100"
                       style={{ color: "var(--motehalo-text-tertiary)" }}
                     >
@@ -288,12 +290,16 @@ export const FilterTagSection: React.FC<FilterTagSectionProps> = ({
                     const count = tagCounts ? (tagCounts[tag] ?? 0) : undefined;
                     const chipState = isExclude ? "exclude" : isInclude ? "include" : "idle";
                     const title = isExclude
-                      ? `已排除 #${tag}${effectiveMode === "exclude" ? "，点击取消排除" : "，点击改回包含"}`
+                      ? effectiveMode === "exclude"
+                        ? t("aiWorkbench:filter.tagTipExcludeRemove", { tag })
+                        : t("aiWorkbench:filter.tagTipExcludeToInclude", { tag })
                       : isInclude
-                        ? `已包含 #${tag}${effectiveMode === "include" ? "，点击取消" : "，点击改为排除"}`
+                        ? effectiveMode === "include"
+                          ? t("aiWorkbench:filter.tagTipIncludeRemove", { tag })
+                          : t("aiWorkbench:filter.tagTipIncludeToExclude", { tag })
                         : effectiveMode === "exclude"
-                          ? `点击排除含 #${tag} 的账号`
-                          : `点击筛选含 #${tag} 的账号`;
+                          ? t("aiWorkbench:filter.tagTipClickExclude", { tag })
+                          : t("aiWorkbench:filter.tagTipClickInclude", { tag });
 
                     return (
                       <button
@@ -335,7 +341,7 @@ export const FilterTagSection: React.FC<FilterTagSectionProps> = ({
                       >
                         {isExclude && <Ban size={11} className="shrink-0" />}
                         {isInclude && <Check size={11} className="shrink-0" />}
-                        <span>{isExclude ? `不含 #${tag}` : `#${tag}`}</span>
+                        <span>{isExclude ? t("aiWorkbench:filter.excludeLabel", { tag }) : `#${tag}`}</span>
                         {count !== undefined && (
                           <span
                             data-testid={`filter-tag-${tag}-count`}
@@ -363,7 +369,7 @@ export const FilterTagSection: React.FC<FilterTagSectionProps> = ({
                   })
                 ) : (
                   <span className="py-2 text-[11px]" style={{ color: "var(--motehalo-text-tertiary)" }}>
-                    未找到匹配「{tagSearch}」的标签
+                    {t("aiWorkbench:filter.tagNotFound", { query: tagSearch })}
                   </span>
                 )}
               </div>
@@ -372,7 +378,7 @@ export const FilterTagSection: React.FC<FilterTagSectionProps> = ({
         </div>
       ) : (
         <span className="text-[11px]" style={{ color: "var(--motehalo-text-tertiary)" }}>
-          暂无标签，点击右侧「管理标签」新建或直接通过降智检测打标
+          {t("aiWorkbench:filter.tagEmptyHint")}
         </span>
       )}
     </div>

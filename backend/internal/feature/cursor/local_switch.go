@@ -17,6 +17,7 @@ import (
 	"motehalo/backend/internal/ai/fingerprint"
 	"motehalo/backend/internal/ai/hostenv"
 	"motehalo/backend/internal/ai/spi"
+	"motehalo/backend/internal/core/i18n"
 )
 
 const (
@@ -106,7 +107,7 @@ func extractUserIDFromJWT(token string) string {
 func (p *Plugin) readLocalAuth() (upsertInput, error) {
 	dbPath := p.stateDBPath()
 	if !hostenv.FileExistsRegular(dbPath) {
-		return upsertInput{}, fmt.Errorf("未在本机检测到 Cursor state.vscdb (%s)", dbPath)
+		return upsertInput{}, fmt.Errorf("%s", i18n.T("cursor.stateDBNotFound", dbPath))
 	}
 	kv, err := hostenv.ReadSQLiteItemTable(dbPath, []string{
 		cursorKeyAccessToken, cursorKeyRefreshToken, cursorKeyCachedEmail,
@@ -118,7 +119,7 @@ func (p *Plugin) readLocalAuth() (upsertInput, error) {
 	}
 	accessTok, _ := normalizeAccessToken(kv[cursorKeyAccessToken])
 	if accessTok == "" {
-		return upsertInput{}, errors.New("Cursor state.vscdb 未包含有效 accessToken")
+		return upsertInput{}, errors.New(i18n.T("cursor.stateDBMissingToken"))
 	}
 	authID := spi.NonEmptyOr(kv[cursorKeyMembershipAuthID], extractAuthIDFromJWT(accessTok))
 	email := strings.ToLower(strings.TrimSpace(kv[cursorKeyCachedEmail]))
@@ -184,7 +185,7 @@ func (p *Plugin) ImportLocal(_ context.Context, _ string) ([]spi.UpsertAccountCm
 func (p *Plugin) ImportTokens(ctx context.Context, text string) (int, int, error) {
 	trimmed := strings.TrimSpace(text)
 	if trimmed == "" {
-		return 0, 0, errors.New("请输入 Cursor Session Token 或导出 JSON")
+		return 0, 0, errors.New(i18n.T("cursor.pastePrompt"))
 	}
 	var items []map[string]any
 	if strings.HasPrefix(trimmed, "[") {
@@ -198,7 +199,7 @@ func (p *Plugin) ImportTokens(ctx context.Context, text string) (int, int, error
 	if len(items) > 0 {
 		added, updated := p.importCursorJSONItems(ctx, items)
 		if added+updated == 0 {
-			return 0, 0, errors.New("JSON 中未解析到有效的 Cursor 凭据")
+			return 0, 0, errors.New(i18n.T("cursor.jsonNoValidCred"))
 		}
 		return added, updated, nil
 	}
@@ -215,7 +216,7 @@ func (p *Plugin) ImportTokens(ctx context.Context, text string) (int, int, error
 		}
 	}
 	if added+updated == 0 {
-		return 0, 0, errors.New("未识别到有效的 Cursor Token")
+		return 0, 0, errors.New(i18n.T("cursor.unrecognizedToken"))
 	}
 	return added, updated, nil
 }
@@ -251,7 +252,7 @@ func (p *Plugin) injectStateDB(dbPath string, acc spi.StoredAccount) error {
 	creds := p.openCredentials(acc)
 	accessTok := strings.TrimSpace(creds.AccessToken)
 	if accessTok == "" {
-		return errors.New("Cursor 账号缺少 accessToken，无法切号")
+		return errors.New(i18n.T("cursor.missingAccessTokenSwitch"))
 	}
 	refreshTok := strings.TrimSpace(creds.RefreshToken)
 	if err := os.MkdirAll(filepath.Dir(dbPath), 0o700); err != nil {
@@ -265,7 +266,7 @@ func (p *Plugin) injectStateDB(dbPath string, acc spi.StoredAccount) error {
 
 	_, _ = db.Exec(`CREATE TABLE IF NOT EXISTS ItemTable (key TEXT UNIQUE ON CONFLICT REPLACE, value BLOB)`)
 	if _, err := db.Exec(`BEGIN IMMEDIATE`); err != nil {
-		return fmt.Errorf("开启 Cursor SQLite 事务失败: %w", err)
+		return fmt.Errorf("%s: %w", i18n.T("cursor.beginTxFailed"), err)
 	}
 	rollback := func(e error) error {
 		_, _ = db.Exec(`ROLLBACK`)
@@ -323,7 +324,7 @@ func (p *Plugin) SwitchAccount(ctx context.Context, acc spi.StoredAccount, opts 
 	if strings.TrimSpace(creds.RefreshToken) != "" && isJWTExpiringSoon(creds.AccessToken, 5*time.Minute) {
 		newAT, newRT, shouldLogout, rErr := p.refreshOAuthToken(ctx, strings.TrimSpace(creds.RefreshToken))
 		if shouldLogout {
-			reason := "Cursor 会话已登出，请重新登录"
+			reason := i18n.T("cursor.sessionLoggedOut")
 			if p.svc.Store != nil {
 				_, _ = p.svc.Store.ApplyAccountMutation(ctx, acc.ID, spi.AccountMutation{
 					RequiresReauth: hostenv.BoolPtr(true), ReauthReason: &reason,
@@ -342,14 +343,14 @@ func (p *Plugin) SwitchAccount(ctx context.Context, acc spi.StoredAccount, opts 
 				_, _ = p.svc.Store.ApplyAccountMutation(ctx, acc.ID, spi.AccountMutation{CredentialsSealed: &sealed})
 			}
 		} else if rErr != nil {
-			warnParts = append(warnParts, "切号前刷新 Cursor 临期令牌失败，已沿用本地令牌继续切号")
+			warnParts = append(warnParts, i18n.T("cursor.refreshBeforeSwitchWarn"))
 		}
 	}
 	label := spi.NonEmptyOr(acc.Identity, spi.NonEmptyOr(acc.DisplayName, spi.NonEmptyOr(pl.Name, pl.AuthID)))
 	dbPath := p.stateDBPath()
 	restart := opts.ShouldRestartClient()
 	taskID := opts.OperationID
-	p.svc.SwitchSafety.EmitStage(taskID, 1, 4, label, "留存 Cursor state.vscdb 键级快照")
+	p.svc.SwitchSafety.EmitStage(taskID, 1, 4, label, i18n.T("cursor.stageSnapshot"))
 	cursorSnapKeys := append([]string{
 		cursorKeyAccessToken,
 		cursorKeyCachedEmail,
@@ -360,12 +361,12 @@ func (p *Plugin) SwitchAccount(ctx context.Context, acc spi.StoredAccount, opts 
 		{DBPath: dbPath, Table: "ItemTable", Keys: cursorSnapKeys},
 	})
 	if restart {
-		p.svc.SwitchSafety.EmitStage(taskID, 2, 4, label, "正在关闭 Cursor")
+		p.svc.SwitchSafety.EmitStage(taskID, 2, 4, label, i18n.T("cursor.stageClosing"))
 		if stopErr := p.StopClient(ctx, ""); stopErr != nil {
-			return spi.SwitchResult{SnapshotID: snapID}, fmt.Errorf("关闭客户端失败，已取消写入: %w", stopErr)
+			return spi.SwitchResult{SnapshotID: snapID}, fmt.Errorf("%s: %w", i18n.T("cursor.closeClientFailed"), stopErr)
 		}
 	}
-	p.svc.SwitchSafety.EmitStage(taskID, 3, 4, label, "正在单事务写入 Cursor state.vscdb")
+	p.svc.SwitchSafety.EmitStage(taskID, 3, 4, label, i18n.T("cursor.stageWriting"))
 	if err := p.injectStateDB(dbPath, acc); err != nil {
 		return spi.SwitchResult{SnapshotID: snapID, RollbackSafe: true}, err
 	}
@@ -374,7 +375,7 @@ func (p *Plugin) SwitchAccount(ctx context.Context, acc spi.StoredAccount, opts 
 		if err := p.svc.SwitchSafety.WaitSwitchCooldown(ctx, taskID, label); err != nil {
 			return spi.SwitchResult{SnapshotID: snapID, RollbackSafe: true}, err
 		}
-		p.svc.SwitchSafety.EmitStage(taskID, 4, 4, label, "正在启动 Cursor")
+		p.svc.SwitchSafety.EmitStage(taskID, 4, 4, label, i18n.T("cursor.stageStarting"))
 		if err := p.LaunchClient(ctx, ""); err != nil {
 			warnParts = append(warnParts, err.Error())
 		} else {
@@ -384,7 +385,7 @@ func (p *Plugin) SwitchAccount(ctx context.Context, acc spi.StoredAccount, opts 
 	warn := strings.Join(warnParts, "；")
 	return spi.SwitchResult{
 		Platform: PlatformID, AccountID: acc.ID, AccountLabel: label, SnapshotID: snapID,
-		WrittenTarget: "已单事务写入 Cursor state.vscdb", Restarted: restarted, RestartWarn: warn,
+		WrittenTarget: i18n.T("cursor.atomicWrote"), Restarted: restarted, RestartWarn: warn,
 	}, nil
 }
 
@@ -410,7 +411,7 @@ func (p *Plugin) IsInstanceLocalStateReady(profileDir string) bool {
 
 func (p *Plugin) PreflightInstance(_ context.Context, _ spi.ManagedInstance, acc *spi.StoredAccount) []spi.InstancePreflightCheck {
 	if acc != nil && acc.RequiresReauth {
-		return []spi.InstancePreflightCheck{{Key: "cursor_auth", Label: "Cursor 凭据", Status: "block", Message: "账号会话已失效，请重新登录"}}
+		return []spi.InstancePreflightCheck{{Key: "cursor_auth", Label: i18n.T("cursor.credTitle"), Status: "block", Message: i18n.T("cursor.sessionExpiredRelogin")}}
 	}
 	return nil
 }
@@ -424,7 +425,7 @@ func (p *Plugin) PrepareInstanceLaunch(_ context.Context, req spi.InstanceLaunch
 	}
 	exe := p.ResolveExecutable(req.CustomPaths)
 	if exe.ExePath == "" {
-		return spi.InstanceLaunchSpec{}, errors.New("未检测到 Cursor 可执行程序")
+		return spi.InstanceLaunchSpec{}, errors.New(i18n.T("cursor.exeNotDetected"))
 	}
 	_ = fingerprint.ApplyVSCodeProxySettings(req.Instance.ProfileDir, req.EffectiveProxyURL, req.EffectiveProxy.Mode)
 	args := append([]string{"--user-data-dir=" + req.Instance.ProfileDir}, req.ProxyFlags...)

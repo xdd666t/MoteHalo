@@ -1,5 +1,7 @@
 import React from "react";
 import { showMoteHaloToast } from "@motehalo/core-design-system";
+import { t, useAppLocale } from "@motehalo/core-i18n";
+import "./locales/zh-CN";
 import {
   resolvePlatformRefreshStrategy,
   toggleExcludeTagFilter,
@@ -12,7 +14,7 @@ import { openPlatformUsageWindow, usageLastAccountTraceKey } from "@motehalo/ai-
 import { AIHubLoadingSkeleton } from "./components/AIHubLoadingSkeleton";
 import { BatchActionBar } from "./components/BatchActionBar";
 import { ClientSyncWarningBanner } from "./components/ClientSyncWarningBanner";
-import { PlatformToolbar } from "./components/PlatformToolbar";
+import { PlatformToolbar } from "./components/toolbar/PlatformToolbar";
 import { QuotaRefreshModeBadges } from "./dialogs/settings/QuotaRefreshStrategyDialog";
 import { AutomationPanel } from "./panels/automation/AutomationPanel";
 import { InstancesPanel } from "./panels/instances/InstancesPanel";
@@ -40,6 +42,7 @@ export const StandardPlatformWorkbench: React.FC<StandardPlatformWorkbenchProps>
   headerExtra,
   aboveGrid,
 }) => {
+  useAppLocale();
   const ctrl = useWorkbenchController(platform, initialSubTab);
   const {
     cleanPlatform,
@@ -211,8 +214,8 @@ export const StandardPlatformWorkbench: React.FC<StandardPlatformWorkbenchProps>
           canRestartClient={canRestartClient}
           onRestartClient={() =>
             void restartClient(cleanPlatform)
-              .then(() => showMoteHaloToast("已重启客户端"))
-              .catch((e) => showMoteHaloToast(e instanceof Error ? e.message : "重启客户端失败"))
+              .then(() => showMoteHaloToast(t("aiWorkbench:common.clientRestarted")))
+              .catch((e) => showMoteHaloToast(e instanceof Error ? e.message : t("aiWorkbench:common.restartFailed")))
           }
           onOpenPlatformUsage={
             snapshot?.descriptor.supportsUsage !== false
@@ -256,11 +259,11 @@ export const StandardPlatformWorkbench: React.FC<StandardPlatformWorkbenchProps>
             }
             onSelectInvalidVisible={() => {
               if (invalidVisibleIds.length === 0) {
-                showMoteHaloToast("当前筛选下暂无失效账号");
+                showMoteHaloToast(t("aiWorkbench:common.selectedInvalidEmpty"));
                 return;
               }
               selectAll(cleanPlatform, invalidVisibleIds);
-              showMoteHaloToast(`已选中当前筛选下 ${invalidVisibleIds.length} 个失效账号`);
+              showMoteHaloToast(t("aiWorkbench:common.selectedInvalidCount", { count: invalidVisibleIds.length }));
             }}
             onInvertSelection={() => {
               const selectedSet = new Set(selectedIds);
@@ -297,7 +300,7 @@ export const StandardPlatformWorkbench: React.FC<StandardPlatformWorkbenchProps>
                 kind: "delete_confirm",
                 platform: cleanPlatform,
                 ids: selectedIds,
-                label: `${selectedIds.length} 个已勾选账号`,
+                label: t("aiWorkbench:common.selectedAccountsLabel", { count: selectedIds.length }),
               });
             }}
           />

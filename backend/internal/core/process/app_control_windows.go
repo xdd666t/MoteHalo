@@ -14,6 +14,7 @@ import (
 	"unsafe"
 
 	"golang.org/x/sys/windows"
+	"motehalo/backend/internal/core/i18n"
 	"motehalo/backend/internal/core/process/wininspect"
 )
 
@@ -100,7 +101,7 @@ func stopProcessTreeByPIDsPlatform(ctx context.Context, pids []uint32, force boo
 		}
 	}
 	if rem := alive(); len(rem) > 0 {
-		return fmt.Errorf("进程未能退出 (PID: %v)", rem)
+		return fmt.Errorf("%s", i18n.T("core.process.processDidNotExit", rem))
 	}
 	return nil
 }

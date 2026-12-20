@@ -3,6 +3,9 @@ package foundation
 import (
 	"errors"
 	"sync"
+
+	"motehalo/backend/internal/core/i18n"
+	_ "motehalo/backend/internal/core/locales"
 )
 
 // FileFilter 定义原生文件选择/保存对话框扩展名过滤条件。
@@ -49,7 +52,7 @@ type NativeDesktopBridge interface {
 var (
 	bridgeMu     sync.RWMutex
 	nativeBridge NativeDesktopBridge
-	errNoBridge  = errors.New("原生桌面桥接尚未就绪")
+	errNoBridge  = errors.New("core.foundation.bridgeNotReady")
 )
 
 func RegisterNativeDesktopBridge(b NativeDesktopBridge) {
@@ -73,7 +76,7 @@ func IsDesktopNativeReady() bool {
 func PickDirectories(title, defaultDir string, multiple bool) ([]string, error) {
 	b := currentBridge()
 	if b == nil || !b.IsReady() {
-		return nil, errNoBridge
+		return nil, errors.New(i18n.T(errNoBridge.Error()))
 	}
 	return b.PickDirectories(title, defaultDir, multiple)
 }
@@ -81,7 +84,7 @@ func PickDirectories(title, defaultDir string, multiple bool) ([]string, error) 
 func PickFiles(title, defaultDir string, multiple bool, filters []FileFilter) ([]string, error) {
 	b := currentBridge()
 	if b == nil || !b.IsReady() {
-		return nil, errNoBridge
+		return nil, errors.New(i18n.T(errNoBridge.Error()))
 	}
 	return b.PickFiles(title, defaultDir, multiple, filters)
 }
@@ -89,7 +92,7 @@ func PickFiles(title, defaultDir string, multiple bool, filters []FileFilter) ([
 func PickFileOrDirectory(title, defaultDir string) (string, error) {
 	b := currentBridge()
 	if b == nil || !b.IsReady() {
-		return "", errNoBridge
+		return "", errors.New(i18n.T(errNoBridge.Error()))
 	}
 	return b.PickFileOrDirectory(title, defaultDir)
 }
@@ -97,7 +100,7 @@ func PickFileOrDirectory(title, defaultDir string) (string, error) {
 func SaveFileDialog(title, defaultPath string, filters []FileFilter) (string, error) {
 	b := currentBridge()
 	if b == nil || !b.IsReady() {
-		return "", errNoBridge
+		return "", errors.New(i18n.T(errNoBridge.Error()))
 	}
 	return b.SaveFileDialog(title, defaultPath, filters)
 }
@@ -105,7 +108,7 @@ func SaveFileDialog(title, defaultPath string, filters []FileFilter) (string, er
 func OpenPath(path string) error {
 	b := currentBridge()
 	if b == nil || !b.IsReady() {
-		return errNoBridge
+		return errors.New(i18n.T(errNoBridge.Error()))
 	}
 	return b.OpenPath(path)
 }
@@ -113,7 +116,7 @@ func OpenPath(path string) error {
 func ShowItemInFolder(path string) error {
 	b := currentBridge()
 	if b == nil || !b.IsReady() {
-		return errNoBridge
+		return errors.New(i18n.T(errNoBridge.Error()))
 	}
 	b.ShowItemInFolder(path)
 	return nil
@@ -122,7 +125,7 @@ func ShowItemInFolder(path string) error {
 func OpenExternalURL(rawURL string) error {
 	b := currentBridge()
 	if b == nil || !b.IsReady() {
-		return errNoBridge
+		return errors.New(i18n.T(errNoBridge.Error()))
 	}
 	return b.OpenExternal(rawURL)
 }
@@ -130,7 +133,7 @@ func OpenExternalURL(rawURL string) error {
 func WriteClipboardText(text string) error {
 	b := currentBridge()
 	if b == nil || !b.IsReady() {
-		return errNoBridge
+		return errors.New(i18n.T(errNoBridge.Error()))
 	}
 	b.WriteClipboardText(text)
 	return nil
@@ -158,7 +161,7 @@ func InspectOpenAtLogin() StartupStatus {
 		return StartupStatus{
 			State:   StartupStateUnsupported,
 			Enabled: false,
-			Detail:  "当前为开发或无头模式，仅桌面安装版支持开机自启",
+			Detail:  i18n.T("core.foundation.startupUnsupportedDetail"),
 		}
 	}
 	return b.InspectOpenAtLogin()
@@ -167,7 +170,7 @@ func InspectOpenAtLogin() StartupStatus {
 func SetOpenAtLogin(enabled bool) error {
 	b := currentBridge()
 	if b == nil || !b.IsReady() {
-		return errNoBridge
+		return errors.New(i18n.T(errNoBridge.Error()))
 	}
 	return b.SetOpenAtLogin(enabled)
 }

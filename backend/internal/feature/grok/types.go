@@ -10,6 +10,7 @@ import (
 	"motehalo/backend/internal/ai/hostenv"
 	"motehalo/backend/internal/ai/spi"
 	"motehalo/backend/internal/core/contract"
+	"motehalo/backend/internal/core/i18n"
 )
 
 const (
@@ -125,13 +126,13 @@ func (p *Plugin) Descriptor() spi.PlatformDescriptor {
 		GlyphKind:              "grok",
 		GlyphLayers:            []contract.GlyphLayerSpec{{Path: grokBrandSVG, Opacity: 1.0}},
 		GlyphScale:             2.1,
-		Subtitle:               "Grok CLI xAI OIDC 设备码授权、API Key / 第三方兼容模型配置、账单额度监控与 GROK_HOME 终端多开",
+		Subtitle:               i18n.T("grok.manifestDescription"),
 		Order:                  95,
 		DefaultPinned:          false,
 		SupportsOAuth:          true,
 		SupportsMulti:          true,
 		SupportsTokenKeepalive: true,
-		PathKeys:               []spi.PathKeySpec{{Key: PlatformID, Label: "Grok CLI 可执行文件路径"}},
+		PathKeys:               []spi.PathKeySpec{{Key: PlatformID, Label: i18n.T("grok.cliPathLabel")}},
 	}
 }
 
@@ -246,7 +247,7 @@ func (p *Plugin) ProjectAccount(acc spi.StoredAccount, nowMs int64) spi.AccountP
 	}
 	if acc.RequiresReauth {
 		proj.Health, proj.Score = "abnormal", -100
-		proj.StatusWarning = spi.NonEmptyOr(acc.ReauthReason, "Grok OIDC 授权已过期，请重新登录")
+		proj.StatusWarning = spi.NonEmptyOr(acc.ReauthReason, i18n.T("grok.oidcExpiredRelogin"))
 	} else if acc.QuotaError != "" {
 		proj.StatusWarning = acc.QuotaError
 	}
@@ -270,11 +271,11 @@ func (p *Plugin) ProjectAccount(acc spi.StoredAccount, nowMs int64) spi.AccountP
 		} else if rem < 35 {
 			tone = "warning"
 		}
-		label := "周期额度"
+		label := i18n.T("grok.labelCycleQuota")
 		if strings.Contains(strings.ToUpper(q.PeriodType), "WEEK") {
-			label = "周额度"
+			label = i18n.T("grok.labelWeeklyQuota")
 		} else if strings.Contains(strings.ToUpper(q.PeriodType), "MONTH") {
-			label = "月额度"
+			label = i18n.T("grok.labelMonthlyQuota")
 		}
 		proj.QuotaChips = append(proj.QuotaChips, spi.QuotaChip{
 			Key: "period", Label: label, Percentage: rem, ValueText: fmt.Sprintf("%d%%", rem),

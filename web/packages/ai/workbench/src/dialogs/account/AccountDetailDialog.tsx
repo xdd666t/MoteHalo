@@ -1,5 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { MoteHaloDialogFrame, showMoteHaloToast } from "@motehalo/core-design-system";
+import { t, useAppLocale } from "@motehalo/core-i18n";
+import "../../locales/zh-CN";
 import { useRpcMutation, useRpcQuery } from "@motehalo/app-desktop-ipc";
 import {
   type AccountDetailTab,
@@ -49,6 +51,7 @@ export const AccountDetailDialog: React.FC<AccountDetailDialogProps> = ({
   onOpenExternal,
   onOpenEdit,
 }) => {
+  useAppLocale();
   const isOpen = Boolean((open ?? Boolean(account)) && account);
   // @ephemeral-state: 弹窗打开时的分页由点击入口（普通详情或卡片风控区）决定，关闭后不持久化
   const [activeTab, setActiveTab] = useState<AccountDetailTab>(initialTab);
@@ -104,10 +107,10 @@ export const AccountDetailDialog: React.FC<AccountDetailDialogProps> = ({
         note: input.note,
       });
       setDetailOverride(next);
-      showMoteHaloToast("风控时间线节点已添加");
+      showMoteHaloToast(t("aiWorkbench:detail.riskAddedToast"));
       return true;
     } catch (err) {
-      showMoteHaloToast(err instanceof Error ? err.message : "添加记录失败");
+      showMoteHaloToast(err instanceof Error ? err.message : t("aiWorkbench:detail.addRecordFailed"));
       return false;
     }
   };
@@ -122,10 +125,10 @@ export const AccountDetailDialog: React.FC<AccountDetailDialogProps> = ({
         note,
       });
       setDetailOverride(next);
-      showMoteHaloToast("备注已更新");
+      showMoteHaloToast(t("aiWorkbench:detail.noteUpdatedToast"));
       return true;
     } catch (err) {
-      showMoteHaloToast(err instanceof Error ? err.message : "更新备注失败");
+      showMoteHaloToast(err instanceof Error ? err.message : t("aiWorkbench:detail.updateNoteFailed"));
       return false;
     }
   };
@@ -139,10 +142,10 @@ export const AccountDetailDialog: React.FC<AccountDetailDialogProps> = ({
         eventId,
       });
       setDetailOverride(next);
-      showMoteHaloToast("已删除手动记录");
+      showMoteHaloToast(t("aiWorkbench:detail.manualDeletedToast"));
       return true;
     } catch (err) {
-      showMoteHaloToast(err instanceof Error ? err.message : "删除记录失败");
+      showMoteHaloToast(err instanceof Error ? err.message : t("aiWorkbench:detail.deleteRecordFailed"));
       return false;
     }
   };
@@ -151,7 +154,7 @@ export const AccountDetailDialog: React.FC<AccountDetailDialogProps> = ({
     <MoteHaloDialogFrame
       open={isOpen}
       onClose={onClose}
-      title={identity ? `${identity} 账号详情` : "账号详情"}
+      title={identity ? t("aiWorkbench:detail.dialogTitleWithId", { id: identity }) : t("aiWorkbench:detail.dialogTitle")}
       maxWidth="min(800px, 94vw)"
       fixedHeight="min(620px, 88vh)"
       surfaceStyle={{ width: "min(800px, 94vw)" }}

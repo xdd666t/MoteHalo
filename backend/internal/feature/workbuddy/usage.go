@@ -9,6 +9,7 @@ import (
 
 	"motehalo/backend/internal/ai/spi"
 	"motehalo/backend/internal/ai/usage"
+	"motehalo/backend/internal/core/i18n"
 	"motehalo/backend/internal/feature/workbuddy/codec"
 	"motehalo/backend/internal/feature/workbuddy/session"
 )
@@ -121,7 +122,7 @@ func wbBucketInput(key, tier, pricingMode string, remFrac, usedCr, totCr float64
 	return usage.QuotaBucketInput{
 		HistoryID: "workbuddy::" + key + "::cycle", Platform: PlatformID, AccountKey: key, Tier: tier, PricingMode: pricingMode,
 		TierPoolKey: workBuddyTierPoolKey(tier), BucketKey: "workbuddy:cycle", PoolKey: "workbuddy", Period: "monthly",
-		Label: "WorkBuddy · 积分包折算", RemainingFraction: remFrac, CreditsUsed: usedCr, CreditsTotal: totCr,
+		Label: i18n.T("workbuddy.bucketCycleLabel"), RemainingFraction: remFrac, CreditsUsed: usedCr, CreditsTotal: totCr,
 		ResetTimeMs: resetAt, WindowMs: usage.DefaultMonthSpanMs, PriorBudgetUsd: workBuddyPriorBudgetUsd(tier),
 	}
 }
@@ -141,7 +142,7 @@ func (p *Plugin) BuildAccountUsageSummary(_ context.Context, acc spi.StoredAccou
 	}
 	syncStatus, syncHint := "ready", ""
 	if !(p.scanner != nil && p.scanner.HasFoundLocal()) && st.TotalTokens == 0 {
-		syncStatus, syncHint = "no_local_logs", "未在本机检测到含 usage 的 WorkBuddy JSONL 会话日志，当前展示积分包已耗汇总"
+		syncStatus, syncHint = "no_local_logs", i18n.T("workbuddy.noLocalJSONLHint")
 	}
 	sum := spi.AccountUsageSummary{
 		AccountID: acc.ID, AccountKey: key, Email: spi.NonEmptyOr(pl.Nickname, spi.NonEmptyOr(acc.Identity, pl.UID)),
@@ -149,7 +150,7 @@ func (p *Plugin) BuildAccountUsageSummary(_ context.Context, acc spi.StoredAccou
 		RequestCount: st.RequestCount, SuccessCount: st.SuccessCount, ErrorCount: st.ErrorCount,
 		TotalTokens: st.TotalTokens, InputTokens: st.InputTokens, CacheReadTokens: st.CacheReadTokens, OutputTokens: st.OutputTokens,
 		CacheHitPercent: st.CacheHitPercent, CostUsd: st.CostUsd, ObservedCostUsd: st.CostUsd, EstimatedTotalCostUsd: st.CostUsd,
-		CacheSavingsUsd: st.CacheSavingsUsd, MetricMode: "usd_budget", PeriodLabel: "周期",
+		CacheSavingsUsd: st.CacheSavingsUsd, MetricMode: "usd_budget", PeriodLabel: i18n.T("workbuddy.labelCycle"),
 		SyncStatus: syncStatus, SyncHint: syncHint, PredictionSource: "prior", PredictionConfidence: "prior",
 	}
 	if p.calibrator != nil {

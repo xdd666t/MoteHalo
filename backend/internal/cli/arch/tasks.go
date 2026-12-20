@@ -10,6 +10,7 @@ import (
 	"motehalo/backend/internal/cli/arch/audit"
 	"motehalo/backend/internal/cli/arch/quality"
 	"motehalo/backend/internal/cli/arch/report"
+	"motehalo/backend/internal/core/i18n"
 )
 
 // ArchCheckOptions 控制架构门禁的可选越界作用域与输出格式参数。
@@ -56,16 +57,16 @@ func RunArchCheckWithOptions(repoRoot string, opts ArchCheckOptions) int {
 		return 0
 	}
 	if len(violations) > 0 {
-		fmt.Fprintf(os.Stderr, "[motehalo-cli arch check] 发现 %d 项架构违规:\n", len(violations))
+		fmt.Fprint(os.Stderr, i18n.T("cliArch.tasks.violationsFound", len(violations)))
 		for _, v := range violations {
 			fmt.Fprintf(os.Stderr, "  - %s\n", report.FormatHuman(v))
 		}
 		return 1
 	}
 	if opts.Scope != "" {
-		fmt.Printf("[motehalo-cli arch check --scope %s] 全部 Go/Web 分层边界、零豁免质量硬门禁、循环依赖、契约零漂移与作用域越界门禁通过。\n", opts.Scope)
+		fmt.Print(i18n.T("cliArch.tasks.scopePassed", opts.Scope))
 	} else {
-		fmt.Println("[motehalo-cli arch check] 全部 Go/Web 分层边界、零豁免质量硬门禁、循环依赖、RPC 契约与 OperationTrace 门禁通过。")
+		fmt.Println(i18n.T("cliArch.tasks.allPassed"))
 	}
 	return 0
 }
@@ -82,6 +83,7 @@ func collectArchViolations(repoRoot string, opts ArchCheckOptions) []report.Viol
 	legacy = append(legacy, checkNonPortablePathTraceKeys()...)
 	legacy = append(legacy, checkOperationTraceUsageAndCoverage(repoRoot)...)
 	legacy = append(legacy, checkWebBoundaries(repoRoot, filepath.Join(repoRoot, "web", "packages"))...)
+	legacy = append(legacy, checkI18nHardcodedChinese(repoRoot)...)
 	if opts.Scope != "" {
 		legacy = append(legacy, CheckScopeBoundaries(repoRoot, opts.Scope, opts.Base)...)
 	}

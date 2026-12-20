@@ -1,6 +1,7 @@
 import React, { useState } from "react";
 import { AlertTriangle, CalendarRange, TrendingDown, TrendingUp } from "lucide-react";
 import { MoteHaloBadge } from "@motehalo/core-design-system";
+import { t, useAppLocale } from "@motehalo/core-i18n";
 import {
   formatCredits,
   formatCreditUnitRate,
@@ -20,7 +21,7 @@ function formatShortMonthDay(ms: number): string {
 }
 
 function formatShiftDelta(pct: number | undefined): string {
-  if (pct == null || !Number.isFinite(pct) || Math.abs(pct) < 0.1) return "持平";
+  if (pct == null || !Number.isFinite(pct) || Math.abs(pct) < 0.1) return t("aiUsage:weeklyHistory.flat");
   return `${pct > 0 ? "+" : ""}${pct.toFixed(1)}%`;
 }
 
@@ -30,7 +31,9 @@ export const WeeklyHistoryShiftsSection: React.FC<{
   readonly fxRate: number;
   readonly privacyMode: boolean;
   readonly cardStyle: React.CSSProperties;
-}> = ({ officialShifts, currency, fxRate, privacyMode, cardStyle }) => (
+}> = ({ officialShifts, currency, fxRate, privacyMode, cardStyle }) => {
+  useAppLocale();
+  return (
   <section
     data-testid="weekly-history-shifts"
     className="flex flex-col gap-2.5 rounded-[14px] p-4"
@@ -43,11 +46,11 @@ export const WeeklyHistoryShiftsSection: React.FC<{
       <div className="flex items-center gap-2">
         <AlertTriangle size={15} style={{ color: "var(--motehalo-warning)" }} />
         <span className="text-[14px] font-medium" style={{ color: "var(--motehalo-text-primary)" }}>
-          官方疑似额度变动记录（已自动排除套餐升降级与促销价切换）
+          {t("aiUsage:weeklyHistory.shiftsTitle")}
         </span>
       </div>
       <span className="text-[11.5px]" style={{ color: "var(--motehalo-text-tertiary)" }}>
-        触发条件：同套餐同定价下纯净实测显著偏离历史稳态基线
+        {t("aiUsage:weeklyHistory.shiftsSubtitle")}
       </span>
     </div>
     <div className="grid grid-cols-1 gap-2.5 md:grid-cols-2">
@@ -65,11 +68,11 @@ export const WeeklyHistoryShiftsSection: React.FC<{
                 <MoteHaloBadge tone={isShrink ? "danger" : "success"}>
                   <span className="inline-flex items-center gap-1">
                     {isShrink ? <TrendingDown size={11} /> : <TrendingUp size={11} />}
-                    {isShrink ? "疑似官方缩水" : "疑似官方扩容"}
+                    {isShrink ? t("aiUsage:weeklyHistory.suspectedShrink") : t("aiUsage:weeklyHistory.suspectedExpand")}
                   </span>
                 </MoteHaloBadge>
                 {sh.tier && <MoteHaloBadge tone="neutral">{sh.tier}</MoteHaloBadge>}
-                {sh.pricingMode === "promo" && <MoteHaloBadge tone="accent">促销价</MoteHaloBadge>}
+                {sh.pricingMode === "promo" && <MoteHaloBadge tone="accent">{t("aiUsage:weeklyHistory.promoMode")}</MoteHaloBadge>}
               </div>
               <span
                 className="font-mono text-[13px] font-semibold tabular-nums"
@@ -80,14 +83,16 @@ export const WeeklyHistoryShiftsSection: React.FC<{
             </div>
             <div className="flex flex-wrap items-baseline justify-between gap-2 text-[12.5px] tabular-nums">
               <span style={{ color: "var(--motehalo-text-primary)" }}>
-                基线{" "}
+                {t("aiUsage:weeklyHistory.baselineLabel")}{" "}
                 {sh.unitKind === "per_100_credits"
                   ? formatCreditUnitRate(sh.baselineBeforeUsd, currency, fxRate)
                   : formatUsageMoney(sh.baselineBeforeUsd, currency, fxRate, true)}{" "}
-                → 实测{" "}
+                → {t("aiUsage:weeklyHistory.measuredLabel")}{" "}
                 <strong>
                   {sh.unitKind === "per_100_credits"
-                    ? `${formatCreditUnitRate(sh.newBudgetUsd, currency, fxRate)} / 100 积分`
+                    ? t("aiUsage:weeklyHistory.per100Credits", {
+                        rate: formatCreditUnitRate(sh.newBudgetUsd, currency, fxRate),
+                      })
                     : formatUsageMoney(sh.newBudgetUsd, currency, fxRate, true)}
                 </strong>
               </span>
@@ -96,7 +101,13 @@ export const WeeklyHistoryShiftsSection: React.FC<{
               </span>
             </div>
             <div className="flex flex-wrap items-center justify-between gap-2 text-[11px]" style={{ color: "var(--motehalo-text-secondary)" }}>
-              <span>{sh.evidence || `纯净覆盖 ${(sh.cleanDeltaFraction * 100).toFixed(1)}% · ${sh.cleanRequests} 次请求`}</span>
+              <span>
+                {sh.evidence ||
+                  t("aiUsage:weeklyHistory.evidenceFallback", {
+                    cov: (sh.cleanDeltaFraction * 100).toFixed(1),
+                    reqs: sh.cleanRequests,
+                  })}
+              </span>
               <span style={{ color: "var(--motehalo-text-tertiary)" }}>{maskIdentity(sh.accountKey, privacyMode)}</span>
             </div>
           </div>
@@ -104,7 +115,8 @@ export const WeeklyHistoryShiftsSection: React.FC<{
       })}
     </div>
   </section>
-);
+  );
+};
 
 export const WeeklyHistoryTrendChart: React.FC<{
   readonly chronological: readonly WeeklyBudgetHistoryEntry[];
@@ -115,6 +127,7 @@ export const WeeklyHistoryTrendChart: React.FC<{
   readonly fxRate: number;
   readonly cardStyle: React.CSSProperties;
 }> = ({ chronological, hasCreditUnit = false, maxBudget, avgBudget, currency, fxRate, cardStyle }) => {
+  useAppLocale();
   // @ephemeral-state: 悬停高亮走势图节点的瞬态 UI 指针态
   const [hoveredIdx, setHoveredIdx] = useState<number | null>(null);
   const chartPoints = chronological.slice(-24);
@@ -156,36 +169,42 @@ export const WeeklyHistoryTrendChart: React.FC<{
         <div className="flex items-center gap-2">
           <CalendarRange size={14} style={{ color: "var(--usage-primary, var(--motehalo-accent))" }} />
           <span className="text-[14px] font-medium" style={{ color: "var(--motehalo-text-primary)" }}>
-            {hasCreditUnit ? "各周期每 100 积分等效价值走势" : "各周期实测周总额走势"}
+            {hasCreditUnit ? t("aiUsage:weeklyHistory.trendTitleCredits") : t("aiUsage:weeklyHistory.trendTitleBudget")}
           </span>
         </div>
         {activeHover ? (
           <span className="font-mono text-[12px] tabular-nums" style={{ color: "var(--motehalo-text-secondary)" }}>
             {formatShortMonthDay(activeHover.entry.cycleStartMs)}–{formatShortMonthDay(activeHover.entry.resetTimeMs)} ·{" "}
-            {hasCreditUnit ? "100 积分 ≈ " : "实测 "}
+            {hasCreditUnit ? t("aiUsage:weeklyHistory.hoverCreditsPrefix") : t("aiUsage:weeklyHistory.hoverBudgetPrefix")}
             <strong>{fmtVal(activeHover.val)}</strong> ·{" "}
             {hasCreditUnit && (activeHover.entry.cleanDeltaCredits ?? 0) > 0
-              ? `实耗 ${formatCredits(activeHover.entry.cleanDeltaCredits)} 积分`
-              : `覆盖 ${(activeHover.entry.cleanDeltaFraction * 100).toFixed(1)}%`}
-            {activeHover.entry.shiftKind === "shrink" ? " · 疑似缩水" : activeHover.entry.shiftKind === "expand" ? " · 疑似扩容" : ""}
+              ? t("aiUsage:weeklyHistory.hoverCreditsUsed", { val: formatCredits(activeHover.entry.cleanDeltaCredits) })
+              : t("aiUsage:weeklyHistory.hoverCoverage", { pct: (activeHover.entry.cleanDeltaFraction * 100).toFixed(1) })}
+            {activeHover.entry.shiftKind === "shrink"
+              ? t("aiUsage:weeklyHistory.hoverShrink")
+              : activeHover.entry.shiftKind === "expand"
+                ? t("aiUsage:weeklyHistory.hoverExpand")
+                : ""}
           </span>
         ) : (
           <span className="text-[11.5px]" style={{ color: "var(--motehalo-text-tertiary)" }}>
-            虚线为历史均值参考；红/绿高亮点表示该周期触发了官方疑似变动
+            {t("aiUsage:weeklyHistory.trendHint")}
           </span>
         )}
       </div>
 
       {coords.length === 0 ? (
         <div className="flex flex-col items-center justify-center gap-1.5 py-9 text-center">
-          <span className="text-[13px] font-medium" style={{ color: "var(--motehalo-text-secondary)" }}>暂无已归档的周额度实测周期</span>
+          <span className="text-[13px] font-medium" style={{ color: "var(--motehalo-text-secondary)" }}>
+            {t("aiUsage:weeklyHistory.emptyTitle")}
+          </span>
           <span className="max-w-[460px] text-[11.5px] leading-5" style={{ color: "var(--motehalo-text-tertiary)" }}>
-            当单个重置周期累计纯净实测达到中/高置信度（≥5% 纯净跌幅且 ≥6 次请求）时，系统会自动归档该周期的真实周额，并随跨周消耗持续提升精准度、监测官方是否暗改额度。
+            {t("aiUsage:weeklyHistory.emptyDesc")}
           </span>
         </div>
       ) : (
         <div className="w-full overflow-x-auto">
-          <svg data-testid="weekly-history-trend-chart" viewBox={`0 0 ${svgW} ${svgH}`} className="h-[190px] w-full min-w-[520px]" role="img" aria-label="周额度历史走势图">
+          <svg data-testid="weekly-history-trend-chart" viewBox={`0 0 ${svgW} ${svgH}`} className="h-[190px] w-full min-w-[520px]" role="img" aria-label={t("aiUsage:weeklyHistory.chartAria")}>
             <defs>
               <linearGradient id="weeklyHistoryAreaGrad" x1="0" y1="0" x2="0" y2="1">
                 <stop offset="0%" stopColor="var(--usage-primary, var(--motehalo-accent))" stopOpacity="0.24" />
@@ -240,28 +259,38 @@ export const WeeklyHistoryArchiveTable: React.FC<{
   readonly fxRate: number;
   readonly privacyMode: boolean;
   readonly cardStyle: React.CSSProperties;
-}> = ({ entries, hasCreditUnit = false, accountEmail, currency, fxRate, privacyMode, cardStyle }) => (
+}> = ({ entries, hasCreditUnit = false, accountEmail, currency, fxRate, privacyMode, cardStyle }) => {
+  useAppLocale();
+  return (
   <section className="overflow-hidden rounded-[14px]" style={cardStyle}>
     <div className="flex items-center justify-between px-4 py-3" style={{ borderBottom: "1px solid var(--usage-card-border, var(--motehalo-border))" }}>
-      <h3 className="text-[14px] font-medium" style={{ color: "var(--motehalo-text-primary)" }}>周期实测归档明细</h3>
-      <span className="text-[11.5px]" style={{ color: "var(--motehalo-text-tertiary)" }}>每周期仅计权一次，自动区分本机、他机同步与断档弥补</span>
+      <h3 className="text-[14px] font-medium" style={{ color: "var(--motehalo-text-primary)" }}>
+        {t("aiUsage:weeklyHistory.archiveTitle")}
+      </h3>
+      <span className="text-[11.5px]" style={{ color: "var(--motehalo-text-tertiary)" }}>
+        {t("aiUsage:weeklyHistory.archiveSubtitle")}
+      </span>
     </div>
     {entries.length === 0 ? (
-      <div className="py-6 text-center text-xs" style={{ color: "var(--motehalo-text-tertiary)" }}>暂无归档周期记录</div>
+      <div className="py-6 text-center text-xs" style={{ color: "var(--motehalo-text-tertiary)" }}>
+        {t("aiUsage:weeklyHistory.archiveEmpty")}
+      </div>
     ) : (
       <div className="overflow-x-auto">
         <table data-testid="weekly-history-table" className="w-full border-collapse text-left text-[12.5px] tabular-nums">
           <thead>
             <tr className="h-9 text-[11.5px]" style={{ color: "var(--motehalo-text-tertiary)", borderBottom: "1px solid var(--usage-card-border, var(--motehalo-border))" }}>
-              <th className="px-4 font-normal">周期窗口</th>
-              {accountEmail === "all" && <th className="px-3 font-normal">账号</th>}
-              <th className="px-3 font-normal">套餐 / 口径</th>
-              {hasCreditUnit && <th className="px-3 text-right font-normal">100 积分折算价</th>}
-              {hasCreditUnit && <th className="px-3 text-right font-normal">实耗积分</th>}
-              <th className="px-3 text-right font-normal">{hasCreditUnit ? "周期总折算" : "实测周总额"}</th>
-              <th className="px-3 text-right font-normal">纯净样本覆盖</th>
-              <th className="px-3 text-right font-normal">本机 / 他机 / 断档</th>
-              <th className="px-4 text-right font-normal">对比基线</th>
+              <th className="px-4 font-normal">{t("aiUsage:weeklyHistory.colCycle")}</th>
+              {accountEmail === "all" && <th className="px-3 font-normal">{t("aiUsage:weeklyHistory.colAccount")}</th>}
+              <th className="px-3 font-normal">{t("aiUsage:weeklyHistory.colPlanSource")}</th>
+              {hasCreditUnit && <th className="px-3 text-right font-normal">{t("aiUsage:weeklyHistory.colCreditUnit")}</th>}
+              {hasCreditUnit && <th className="px-3 text-right font-normal">{t("aiUsage:weeklyHistory.colCreditsUsed")}</th>}
+              <th className="px-3 text-right font-normal">
+                {hasCreditUnit ? t("aiUsage:weeklyHistory.colCycleTotalCredits") : t("aiUsage:weeklyHistory.colCycleTotalBudget")}
+              </th>
+              <th className="px-3 text-right font-normal">{t("aiUsage:weeklyHistory.colCleanCoverage")}</th>
+              <th className="px-3 text-right font-normal">{t("aiUsage:weeklyHistory.colBreakdown")}</th>
+              <th className="px-4 text-right font-normal">{t("aiUsage:weeklyHistory.colVsBaseline")}</th>
             </tr>
           </thead>
           <tbody>
@@ -282,7 +311,7 @@ export const WeeklyHistoryArchiveTable: React.FC<{
                     <div className="flex flex-wrap items-center gap-1">
                       <MoteHaloBadge tone="neutral">{row.tier || "DEFAULT"}</MoteHaloBadge>
                       {row.label && <span className="text-[11px]" style={{ color: "var(--motehalo-text-tertiary)" }}>{row.label}</span>}
-                      {row.pricingMode === "promo" && <MoteHaloBadge tone="accent">促销价</MoteHaloBadge>}
+                      {row.pricingMode === "promo" && <MoteHaloBadge tone="accent">{t("aiUsage:weeklyHistory.promoMode")}</MoteHaloBadge>}
                     </div>
                   </td>
                   {hasCreditUnit && (
@@ -305,22 +334,29 @@ export const WeeklyHistoryArchiveTable: React.FC<{
                     ≈{formatUsageMoney(row.impliedBudgetUsd || row.finalBudgetUsd, currency, fxRate, true)}
                   </td>
                   <td className="px-3 text-right" style={{ color: "var(--motehalo-text-secondary)" }}>
-                    {(row.cleanDeltaFraction * 100).toFixed(1)}% ({row.cleanRequests}次)
+                    {t("aiUsage:weeklyHistory.coverageVal", {
+                      pct: (row.cleanDeltaFraction * 100).toFixed(1),
+                      reqs: row.cleanRequests,
+                    })}
                   </td>
                   <td className="px-3 text-right text-[11.5px]" style={{ color: "var(--motehalo-text-secondary)" }}>
                     <span>{formatUsageMoney(row.observedLocalUsd, currency, fxRate)}</span>
                     {(row.syncedOtherUsd ?? 0) > 0 && <span style={{ color: "var(--motehalo-accent)" }}> + {formatUsageMoney(row.syncedOtherUsd, currency, fxRate)}</span>}
-                    {(row.estimatedGapUsd ?? 0) > 0 && <span style={{ color: "var(--motehalo-warning)" }}> + 补{formatUsageMoney(row.estimatedGapUsd, currency, fxRate)}</span>}
+                    {(row.estimatedGapUsd ?? 0) > 0 && (
+                      <span style={{ color: "var(--motehalo-warning)" }}>
+                        {t("aiUsage:weeklyHistory.gapPrefix", { val: formatUsageMoney(row.estimatedGapUsd, currency, fxRate) })}
+                      </span>
+                    )}
                   </td>
                   <td className="px-4 text-right">
                     {isShrink || isExpand ? (
                       <MoteHaloBadge tone={isShrink ? "danger" : "success"}>
-                        {isShrink ? "缩水" : "扩容"} {formatShiftDelta(row.shiftPct)}
+                        {isShrink ? t("aiUsage:weeklyHistory.shrinkShort") : t("aiUsage:weeklyHistory.expandShort")} {formatShiftDelta(row.shiftPct)}
                       </MoteHaloBadge>
                     ) : row.baselineBeforeUsd && row.baselineBeforeUsd > 0 ? (
                       <span style={{ color: "var(--motehalo-text-tertiary)" }}>{formatShiftDelta(row.shiftPct)}</span>
                     ) : (
-                      <span style={{ color: "var(--motehalo-text-tertiary)" }}>首个基线</span>
+                      <span style={{ color: "var(--motehalo-text-tertiary)" }}>{t("aiUsage:weeklyHistory.firstBaseline")}</span>
                     )}
                   </td>
                 </tr>
@@ -331,4 +367,5 @@ export const WeeklyHistoryArchiveTable: React.FC<{
       </div>
     )}
   </section>
-);
+  );
+};

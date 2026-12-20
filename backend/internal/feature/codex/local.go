@@ -16,6 +16,7 @@ import (
 
 	"motehalo/backend/internal/ai/hostenv"
 	"motehalo/backend/internal/ai/spi"
+	"motehalo/backend/internal/core/i18n"
 	"motehalo/backend/internal/core/logging"
 	"motehalo/backend/internal/core/persistence"
 	"motehalo/backend/internal/core/process"
@@ -128,7 +129,7 @@ func (p *Plugin) ImportLocal(ctx context.Context, _ string) ([]spi.UpsertAccount
 	}
 	var af proto.AuthFile
 	if err = json.Unmarshal(raw, &af); err != nil {
-		return nil, fmt.Errorf("解析本机 Codex auth.json 失败: %w", err)
+		return nil, fmt.Errorf("%s: %w", i18n.T("codex.parseLocalAuthFailed"), err)
 	}
 	baseURL, apiModel := proto.ParseConfigTOML(p.configTOMLPath())
 	if strings.TrimSpace(af.BaseURL) != "" {
@@ -158,7 +159,7 @@ func (p *Plugin) ImportLocal(ctx context.Context, _ string) ([]spi.UpsertAccount
 	} else if strings.TrimSpace(af.PersonalAccessToken) != "" {
 		bundle = tokenBundle{AccessToken: strings.TrimSpace(af.PersonalAccessToken)}
 	} else {
-		return nil, errors.New("本机 Codex auth.json 缺少有效 OAuth Token 或 API Key")
+		return nil, errors.New(i18n.T("codex.localAuthMissingTokenOrKey"))
 	}
 	cmd := p.buildOAuthUpsertCmd(bundle, accHint, "")
 	cmd.SetActive = true
@@ -215,7 +216,7 @@ func (p *Plugin) SwitchAccount(ctx context.Context, acc spi.StoredAccount, opts 
 
 	label := spi.NonEmptyOr(acc.Identity, acc.DisplayName)
 	taskID := opts.OperationID
-	p.emitSwitchStage(taskID, 1, label, "正在校验凭据与留存切前快照")
+	p.emitSwitchStage(taskID, 1, label, i18n.T("codex.stageVerifyAndSnapshot"))
 
 	acc, pl, creds, warns, err := p.refreshExpiredBeforeSwitch(ctx, acc, pl)
 	if err != nil {
@@ -236,7 +237,7 @@ func (p *Plugin) SwitchAccount(ctx context.Context, acc spi.StoredAccount, opts 
 	}
 	warns = append(warns, bindWarns...)
 	if proto.ParseCredStoreMode(home) == proto.CredModeEphemeral {
-		return spi.SwitchResult{}, errors.New("临时登录态无法切号")
+		return spi.SwitchResult{}, errors.New(i18n.T("codex.ephemeralCannotSwitch"))
 	}
 	if _, readErr := p.readLocalAuthRaw(); readErr != nil && !errors.Is(readErr, os.ErrNotExist) {
 		return spi.SwitchResult{}, readErr
@@ -245,10 +246,10 @@ func (p *Plugin) SwitchAccount(ctx context.Context, acc spi.StoredAccount, opts 
 	if restartClient {
 		foreignFocusHWND, err = p.stopClientBeforeSwitch(ctx, taskID, label, opts, cfg)
 		if err != nil {
-			return spi.SwitchResult{SnapshotID: snapID}, fmt.Errorf("关闭客户端失败: %w", err)
+			return spi.SwitchResult{SnapshotID: snapID}, fmt.Errorf("%s: %w", i18n.T("codex.stopClientFailed"), err)
 		}
 	}
-	p.emitSwitchStage(taskID, 3, label, "正在原子写入 Codex 登录凭据")
+	p.emitSwitchStage(taskID, 3, label, i18n.T("codex.stageWritingCreds"))
 	failed := spi.SwitchResult{SnapshotID: snapID, RollbackSafe: true}
 	merged := p.mergeActiveAuthJSON(authPath, nextPayload)
 	writtenTargets, err := proto.WriteCredStoreForSwitch(p.svc.Host, home, authPath, agePath, merged)
@@ -257,10 +258,10 @@ func (p *Plugin) SwitchAccount(ctx context.Context, acc spi.StoredAccount, opts 
 	}
 	raw, checkErr := p.readLocalAuthRaw()
 	if checkErr != nil || !proto.VerifyWrittenAuthReadback(raw, acc, pl, creds, bearerToken) {
-		return failed, errors.New("写入后目标凭据读回不一致")
+		return failed, errors.New(i18n.T("codex.readbackMismatch"))
 	}
 	if cfgChanged, cfgErr := proto.SyncConfigTOMLForSwitchWithBearer(cfgPath, pl, label, bearerToken); cfgErr != nil {
-		return failed, fmt.Errorf("同步 Codex config.toml 失败: %w", cfgErr)
+		return failed, fmt.Errorf("%s: %w", i18n.T("codex.syncConfigTomlFailed"), cfgErr)
 	} else if cfgChanged {
 		writtenTargets = append(writtenTargets, cfgPath)
 	}
@@ -273,7 +274,7 @@ func (p *Plugin) SwitchAccount(ctx context.Context, acc spi.StoredAccount, opts 
 	}
 
 	if err := p.syncRevProxyAfterSwitch(ctx, acc.ID); err != nil {
-		return failed, fmt.Errorf("保存直连状态失败: %w", err)
+		return failed, fmt.Errorf("%s: %w", i18n.T("codex.saveDirectStateFailed"), err)
 	}
 	extTargets, extWarns := p.syncExternalToolsOnSwitch(ctx, acc, pl, creds, cfg, label, nextPayload, bearerToken, wslAuthPath, wslCfgPath)
 	writtenTargets = append(writtenTargets, extTargets...)
@@ -333,10 +334,10 @@ func (p *Plugin) refreshExpiredBeforeSwitch(ctx context.Context, acc spi.StoredA
 	}
 	expUnix := hostenv.JWTExpUnix(creds.AccessToken)
 	if class == proto.AuthErrTransient && !reauth && !revoked && expUnix > time.Now().Unix()+60 {
-		return acc, pl, creds, []string{"切号前刷新临期 Token 遇临时故障，已沿用当前有效凭据继续切号"}, nil
+		return acc, pl, creds, []string{i18n.T("codex.switchRefreshTempFailed")}, nil
 	}
 	p.recordAuthError(ctx, acc, pl, logging.RedactSecrets(friendly), reauth, revoked)
-	return acc, pl, creds, nil, fmt.Errorf("切号前刷新过期 Codex Token 失败: %s", logging.RedactSecrets(friendly))
+	return acc, pl, creds, nil, errors.New(i18n.T("codex.switchRefreshExpiredFailed", logging.RedactSecrets(friendly)))
 }
 
 func (p *Plugin) captureSwitchSnapshot(cfg Settings, home, authPath, agePath, cfgPath string) (snapID, wslAuthPath, wslCfgPath string) {
@@ -375,7 +376,7 @@ func (p *Plugin) stopClientBeforeSwitch(ctx context.Context, taskID, label strin
 	if strings.EqualFold(strings.TrimSpace(opts.Trigger), "auto") && (p.svc.Host == nil || !p.svc.Host.IsolatedHost()) {
 		foreignFocusHWND = captureForeignForegroundWindow()
 	}
-	p.emitSwitchStage(taskID, 2, label, "正在完整关闭 Codex 客户端进程树")
+	p.emitSwitchStage(taskID, 2, label, i18n.T("codex.stageStoppingClientTree"))
 	target := p.desktopTarget(ctx, cfg)
 	return foreignFocusHWND, proto.StopDesktop(ctx, p.svc.Host, target, opts.Trigger == "auto")
 }
@@ -431,12 +432,12 @@ func syncWSLFiles(wslAuthPath, wslCfgPath string, pl Payload, label string, next
 		return
 	}
 	if wErr := persistence.AtomicWriteFile(wslAuthPath, append(enc, '\n'), 0o600); wErr != nil {
-		addWarn("同步 WSL auth.json 失败: " + wErr.Error())
+		addWarn(i18n.T("codex.syncWSLAuthFailed", wErr.Error()))
 		return
 	}
 	addTarget(wslAuthPath)
 	if wslCfgChanged, wslCfgErr := proto.SyncConfigTOMLForSwitchWithBearer(wslCfgPath, pl, label, bearerToken); wslCfgErr != nil {
-		addWarn("同步 WSL config.toml 失败: " + wslCfgErr.Error())
+		addWarn(i18n.T("codex.syncWSLConfigFailed", wslCfgErr.Error()))
 	} else if wslCfgChanged {
 		addTarget(wslCfgPath)
 	}
@@ -456,7 +457,7 @@ func (p *Plugin) launchOpenCodeAndClawSync(
 	}
 	expSec := hostenv.JWTExpUnix(creds.AccessToken)
 	if strings.TrimSpace(creds.RefreshToken) == "" || expSec <= 0 {
-		addWarn("缺少 refresh_token 或有效到期时间，已跳过 OpenCode / OpenClaw 同步")
+		addWarn(i18n.T("codex.skipOpenCodeClawNoToken"))
 		return
 	}
 	expMs := expSec * 1000
@@ -486,7 +487,7 @@ func (p *Plugin) syncOpenCodeEntry(ctx context.Context, accID string, pl Payload
 	ocSynced := false
 	if usedV2 {
 		if v2Err != nil {
-			addWarn("同步 OpenCode V2 失败: " + v2Err.Error())
+			addWarn(i18n.T("codex.syncOpenCodeV2Failed", v2Err.Error()))
 		} else {
 			addTarget(v2Target)
 			ocSynced = true
@@ -497,7 +498,7 @@ func (p *Plugin) syncOpenCodeEntry(ctx context.Context, accID string, pl Payload
 			entry["accountId"] = pl.AccountID
 		}
 		if ocPath, ocErr := hostenv.UpsertOpenCodeAuthEntry(p.svc.Host.HomeDir(), p.svc.Host.AppDataDir(), p.svc.Host.IsolatedHost(), "openai", entry); ocErr != nil {
-			addWarn("同步 OpenCode 失败: " + ocErr.Error())
+			addWarn(i18n.T("codex.syncOpenCodeFailed", ocErr.Error()))
 		} else {
 			addTarget("OpenCode (" + filepath.Base(ocPath) + ")")
 			ocSynced = true
@@ -505,7 +506,7 @@ func (p *Plugin) syncOpenCodeEntry(ctx context.Context, accID string, pl Payload
 	}
 	if ocSynced && cfg.RestartOpenCodeOnSwitch {
 		if rErr := hostenv.RestartOpenCodeDesktop(ctx, p.svc.Host.HomeDir(), "", p.svc.Host.IsolatedHost()); rErr != nil {
-			addWarn("重启 OpenCode 失败: " + rErr.Error())
+			addWarn(i18n.T("codex.restartOpenCodeFailed", rErr.Error()))
 		}
 	}
 }
@@ -519,7 +520,7 @@ func (p *Plugin) syncOpenClawEntry(identity string, pl Payload, creds Credential
 		entry["email"] = identity
 	}
 	if clawPath, clawErr := hostenv.UpsertOpenClawAuthProfile(p.svc.Host.HomeDir(), p.svc.Host.IsolatedHost(), "openai-codex:default", entry); clawErr != nil {
-		addWarn("同步 OpenClaw 失败: " + clawErr.Error())
+		addWarn(i18n.T("codex.syncOpenClawFailed", clawErr.Error()))
 	} else {
 		addTarget("OpenClaw (" + filepath.Base(clawPath) + ")")
 	}
@@ -530,7 +531,7 @@ func (p *Plugin) launchHermesSync(wg *sync.WaitGroup, acc spi.StoredAccount, pl 
 		return
 	}
 	if strings.TrimSpace(creds.AccessToken) == "" {
-		addWarn("缺少 access_token，已跳过 Hermes 同步")
+		addWarn(i18n.T("codex.skipHermesNoToken"))
 		return
 	}
 	wg.Add(1)
@@ -541,7 +542,7 @@ func (p *Plugin) launchHermesSync(wg *sync.WaitGroup, acc spi.StoredAccount, pl 
 			"id_token": creds.IDToken, "account_id": pl.AccountID, "email": acc.Identity,
 		}
 		if hPath, hErr := hostenv.UpsertHermesAuthEntry(p.svc.Host.HomeDir(), p.svc.Host.IsolatedHost(), "openai-codex", hermesEntry); hErr != nil {
-			addWarn("同步 Hermes 失败: " + hErr.Error())
+			addWarn(i18n.T("codex.syncHermesFailed", hErr.Error()))
 		} else {
 			addTarget("Hermes (" + filepath.Base(hPath) + ")")
 		}
@@ -554,7 +555,7 @@ func (p *Plugin) restartClientAfterSwitch(ctx context.Context, taskID, label str
 			return false, []string{err.Error()}
 		}
 	}
-	p.emitSwitchStage(taskID, 4, label, "正在重启 Codex 客户端")
+	p.emitSwitchStage(taskID, 4, label, i18n.T("codex.stageRestartingClient"))
 	if lErr := p.LaunchClient(ctx, ""); lErr != nil {
 		return false, []string{lErr.Error()}
 	}

@@ -10,6 +10,7 @@ import (
 
 	"motehalo/backend/internal/ai/hostenv"
 	"motehalo/backend/internal/ai/spi"
+	"motehalo/backend/internal/core/i18n"
 )
 
 func (p *Plugin) storagePathForVariant(variant string) string {
@@ -61,12 +62,12 @@ func (p *Plugin) maybeTransferSessionsOnSwitch(ctx context.Context, storagePath,
 	backupRoot := filepath.Join(p.svc.Host.Paths().BackupsDir, "session_transfer", "trae", fmt.Sprintf("%d", time.Now().UnixNano()))
 	rep, err := TransferWorkspaceSessionState(userDataDir, sourceUID, targetUID, backupRoot)
 	if err != nil {
-		return "", "Trae 工作区会话共享失败（未影响切号）: " + err.Error()
+		return "", i18n.T("trae.sessionShareFailedPrefix") + err.Error()
 	}
 	if rep.CopiedKeys+rep.MergedKeys == 0 {
 		return "", ""
 	}
-	return fmt.Sprintf("工作区会话(复制%d/合并%d)", rep.CopiedKeys, rep.MergedKeys), ""
+	return i18n.T("trae.sessionShareNote", rep.CopiedKeys, rep.MergedKeys), ""
 }
 
 func preferFresherLocalTokens(storagePath string, acc spi.StoredAccount, pl Payload, accessTok, refreshTok string) (string, string) {

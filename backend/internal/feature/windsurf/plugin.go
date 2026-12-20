@@ -12,6 +12,8 @@ import (
 	"motehalo/backend/internal/ai/hostenv"
 	"motehalo/backend/internal/ai/spi"
 	"motehalo/backend/internal/core/contract"
+	"motehalo/backend/internal/core/i18n"
+	_ "motehalo/backend/internal/feature/windsurf/locales"
 )
 
 type Plugin struct {
@@ -234,7 +236,7 @@ func (p *Plugin) LaunchClient(ctx context.Context, _ string) error {
 	}
 	exe := p.ResolveExecutable(custom)
 	if exe.ExePath == "" {
-		return hostenv.MissingClientPathError("Windsurf 客户端")
+		return hostenv.MissingClientPathError(i18n.T("windsurf.clientLabel"))
 	}
 	_, err := p.svc.Host.Launcher().LaunchDetachedWithEnv(exe.ExePath, nil, nil, "")
 	return err
@@ -279,7 +281,7 @@ func (p *Plugin) ReconcileClient(ctx context.Context, accs []spi.StoredAccount, 
 			}
 		}
 		if !st.DiskMatched && diskEmail != "" {
-			st.SyncWarning = "本机 Windsurf 当前登录账号 (" + diskEmail + ") 尚未导入 MoteHalo"
+			st.SyncWarning = i18n.T("windsurf.localAccountNotImportedPrefix") + diskEmail + i18n.T("windsurf.localAccountNotImportedSuffix")
 		}
 	}
 	return st, activeID

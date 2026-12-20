@@ -7,6 +7,7 @@ import (
 	"unsafe"
 
 	"motehalo/backend/internal/core/contract"
+	"motehalo/backend/internal/core/i18n"
 	"motehalo/backend/internal/desktophost/taskbar/overlay"
 )
 
@@ -62,27 +63,27 @@ func appendAIQuotaSubmenus(hMenu uintptr, menuProvider func() contract.TrayContr
 }
 
 func populateStandardOverlayMenu(hMenu uintptr, cfg contract.TaskbarMonitorConfig) {
-	appendMenuString(hMenu, menuToggleNet, "显示：实时网速", cfg.EffectiveShowNet())
-	appendMenuString(hMenu, menuToggleCpuRam, "显示：CPU & 内存（极简）", cfg.EffectiveShowCpuRam())
-	appendMenuString(hMenu, menuToggleAiQuota, "显示：AI 额度仪表", cfg.EffectiveShowAiQuota())
+	appendMenuString(hMenu, menuToggleNet, i18n.T("taskbar.win.showNet"), cfg.EffectiveShowNet())
+	appendMenuString(hMenu, menuToggleCpuRam, i18n.T("taskbar.win.showCpuRam"), cfg.EffectiveShowCpuRam())
+	appendMenuString(hMenu, menuToggleAiQuota, i18n.T("taskbar.win.showAiQuota"), cfg.EffectiveShowAiQuota())
 	appendMenuSeparator(hMenu)
 
-	appendMenuString(hMenu, menuSurfaceSeamless, "材质：原生无缝融合", cfg.EffectiveSurface() == "seamless")
-	appendMenuString(hMenu, menuSurfaceGlass, "材质：通透微玻璃", cfg.EffectiveSurface() == "glass")
-	appendMenuString(hMenu, menuAiModeCompact, "额度样式：超紧凑微点", cfg.AiQuotaMode == "compact")
-	appendMenuString(hMenu, menuAiModeRing, "额度样式：微圆环仪表", cfg.AiQuotaMode == "ring")
+	appendMenuString(hMenu, menuSurfaceSeamless, i18n.T("taskbar.win.surfaceSeamless"), cfg.EffectiveSurface() == "seamless")
+	appendMenuString(hMenu, menuSurfaceGlass, i18n.T("taskbar.win.surfaceGlass"), cfg.EffectiveSurface() == "glass")
+	appendMenuString(hMenu, menuAiModeCompact, i18n.T("taskbar.win.aiModeCompact"), cfg.AiQuotaMode == "compact")
+	appendMenuString(hMenu, menuAiModeRing, i18n.T("taskbar.win.aiModeRing"), cfg.AiQuotaMode == "ring")
 	appendMenuSeparator(hMenu)
 
-	appendMenuString(hMenu, menuDockLeft, "停靠：任务栏左下角", cfg.Dock == "left")
-	appendMenuString(hMenu, menuDockTrayLeft, "停靠：系统托盘左侧", cfg.Dock == "tray-left")
-	appendMenuString(hMenu, menuDockFloating, "停靠：桌面自由悬浮", cfg.Dock == "floating")
+	appendMenuString(hMenu, menuDockLeft, i18n.T("taskbar.win.dockLeft"), cfg.Dock == "left")
+	appendMenuString(hMenu, menuDockTrayLeft, i18n.T("taskbar.win.dockTrayLeft"), cfg.Dock == "tray-left")
+	appendMenuString(hMenu, menuDockFloating, i18n.T("taskbar.win.dockFloating"), cfg.Dock == "floating")
 	appendMenuSeparator(hMenu)
 
-	appendMenuString(hMenu, menuToggleLock, "锁定位置（防误拖）", cfg.Locked)
-	appendMenuString(hMenu, menuToggleClickThrough, "鼠标穿透", cfg.ClickThrough)
+	appendMenuString(hMenu, menuToggleLock, i18n.T("taskbar.win.lock"), cfg.Locked)
+	appendMenuString(hMenu, menuToggleClickThrough, i18n.T("taskbar.win.clickThrough"), cfg.ClickThrough)
 	appendMenuSeparator(hMenu)
-	appendMenuString(hMenu, menuOpenSettings, "打开「系统工具」设置...", false)
-	appendMenuString(hMenu, menuHideOverlay, "隐藏任务栏监控条", false)
+	appendMenuString(hMenu, menuOpenSettings, i18n.T("taskbar.win.openSettings"), false)
+	appendMenuString(hMenu, menuHideOverlay, i18n.T("taskbar.win.hideOverlay"), false)
 }
 
 func applyOverlayMenuConfigCommand(cfg *contract.TaskbarMonitorConfig, cmd uintptr) bool {

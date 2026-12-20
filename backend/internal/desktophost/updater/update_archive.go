@@ -16,6 +16,8 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
+
+	"motehalo/backend/internal/core/i18n"
 )
 
 const (
@@ -38,7 +40,7 @@ type updateManifest struct {
 func parseUpdatePublicKey(raw string) (ed25519.PublicKey, error) {
 	b, err := base64.StdEncoding.DecodeString(strings.TrimSpace(raw))
 	if err != nil || len(b) != ed25519.PublicKeySize {
-		return nil, errors.New("更新公钥无效")
+		return nil, errors.New(i18n.T("desktop_updater.archive.invalidPubKey"))
 	}
 	return ed25519.PublicKey(b), nil
 }
@@ -46,14 +48,14 @@ func parseUpdatePublicKey(raw string) (ed25519.PublicKey, error) {
 func verifyDigestSignature(pub ed25519.PublicKey, digest []byte, signature string) error {
 	sig, err := base64.StdEncoding.DecodeString(strings.TrimSpace(signature))
 	if err != nil || !ed25519.Verify(pub, digest, sig) {
-		return errors.New("更新包 Ed25519 签名校验失败")
+		return errors.New(i18n.T("desktop_updater.archive.invalidSig"))
 	}
 	return nil
 }
 
 func verifyArchiveFile(archivePath string, wantSize int64, signature string, pub ed25519.PublicKey) error {
 	if wantSize <= 0 || wantSize > maxUpdateArchiveBytes {
-		return fmt.Errorf("更新包大小非法: %d", wantSize)
+		return fmt.Errorf(i18n.T("desktop_updater.archive.invalidSize"), wantSize)
 	}
 	f, err := os.Open(archivePath)
 	if err != nil {
@@ -69,7 +71,7 @@ func verifyArchiveFile(archivePath string, wantSize int64, signature string, pub
 		return closeErr
 	}
 	if n != wantSize {
-		return fmt.Errorf("更新包字节数不匹配: 实际 %d，期望 %d", n, wantSize)
+		return fmt.Errorf(i18n.T("desktop_updater.archive.sizeMismatch"), n, wantSize)
 	}
 	return verifyDigestSignature(pub, sum.Sum(nil), signature)
 }
@@ -101,7 +103,7 @@ func downloadAndVerifyArchive(
 	onProgress func(downloaded, total int64),
 ) error {
 	if m.Size <= 0 || m.Size > maxUpdateArchiveBytes {
-		return fmt.Errorf("更新包大小非法: %d", m.Size)
+		return fmt.Errorf(i18n.T("desktop_updater.archive.invalidSize"), m.Size)
 	}
 	if err := os.MkdirAll(filepath.Dir(destPath), 0o755); err != nil {
 		return err
@@ -126,7 +128,7 @@ func downloadAndVerifyArchive(
 	closeErr := f.Close()
 	if copyErr != nil {
 		_ = os.Remove(destPath)
-		return fmt.Errorf("下载更新包失败: %w", copyErr)
+		return fmt.Errorf(i18n.T("desktop_updater.archive.downloadFailed"), copyErr)
 	}
 	if closeErr != nil {
 		_ = os.Remove(destPath)
@@ -134,7 +136,7 @@ func downloadAndVerifyArchive(
 	}
 	if n != m.Size {
 		_ = os.Remove(destPath)
-		return fmt.Errorf("下载更新包大小不匹配: 实际 %d，期望 %d", n, m.Size)
+		return fmt.Errorf(i18n.T("desktop_updater.archive.downloadSizeMismatch"), n, m.Size)
 	}
 	if err := verifyDigestSignature(pub, sum.Sum(nil), m.Signature); err != nil {
 		_ = os.Remove(destPath)
@@ -152,7 +154,7 @@ func extractVerifiedTarGz(archivePath, destDir string) error {
 
 	gz, err := gzip.NewReader(f)
 	if err != nil {
-		return fmt.Errorf("打开更新归档失败: %w", err)
+		return fmt.Errorf(i18n.T("desktop_updater.archive.openArchiveFailed"), err)
 	}
 	defer gz.Close()
 
@@ -173,11 +175,11 @@ func extractVerifiedTarGz(archivePath, destDir string) error {
 			return nil
 		}
 		if nextErr != nil {
-			return fmt.Errorf("读取更新归档条目失败: %w", nextErr)
+			return fmt.Errorf(i18n.T("desktop_updater.archive.readEntryFailed"), nextErr)
 		}
 		entryCount++
 		if entryCount > maxExtractedEntryCount {
-			return errors.New("更新归档文件数超出安全上限")
+			return errors.New(i18n.T("desktop_updater.archive.tooManyEntries"))
 		}
 		written, err := extractTarEntry(tr, hdr, absDest, maxExtractedTotalBytes-totalBytes)
 		if err != nil {
@@ -190,12 +192,12 @@ func extractVerifiedTarGz(archivePath, destDir string) error {
 func extractTarEntry(tr *tar.Reader, hdr *tar.Header, absDest string, remainingBytes int64) (int64, error) {
 	cleanName := path.Clean(strings.ReplaceAll(hdr.Name, "\\", "/"))
 	if !fs.ValidPath(cleanName) || cleanName == "." {
-		return 0, fmt.Errorf("更新归档包含非法路径: %q", hdr.Name)
+		return 0, fmt.Errorf(i18n.T("desktop_updater.archive.illegalPath"), hdr.Name)
 	}
 	target := filepath.Join(absDest, filepath.FromSlash(cleanName))
 	rel, err := filepath.Rel(absDest, target)
 	if err != nil || rel == ".." || strings.HasPrefix(rel, ".."+string(filepath.Separator)) {
-		return 0, fmt.Errorf("更新归档路径越界: %q", hdr.Name)
+		return 0, fmt.Errorf(i18n.T("desktop_updater.archive.pathEscape"), hdr.Name)
 	}
 
 	switch hdr.Typeflag {
@@ -206,20 +208,20 @@ func extractTarEntry(tr *tar.Reader, hdr *tar.Header, absDest string, remainingB
 	case tar.TypeSymlink:
 		resolved := path.Join(path.Dir(cleanName), strings.ReplaceAll(hdr.Linkname, "\\", "/"))
 		if path.IsAbs(hdr.Linkname) || !fs.ValidPath(resolved) {
-			return 0, fmt.Errorf("更新归档符号链接越界: %q", hdr.Name)
+			return 0, fmt.Errorf(i18n.T("desktop_updater.archive.symlinkEscape"), hdr.Name)
 		}
 		if err := os.MkdirAll(filepath.Dir(target), 0o755); err != nil {
 			return 0, err
 		}
 		return 0, os.Symlink(hdr.Linkname, target)
 	default:
-		return 0, fmt.Errorf("更新归档包含不支持的条目类型: %q", hdr.Name)
+		return 0, fmt.Errorf(i18n.T("desktop_updater.archive.unsupportedEntry"), hdr.Name)
 	}
 }
 
 func extractTarRegularFile(tr *tar.Reader, hdr *tar.Header, target string, remainingBytes int64) (int64, error) {
 	if hdr.Size < 0 || hdr.Size > maxExtractedFileBytes || hdr.Size > remainingBytes {
-		return 0, fmt.Errorf("更新归档文件体积超出安全上限: %q", hdr.Name)
+		return 0, fmt.Errorf(i18n.T("desktop_updater.archive.fileTooLarge"), hdr.Name)
 	}
 	if err := os.MkdirAll(filepath.Dir(target), 0o755); err != nil {
 		return 0, err
@@ -238,7 +240,7 @@ func extractTarRegularFile(tr *tar.Reader, hdr *tar.Header, target string, remai
 		return 0, closeErr
 	}
 	if n > hdr.Size {
-		return 0, fmt.Errorf("更新归档文件实际字节超出声明: %q", hdr.Name)
+		return 0, fmt.Errorf(i18n.T("desktop_updater.archive.fileSizeOverflow"), hdr.Name)
 	}
 	return n, nil
 }

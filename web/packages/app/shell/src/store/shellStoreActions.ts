@@ -1,5 +1,7 @@
 import type { AppEnvironment } from "@motehalo/app-desktop-ipc";
 import { showMoteHaloToast } from "@motehalo/core-design-system";
+import { t } from "@motehalo/core-i18n";
+import "../locales/zh-CN";
 import {
   getDefaultHomeRouteId,
   getDefaultPinnedRouteIds,
@@ -194,14 +196,14 @@ function buildFileRelayAndWindowActions(
         return refs;
       } catch (err) {
         set({ stagingDrop: false });
-        showMoteHaloToast(err instanceof Error ? err.message : "暂存本地文件失败");
+        showMoteHaloToast(err instanceof Error ? err.message : t("shell:dropOverlay.stageFailed"));
         return [];
       }
     },
     pickNativeFiles: async (openDropPicker = true) => {
       try {
         const res = await env.backend.call("host.pickFiles", {
-          title: "选择本地文件投递到 MoteHalo",
+          title: t("shell:dropOverlay.pickFilesTitle"),
         });
         if (!res.paths || res.paths.length === 0) return [];
         const refs = await env.backend.registerLocalFiles(res.paths);

@@ -11,6 +11,7 @@ import (
 
 	"motehalo/backend/internal/ai/hostenv"
 	"motehalo/backend/internal/ai/spi"
+	"motehalo/backend/internal/core/i18n"
 	"motehalo/backend/internal/feature/codebuddy/wxide"
 )
 
@@ -64,7 +65,7 @@ func (p *Plugin) resolveWxideQRAppID(ctx context.Context) (string, error) {
 		}
 		return id, nil
 	}
-	return "", errors.New("未发现微信开发者工具扫码 AppID：请安装微信开发者工具，或设置环境变量 MOTEHALO_WXIDE_QR_APP_ID，或在数据目录放置 wxide_oauth.json（{\"qrAppId\":\"...\"}）；也可直接使用 CodeBuddy CN 标准 OAuth 登录")
+	return "", errors.New(i18n.T("codebuddy.wxQRAppIDNotFound"))
 }
 
 func (p *Plugin) startWxIDEOAuth(ctx context.Context, req spi.StartOAuthReq) (spi.OAuthSessionView, error) {
@@ -79,7 +80,7 @@ func (p *Plugin) startWxIDEOAuth(ctx context.Context, req spi.StartOAuthReq) (sp
 		Mode:            "qr",
 		LoginID:         loginID,
 		AuthURL:         dataURL,
-		CallbackHint:    "请使用微信扫描上方二维码完成 CodeBuddy CN（微信开发者工具通道）登录授权。",
+		CallbackHint:    i18n.T("codebuddy.wxQRCallbackHint"),
 		ReauthAccountID: strings.TrimSpace(req.ReauthAccountID),
 		Status:          "pending",
 		ExpiresAt:       expiresAt,
@@ -118,7 +119,7 @@ func (p *Plugin) pollWxIDEOAuth(ctx context.Context, pend *pendingOAuth) {
 	var wxCode string
 	for wxCode == "" {
 		if time.Now().UnixMilli() >= pend.ExpiresAt {
-			p.svc.OAuth.Finish(pend.LoginID, "expired", "微信扫码二维码已过期，请重新发起")
+			p.svc.OAuth.Finish(pend.LoginID, "expired", i18n.T("codebuddy.wxQRExpired"))
 			p.ClearPendingOAuth()
 			return
 		}
@@ -135,7 +136,7 @@ func (p *Plugin) pollWxIDEOAuth(ctx context.Context, pend *pendingOAuth) {
 		if errCode == 405 && code != "" {
 			wxCode = code
 		} else if errCode == 402 || errCode == 403 {
-			p.svc.OAuth.Finish(pend.LoginID, "expired", "微信二维码已取消或过期，请重新扫码")
+			p.svc.OAuth.Finish(pend.LoginID, "expired", i18n.T("codebuddy.wxQRCanceledOrExpired"))
 			p.ClearPendingOAuth()
 			return
 		}
@@ -161,12 +162,12 @@ func (p *Plugin) completeWxIDEExchange(ctx context.Context, pend *pendingOAuth, 
 func (p *Plugin) saveWxIDEAccount(ctx context.Context, reauthAccountID string, data map[string]any) error {
 	accessTok := strings.TrimSpace(hostenv.FirstString(data, "accessToken", "access_token"))
 	if accessTok == "" {
-		return errors.New("微信扫码兑换响应缺少 accessToken")
+		return errors.New(i18n.T("codebuddy.wxQRExchangeMissingToken"))
 	}
 	claims := hostenv.DecodeJWTPayload(accessTok)
 	uid := strings.TrimSpace(hostenv.FirstString(claims, "sub"))
 	if uid == "" {
-		return errors.New("微信扫码 token 缺少账号 ID (sub)")
+		return errors.New(i18n.T("codebuddy.wxQRTokenMissingSub"))
 	}
 	nick := strings.TrimSpace(hostenv.FirstString(claims, "nickname"))
 	identity := spi.NonEmptyOr(nick, spi.NonEmptyOr(strings.TrimSpace(hostenv.FirstString(claims, "preferred_username")), uid))

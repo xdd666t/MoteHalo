@@ -9,6 +9,7 @@ import (
 
 	"motehalo/backend/internal/ai/automation/safety"
 	"motehalo/backend/internal/ai/spi"
+	"motehalo/backend/internal/core/i18n"
 )
 
 const (
@@ -67,7 +68,7 @@ func (c *Coordinator) EvaluateAutoGuard(ctx context.Context, platformID string) 
 	if !c.guard.TryBeginSwitch(plat) {
 		c.emitAutoSwitchDebug(ctx, plat, safety.AutoSwitchDebugRecord{
 			Event:  "evaluate",
-			Detail: "跳过：同平台已有自动切号流程在途",
+			Detail: i18n.T("ai.automation.guardInFlightSkip"),
 		})
 		return
 	}
@@ -212,7 +213,7 @@ func (c *Coordinator) blockByRestartGuard(ctx context.Context, plat, activeID st
 		evKind = "storm_tripped"
 		logEvent = "storm_tripped"
 	}
-	detail := fmt.Sprintf("%s（退避剩余 %ds）", stormReason, remSec)
+	detail := i18n.T("ai.automation.guardStormDetail", i18n.Vars{"reason": stormReason, "sec": remSec})
 	c.recordAutoSwitchEvent(plat, spi.AutoSwitchEventSummary{
 		Kind: evKind, Reason: stormReason, Detail: detail, AtMs: nowMs,
 	})
@@ -222,9 +223,9 @@ func (c *Coordinator) blockByRestartGuard(ctx context.Context, plat, activeID st
 	})
 	if c.env != nil && c.env.Log != nil {
 		if justTripped {
-			c.env.Log.Warn("ai.autoguard", "触发防重启风暴指数退避熔断 level=%d cooldown=%ds platform=%s reason=%s", level, remSec, plat, stormReason)
+			c.env.Log.Warn("ai.autoguard", "%s", i18n.T("ai.automation.guardStormTrippedLog", i18n.Vars{"level": level, "sec": remSec, "plat": plat, "reason": stormReason}))
 		} else {
-			c.env.Log.Info("ai.autoguard", "重启保护/熔断冷却中（剩 %ds），暂缓本次自动切号 platform=%s urgent=%v reason=%s", remSec, plat, dec.Urgent, dec.Reason)
+			c.env.Log.Info("ai.autoguard", "%s", i18n.T("ai.automation.guardStormCooldownLog", i18n.Vars{"sec": remSec, "plat": plat, "urgent": dec.Urgent, "reason": dec.Reason}))
 		}
 	}
 	c.host.NotifyPlatformChanged(plat)
@@ -287,9 +288,9 @@ func (c *Coordinator) tryAutoSwitchCandidates(
 		}
 		if !okVerify {
 			c.guard.MarkFailQuarantine(plat, cid, nowMs, quarantineMs)
-			detail := fmt.Sprintf("候选账号 %s 切前远端验活未通过（%s），已隔离并顺位检验下一候选", candTitle, verifyErr)
+			detail := i18n.T("ai.automation.guardCandVerifyFailDetail", i18n.Vars{"title": candTitle, "err": verifyErr})
 			c.recordAutoSwitchEvent(plat, spi.AutoSwitchEventSummary{
-				Kind: "verify_failed", Reason: "切前候选验活未通过", Detail: detail, TargetTitle: candTitle, AtMs: nowMs,
+				Kind: "verify_failed", Reason: i18n.T("ai.automation.guardCandVerifyFailReason"), Detail: detail, TargetTitle: candTitle, AtMs: nowMs,
 			})
 			c.emitAutoSwitchDebug(ctx, plat, safety.AutoSwitchDebugRecord{
 				Event: "candidate_verify_fail", DurationMs: time.Since(verifyStart).Milliseconds(), ActiveID: activeID, TargetID: cid, TargetLabel: candTitle,
@@ -299,7 +300,7 @@ func (c *Coordinator) tryAutoSwitchCandidates(
 		}
 		autoReason := dec.Reason
 		if verifiedMetric != "" {
-			autoReason = fmt.Sprintf("%s；目标号验活通过（%s）", dec.Reason, verifiedMetric)
+			autoReason = i18n.T("ai.automation.guardCandVerifiedReason", i18n.Vars{"reason": dec.Reason, "metric": verifiedMetric})
 		}
 		if c.deferToTurnBoundary(ctx, plug, plat, spi.NormalizeAutoSwitchExecutionMode(dec.ExecutionMode), autoIdleWriteOnly, dec, cid, nowMs) {
 			return
@@ -317,7 +318,7 @@ func (c *Coordinator) tryAutoSwitchCandidates(
 	if attempted > 0 {
 		c.host.NotifyPlatformChanged(plat)
 		if c.env != nil && c.env.Log != nil {
-			c.env.Log.Warn("ai.autoguard", "自动切号候选池全部验活/切换失败 platform=%s attempts=%d reason=%s", plat, attempted, dec.Reason)
+			c.env.Log.Warn("ai.autoguard", "%s", i18n.T("ai.automation.guardAllCandidatesFailLog", i18n.Vars{"plat": plat, "attempts": attempted, "reason": dec.Reason}))
 		}
 	}
 }
@@ -332,23 +333,23 @@ func (c *Coordinator) verifyCandidateBeforeSwitch(
 	start := time.Now()
 	acc, found, err := c.repo.GetAccount(ctx, plat, cid)
 	if err != nil || !found {
-		return "", cid, false, "候选账号不存在"
+		return "", cid, false, i18n.T("ai.automation.guardCandNotFound")
 	}
 	proj := plug.ProjectAccount(acc, nowMs)
 	title = spi.NonEmptyOr(proj.Title, acc.Identity)
 	if !c.verifyGuardQuota(ctx, plug, cid, nowMs) {
-		return "", title, false, "远端配额核验未通过"
+		return "", title, false, i18n.T("ai.automation.guardCandQuotaFail")
 	}
 	accs, lErr := c.repo.ListAccounts(ctx, plat)
 	if lErr != nil {
-		return "", title, false, "重新读取账号列表失败"
+		return "", title, false, i18n.T("ai.automation.guardCandReloadFail")
 	}
 	insp := c.inspectPlatformAutoGuard(ctx, plug, accs, activeID, nowMs)
 	for _, cand := range insp.RankedCandidates {
 		if cand.ID == cid {
 			c.emitAutoSwitchDebug(ctx, plat, safety.AutoSwitchDebugRecord{
 				Event: "candidate_verify_ok", DurationMs: time.Since(start).Milliseconds(), ActiveID: activeID, TargetID: cid, TargetLabel: cand.Title,
-				Detail: "实测可用指标: " + cand.PrimaryMetric,
+				Detail: i18n.T("ai.automation.guardCandVerifyDetail", i18n.Vars{"metric": cand.PrimaryMetric}),
 			})
 			return cand.PrimaryMetric, cand.Title, true, ""
 		}
@@ -358,7 +359,7 @@ func (c *Coordinator) verifyCandidateBeforeSwitch(
 			return "", title, false, spi.NonEmptyOr(sk.Detail, sk.Reason)
 		}
 	}
-	return "", title, false, "核验后实测余量不再满足切入条件"
+	return "", title, false, i18n.T("ai.automation.guardCandInsufficient")
 }
 
 func (c *Coordinator) finalizeAutoSwitchSuccess(
@@ -391,7 +392,7 @@ func (c *Coordinator) finalizeAutoSwitchSuccess(
 		ExecutionMode: dec.ExecutionMode, Restarted: &restarted, Reason: autoReason,
 	})
 	if c.env != nil && c.env.Log != nil {
-		c.env.Log.Info("ai.autoguard", "触发自动切号成功 platform=%s candidate=%s attempt=%d restart=%v reason=%s", plat, cid, attempted, swRes.Restarted, autoReason)
+		c.env.Log.Info("ai.autoguard", "%s", i18n.T("ai.automation.guardSwitchOKLog", i18n.Vars{"plat": plat, "cid": cid, "attempt": attempted, "restart": swRes.Restarted, "reason": autoReason}))
 	}
 	c.host.NotifyPlatformChanged(plat)
 	if epoch, _ := ctx.Value(guardEpochKey{}).(uint64); dec.AutoResumeEnabled && taskResumer != nil && c.guard.Current(plat, epoch) {
@@ -437,19 +438,19 @@ func (c *Coordinator) OnManualSwitch(plat, id string) {
 // ResetAutoSwitchGuard 手动解除指定平台的熔断退避、候选隔离与挂起回合状态。
 func (c *Coordinator) ResetAutoSwitchGuard(ctx context.Context, platformID string) error {
 	if c == nil || c.guard == nil {
-		return fmt.Errorf("保护状态无法重置，请等待当前操作结束并检查数据库")
+		return fmt.Errorf("%s", i18n.T("ai.automation.guardResetErr"))
 	}
 	plat := strings.ToLower(strings.TrimSpace(platformID))
 	c.clearPendingTurnSwitch(plat)
 	if !c.guard.ResetPlatform(plat) {
-		return fmt.Errorf("保护状态无法重置，请等待当前操作结束并检查数据库")
+		return fmt.Errorf("%s", i18n.T("ai.automation.guardResetErr"))
 	}
 	nowMs := time.Now().UnixMilli()
 	c.recordAutoSwitchEvent(plat, spi.AutoSwitchEventSummary{
-		Kind: "reset", Reason: "已手动解除熔断并重置候选隔离", AtMs: nowMs,
+		Kind: "reset", Reason: i18n.T("ai.automation.guardResetReason"), AtMs: nowMs,
 	})
 	c.emitAutoSwitchDebug(ctx, plat, safety.AutoSwitchDebugRecord{
-		Event: "guard_reset", Reason: "用户手动解除熔断与候选隔离",
+		Event: "guard_reset", Reason: i18n.T("ai.automation.guardResetLog"),
 	})
 	if c.host != nil {
 		c.host.NotifyPlatformChanged(plat)

@@ -12,7 +12,9 @@ import (
 	"motehalo/backend/internal/ai/spi"
 	"motehalo/backend/internal/ai/usage"
 	"motehalo/backend/internal/core/contract"
+	"motehalo/backend/internal/core/i18n"
 	"motehalo/backend/internal/feature/trae/codec"
+	_ "motehalo/backend/internal/feature/trae/locales"
 )
 
 type Plugin struct {
@@ -218,10 +220,10 @@ func (p *Plugin) StopClient(ctx context.Context, target string) error {
 func (p *Plugin) LaunchClient(ctx context.Context, target string) error {
 	gs := p.svc.Store.GetGlobalSettings(ctx)
 	var exe spi.ExecutableTarget
-	missingLabel := "Trae 客户端"
+	missingLabel := i18n.T("trae.clientLabel")
 	if strings.TrimSpace(target) != "" {
 		spec := specForVariant(target)
-		missingLabel = spec.DisplayName + " 客户端"
+		missingLabel = spec.DisplayName + i18n.T("trae.clientSuffix")
 		exe = p.resolveVariantExecutable(target, gs.CustomClientPaths)
 	} else {
 		exe = p.ResolveExecutable(gs.CustomClientPaths)

@@ -4,6 +4,9 @@ import (
 	"net/url"
 	"regexp"
 	"strings"
+
+	"motehalo/backend/internal/core/i18n"
+	_ "motehalo/backend/internal/feature/freebies/locales"
 )
 
 var (
@@ -41,12 +44,12 @@ type keyPrefixRule struct {
 }
 
 var offlineKeyPrefixRules = []keyPrefixRule{
-	{Prefix: "sk-or-v1-", Name: "OpenRouter 免费档", Provider: "OpenRouter", BaseURL: "https://openrouter.ai/api/v1", APIStyle: "openai"},
+	{Prefix: "sk-or-v1-", Name: i18n.T("freebies.openrouterFreeTier"), Provider: "OpenRouter", BaseURL: "https://openrouter.ai/api/v1", APIStyle: "openai"},
 	{Prefix: "sk-or-", Name: "OpenRouter", Provider: "OpenRouter", BaseURL: "https://openrouter.ai/api/v1", APIStyle: "openai"},
 	{Prefix: "AIza", Name: "Google Gemini", Provider: "Google AI Studio", BaseURL: "https://generativelanguage.googleapis.com/v1beta", APIStyle: "gemini"},
-	{Prefix: "gsk_", Name: "Groq 免费档", Provider: "Groq", BaseURL: "https://api.groq.com/openai/v1", APIStyle: "openai"},
+	{Prefix: "gsk_", Name: i18n.T("freebies.groqFreeTier"), Provider: "Groq", BaseURL: "https://api.groq.com/openai/v1", APIStyle: "openai"},
 	{Prefix: "sk-ant-", Name: "Anthropic", Provider: "Anthropic", BaseURL: "https://api.anthropic.com/v1", APIStyle: "anthropic"},
-	{Prefix: "csk-", Name: "Cerebras 免费档", Provider: "Cerebras", BaseURL: "https://api.cerebras.ai/v1", APIStyle: "openai"},
+	{Prefix: "csk-", Name: i18n.T("freebies.cerebrasFreeTier"), Provider: "Cerebras", BaseURL: "https://api.cerebras.ai/v1", APIStyle: "openai"},
 	{Prefix: "nvapi-", Name: "NVIDIA NIM", Provider: "NVIDIA NIM", BaseURL: "https://integrate.api.nvidia.com/v1", APIStyle: "openai"},
 	{Prefix: "hf_", Name: "HuggingFace", Provider: "HuggingFace", BaseURL: "https://router.huggingface.co/v1", APIStyle: "openai"},
 	{Prefix: "xai-", Name: "xAI", Provider: "xAI", BaseURL: "https://api.x.ai/v1", APIStyle: "openai"},
@@ -54,13 +57,13 @@ var offlineKeyPrefixRules = []keyPrefixRule{
 }
 
 var CommonVaultProviderHints = []VaultProviderHint{
-	{ID: "siliconflow", Name: "硅基流动", BaseURL: "https://api.siliconflow.cn/v1", APIStyle: "openai"},
-	{ID: "bailian", Name: "阿里云百炼", BaseURL: "https://dashscope.aliyuncs.com/compatible-mode/v1", APIStyle: "openai"},
-	{ID: "modelscope", Name: "魔搭社区", BaseURL: "https://api-inference.modelscope.cn/v1", APIStyle: "openai"},
+	{ID: "siliconflow", Name: "硅基流动", BaseURL: "https://api.siliconflow.cn/v1", APIStyle: "openai"}, // @i18n-ignore: Chinese API provider name
+	{ID: "bailian", Name: "阿里云百炼", BaseURL: "https://dashscope.aliyuncs.com/compatible-mode/v1", APIStyle: "openai"}, // @i18n-ignore: Chinese API provider name
+	{ID: "modelscope", Name: "魔搭社区", BaseURL: "https://api-inference.modelscope.cn/v1", APIStyle: "openai"}, // @i18n-ignore: Chinese API provider name
 	{ID: "deepseek", Name: "DeepSeek", BaseURL: "https://api.deepseek.com/v1", APIStyle: "openai"},
-	{ID: "zhipu", Name: "智谱 BigModel", BaseURL: "https://open.bigmodel.cn/api/paas/v4", APIStyle: "openai"},
-	{ID: "qiniu", Name: "七牛云 AI", BaseURL: "https://api.qnaigc.com/v1", APIStyle: "openai"},
-	{ID: "volc", Name: "火山方舟", BaseURL: "https://ark.cn-beijing.volces.com/api/v3", APIStyle: "openai"},
+	{ID: "zhipu", Name: "智谱 BigModel", BaseURL: "https://open.bigmodel.cn/api/paas/v4", APIStyle: "openai"}, // @i18n-ignore: Chinese API provider name
+	{ID: "qiniu", Name: "七牛云 AI", BaseURL: "https://api.qnaigc.com/v1", APIStyle: "openai"}, // @i18n-ignore: Chinese API provider name
+	{ID: "volc", Name: "火山方舟", BaseURL: "https://ark.cn-beijing.volces.com/api/v3", APIStyle: "openai"}, // @i18n-ignore: Chinese API provider name
 	{ID: "openrouter", Name: "OpenRouter", BaseURL: "https://openrouter.ai/api/v1", APIStyle: "openai"},
 }
 
@@ -155,28 +158,28 @@ func EnrichVaultMetaFromURL(v *ParsedSmartVault) {
 	switch {
 	case strings.Contains(low, "openrouter.ai"):
 		v.Provider = firstNonEmpty(v.Provider, "OpenRouter")
-		v.Name = firstNonEmpty(v.Name, "OpenRouter 免费档")
+		v.Name = firstNonEmpty(v.Name, i18n.T("freebies.openrouterFreeTier"))
 	case strings.Contains(low, "siliconflow"):
-		v.Provider = firstNonEmpty(v.Provider, "硅基流动")
-		v.Name = firstNonEmpty(v.Name, "硅基流动")
+		v.Provider = firstNonEmpty(v.Provider, "硅基流动") // @i18n-ignore: Chinese API provider name
+		v.Name = firstNonEmpty(v.Name, "硅基流动") // @i18n-ignore: Chinese API provider name
 	case strings.Contains(low, "dashscope.aliyuncs.com"):
-		v.Provider = firstNonEmpty(v.Provider, "阿里云百炼")
-		v.Name = firstNonEmpty(v.Name, "阿里云百炼")
+		v.Provider = firstNonEmpty(v.Provider, "阿里云百炼") // @i18n-ignore: Chinese API provider name
+		v.Name = firstNonEmpty(v.Name, "阿里云百炼") // @i18n-ignore: Chinese API provider name
 	case strings.Contains(low, "modelscope.cn"):
-		v.Provider = firstNonEmpty(v.Provider, "魔搭社区")
-		v.Name = firstNonEmpty(v.Name, "魔搭社区免费 API")
+		v.Provider = firstNonEmpty(v.Provider, "魔搭社区") // @i18n-ignore: Chinese API provider name
+		v.Name = firstNonEmpty(v.Name, "魔搭社区免费 API") // @i18n-ignore: Chinese API provider name
 	case strings.Contains(low, "deepseek.com"):
 		v.Provider = firstNonEmpty(v.Provider, "DeepSeek")
 		v.Name = firstNonEmpty(v.Name, "DeepSeek")
 	case strings.Contains(low, "bigmodel.cn"):
-		v.Provider = firstNonEmpty(v.Provider, "智谱 BigModel")
-		v.Name = firstNonEmpty(v.Name, "智谱 BigModel")
+		v.Provider = firstNonEmpty(v.Provider, "智谱 BigModel") // @i18n-ignore: Chinese API provider name
+		v.Name = firstNonEmpty(v.Name, "智谱 BigModel") // @i18n-ignore: Chinese API provider name
 	case strings.Contains(low, "qnaigc.com") || strings.Contains(low, "qiniu"):
-		v.Provider = firstNonEmpty(v.Provider, "七牛云 AI")
-		v.Name = firstNonEmpty(v.Name, "七牛云免费 API")
+		v.Provider = firstNonEmpty(v.Provider, "七牛云 AI") // @i18n-ignore: Chinese API provider name
+		v.Name = firstNonEmpty(v.Name, "七牛云免费 API") // @i18n-ignore: Chinese API provider name
 	case strings.Contains(low, "volces.com"):
-		v.Provider = firstNonEmpty(v.Provider, "火山方舟")
-		v.Name = firstNonEmpty(v.Name, "火山方舟")
+		v.Provider = firstNonEmpty(v.Provider, "火山方舟") // @i18n-ignore: Chinese API provider name
+		v.Name = firstNonEmpty(v.Name, "火山方舟") // @i18n-ignore: Chinese API provider name
 	case strings.Contains(low, "generativelanguage.googleapis.com"):
 		v.Provider = firstNonEmpty(v.Provider, "Google AI Studio")
 		v.Name = firstNonEmpty(v.Name, "Google Gemini")

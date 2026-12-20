@@ -1,7 +1,9 @@
+import "./locales/zh-CN";
 import React from "react";
 import { Clock, Loader2 } from "lucide-react";
 import { useTraceState } from "@motehalo/app-desktop-ipc";
 import { MoteHaloBadge, MoteHaloInput, MoteHaloProgressBar } from "@motehalo/core-design-system";
+import { t, useAppLocale } from "@motehalo/core-i18n";
 import {
   formatCredits,
   formatRemainingDuration,
@@ -63,6 +65,7 @@ const MiniCell: React.FC<{
 export const ActiveKiroSummary: React.FC<{
   readonly ctx: PlatformOverviewBodyContext<KiroPayload, KiroQuota>;
 }> = ({ ctx }) => {
+  useAppLocale();
   const { account, privacyMode, nowMs } = ctx;
   const p = account.payload ?? {};
   const q = account.quota;
@@ -79,7 +82,7 @@ export const ActiveKiroSummary: React.FC<{
           {maskIdentity(account.identity || p.userId, privacyMode)}
         </span>
         <MoteHaloBadge tone={isBanned ? "danger" : planBadgeTone(plan)}>
-          {isBanned ? "已暂停" : plan}
+          {isBanned ? t("kiro:common.suspended") : plan}
         </MoteHaloBadge>
       </div>
       {q?.hasCredits ? (
@@ -88,13 +91,13 @@ export const ActiveKiroSummary: React.FC<{
           pct={q.remainingPercent}
           hint={
             q.usageResetAt && q.usageResetAt > nowMs
-              ? `${formatRemainingDuration(q.usageResetAt, nowMs)}后重置`
-              : "正常"
+              ? t("kiro:common.resetIn", { wait: formatRemainingDuration(q.usageResetAt, nowMs) })
+              : t("kiro:common.normal")
           }
         />
       ) : (
         <div className="text-[11px]" style={{ color: "var(--motehalo-text-tertiary)" }}>
-          {isBanned ? p.statusReason || "账号已被暂停" : "尚未拉取 Credits 配额"}
+          {isBanned ? p.statusReason || t("kiro:overview.floatingSuspended") : t("kiro:overview.noQuotaHint")}
         </div>
       )}
     </div>
@@ -104,6 +107,7 @@ export const ActiveKiroSummary: React.FC<{
 export const FloatingKiroBody: React.FC<{
   readonly ctx: PlatformOverviewBodyContext<KiroPayload, KiroQuota>;
 }> = ({ ctx }) => {
+  useAppLocale();
   const { account, privacyMode, nowMs, refreshing } = ctx;
   const p = account.payload ?? {};
   const q = account.quota;
@@ -120,8 +124,8 @@ export const FloatingKiroBody: React.FC<{
           {refreshing && (
             <span
               role="status"
-              title="正在刷新配额"
-              aria-label="正在刷新配额"
+              title={t("kiro:common.refreshingQuota")}
+              aria-label={t("kiro:common.refreshingQuota")}
               data-testid="popover-active-refresh-spinner"
               className="inline-flex shrink-0 items-center"
             >
@@ -130,7 +134,7 @@ export const FloatingKiroBody: React.FC<{
           )}
         </div>
         <MoteHaloBadge tone={isBanned ? "danger" : planBadgeTone(plan)}>
-          {isBanned ? "已暂停" : plan}
+          {isBanned ? t("kiro:common.suspended") : plan}
         </MoteHaloBadge>
       </div>
       {q?.hasCredits ? (
@@ -139,14 +143,14 @@ export const FloatingKiroBody: React.FC<{
           pct={q.remainingPercent}
           hint={
             q.usageResetAt && q.usageResetAt > nowMs
-              ? `${formatRemainingDuration(q.usageResetAt, nowMs)}后重置`
-              : "正常"
+              ? t("kiro:common.resetIn", { wait: formatRemainingDuration(q.usageResetAt, nowMs) })
+              : t("kiro:common.normal")
           }
           compact
         />
       ) : (
         <div className="text-[11px]" style={{ color: "var(--motehalo-text-tertiary)" }}>
-          {isBanned ? "账号已暂停" : "待刷新 Credits"}
+          {isBanned ? t("kiro:common.accountSuspended") : t("kiro:overview.floatingPending")}
         </div>
       )}
     </>
@@ -168,6 +172,7 @@ const normalizeKiroOAuthMode = (raw: string): KiroOAuthMode =>
 export const KiroOAuthConfigExtra: React.FC<{ readonly ctx: PlatformImportTabExtraContext }> = ({
   ctx,
 }) => {
+  useAppLocale();
   const [mode, setMode] = useTraceState<KiroOAuthMode>(
     KIROTraceKeys.kiroOauthMode,
     normalizeKiroOAuthMode,
@@ -189,7 +194,7 @@ export const KiroOAuthConfigExtra: React.FC<{ readonly ctx: PlatformImportTabExt
     <div className="flex flex-col gap-2">
       <div className="flex flex-wrap items-center gap-1.5">
         <span className="text-[11px] font-medium" style={{ color: "var(--motehalo-text-secondary)" }}>
-          Kiro 认证方式：
+          {t("kiro:overview.authModeLabel")}
         </span>
         {KiroModeOptions.map((opt) => (
           <button
@@ -212,7 +217,7 @@ export const KiroOAuthConfigExtra: React.FC<{ readonly ctx: PlatformImportTabExt
           <MoteHaloInput
             value={region}
             onChange={(e) => ctx.onChangeOAuthExtra?.({ region: e.target.value })}
-            placeholder="AWS Region，默认 us-east-1"
+            placeholder={t("kiro:overview.regionPlaceholder")}
           />
           {mode === "idc" && (
             <MoteHaloInput

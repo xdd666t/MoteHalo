@@ -11,6 +11,7 @@ import (
 	"syscall"
 	"time"
 
+	"motehalo/backend/internal/core/i18n"
 	"motehalo/backend/internal/core/process/unixparse"
 )
 
@@ -189,7 +190,7 @@ func stopProcessTreePlatform(ctx context.Context, imageNames []string, pathSubst
 		}
 	}
 	if _, left := collectTargets(); len(left) > 0 {
-		return fmt.Errorf("部分进程未能退出 (PID: %v)", left)
+		return fmt.Errorf("%s", i18n.T("core.process.someProcessesDidNotExit", left))
 	}
 	reportStopProgress(ctx, StopProgress{Phase: "done", Elapsed: time.Since(startedAt), UsedForceFallback: true})
 	return nil
@@ -300,7 +301,7 @@ func stopProcessTreeByPIDsPlatform(ctx context.Context, pids []uint32, force boo
 		}
 	}
 	if left := alive(); len(left) > 0 {
-		return fmt.Errorf("进程未能退出 (PID: %v)", left)
+		return fmt.Errorf("%s", i18n.T("core.process.processDidNotExit", left))
 	}
 	return nil
 }

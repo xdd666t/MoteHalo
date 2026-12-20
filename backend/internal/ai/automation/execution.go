@@ -2,12 +2,12 @@ package automation
 
 import (
 	"context"
-	"fmt"
 	"slices"
 	"time"
 
 	"motehalo/backend/internal/ai/automation/safety"
 	"motehalo/backend/internal/ai/spi"
+	"motehalo/backend/internal/core/i18n"
 	"motehalo/backend/internal/core/logging"
 )
 
@@ -50,23 +50,23 @@ func (c *Coordinator) guardReady(ctx context.Context, plug spi.PlatformPlugin, p
 	active := c.repo.GetActiveAccountID(ctx, p)
 	st, id := plug.ReconcileClient(ctx, accs, active)
 	if st.ProbeError != nil {
-		c.blocked(p, "无法确定目标客户端，请检查多开实例")
+		c.blocked(p, i18n.T("ai.automation.execClientUnknown"))
 		return false
 	}
 	if st.DiskMatched && id == x.Target {
 		if x.Restart && !safety.ClientRunning(st, id) {
-			c.blocked(p, "目标凭据已写入，等待客户端启动后复查")
+			c.blocked(p, i18n.T("ai.automation.execWaitClientStart"))
 			return false
 		}
 		if err := c.Safety.Recheck(ctx, plug, id, x.Restart); err != nil {
-			c.blocked(p, "目标凭据或进程仍未稳定")
+			c.blocked(p, i18n.T("ai.automation.execTargetUnstable"))
 			return false
 		}
 		if c.repo.RecordAccountSwitch(ctx, p, id) == nil {
 			c.guard.MarkAutoSwitch(p, now)
 			c.guard.MarkDeparted(p, x.Source, now, safety.AutoDepartedDefaultCooldownMs)
 			c.guard.Finish(p, "", now)
-			c.recordAutoSwitchEvent(p, spi.AutoSwitchEventSummary{Kind: "switched", Reason: "复查已确认目标凭据", AtMs: now})
+			c.recordAutoSwitchEvent(p, spi.AutoSwitchEventSummary{Kind: "switched", Reason: i18n.T("ai.automation.execRecheckConfirmed"), AtMs: now})
 		}
 		return false
 	}
@@ -75,7 +75,7 @@ func (c *Coordinator) guardReady(ctx context.Context, plug spi.PlatformPlugin, p
 		return false
 	}
 	if !st.DiskMatched && st.Running {
-		c.blocked(p, "无法确认运行中的客户端账号，暂缓重试")
+		c.blocked(p, i18n.T("ai.automation.execRunningUnknown"))
 		return false
 	}
 	return true
@@ -89,13 +89,13 @@ func (c *Coordinator) guardRefreshAllowed(ctx context.Context, p, id string) boo
 	now := time.Now()
 	s, _ := spi.ResolvePlatformQuotaStrategy(c.repo.GetGlobalSettings(ctx), plug.Descriptor())
 	if !allowsAutomaticRefresh(s, plug.Descriptor(), now) {
-		c.blocked(p, "自动刷新已关闭或处于静默时段，无法远端核验")
+		c.blocked(p, i18n.T("ai.automation.execRefreshBlocked"))
 		c.guard.Schedule(p, now.UnixMilli()+60_000)
 		return false
 	}
 	if c.env != nil && c.env.RiskGuard != nil {
 		if ok, reason := c.env.RiskGuard.CanForegroundRefreshAccount(p, id, now); !ok && reason != "foreground_cooldown" {
-			c.blocked(p, "远端限流退避中，暂缓核验")
+			c.blocked(p, i18n.T("ai.automation.execRateLimitBackoff"))
 			c.guard.Schedule(p, now.UnixMilli()+60_000)
 			return false
 		}
@@ -109,7 +109,7 @@ func (c *Coordinator) afterGuardRefresh(ctx context.Context, p, id string, err e
 	if err != nil {
 		a, found, _ := c.repo.GetAccount(ctx, p, id)
 		if !found || (!a.RequiresReauth && a.Status != "disabled" && a.Status != "banned") {
-			c.blocked(p, "远端核验失败，已保留原账号")
+			c.blocked(p, i18n.T("ai.automation.execVerifyFailedKeep"))
 			c.host.NotifyPlatformChanged(p)
 			return
 		}
@@ -148,7 +148,7 @@ func (c *Coordinator) verifyGuardQuota(ctx context.Context, plug spi.PlatformPlu
 	vctx, cancel := context.WithTimeout(ctx, candidateVerifyTimeout)
 	defer cancel()
 	if err := c.host.RefreshAccount(spi.WithAutoVerifyRefresh(spi.WithQuotaOnlyRefresh(vctx)), p, id, false); err != nil {
-		c.blocked(p, "远端核验失败，已中止本次切换")
+		c.blocked(p, i18n.T("ai.automation.execVerifyFailedAbort"))
 		return false
 	}
 	a, found, err = c.repo.GetAccount(ctx, p, id)
@@ -199,7 +199,7 @@ func (c *Coordinator) commitAutoSwitch(ctx context.Context, plug spi.PlatformPlu
 	running, known := c.isPlatformGUIRunningFresh(ctx, p)
 	ts := time.Now().UnixMilli()
 	if !known || running == idle || !c.guard.Current(p, epoch) || !c.decisionStillValid(ctx, plug, source, target, dec, ts) {
-		c.blocked(p, "当前账号、客户端或切号条件已变化，已取消过期决策")
+		c.blocked(p, i18n.T("ai.automation.execStaleDecision"))
 		return spi.SwitchResult{}, nil, false
 	}
 	if c.deferToTurnBoundary(ctx, plug, p, dec.ExecutionMode, idle, dec, target, ts) {
@@ -221,7 +221,7 @@ func (c *Coordinator) commitAutoSwitch(ctx context.Context, plug spi.PlatformPlu
 	if err != nil {
 		detail := logging.RedactSecrets(err.Error())
 		c.guard.Finish(p, detail, time.Now().UnixMilli())
-		c.blocked(p, fmt.Sprintf("第 %d 次操作未确认，%s", n, detail))
+		c.blocked(p, i18n.T("ai.automation.execAttemptUnconfirmed", i18n.Vars{"attempt": n, "detail": detail}))
 		c.emitAutoSwitchDebug(ctx, p, safety.AutoSwitchDebugRecord{Event: "switch_fail", OperationID: op, Error: detail, DurationMs: time.Now().UnixMilli() - ts})
 		return res, nil, false
 	}

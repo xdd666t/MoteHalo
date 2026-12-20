@@ -1,4 +1,6 @@
 import { createStore, type StoreApi } from "@motehalo/core-foundation";
+import { t } from "@motehalo/core-i18n";
+import "./locales/zh-CN";
 import {
   snoozeUpdaterVersion,
   type UpdatePromptCallbacks,
@@ -51,27 +53,27 @@ export function deriveUpdatePromptView(
       : Math.max(0, Math.min(100, Math.round(rawPct)));
 
   const titleText = info.forceUpdate
-    ? "发现重要版本更新"
+    ? t("updater:dialog.titleForce")
     : statusKind === "ready"
-      ? "新版本已准备就绪"
+      ? t("updater:dialog.titleReady")
       : statusKind === "failed"
-        ? "应用更新失败"
-        : "发现新版本";
+        ? t("updater:dialog.titleFailed")
+        : t("updater:dialog.titleAvailable");
 
   let statusBannerText = info.message?.trim() ?? "";
   if (!statusBannerText) {
     switch (statusKind) {
       case "failed":
-        statusBannerText = "更新包下载或签名校验失败，请重试。";
+        statusBannerText = t("updater:banner.failed");
         break;
       case "installing":
-        statusBannerText = "正在重启 MoteHalo 以应用新版...";
+        statusBannerText = t("updater:banner.installing");
         break;
       case "ready":
-        statusBannerText = "已完成 Ed25519 验签与本地热替换，重启即可生效。";
+        statusBannerText = t("updater:banner.ready");
         break;
       default:
-        statusBannerText = "正在后台下载并校验更新包...";
+        statusBannerText = t("updater:banner.downloading");
         break;
     }
   }
@@ -93,16 +95,16 @@ export function deriveUpdatePromptView(
   if (!primaryButtonText) {
     switch (statusKind) {
       case "failed":
-        primaryButtonText = "重试检查";
+        primaryButtonText = t("updater:buttons.retry");
         break;
       case "installing":
-        primaryButtonText = "正在重启...";
+        primaryButtonText = t("updater:buttons.restarting");
         break;
       case "downloading":
-        primaryButtonText = "正在下载...";
+        primaryButtonText = t("updater:buttons.downloading");
         break;
       default:
-        primaryButtonText = "立即重启更新";
+        primaryButtonText = t("updater:buttons.installNow");
         break;
     }
   }

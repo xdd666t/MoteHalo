@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"motehalo/backend/internal/cli/arch/report"
+	"motehalo/backend/internal/core/i18n"
 )
 
 const (
@@ -112,16 +113,16 @@ func checkGoQualityGates(repoRoot string, t Thresholds) []report.Violation {
 		out = append(out, report.Violation{
 			Rule:        "go-func-lines",
 			Location:    formatLoc(key, scan.Locations[key], "backend/"),
-			Message:     fmt.Sprintf("Go 函数长度超硬上限 (%d > %d): %s", lines, t.MaxGoFuncLines, key),
-			Remediation: "按子职责拆出内聚私有辅助函数（<= 100 行），禁止机械拆 step1/step2。",
+			Message:     i18n.T("cliArch.quality.goFuncLen", lines, t.MaxGoFuncLines, key),
+			Remediation: i18n.T("cliArch.quality.goFuncLenFix"),
 		})
 	}
 	for key, depth := range scan.DeepNesting {
 		out = append(out, report.Violation{
 			Rule:        "go-nesting-depth",
 			Location:    formatLoc(key, scan.Locations[key], "backend/"),
-			Message:     fmt.Sprintf("Go 控制流深嵌套超硬上限 (%d层 > %d层): %s", depth, t.MaxGoNesting, key),
-			Remediation: "优先用早返回（Guard Clauses）、表驱动分发或独立纯函数拉平控制流（<= 4 层）。",
+			Message:     i18n.T("cliArch.quality.goNesting", depth, t.MaxGoNesting, key),
+			Remediation: i18n.T("cliArch.quality.goNestingFix"),
 		})
 	}
 	return out
@@ -134,7 +135,7 @@ func checkWebQualityGates(repoRoot string, t Thresholds) []report.Violation {
 			Rule:        "web-ast-unavailable",
 			Location:    "web/scripts/check-ts-quality.mjs",
 			Message:     err.Error(),
-			Remediation: "确认本机 Node.js 可用并已执行 `pnpm --dir web install`，禁止静默跳过 TypeScript AST 门禁。",
+			Remediation: i18n.T("cliArch.quality.webScanFix"),
 		}}
 	}
 	var out []report.Violation
@@ -149,24 +150,24 @@ func checkWebLengthAndNesting(t Thresholds, tsRep TSQualityReport) []report.Viol
 		out = append(out, report.Violation{
 			Rule:        "web-component-lines",
 			Location:    formatLoc(key, tsRep.Locations[key], ""),
-			Message:     fmt.Sprintf("Web 组件长度超硬上限 (%d > %d): %s", lines, t.MaxWebComponentLines, key),
-			Remediation: "将纯逻辑下沉至自定义 Hook/领域模块、将子区块拆成独立展示组件（<= 400 行）。",
+			Message:     i18n.T("cliArch.quality.webCompLen", lines, t.MaxWebComponentLines, key),
+			Remediation: i18n.T("cliArch.quality.webCompLenFix"),
 		})
 	}
 	for key, lines := range tsRep.Functions {
 		out = append(out, report.Violation{
 			Rule:        "web-func-lines",
 			Location:    formatLoc(key, tsRep.Locations[key], ""),
-			Message:     fmt.Sprintf("Web 函数/Hook 长度超硬上限 (%d > %d): %s", lines, t.MaxWebFuncLines, key),
-			Remediation: "拆出职责清晰的纯函数或子 Hook（<= 150 行），避免在单一 Controller/Store 工厂里堆积所有分支。",
+			Message:     i18n.T("cliArch.quality.webFuncLen", lines, t.MaxWebFuncLines, key),
+			Remediation: i18n.T("cliArch.quality.webFuncLenFix"),
 		})
 	}
 	for key, depth := range tsRep.Nesting {
 		out = append(out, report.Violation{
 			Rule:        "web-nesting-depth",
 			Location:    formatLoc(key, tsRep.Locations[key], ""),
-			Message:     fmt.Sprintf("Web 控制流深嵌套超硬上限 (%d层 > %d层): %s", depth, t.MaxWebNesting, key),
-			Remediation: "使用早返回、表驱动映射或提取纯判定辅助函数拉平控制流（<= 4 层）。",
+			Message:     i18n.T("cliArch.quality.webNesting", depth, t.MaxWebNesting, key),
+			Remediation: i18n.T("cliArch.quality.webNestingFix"),
 		})
 	}
 	return out
@@ -178,32 +179,32 @@ func checkWebEscapesAndCycles(tsRep TSQualityReport) []report.Violation {
 		out = append(out, report.Violation{
 			Rule:        "web-no-as-unknown",
 			Location:    formatLoc(file, tsRep.Locations["asUnknown::"+file], ""),
-			Message:     fmt.Sprintf("Web 生产代码禁止 `as unknown as` 类型逃逸 (%d 处): %s", cnt, file),
-			Remediation: "使用类型守卫（Type Guard）、泛型契约或修正接口定义替代 `as unknown as` 强转。",
+			Message:     i18n.T("cliArch.quality.webAsUnknown", cnt, file),
+			Remediation: i18n.T("cliArch.quality.webAsUnknownFix"),
 		})
 	}
 	for file, cnt := range tsRep.AsAny {
 		out = append(out, report.Violation{
 			Rule:        "web-no-as-any",
 			Location:    formatLoc(file, tsRep.Locations["asAny::"+file], ""),
-			Message:     fmt.Sprintf("Web 生产代码禁止 `as any` 类型逃逸 (%d 处): %s", cnt, file),
-			Remediation: "改为精确接口类型、泛型参数或 `unknown` + 运行时类型守卫，禁止使用 `as any`。",
+			Message:     i18n.T("cliArch.quality.webAsAny", cnt, file),
+			Remediation: i18n.T("cliArch.quality.webAsAnyFix"),
 		})
 	}
 	for _, hit := range tsRep.TSSuppress {
 		out = append(out, report.Violation{
 			Rule:        "web-no-ts-suppress",
 			Location:    fmt.Sprintf("%s:%d", hit.File, hit.Line),
-			Message:     fmt.Sprintf("Web 生产代码禁止 TypeScript 抑制注释 (%s): %s", hit.Directive, hit.File),
-			Remediation: "根治类型错误而非使用 `@ts-ignore`/`@ts-nocheck`/`@ts-expect-error` 压制编译器。",
+			Message:     i18n.T("cliArch.quality.webTsSuppress", hit.Directive, hit.File),
+			Remediation: i18n.T("cliArch.quality.webTsSuppressFix"),
 		})
 	}
 	for _, cyc := range tsRep.Cycles {
 		out = append(out, report.Violation{
 			Rule:        "web-import-cycle",
 			Location:    fmt.Sprintf("%s:%d", cyc.EntryFile, cyc.Line),
-			Message:     fmt.Sprintf("检测到 Web 文件级运行时循环依赖: %s", strings.Join(cyc.Nodes, " -> ")),
-			Remediation: "将共享类型/常量抽到独立叶模块、改为单向依赖，或将纯类型引用显式标注为 `import type`。",
+			Message:     i18n.T("cliArch.quality.webCycle", strings.Join(cyc.Nodes, " -> ")),
+			Remediation: i18n.T("cliArch.quality.webCycleFix"),
 		})
 	}
 	return out
@@ -215,8 +216,8 @@ func checkPkgBudgetGates(repoRoot string, t Thresholds) []report.Violation {
 		out = append(out, report.Violation{
 			Rule:        "pkg-budget",
 			Location:    dir,
-			Message:     fmt.Sprintf("包/目录体量超硬上限 (%d文件/%d行 > %d文件/%d行): %s", cur.Files, cur.Lines, t.MaxPkgFiles, t.MaxPkgLines, dir),
-			Remediation: "按内聚子域拆分为子目录/子包（每目录 <= 12 文件且 <= 3000 行），禁止在同目录继续横向堆叠文件。",
+			Message:     i18n.T("cliArch.quality.dirSize", cur.Files, cur.Lines, t.MaxPkgFiles, t.MaxPkgLines, dir),
+			Remediation: i18n.T("cliArch.quality.dirSizeFix"),
 		})
 	}
 	return out

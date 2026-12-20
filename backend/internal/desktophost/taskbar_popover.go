@@ -9,6 +9,7 @@ import (
 	"github.com/egoist/mygo"
 
 	"motehalo/backend/internal/core/contract"
+	"motehalo/backend/internal/core/i18n"
 )
 
 const (
@@ -24,11 +25,11 @@ func popoverDimensionsForKind(_ string) (int, int) {
 func popoverTitleForKind(kind string) string {
 	switch strings.ToLower(strings.TrimSpace(kind)) {
 	case "net":
-		return "MoteHalo 网络雷达"
+		return i18n.T("desktophost.window.popoverNet")
 	case "perf":
-		return "MoteHalo 性能与进程"
+		return i18n.T("desktophost.window.popoverPerf")
 	default:
-		return "MoteHalo AI 快捷切号"
+		return i18n.T("desktophost.window.popoverAI")
 	}
 }
 

@@ -13,6 +13,7 @@ import (
 
 	"motehalo/backend/internal/cli/arch/report"
 	"motehalo/backend/internal/cli/cliutil"
+	"motehalo/backend/internal/core/i18n"
 )
 
 var (
@@ -98,8 +99,8 @@ func checkGoPackageTests(pkgDir, relPkg string) []report.Violation {
 		return []report.Violation{{
 			Rule:        "go-test-coverage",
 			Location:    "backend/internal/" + relPkg,
-			Message:     fmt.Sprintf("反敷衍测试门禁 [Go 零覆盖黑洞]: %s 缺少 *_test.go 单元测试文件", relPkg),
-			Remediation: "为该包补充带真实断言（Error/Errorf/Fatal/Fatalf）的单元测试文件 *_test.go。",
+			Message:     i18n.T("cliArch.quality.goZeroTest", relPkg),
+			Remediation: i18n.T("cliArch.quality.goZeroTestFix"),
 		}}
 	}
 	return inspectGoTestAssertions(relPkg, testFiles)
@@ -118,8 +119,8 @@ func inspectGoTestAssertions(relPkg string, testFiles []string) []report.Violati
 			out = append(out, report.Violation{
 				Rule:        "go-test-parse",
 				Location:    fmt.Sprintf("backend/internal/%s/%s", relPkg, filepath.Base(tf)),
-				Message:     fmt.Sprintf("解析 Go 测试文件失败 (%s/%s): %v", relPkg, filepath.Base(tf), parseErr),
-				Remediation: "修复测试文件语法错误。",
+				Message:     i18n.T("cliArch.quality.goTestParseErr", relPkg, filepath.Base(tf), parseErr),
+				Remediation: i18n.T("cliArch.quality.goTestParseErrFix"),
 			})
 			continue
 		}
@@ -148,8 +149,8 @@ func inspectGoTestAssertions(relPkg string, testFiles []string) []report.Violati
 		return append(out, report.Violation{
 			Rule:        "go-test-empty",
 			Location:    "backend/internal/" + relPkg,
-			Message:     fmt.Sprintf("反敷衍测试门禁 [Go 空测试包]: %s 的 *_test.go 未包含任何 Test* 函数", relPkg),
-			Remediation: "至少编写 1 个覆盖核心行为与边界条件的 Test*(t *testing.T) 测试函数。",
+			Message:     i18n.T("cliArch.quality.goEmptyTestPkg", relPkg),
+			Remediation: i18n.T("cliArch.quality.goEmptyTestPkgFix"),
 		})
 	}
 	for _, tf := range testFuncs {
@@ -157,8 +158,8 @@ func inspectGoTestAssertions(relPkg string, testFiles []string) []report.Violati
 			out = append(out, report.Violation{
 				Rule:        "go-test-hollow",
 				Location:    fmt.Sprintf("backend/internal/%s/%s:%d", relPkg, tf.file, tf.line),
-				Message:     fmt.Sprintf("反敷衍测试门禁 [Go 无断言空测试]: %s/%s 的 %s 缺少实际失败断言 (Fatal/Error/Fail)", relPkg, tf.file, tf.name),
-				Remediation: "在测试或其辅助函数内加入对输出/状态的显式失败断言（t.Fatalf / t.Errorf），禁止只跑不验。",
+				Message:     i18n.T("cliArch.quality.goNoAssertTest", relPkg, tf.file, tf.name),
+				Remediation: i18n.T("cliArch.quality.goNoAssertTestFix"),
 			})
 		}
 	}
@@ -267,8 +268,8 @@ func checkSingleWebPkgTests(pkgDir, relPkg string, isFeatureUI bool) []report.Vi
 		return []report.Violation{{
 			Rule:        "web-test-missing",
 			Location:    loc,
-			Message:     fmt.Sprintf("反敷衍测试门禁 [Web 缺失测试]: %s 缺少 __tests__/*.test.tsx 测试文件", relPkg),
-			Remediation: "在 src/__tests__/ 下补充真实 Vitest 单测（UI 功能包需包含 @testing-library/react render() 与 DOM 断言）。",
+			Message:     i18n.T("cliArch.quality.webZeroTest", relPkg),
+			Remediation: i18n.T("cliArch.quality.webZeroTestFix"),
 		}}
 	}
 	return inspectWebTestFiles(loc, relPkg, isFeatureUI && hasProdTSX, testFiles)
@@ -322,8 +323,8 @@ func inspectWebTestFiles(loc, relPkg string, requireRTL bool, testFiles []string
 		return []report.Violation{{
 			Rule:        "web-test-hollow",
 			Location:    loc,
-			Message:     fmt.Sprintf("反敷衍测试门禁 [Web 无断言测试]: %s 的测试未包含有效 it()/expect() 断言", relPkg),
-			Remediation: "为每个测试用例补充明确的 expect(...) 行为断言，禁止空壳用例。",
+			Message:     i18n.T("cliArch.quality.webNoAssert", relPkg),
+			Remediation: i18n.T("cliArch.quality.webNoAssertFix"),
 		}}
 	}
 	if !requireRTL {
@@ -334,24 +335,24 @@ func inspectWebTestFiles(loc, relPkg string, requireRTL bool, testFiles []string
 		out = append(out, report.Violation{
 			Rule:        "web-test-rtl",
 			Location:    loc,
-			Message:     fmt.Sprintf("反敷衍测试门禁 [Web 空壳元数据测试]: %s 包含 React 组件但测试从未调用 @testing-library/react render()", relPkg),
-			Remediation: "使用 @testing-library/react 的 render() 真实渲染核心组件，禁止仅测静态元数据敷衍过检。",
+			Message:     i18n.T("cliArch.quality.webNoRender", relPkg),
+			Remediation: i18n.T("cliArch.quality.webNoRenderFix"),
 		})
 	}
 	if !hasDOMQuery {
 		out = append(out, report.Violation{
 			Rule:        "web-test-dom",
 			Location:    loc,
-			Message:     fmt.Sprintf("反敷衍测试门禁 [Web 缺少 DOM/交互断言]: %s 的组件测试缺少 screen/getBy/fireEvent 等真实 DOM 校验", relPkg),
-			Remediation: "使用 screen.getBy*/queryBy* 与 fireEvent/userEvent 校验关键 DOM 渲染与交互状态变化。",
+			Message:     i18n.T("cliArch.quality.webNoDomAssert", relPkg),
+			Remediation: i18n.T("cliArch.quality.webNoDomAssertFix"),
 		})
 	}
 	if totalCases < 2 {
 		out = append(out, report.Violation{
 			Rule:        "web-test-thin",
 			Location:    loc,
-			Message:     fmt.Sprintf("反敷衍测试门禁 [Web 单薄敷衍测试]: %s 仅有 %d 个用例（要求 >= 2 个覆盖核心展示与交互/异常分支）", relPkg, totalCases),
-			Remediation: "至少补充 2 个独立 it() 用例覆盖正常展示与交互/空态或异常分支。",
+			Message:     i18n.T("cliArch.quality.webThinTest", relPkg, totalCases),
+			Remediation: i18n.T("cliArch.quality.webThinTestFix"),
 		})
 	}
 	return out

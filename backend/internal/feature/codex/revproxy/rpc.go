@@ -3,6 +3,7 @@ package revproxy
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"maps"
 	"sort"
@@ -11,6 +12,7 @@ import (
 
 	"motehalo/backend/internal/ai/spi"
 	"motehalo/backend/internal/core/contract"
+	"motehalo/backend/internal/core/i18n"
 	"motehalo/backend/internal/feature/codex/proto"
 	"motehalo/backend/internal/feature/codex/revproxy/gateway"
 	"motehalo/backend/internal/feature/codex/revproxy/meter"
@@ -127,17 +129,17 @@ func (m *Manager) buildSinglePoolAccountItem(
 	case !eligible:
 		health, detail = "abnormal", reason
 	case dec.HardProtected:
-		health, detail = "protected", "低于配额保护阈值，已暂停路由"
+		health, detail = "protected", i18n.T("codex.rpcLowQuotaProtected")
 	case dec.InPool && mgmt != nil && (!hasMgmt(mgmt, acc.ID) || mgmt[acc.ID].Unknown):
-		health, detail = "unknown", "等待引擎确认"
+		health, detail = "unknown", i18n.T("codex.rpcWaitingEngine")
 	case hasMgmt(mgmt, acc.ID) && mgmt[acc.ID].Unavailable:
 		rt := mgmt[acc.ID]
 		health = "cooldown"
-		detail = spi.NonEmptyOr(rt.StatusDetail, "限流冷却中")
+		detail = spi.NonEmptyOr(rt.StatusDetail, i18n.T("codex.rpcCoolingDown"))
 		cooldownUntil = rt.CooldownUntil
 		if cooldownUntil == 0 && !rt.Cooling {
 			health = "abnormal"
-			detail = spi.NonEmptyOr(rt.StatusDetail, "引擎暂不可用")
+			detail = spi.NonEmptyOr(rt.StatusDetail, i18n.T("codex.rpcEngineUnavailable"))
 		}
 	}
 
@@ -268,7 +270,7 @@ func (m *Manager) ProjectActivePoolSummary(accs []spi.StoredAccount, nowMs int64
 
 	decisions := policy.EvaluatePool(m.buildPoolCandidates(accs, nowMs), cfg.WhitelistAccountIDs, cfg.PoolPolicy, cfg.Options)
 	_, pq := m.buildPoolAccountsAndQuota(accs, decisions, nil, mgmtCopy, nil, nowMs)
-	title := fmt.Sprintf("反代池 · %d/%d号", pq.HealthyCount, pq.TotalCount)
+	title := i18n.T("codex.rpcPoolTitle", pq.HealthyCount, pq.TotalCount)
 	health := "healthy"
 	if !running || pq.HealthyCount == 0 {
 		health = "abnormal"
@@ -336,9 +338,9 @@ func (m *Manager) buildBoundOAuthInfo(boundID string, accs []spi.StoredAccount, 
 	}
 	return &BoundOAuthInfo{
 		AccountID:          id,
-		Email:              "已删除账号",
+		Email:              i18n.T("codex.rpcDeletedAccount"),
 		Status:             "missing",
-		StatusDetail:       "原绑定 OAuth 账号已不存在，请重新选择",
+		StatusDetail:       i18n.T("codex.rpcBoundOAuthMissing"),
 		SuggestedAccountID: suggested,
 	}
 }
@@ -371,7 +373,7 @@ func (m *Manager) RegisterRPC(reg contract.RPCRegistrar) {
 	contract.Handle(reg, "codex.revproxyClient", m.updateClient)
 	contract.Handle(reg, "codex.revproxyCheck", func(ctx context.Context, p gateway.Probe) (gateway.Result, error) {
 		if !m.IsRunning() {
-			return gateway.Result{}, fmt.Errorf("服务尚未运行")
+			return gateway.Result{}, errors.New(i18n.T("codex.svcNotRunning"))
 		}
 		return gateway.Check(ctx, m.store.GetConfig(m.deps.Svc.Host).Port, m.PlainAPIKey(), p.Model)
 	})
@@ -481,7 +483,7 @@ func (m *Manager) registerEngineAndLogRPC(reg contract.RPCRegistrar) {
 		if in.ID != "" && in.ID != "default" {
 			key = m.clientKeys(m.store.GetConfig(m.deps.Svc.Host))[in.ID]
 			if key == "" {
-				return nil, fmt.Errorf("客户端未启用")
+				return nil, errors.New(i18n.T("codex.rpcClientDisabled"))
 			}
 		}
 		return map[string]any{

@@ -19,6 +19,7 @@
     "noFallthroughCasesInSwitch": true,
     "paths": {
       "@motehalo/core-foundation": ["./packages/core/foundation/src/index.ts"],
+      "@motehalo/core-i18n": ["./packages/core/i18n/src/index.ts"],
       "@motehalo/core-persistence": ["./packages/core/persistence/src/index.ts"],
       "@motehalo/core-navigation": ["./packages/core/navigation/src/index.ts"],
       "@motehalo/core-design-system": ["./packages/core/design-system/src/index.ts"],

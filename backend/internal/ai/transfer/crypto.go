@@ -18,6 +18,7 @@ import (
 	"time"
 
 	"golang.org/x/crypto/pbkdf2"
+	"motehalo/backend/internal/core/i18n"
 )
 
 const (
@@ -44,7 +45,7 @@ type EncryptedEnvelopeV2 struct {
 func SealWithPassphrase(plain []byte, passphrase string) ([]byte, error) {
 	pass := strings.TrimSpace(passphrase)
 	if len(pass) < 6 {
-		return nil, errors.New("主密码长度不能少于 6 位")
+		return nil, errors.New(i18n.T("ai.transfer.passphraseTooShort"))
 	}
 	var gzBuf bytes.Buffer
 	gzw, err := gzip.NewWriterLevel(&gzBuf, gzip.BestCompression)
@@ -103,15 +104,15 @@ func TryOpenEncryptedEnvelope(raw []byte, passphrase string) (plain []byte, isEn
 	}
 	salt, err := base64.StdEncoding.DecodeString(env.Salt)
 	if err != nil {
-		return nil, true, false, fmt.Errorf("加密盐值损坏: %w", err)
+		return nil, true, false, fmt.Errorf("%s", i18n.T("ai.transfer.saltCorrupt", i18n.Vars{"err": err}))
 	}
 	nonce, err := base64.StdEncoding.DecodeString(env.Nonce)
 	if err != nil {
-		return nil, true, false, fmt.Errorf("加密随机数损坏: %w", err)
+		return nil, true, false, fmt.Errorf("%s", i18n.T("ai.transfer.nonceCorrupt", i18n.Vars{"err": err}))
 	}
 	ct, err := base64.StdEncoding.DecodeString(env.Ciphertext)
 	if err != nil {
-		return nil, true, false, fmt.Errorf("密文载荷损坏: %w", err)
+		return nil, true, false, fmt.Errorf("%s", i18n.T("ai.transfer.ciphertextCorrupt", i18n.Vars{"err": err}))
 	}
 	iters := env.Iterations
 	if iters <= 0 {
@@ -128,7 +129,7 @@ func TryOpenEncryptedEnvelope(raw []byte, passphrase string) (plain []byte, isEn
 	}
 	dec, err := aead.Open(nil, nonce, ct, nil)
 	if err != nil {
-		return nil, true, false, errors.New("主密码错误或加密文件已损坏")
+		return nil, true, false, errors.New(i18n.T("ai.transfer.wrongPassphrase"))
 	}
 	if strings.EqualFold(env.Compression, "gzip") {
 		gzr, gErr := gzip.NewReader(bytes.NewReader(dec))
@@ -157,39 +158,39 @@ type zipJSONEntry struct {
 func readZipJSONEntries(data []byte) ([]zipJSONEntry, error) {
 	zr, err := zip.NewReader(bytes.NewReader(data), int64(len(data)))
 	if err != nil {
-		return nil, fmt.Errorf("ZIP 压缩包无效或已损坏: %w", err)
+		return nil, fmt.Errorf("%s", i18n.T("ai.transfer.zipInvalid", i18n.Vars{"err": err}))
 	}
 	if len(zr.File) > maxZipEntries {
-		return nil, fmt.Errorf("ZIP 文件条目数量超出安全上限 (%d > %d)", len(zr.File), maxZipEntries)
+		return nil, fmt.Errorf("%s", i18n.T("ai.transfer.zipTooManyEntries", i18n.Vars{"got": len(zr.File), "max": maxZipEntries}))
 	}
 	var total int64
 	out := make([]zipJSONEntry, 0, len(zr.File))
 	for _, f := range zr.File {
 		cleanName := filepath.ToSlash(filepath.Clean(f.Name))
 		if strings.HasPrefix(cleanName, "/") || strings.HasPrefix(cleanName, "..") || strings.Contains(cleanName, "../") {
-			return nil, fmt.Errorf("拦截到不安全的 ZIP 路径穿越条目: %s", f.Name)
+			return nil, fmt.Errorf("%s", i18n.T("ai.transfer.zipPathTraversal", i18n.Vars{"name": f.Name}))
 		}
 		if f.FileInfo().IsDir() || !strings.HasSuffix(strings.ToLower(cleanName), ".json") {
 			continue
 		}
 		if f.UncompressedSize64 > maxZipEntryBytes {
-			return nil, fmt.Errorf("ZIP 条目 %s 超过 32 MB 单文件上限", cleanName)
+			return nil, fmt.Errorf("%s", i18n.T("ai.transfer.zipEntryTooLarge", i18n.Vars{"name": cleanName}))
 		}
 		rc, oErr := f.Open()
 		if oErr != nil {
-			return nil, fmt.Errorf("解压 ZIP 条目 %s 失败: %w", cleanName, oErr)
+			return nil, fmt.Errorf("%s", i18n.T("ai.transfer.zipOpenEntryErr", i18n.Vars{"name": cleanName, "err": oErr}))
 		}
 		buf, rErr := io.ReadAll(io.LimitReader(rc, maxZipEntryBytes+1))
 		_ = rc.Close()
 		if rErr != nil {
-			return nil, fmt.Errorf("读取 ZIP 条目 %s 失败: %w", cleanName, rErr)
+			return nil, fmt.Errorf("%s", i18n.T("ai.transfer.zipReadEntryErr", i18n.Vars{"name": cleanName, "err": rErr}))
 		}
 		if int64(len(buf)) > maxZipEntryBytes {
-			return nil, fmt.Errorf("ZIP 条目 %s 解压后超出 32 MB 上限", cleanName)
+			return nil, fmt.Errorf("%s", i18n.T("ai.transfer.zipEntryDecompTooLarge", i18n.Vars{"name": cleanName}))
 		}
 		total += int64(len(buf))
 		if total > maxZipTotalBytes {
-			return nil, errors.New("ZIP 解压总大小超过安全上限 (64 MB)")
+			return nil, errors.New(i18n.T("ai.transfer.zipTotalTooLarge"))
 		}
 		out = append(out, zipJSONEntry{Name: cleanName, Raw: buf})
 	}

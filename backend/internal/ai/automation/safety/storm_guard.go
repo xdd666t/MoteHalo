@@ -1,11 +1,11 @@
 package safety
 
 import (
-	"fmt"
 	"strings"
 	"sync"
 
 	"motehalo/backend/internal/ai/spi"
+	"motehalo/backend/internal/core/i18n"
 )
 
 const (
@@ -228,7 +228,7 @@ func (g *GuardTracker) tripStormLocked(plat, reason string, nowMs int64) (int, i
 	g.stormLevel[plat] = level
 	g.lastStormAt[plat] = nowMs
 	g.stormUntil[plat] = nowMs + durMs
-	g.stormReason[plat] = spi.NonEmptyOr(strings.TrimSpace(reason), fmt.Sprintf("10 分钟内连续自动重启达 %d 次，触发指数退避熔断", AutoRestartStormMaxCount))
+	g.stormReason[plat] = spi.NonEmptyOr(strings.TrimSpace(reason), i18n.T("ai.automation.stormDefaultReason", i18n.Vars{"max": AutoRestartStormMaxCount}))
 	delete(g.restartTimes, plat)
 	g.wakeAt[plat] = nowMs + durMs
 	g.saveLocked(plat)
@@ -257,10 +257,10 @@ func (g *GuardTracker) CheckAndTripRestartGuard(platformID string, nowMs int64) 
 
 	last := kept[len(kept)-1]
 	if rem := AutoRestartUrgentFloorMs - (nowMs - last); rem > 0 {
-		return int((rem + 999) / 1000), 0, "客户端刚完成自动重启，处于防连切保护期", false, true
+		return int((rem + 999) / 1000), 0, i18n.T("ai.automation.stormProtectionActive"), false, true
 	}
 	if len(kept) >= AutoRestartStormMaxCount {
-		stormReason := fmt.Sprintf("10 分钟内已连续自动重启 %d 次，触发指数退避熔断以防止反复重启客户端", len(kept))
+		stormReason := i18n.T("ai.automation.stormTrippedReason", i18n.Vars{"count": len(kept)})
 		sec, lvl := g.tripStormLocked(plat, stormReason, nowMs)
 		return sec, lvl, g.stormReason[plat], true, true
 	}
@@ -282,12 +282,12 @@ func (g *GuardTracker) RestartGuardStatus(platformID string, nowMs int64) (remSe
 	}
 	last := kept[len(kept)-1]
 	if rem := AutoRestartUrgentFloorMs - (nowMs - last); rem > 0 {
-		return int((rem + 999) / 1000), false, 0, "客户端刚完成自动重启，处于防连切保护期"
+		return int((rem + 999) / 1000), false, 0, i18n.T("ai.automation.stormProtectionActive")
 	}
 	if len(kept) >= AutoRestartStormMaxCount {
 		nextTier := min(g.stormLevel[plat], len(stormBackoffTiersMs)-1)
 		return int((stormBackoffTiersMs[nextTier] + 999) / 1000), true, g.stormLevel[plat] + 1,
-			fmt.Sprintf("10 分钟内已连续自动重启 %d 次，下次触发将进入熔断退避", len(kept))
+			i18n.T("ai.automation.stormNextTripReason", i18n.Vars{"count": len(kept)})
 	}
 	return 0, false, 0, ""
 }

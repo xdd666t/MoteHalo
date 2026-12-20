@@ -10,7 +10,9 @@ import (
 
 	"motehalo/backend/internal/ai/spi"
 	"motehalo/backend/internal/ai/usage"
+	"motehalo/backend/internal/core/i18n"
 	"motehalo/backend/internal/feature/antigravity/convdb"
+	_ "motehalo/backend/internal/feature/antigravity/locales"
 	"motehalo/backend/internal/feature/antigravity/proto"
 )
 
@@ -64,10 +66,10 @@ func NewEngine(deps Deps) *Engine {
 
 func (e *Engine) UsageCapabilities() spi.UsageCapabilities {
 	return spi.UsageCapabilities{
-		Platform: proto.PlatformID, Mode: "token_full", SourceKind: "local", SourceLabel: "Antigravity 会话库 (.db)",
+		Platform: proto.PlatformID, Mode: "token_full", SourceKind: "local", SourceLabel: i18n.T("antigravity.usageSourceLabel"),
 		HasCacheMetrics: true, HasLatencyMetrics: true, HasErrorEvents: true, HasBucketPrediction: true,
 		HasPricingTable: true, HasSmartRefresh: true, CanManualSync: true,
-		DataSourceHint: "只读快照解析 ~/.gemini/antigravity/conversations/*.db（含 WAL）中的全量 Token、延迟与配额桶推算",
+		DataSourceHint: i18n.T("antigravity.usageSourceHint"),
 	}
 }
 
@@ -203,7 +205,7 @@ func (e *Engine) BuildAccountUsageSummary(_ context.Context, acc spi.StoredAccou
 		RequestCount: st.RequestCount, SuccessCount: st.SuccessCount, ErrorCount: st.ErrorCount,
 		TotalTokens: st.TotalTokens, InputTokens: st.InputTokens, CacheReadTokens: st.CacheReadTokens, OutputTokens: st.OutputTokens,
 		CacheHitPercent: st.CacheHitPercent, CostUsd: st.CostUsd, ObservedCostUsd: st.CostUsd, EstimatedTotalCostUsd: st.CostUsd,
-		CacheSavingsUsd: st.CacheSavingsUsd, MetricMode: "usd_budget", PeriodLabel: "周额", SyncStatus: "ready",
+		CacheSavingsUsd: st.CacheSavingsUsd, MetricMode: "usd_budget", PeriodLabel: i18n.T("antigravity.labelWeeklyQuota"), SyncStatus: "ready",
 	}
 	if q == nil || e.Calibrator == nil {
 		return sum
@@ -392,7 +394,7 @@ func applyWeeklyPoolSummary(sum *spi.AccountUsageSummary, observedWeeklyUsd floa
 		}
 	}
 	if sum.PredictionSource == "prior" || sum.PredictedWeeklyUsd <= 0 {
-		sum.MetricMode, sum.PeriodLabel = "usd_spent_only", "本周消费"
+		sum.MetricMode, sum.PeriodLabel = "usd_spent_only", i18n.T("antigravity.labelThisWeekSpend")
 	}
 }
 
@@ -403,7 +405,7 @@ func applySingleWeeklyBucket(sum *spi.AccountUsageSummary, b spi.BucketEstimate,
 	sum.PredictionConfidence = b.Confidence
 	sum.TotalCleanDeltaFrac = b.TotalCleanDeltaFrac
 	sum.CalibratedCycleCount = b.CalibratedCycleCount
-	sum.BudgetScopeLabel = agPoolDisplayName(b.PoolKey) + " 周额"
+	sum.BudgetScopeLabel = agPoolDisplayName(b.PoolKey) + i18n.T("antigravity.weeklyQuotaSuffix")
 	sum.CalibrationNote = usage.FormatBucketCalibrationNote(b)
 	if includeSync {
 		sum.SyncedOtherCostUsd = b.SyncedOtherCostUsd
@@ -443,7 +445,7 @@ func applyMultiWeeklyBuckets(sum *spi.AccountUsageSummary, active []spi.BucketEs
 	sum.CalibratedCycleCount = maxCycles
 	sum.PredictionSource = primary.Source
 	sum.PredictionConfidence = primary.Confidence
-	sum.BudgetScopeLabel = strings.Join(scopes, " + ") + " 周额"
+	sum.BudgetScopeLabel = strings.Join(scopes, " + ") + i18n.T("antigravity.weeklyQuotaSuffix")
 	sum.CalibrationNote = usage.FormatBucketCalibrationNote(primary)
 }
 

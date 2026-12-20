@@ -1,3 +1,5 @@
+import "./locales/zh-CN";
+import { t } from "@motehalo/core-i18n";
 import { defineStandardPlatformFeature } from "@motehalo/ai-workbench";
 import { QoderIcon } from "./QoderIcon";
 
@@ -6,8 +8,11 @@ const feature = defineStandardPlatformFeature({
   order: 20,
   defaultPinned: false,
   label: "Qoder",
-  description: "国内 / 国际严格渠道隔离配额、CN 活动签到与多开实例一键初始化",
-  keywords: ["qoder", "alibaba", "国内", "国际", "签到"],
+  get description() {
+    return t("qoder:manifest.description");
+  },
+  // @i18n-ignore: bilingual command palette search keywords
+  keywords: ["qoder", "alibaba", "国内", "国际", "cn", "global", "签到", "checkin"],
   icon: ({ size }) => <QoderIcon size={size} />,
 });
 

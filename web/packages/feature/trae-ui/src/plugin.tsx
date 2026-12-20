@@ -1,3 +1,5 @@
+import "./locales/zh-CN";
+import { t } from "@motehalo/core-i18n";
 import type { AIPlatformClientPlugin } from "@motehalo/ai-sdk";
 import { maskIdentity } from "@motehalo/ai-sdk";
 import { TraeAccountCard } from "./TraeAccountCard";
@@ -22,47 +24,69 @@ export const traeAIPlugin: AIPlatformClientPlugin<TraePayload, TraeQuota, TraeSe
   brandColorLight: "#0EA5E9",
   brandColorDark: "#38BDF8",
   brandSoftBg: "rgba(14, 165, 233, 0.12)",
-  usageMenuLabel: "Trae 用量分析",
+  get usageMenuLabel() {
+    return t("trae:plugin.usageMenuLabel");
+  },
   usagePriorBudgetFallback: (tier) => {
     const up = tier.trim().toUpperCase();
     if (up.includes("ULTRA")) return 120;
     if (up.includes("PRO") || up.includes("ENTERPRISE") || up.includes("TEAM")) return 40;
     return 10;
   },
-  tierFilterOptions: [
-    { value: "ULTRA", label: "ULTRA" },
-    { value: "PRO", label: "PRO" },
-    { value: "ENTERPRISE", label: "企业版" },
-    { value: "FREE", label: "FREE" },
-  ],
-  shortHint: "四变体",
-  localImportDesc:
-    "自动使用 ByteCrypto 解密读取本机 Trae 国内版 / 国际版 / SOLO 四变体 storage.json 登录态，导入后自动同步配额与 CN 签到状态。",
-  tokenImportPlaceholder:
-    "粘贴 Trae storage.json 凭据、token / refresh_token 或 JSON 对象/数组（按上方变体归属）",
-  oauthButtonLabel: "Trae 网页授权登录",
-  isolationHint:
-    "支持四变体独立目录隔离多开 + 粘性设备指纹 + 代理回环桥；切号仅作用同变体实例，互不串写。",
-  instanceVariantOptions: [
-    { value: "", label: "跟随绑定账号渠道（默认）" },
-    { value: "trae_cn", label: "Trae CN（国内版）" },
-    { value: "trae", label: "Trae（国际版）" },
-    { value: "trae_solo_cn", label: "Trae SOLO CN" },
-    { value: "trae_solo", label: "Trae SOLO 国际" },
-  ],
+  get tierFilterOptions() {
+    return [
+      { value: "ULTRA", label: "ULTRA" },
+      { value: "PRO", label: "PRO" },
+      { value: "ENTERPRISE", label: t("trae:tier.enterprise") },
+      { value: "FREE", label: "FREE" },
+    ];
+  },
+  get shortHint() {
+    return t("trae:plugin.shortHint");
+  },
+  get localImportDesc() {
+    return t("trae:plugin.localImportDesc");
+  },
+  get tokenImportPlaceholder() {
+    return t("trae:plugin.tokenImportPlaceholder");
+  },
+  get oauthButtonLabel() {
+    return t("trae:plugin.oauthButtonLabel");
+  },
+  get isolationHint() {
+    return t("trae:plugin.isolationHint");
+  },
+  get instanceVariantOptions() {
+    return [
+      { value: "", label: t("trae:variant.followAccount") },
+      { value: "trae_cn", label: t("trae:variant.traeCnOption") },
+      { value: "trae", label: t("trae:variant.traeGlobalOption") },
+      { value: "trae_solo_cn", label: t("trae:variant.traeSoloCnOption") },
+      { value: "trae_solo", label: t("trae:variant.traeSoloGlobalOption") },
+    ];
+  },
   supportsExtensionsIsolation: true,
-  refreshProfileTags: ["四变体配额同步", "CN 每日签到", "按变体分区筛选"],
-  refreshTransportDesc:
-    "按账号变体路由至对应国内 / 国际 / SOLO 接口同步积分、Fast 请求与 USD 用量，CN 变体同步签到状态。",
-  refreshSkipRuleDesc: "自动跳过需重新登录的失效账号。",
+  get refreshProfileTags() {
+    return [t("trae:plugin.tagQuota"), t("trae:plugin.tagCheckin"), t("trae:plugin.tagFilter")];
+  },
+  get refreshTransportDesc() {
+    return t("trae:plugin.refreshTransportDesc");
+  },
+  get refreshSkipRuleDesc() {
+    return t("trae:plugin.refreshSkipRuleDesc");
+  },
   checkinTabLabel: "Trae CN",
-  autoGuardSwitchDesc: "自动按同变体优先从健康账号池择优切换",
-  clientPathEntries: [
-    { key: "trae_cn", label: "Trae CN（国内版）" },
-    { key: "trae", label: "Trae（国际版）" },
-    { key: "trae_solo_cn", label: "TRAE SOLO CN" },
-    { key: "trae_solo", label: "TRAE SOLO（国际版）" },
-  ],
+  get autoGuardSwitchDesc() {
+    return t("trae:plugin.autoGuardSwitchDesc");
+  },
+  get clientPathEntries() {
+    return [
+      { key: "trae_cn", label: t("trae:variant.traeCnOption") },
+      { key: "trae", label: t("trae:variant.traeGlobalOption") },
+      { key: "trae_solo_cn", label: "TRAE SOLO CN" },
+      { key: "trae_solo", label: t("trae:variant.clientSoloGlobal") },
+    ];
+  },
   order: 40,
   defaultPinned: false,
   renderIcon: (props) => <TraeIcon {...props} />,
@@ -84,8 +108,10 @@ export const traeAIPlugin: AIPlatformClientPlugin<TraePayload, TraeQuota, TraeSe
       planLabel: (q?.planLabel || p.planType || vLabel).toUpperCase(),
       isActive: ctx.isActive,
       chips,
-      creditsText: q?.creditsUnlimited ? `${vLabel} · 无限制` : `${vLabel} · 待刷新`,
-      warning: acc.requiresReauth ? acc.reauthReason || "需重登" : acc.quotaError,
+      creditsText: q?.creditsUnlimited
+        ? t("trae:plugin.unlimitedWithVariant", { vLabel })
+        : t("trae:plugin.pendingRefresh", { vLabel }),
+      warning: acc.requiresReauth ? acc.reauthReason || t("trae:plugin.reauthNeeded") : acc.quotaError,
       canRefresh: true,
       canCheckin: isTraeCNVariant(variant),
       checkedInToday: p.checkin?.checkedInToday,
@@ -97,10 +123,10 @@ export const traeAIPlugin: AIPlatformClientPlugin<TraePayload, TraeQuota, TraeSe
     const variant = p.variant || acc.partitionKey || "trae_cn";
     const vLabel = formatTraeVariantLabel(variant);
     const summary = q?.creditsUnlimited
-      ? `${vLabel} · 无限制`
+      ? t("trae:plugin.unlimitedWithVariant", { vLabel })
       : q?.hasUsage
-        ? `${vLabel} · 剩余 ${q.remainingPercent}%`
-        : `${vLabel} · 待刷新`;
+        ? t("trae:plugin.remainingPct", { vLabel, pct: q.remainingPercent })
+        : t("trae:plugin.pendingRefresh", { vLabel });
     const rawIdentity = acc.identity || p.userId || p.nickname || acc.id;
     return {
       platform: "trae",
@@ -112,7 +138,7 @@ export const traeAIPlugin: AIPlatformClientPlugin<TraePayload, TraeQuota, TraeSe
       planLabel: (q?.planLabel || p.planType || vLabel).toUpperCase(),
       quotaSummary: summary,
       quotaPercent: q?.hasUsage ? (q.creditsUnlimited ? 100 : q.remainingPercent) : undefined,
-      statusWarn: acc.requiresReauth ? acc.reauthReason || "需重登" : acc.quotaError,
+      statusWarn: acc.requiresReauth ? acc.reauthReason || t("trae:plugin.reauthNeeded") : acc.quotaError,
       isActive: ctx.isActive,
       canRefresh: true,
       canCheckin: isTraeCNVariant(variant),

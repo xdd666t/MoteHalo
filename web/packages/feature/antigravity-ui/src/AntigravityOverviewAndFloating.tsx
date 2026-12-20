@@ -1,7 +1,9 @@
+import "./locales/zh-CN";
 import React from "react";
 import { Clock, Loader2 } from "lucide-react";
 import { useAppEnvironment } from "@motehalo/app-desktop-ipc";
 import { MoteHaloBadge, MoteHaloProgressBar, MoteHaloSwitch, showMoteHaloToast } from "@motehalo/core-design-system";
+import { t, useAppLocale } from "@motehalo/core-i18n";
 import {
   formatLiveQuotaTooltip,
   maskIdentity,
@@ -71,6 +73,7 @@ const MiniQuotaCell: React.FC<{
 export const ActiveAntigravitySummary: React.FC<{
   readonly ctx: PlatformOverviewBodyContext<AntigravityPayload, AntigravityQuota>;
 }> = ({ ctx }) => {
+  useAppLocale();
   const { account, privacyMode, nowMs } = ctx;
   const tier = formatAntigravityTier(account.quota?.subscriptionTier);
   const eff = getEffectiveAntigravityQuota(account.quota?.buckets, nowMs, {
@@ -102,7 +105,7 @@ export const ActiveAntigravitySummary: React.FC<{
         </div>
       ) : (
         <div className="text-[11px]" style={{ color: "var(--motehalo-text-tertiary)" }}>
-          {account.quota?.isForbidden ? "账号受限，需验证" : "尚未拉取模型配额"}
+          {t(account.quota?.isForbidden ? "antigravity:overview.accountRestricted" : "antigravity:overview.noQuota")}
         </div>
       )}
     </div>
@@ -112,6 +115,7 @@ export const ActiveAntigravitySummary: React.FC<{
 export const FloatingAntigravityBody: React.FC<{
   readonly ctx: PlatformOverviewBodyContext<AntigravityPayload, AntigravityQuota>;
 }> = ({ ctx }) => {
+  useAppLocale();
   const { account, privacyMode, nowMs, refreshing } = ctx;
   const eff = getEffectiveAntigravityQuota(account.quota?.buckets, nowMs, {
     isForbidden: account.quota?.isForbidden,
@@ -128,8 +132,8 @@ export const FloatingAntigravityBody: React.FC<{
           {refreshing && (
             <span
               role="status"
-              title="正在刷新配额"
-              aria-label="正在刷新配额"
+              title={t("antigravity:overview.refreshingQuota")}
+              aria-label={t("antigravity:overview.refreshingQuota")}
               data-testid="popover-active-refresh-spinner"
               className="inline-flex shrink-0 items-center"
             >
@@ -154,7 +158,7 @@ export const FloatingAntigravityBody: React.FC<{
         </div>
       ) : (
         <div className="text-[11px]" style={{ color: "var(--motehalo-text-tertiary)" }}>
-          待刷新模型配额
+          {t("antigravity:overview.pendingQuota")}
         </div>
       )}
     </>
@@ -164,6 +168,7 @@ export const FloatingAntigravityBody: React.FC<{
 export const AntigravityLinkageSection: React.FC<{
   readonly ctx: PlatformSettingsRenderContext<AntigravitySettings>;
 }> = ({ ctx }) => {
+  useAppLocale();
   const s = ctx.settings ?? {};
   return (
     <div
@@ -174,21 +179,21 @@ export const AntigravityLinkageSection: React.FC<{
       }}
     >
       <div className="text-xs font-semibold" style={{ color: "var(--motehalo-text-primary)" }}>
-        Antigravity 三端同步（Desktop + IDE + CLI）
+        {t("antigravity:overview.linkageTitle")}
       </div>
       <div className="flex items-center justify-between gap-3">
         <div>
           <div className="text-xs font-medium" style={{ color: "var(--motehalo-text-primary)" }}>
-            同步写入 IDE `state.vscdb`
+            {t("antigravity:overview.syncIdeTitle")}
           </div>
           <div className="text-[11px]" style={{ color: "var(--motehalo-text-tertiary)" }}>
-            使用 SQLite BEGIN IMMEDIATE 排他事务原子更新 Antigravity IDE
+            {t("antigravity:overview.syncIdeDesc")}
           </div>
         </div>
         <MoteHaloSwitch
           checked={s.syncIde !== false}
           onChange={(v) => ctx.onChange({ ...s, syncIde: v })}
-          ariaLabel="同步写入 Antigravity IDE"
+          ariaLabel={t("antigravity:overview.syncIdeAria")}
         />
       </div>
       <div
@@ -197,16 +202,16 @@ export const AntigravityLinkageSection: React.FC<{
       >
         <div>
           <div className="text-xs font-medium" style={{ color: "var(--motehalo-text-primary)" }}>
-            同步写入 agy CLI 会话文件
+            {t("antigravity:overview.syncCliTitle")}
           </div>
           <div className="text-[11px]" style={{ color: "var(--motehalo-text-tertiary)" }}>
-            若已初始化 ~/.gemini/antigravity-cli，切号时同步刷新令牌
+            {t("antigravity:overview.syncCliDesc")}
           </div>
         </div>
         <MoteHaloSwitch
           checked={s.syncCli !== false}
           onChange={(v) => ctx.onChange({ ...s, syncCli: v })}
-          ariaLabel="同步写入 agy CLI"
+          ariaLabel={t("antigravity:overview.syncCliAria")}
         />
       </div>
       <div
@@ -215,16 +220,16 @@ export const AntigravityLinkageSection: React.FC<{
       >
         <div>
           <div className="text-xs font-medium" style={{ color: "var(--motehalo-text-primary)" }}>
-            切号时清理外部 IDE 的 Antigravity ACP/CLI 进程
+            {t("antigravity:overview.stopAcpTitle")}
           </div>
           <div className="text-[11px]" style={{ color: "var(--motehalo-text-tertiary)" }}>
-            仅结束共享全局凭据的 ACP/CLI 子进程（如 Android Studio ACP，不关闭宿主 IDE），防止旧账号定时刷新回弹
+            {t("antigravity:overview.stopAcpDesc")}
           </div>
         </div>
         <MoteHaloSwitch
           checked={s.stopExternalAcp !== false}
           onChange={(v) => ctx.onChange({ ...s, stopExternalAcp: v })}
-          ariaLabel="切号时清理外部 ACP/CLI 进程"
+          ariaLabel={t("antigravity:overview.stopAcpAria")}
         />
       </div>
     </div>
@@ -238,6 +243,7 @@ export const AntigravityFloatingHost: React.FC<{
     AntigravitySettings
   >;
 }> = ({ ctx }) => {
+  useAppLocale();
   const env = useAppEnvironment();
   const updateGlobalSettings = useAIStore((s) => s.updateGlobalSettings);
   const refreshAccount = useAIStore((s) => s.refreshAccount);
@@ -248,7 +254,7 @@ export const AntigravityFloatingHost: React.FC<{
       visible
       onPickManualPath={async () => {
         const res = await env.backend
-          .call("host.pickFile", { title: "选择 Antigravity CLI (agy) 可执行文件" })
+          .call("host.pickFile", { title: t("antigravity:overview.pickAgyTitle") })
           .catch(() => null);
         return res?.path ?? null;
       }}
@@ -265,8 +271,8 @@ export const AntigravityFloatingHost: React.FC<{
       onCopyText={async (text, label) => {
         await env.backend
           .call("host.writeClipboard", { text })
-          .then(() => showMoteHaloToast(`已复制${label}`))
-          .catch(() => showMoteHaloToast("复制失败"));
+          .then(() => showMoteHaloToast(t("antigravity:overview.copiedLabel", { label })))
+          .catch(() => showMoteHaloToast(t("antigravity:overview.copyFailed")));
       }}
       onRefreshAfterInstall={async () => {
         const activeId = ctx.snapshot.activeAccountId;

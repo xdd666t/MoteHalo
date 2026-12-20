@@ -1,6 +1,8 @@
+import "./locales/zh-CN";
 import React from "react";
 import { CalendarClock, Coins, Flame, Info } from "lucide-react";
 import { MoteHaloSelect } from "@motehalo/core-design-system";
+import { t, useAppLocale } from "@motehalo/core-i18n";
 import {
   formatCycleShort,
   formatUsageDateTime,
@@ -19,11 +21,11 @@ export interface KiroCreditsLedgerTabProps {
   readonly onChangeAccount?: (key: string) => void;
 }
 
-const KiroPresets: readonly { readonly id: string; readonly label: string }[] = [
-  { id: "weeklyQuota", label: "当前计费周期" },
-  { id: "week", label: "本周" },
-  { id: "30d", label: "近 30 天" },
-  { id: "all", label: "全部记录" },
+const KiroPresets: readonly { readonly id: string; readonly labelKey: string }[] = [
+  { id: "weeklyQuota", labelKey: "kiro:ledger.presetCycle" },
+  { id: "week", labelKey: "kiro:ledger.presetWeek" },
+  { id: "30d", labelKey: "kiro:ledger.preset30d" },
+  { id: "all", labelKey: "kiro:ledger.presetAll" },
 ];
 
 export const KiroCreditsLedgerTab: React.FC<KiroCreditsLedgerTabProps> = ({
@@ -35,6 +37,7 @@ export const KiroCreditsLedgerTab: React.FC<KiroCreditsLedgerTabProps> = ({
   onChangePreset,
   onChangeAccount,
 }) => {
+  useAppLocale();
   if (loading && !dashboard) {
     return (
       <div className="flex flex-col gap-3">
@@ -79,8 +82,7 @@ export const KiroCreditsLedgerTab: React.FC<KiroCreditsLedgerTabProps> = ({
           style={{ color: "var(--usage-primary, var(--motehalo-accent))" }}
         />
         <span>
-          {dashboard?.capabilities?.limitationNotice ||
-            "Kiro 官方接口与 IDE 本地存储均未暴露单次请求的真实 Token 与缓存命中率；此处仅记录每次刷新 Get-Usage-Limits 观测到的真实 Prompt Credits 扣减快照。"}
+          {dashboard?.capabilities?.limitationNotice || t("kiro:ledger.defaultNotice")}
         </span>
       </div>
 
@@ -88,7 +90,7 @@ export const KiroCreditsLedgerTab: React.FC<KiroCreditsLedgerTabProps> = ({
       <div className="flex flex-wrap items-center gap-2.5">
         <MoteHaloSelect
           compact
-          aria-label="时间范围"
+          aria-label={t("kiro:ledger.timeRangeAria")}
           value={normalizedPreset}
           onValueChange={(v) => onChangePreset?.(v)}
           className="h-[34px] w-auto min-w-[144px] whitespace-nowrap rounded-full pl-3.5 pr-3 text-[13px] font-normal"
@@ -99,14 +101,14 @@ export const KiroCreditsLedgerTab: React.FC<KiroCreditsLedgerTabProps> = ({
         >
           {KiroPresets.map((opt) => (
             <option key={opt.id} value={opt.id}>
-              {opt.label}
+              {t(opt.labelKey)}
             </option>
           ))}
         </MoteHaloSelect>
 
         <MoteHaloSelect
           compact
-          aria-label="筛选账号"
+          aria-label={t("kiro:ledger.accountFilterAria")}
           value={accountKey || dashboard?.selectedAccount || "all"}
           onValueChange={(v) => onChangeAccount?.(v)}
           className="h-[34px] w-auto min-w-[144px] max-w-[240px] rounded-full pl-3.5 pr-3 text-[13px] font-normal"
@@ -115,7 +117,7 @@ export const KiroCreditsLedgerTab: React.FC<KiroCreditsLedgerTabProps> = ({
             border: "1px solid var(--usage-card-border, var(--motehalo-border))",
           }}
         >
-          <option value="all">全部 Kiro 账号</option>
+          <option value="all">{t("kiro:ledger.allAccounts")}</option>
           {accounts.map((a) => (
             <option key={a} value={a}>
               {maskIdentity(a, privacyMode)}
@@ -128,7 +130,7 @@ export const KiroCreditsLedgerTab: React.FC<KiroCreditsLedgerTabProps> = ({
             className="text-[12px] tabular-nums"
             style={{ color: "var(--motehalo-text-tertiary)" }}
           >
-            下次重置：{formatCycleShort(dashboard.rangeResetMs)}
+            {t("kiro:ledger.nextReset", { time: formatCycleShort(dashboard.rangeResetMs) })}
           </span>
         ) : null}
       </div>
@@ -144,7 +146,7 @@ export const KiroCreditsLedgerTab: React.FC<KiroCreditsLedgerTabProps> = ({
         >
           <div className="flex items-center justify-between gap-2">
             <span className="text-[12px] font-normal" style={{ color: "var(--motehalo-text-tertiary)" }}>
-              本周期已耗 Credits
+              {t("kiro:ledger.usedTitle")}
             </span>
             <span
               className="inline-flex h-7 w-7 items-center justify-center rounded-[8px]"
@@ -166,8 +168,10 @@ export const KiroCreditsLedgerTab: React.FC<KiroCreditsLedgerTabProps> = ({
             className="text-[12px] tabular-nums"
             style={{ color: "var(--motehalo-text-secondary)" }}
           >
-            总配额 {totalCr > 0 ? totalCr.toFixed(0) : "-"} Cr · 剩余{" "}
-            {totalCr > 0 ? Math.max(0, totalCr - usedCr).toFixed(1) : "-"} Cr
+            {t("kiro:ledger.usedMeta", {
+              total: totalCr > 0 ? totalCr.toFixed(0) : "-",
+              remaining: totalCr > 0 ? Math.max(0, totalCr - usedCr).toFixed(1) : "-",
+            })}
           </div>
           <UsageSparkline
             values={(dashboard?.series ?? []).map((p) => p.costUsd)}
@@ -184,7 +188,7 @@ export const KiroCreditsLedgerTab: React.FC<KiroCreditsLedgerTabProps> = ({
         >
           <div className="flex items-center justify-between gap-2">
             <span className="text-[12px] font-normal" style={{ color: "var(--motehalo-text-tertiary)" }}>
-              日均燃尽速率
+              {t("kiro:ledger.burnTitle")}
             </span>
             <span
               className="inline-flex h-7 w-7 items-center justify-center rounded-[8px]"
@@ -207,8 +211,8 @@ export const KiroCreditsLedgerTab: React.FC<KiroCreditsLedgerTabProps> = ({
             style={{ color: "var(--motehalo-text-secondary)" }}
           >
             {estDays != null && estDays > 0
-              ? `按当前节奏预计可用约 ${Math.round(estDays)} 天`
-              : "刷新多次后自动估算日均消耗"}
+              ? t("kiro:ledger.estDays", { days: Math.round(estDays) })
+              : t("kiro:ledger.estPending")}
           </div>
         </div>
 
@@ -221,7 +225,7 @@ export const KiroCreditsLedgerTab: React.FC<KiroCreditsLedgerTabProps> = ({
         >
           <div className="flex items-center justify-between gap-2">
             <span className="text-[12px] font-normal" style={{ color: "var(--motehalo-text-tertiary)" }}>
-              快照观测次数
+              {t("kiro:ledger.obsTitle")}
             </span>
             <span
               className="inline-flex h-7 w-7 items-center justify-center rounded-[8px]"
@@ -240,7 +244,7 @@ export const KiroCreditsLedgerTab: React.FC<KiroCreditsLedgerTabProps> = ({
             {ledger.length}
           </div>
           <div className="text-[12px]" style={{ color: "var(--motehalo-text-tertiary)" }}>
-            每次刷新 Kiro 配额时自动记录扣减增量
+            {t("kiro:ledger.obsMeta")}
           </div>
         </div>
       </div>
@@ -258,15 +262,15 @@ export const KiroCreditsLedgerTab: React.FC<KiroCreditsLedgerTabProps> = ({
           style={{ borderBottom: "1px solid var(--usage-card-border, var(--motehalo-border))" }}
         >
           <span className="text-[14px] font-medium" style={{ color: "var(--motehalo-text-primary)" }}>
-            Credits 刷新变动流水
+            {t("kiro:ledger.tableTitle")}
           </span>
           <span className="text-[11.5px]" style={{ color: "var(--motehalo-text-tertiary)" }}>
-            按时间倒序展示最近 90 天快照
+            {t("kiro:ledger.tableSubtitle")}
           </span>
         </div>
         {ledger.length === 0 ? (
           <div className="py-8 text-center text-xs" style={{ color: "var(--motehalo-text-tertiary)" }}>
-            暂无 Kiro 刷新快照记录，点击账号卡片刷新按钮后会自动开始累积趋势。
+            {t("kiro:ledger.emptyHint")}
           </div>
         ) : (
           <div className="overflow-x-auto">
@@ -279,11 +283,11 @@ export const KiroCreditsLedgerTab: React.FC<KiroCreditsLedgerTabProps> = ({
                     borderBottom: "1px solid var(--usage-card-border, var(--motehalo-border))",
                   }}
                 >
-                  <th className="px-4 font-normal">观测时间</th>
-                  <th className="px-3 font-normal">账号</th>
-                  <th className="px-3 text-right font-normal">本次增量</th>
-                  <th className="px-3 text-right font-normal">累计已耗</th>
-                  <th className="px-4 text-right font-normal">剩余比例</th>
+                  <th className="px-4 font-normal">{t("kiro:ledger.colTime")}</th>
+                  <th className="px-3 font-normal">{t("kiro:ledger.colAccount")}</th>
+                  <th className="px-3 text-right font-normal">{t("kiro:ledger.colDelta")}</th>
+                  <th className="px-3 text-right font-normal">{t("kiro:ledger.colTotal")}</th>
+                  <th className="px-4 text-right font-normal">{t("kiro:ledger.colRemaining")}</th>
                 </tr>
               </thead>
               <tbody>

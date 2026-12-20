@@ -1,6 +1,7 @@
 import React from "react";
 import { ArrowLeftRight, BarChart3, BellRing, CalendarCheck2, HardDrive } from "lucide-react";
 import { MoteHaloBadge } from "@motehalo/core-design-system";
+import { t, useAppLocale } from "@motehalo/core-i18n";
 import type { AccountLocalActivity } from "@motehalo/ai-sdk";
 import { formatDurationZh, formatFullDateTime } from "./riskHelpers";
 
@@ -13,6 +14,7 @@ export const DetailLocalActivityTab: React.FC<DetailLocalActivityTabProps> = ({
   loading,
   activity,
 }) => {
+  useAppLocale();
   const switches = activity?.switchHistory ?? [];
   const checkins = activity?.checkinLogs ?? [];
   const wakeups = activity?.wakeupHistory ?? [];
@@ -29,7 +31,7 @@ export const DetailLocalActivityTab: React.FC<DetailLocalActivityTabProps> = ({
         }}
       >
         <HardDrive size={13} className="shrink-0" style={{ color: "var(--motehalo-accent)" }} />
-        <span>本页数据仅存储在当前设备本地 SQLite，绝不参与 WebDAV 跨机同步或云端备份。</span>
+        <span>{t("aiWorkbench:detail.localOnlyNotice")}</span>
       </div>
 
       {/* 本机用量统计摘要 */}
@@ -39,17 +41,17 @@ export const DetailLocalActivityTab: React.FC<DetailLocalActivityTabProps> = ({
       >
         <div className="flex items-center gap-1.5 text-xs font-semibold" style={{ color: "var(--motehalo-text-primary)" }}>
           <BarChart3 size={13} />
-          <span>本机用量统计摘要</span>
+          <span>{t("aiWorkbench:detail.usageSummaryTitle")}</span>
         </div>
         {usage ? (
           <div className="grid grid-cols-3 gap-2.5">
-            <LocalMetricBox label="当前窗口估算消费" value={`$${usage.costUsd.toFixed(2)}`} />
+            <LocalMetricBox label={t("aiWorkbench:detail.usageCostLabel")} value={`$${usage.costUsd.toFixed(2)}`} />
             <LocalMetricBox
-              label="本机请求 / 失败"
-              value={`${usage.requestCount} 次${usage.errorCount > 0 ? ` (${usage.errorCount} 错)` : ""}`}
+              label={t("aiWorkbench:detail.usageReqLabel")}
+              value={`${t("aiWorkbench:detail.usageReqValue", { count: usage.requestCount })}${usage.errorCount > 0 ? t("aiWorkbench:detail.usageReqErrSuffix", { errors: usage.errorCount }) : ""}`}
             />
             <LocalMetricBox
-              label="累计 Tokens"
+              label={t("aiWorkbench:detail.usageTokensLabel")}
               value={
                 usage.totalTokens >= 1_000_000
                   ? `${(usage.totalTokens / 1_000_000).toFixed(2)}M`
@@ -61,7 +63,7 @@ export const DetailLocalActivityTab: React.FC<DetailLocalActivityTabProps> = ({
           </div>
         ) : (
           <div className="text-[11px]" style={{ color: "var(--motehalo-text-tertiary)" }}>
-            {loading ? "正在读取本机用量统计…" : "当前设备尚未记录该账号的本机用量。"}
+            {loading ? t("aiWorkbench:detail.usageLoading") : t("aiWorkbench:detail.usageEmpty")}
           </div>
         )}
       </section>
@@ -74,12 +76,12 @@ export const DetailLocalActivityTab: React.FC<DetailLocalActivityTabProps> = ({
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-1.5 text-xs font-semibold" style={{ color: "var(--motehalo-text-primary)" }}>
             <ArrowLeftRight size={13} />
-            <span>本机切号记录 ({switches.length})</span>
+            <span>{t("aiWorkbench:detail.switchHistoryTitle", { count: switches.length })}</span>
           </div>
         </div>
         {switches.length === 0 ? (
           <div className="text-[11px]" style={{ color: "var(--motehalo-text-tertiary)" }}>
-            当前设备暂无该账号的切号历史。
+            {t("aiWorkbench:detail.switchHistoryEmpty")}
           </div>
         ) : (
           <div className="flex flex-col gap-1.5">
@@ -100,13 +102,13 @@ export const DetailLocalActivityTab: React.FC<DetailLocalActivityTabProps> = ({
                     }
                   >
                     {item.trigger === "external_detected"
-                      ? "外部变更"
+                      ? t("aiWorkbench:detail.triggerExternal")
                       : item.trigger === "auto"
-                        ? "自动切号"
-                        : "手动切号"}
+                        ? t("aiWorkbench:detail.triggerAuto")
+                        : t("aiWorkbench:detail.triggerManual")}
                   </MoteHaloBadge>
                   <span className="truncate" style={{ color: "var(--motehalo-text-primary)" }}>
-                    {item.reason || item.writtenTarget || "切换至该账号"}
+                    {item.reason || item.writtenTarget || t("aiWorkbench:detail.switchReasonFallback")}
                   </span>
                 </div>
                 <span className="shrink-0 font-mono text-[10.5px] tabular-nums" style={{ color: "var(--motehalo-text-tertiary)" }}>
@@ -126,11 +128,11 @@ export const DetailLocalActivityTab: React.FC<DetailLocalActivityTabProps> = ({
         >
           <div className="flex items-center gap-1.5 text-xs font-semibold" style={{ color: "var(--motehalo-text-primary)" }}>
             <CalendarCheck2 size={13} />
-            <span>近期签到 ({checkins.length})</span>
+            <span>{t("aiWorkbench:detail.recentCheckinsTitle", { count: checkins.length })}</span>
           </div>
           {checkins.length === 0 ? (
             <div className="text-[11px]" style={{ color: "var(--motehalo-text-tertiary)" }}>
-              暂无本机签到记录
+              {t("aiWorkbench:detail.recentCheckinsEmpty")}
             </div>
           ) : (
             <div className="flex flex-col gap-1.5">
@@ -158,11 +160,11 @@ export const DetailLocalActivityTab: React.FC<DetailLocalActivityTabProps> = ({
         >
           <div className="flex items-center gap-1.5 text-xs font-semibold" style={{ color: "var(--motehalo-text-primary)" }}>
             <BellRing size={13} />
-            <span>定时唤醒 ({wakeups.length})</span>
+            <span>{t("aiWorkbench:detail.recentWakeupsTitle", { count: wakeups.length })}</span>
           </div>
           {wakeups.length === 0 ? (
             <div className="text-[11px]" style={{ color: "var(--motehalo-text-tertiary)" }}>
-              暂无本机唤醒记录
+              {t("aiWorkbench:detail.recentWakeupsEmpty")}
             </div>
           ) : (
             <div className="flex flex-col gap-1.5">

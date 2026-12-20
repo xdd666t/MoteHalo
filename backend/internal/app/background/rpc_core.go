@@ -13,6 +13,7 @@ import (
 	"motehalo/backend/internal/ai/spi"
 	"motehalo/backend/internal/core/contract"
 	"motehalo/backend/internal/core/foundation"
+	"motehalo/backend/internal/core/i18n"
 	"motehalo/backend/internal/core/persistence"
 	"motehalo/backend/internal/core/platform"
 	"motehalo/backend/internal/feature/freebies"
@@ -79,7 +80,7 @@ func (g *RuntimeGraph) registerCoreRPC() {
 	case "close":
 		host.CloseUsageWindow()
 	default:
-		return nil, fmt.Errorf("未知窗口操作")
+		return nil, fmt.Errorf("%s", i18n.T("background.rpc.unknownWindowAction"))
 	}; return map[string]bool{"standalone": true}, nil })
 	g.registerHostDialogRPC()
 	g.registerTraceAndDiagnosticsRPC()
@@ -195,7 +196,7 @@ func (g *RuntimeGraph) registerHostDialogRPC() {
 		}
 		var filters []foundation.FileFilter
 		if len(p.Extensions) > 0 {
-			filters = []foundation.FileFilter{{Name: "支持的文件", Extensions: p.Extensions}}
+			filters = []foundation.FileFilter{{Name: i18n.T("background.rpc.supportedFiles"), Extensions: p.Extensions}}
 		}
 		defDir := g.resolveDialogDefaultDir(p.DefaultDir, "shell.last_file_dir")
 		files, pickErr := foundation.PickFiles(p.Title, defDir, true, filters)
@@ -258,7 +259,7 @@ func (g *RuntimeGraph) handlePickSavePathRPC(ctx context.Context, raw json.RawMe
 	}
 	var filters []foundation.FileFilter
 	if len(p.Extensions) > 0 {
-		filters = []foundation.FileFilter{{Name: "导出文件", Extensions: p.Extensions}}
+		filters = []foundation.FileFilter{{Name: i18n.T("background.rpc.exportFiles"), Extensions: p.Extensions}}
 	}
 	defName := g.resolveSaveDefaultName(p.DefaultName)
 	dest, pickErr := foundation.SaveFileDialog(p.Title, defName, filters)
@@ -281,7 +282,7 @@ func (g *RuntimeGraph) handleSaveFileAsRPC(ctx context.Context, raw json.RawMess
 	src := filepath.Clean(p.SourcePath)
 	data, err := os.ReadFile(src)
 	if err != nil {
-		return nil, fmt.Errorf("读取源文件失败: %w", err)
+		return nil, fmt.Errorf(i18n.T("background.rpc.readSourceFailed"), err)
 	}
 	defPath := p.DefaultName
 	if defPath == "" {
@@ -416,7 +417,7 @@ func (g *RuntimeGraph) handleImportBackupRPC(ctx context.Context, raw json.RawMe
 		return nil, err
 	}
 	if prev.NeedsPassword || bundle == nil {
-		return nil, fmt.Errorf("该备份已加密，请先输入解密主密码")
+		return nil, fmt.Errorf("%s", i18n.T("background.rpc.encryptedBackupNeedPass"))
 	}
 	restoredSettings, err := g.restoreBackupSettingsDomain(ctx, p.RestoreSettings, bundle)
 	if err != nil {

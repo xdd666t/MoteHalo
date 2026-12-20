@@ -14,6 +14,7 @@ import (
 
 	"motehalo/backend/internal/ai/hostenv"
 	"motehalo/backend/internal/ai/spi"
+	"motehalo/backend/internal/core/i18n"
 	"motehalo/backend/internal/core/persistence"
 )
 
@@ -124,10 +125,10 @@ func readAuthFileRecord(path string) (*localAuthRecord, bool) {
 
 func writeAuthToDataDir(dataDir string, pl Payload, creds Credentials) (string, error) {
 	if strings.TrimSpace(creds.AccessToken) == "" {
-		return "", errors.New("该 MiniMax Code 账号缺少 Access Token")
+		return "", errors.New(i18n.T("minimaxcode.accountMissingAccessToken"))
 	}
 	if strings.TrimSpace(creds.RefreshToken) == "" {
-		return "", errors.New("该 MiniMax Code 账号缺少 refreshToken，无法切换写入 auth.json")
+		return "", errors.New(i18n.T("minimaxcode.missingRefreshTokenSwitch"))
 	}
 	scope := authScope{BuildEnv: normalizeBuildEnv(pl.BuildEnv), Region: NormalizeRegion(pl.Region)}
 	nsHome := namespaceHome(dataDir, scope)
@@ -176,7 +177,7 @@ func writeAuthToDataDir(dataDir string, pl Payload, creds Credentials) (string, 
 		return "", err
 	}
 	if err := persistence.AtomicWriteFile(authPath, append(authBytes, '\n'), 0o600); err != nil {
-		return "", fmt.Errorf("写入 MiniMax Code auth.json 失败: %w", err)
+		return "", fmt.Errorf("%s: %w", i18n.T("minimaxcode.writeAuthFailed"), err)
 	}
 
 	stateDoc := map[string]any{
@@ -196,7 +197,7 @@ func writeAuthToDataDir(dataDir string, pl Payload, creds Credentials) (string, 
 		return "", err
 	}
 	if err := persistence.AtomicWriteFile(statePath, append(stateBytes, '\n'), 0o600); err != nil {
-		return "", fmt.Errorf("写入 MiniMax Code auth-state.json 失败: %w", err)
+		return "", fmt.Errorf("%s: %w", i18n.T("minimaxcode.writeAuthStateFailed"), err)
 	}
 	return authPath, nil
 }
@@ -268,14 +269,14 @@ func (p *Plugin) SwitchAccount(ctx context.Context, acc spi.StoredAccount, opts 
 	authPath := filepath.Join(nsHome, "auth.json")
 	statePath := filepath.Join(nsHome, "auth-state.json")
 
-	p.svc.SwitchSafety.EmitStage(taskID, 1, 3, label, "留存 MiniMax Code auth.json 快照")
+	p.svc.SwitchSafety.EmitStage(taskID, 1, 3, label, i18n.T("minimaxcode.stageSnapshot"))
 	snapID := p.svc.SwitchSafety.CaptureSnapshot(PlatformID, []string{authPath, statePath}, nil)
 
 	shouldRestart := opts.ShouldRestartClient()
 	if shouldRestart {
-		p.svc.SwitchSafety.EmitStage(taskID, 2, 3, label, "正在关闭运行中的 MiniMax Code")
+		p.svc.SwitchSafety.EmitStage(taskID, 2, 3, label, i18n.T("minimaxcode.stageClosing"))
 		if stopErr := p.StopClient(ctx, ""); stopErr != nil {
-			return spi.SwitchResult{SnapshotID: snapID}, fmt.Errorf("关闭客户端失败，已取消写入: %w", stopErr)
+			return spi.SwitchResult{SnapshotID: snapID}, fmt.Errorf("%s: %w", i18n.T("minimaxcode.closeClientFailed"), stopErr)
 		}
 	}
 	// 停机后先回收磁盘最新轮换令牌（涵盖切出账号与目标账号本身），再原子写入目标凭据。
@@ -286,7 +287,7 @@ func (p *Plugin) SwitchAccount(ctx context.Context, acc spi.StoredAccount, opts 
 			creds = p.openCredentials(latest)
 		}
 	}
-	p.svc.SwitchSafety.EmitStage(taskID, 3, 3, label, "正在原子写入 auth.json 与 auth-state.json")
+	p.svc.SwitchSafety.EmitStage(taskID, 3, 3, label, i18n.T("minimaxcode.stageWriting"))
 	written, err := writeAuthToDataDir(dataDir, pl, creds)
 	if err != nil {
 		return spi.SwitchResult{SnapshotID: snapID, RollbackSafe: true}, err
@@ -297,7 +298,7 @@ func (p *Plugin) SwitchAccount(ctx context.Context, acc spi.StoredAccount, opts 
 		if err := p.svc.SwitchSafety.WaitSwitchCooldown(ctx, taskID, label); err != nil {
 			return spi.SwitchResult{SnapshotID: snapID, RollbackSafe: true}, err
 		}
-		p.svc.SwitchSafety.EmitPhase(taskID, "launch_client", label, "正在启动 MiniMax Code")
+		p.svc.SwitchSafety.EmitPhase(taskID, "launch_client", label, i18n.T("minimaxcode.stageStarting"))
 		if lErr := p.LaunchClient(ctx, ""); lErr != nil {
 			restartWarn = lErr.Error()
 		} else {
@@ -309,7 +310,7 @@ func (p *Plugin) SwitchAccount(ctx context.Context, acc spi.StoredAccount, opts 
 		AccountID:     acc.ID,
 		AccountLabel:  label,
 		SnapshotID:    snapID,
-		WrittenTarget: "已原子写入 " + filepath.Base(written) + " (" + regionDisplayName(pl.Region) + ")",
+		WrittenTarget: i18n.T("minimaxcode.atomicWrotePrefix") + filepath.Base(written) + " (" + regionDisplayName(pl.Region) + ")",
 		Restarted:     restarted,
 		RestartWarn:   restartWarn,
 	}, nil
@@ -329,7 +330,7 @@ func (p *Plugin) ImportLocal(ctx context.Context, _ string) ([]spi.UpsertAccount
 		if len(shortID) > 12 {
 			shortID = shortID[:12]
 		}
-		identity := spi.NonEmptyOr(email, spi.NonEmptyOr(nick, spi.NonEmptyOr(uid, "MiniMax 本机账号 ("+shortID+")")))
+		identity := spi.NonEmptyOr(email, spi.NonEmptyOr(nick, spi.NonEmptyOr(uid, i18n.T("minimaxcode.localAccountPrefix")+shortID+")")))
 		pl := Payload{
 			Region:    rec.Region,
 			Email:     email,
@@ -362,7 +363,7 @@ func (p *Plugin) ImportLocal(ctx context.Context, _ string) ([]spi.UpsertAccount
 		})
 	}
 	if len(out) == 0 {
-		return nil, fmt.Errorf("未在 %s 中找到本机 MiniMax Code auth.json 凭据", filepath.Join(dataDir, "auth"))
+		return nil, fmt.Errorf("%s", i18n.T("minimaxcode.localAuthNotFound", filepath.Join(dataDir, "auth")))
 	}
 	return out, nil
 }
@@ -432,7 +433,7 @@ func (p *Plugin) IsInstanceLocalStateReady(profileDir string) bool {
 func (p *Plugin) PreflightInstance(_ context.Context, _ spi.ManagedInstance, acc *spi.StoredAccount) []spi.InstancePreflightCheck {
 	if acc != nil && acc.RequiresReauth {
 		return []spi.InstancePreflightCheck{{
-			Key: "minimax_auth", Label: "MiniMax 授权", Status: "block", Message: "账号登录已失效，请重新授权",
+			Key: "minimax_auth", Label: i18n.T("minimaxcode.authTitle"), Status: "block", Message: i18n.T("minimaxcode.sessionExpiredReauth"),
 		}}
 	}
 	return nil
@@ -461,7 +462,7 @@ func (p *Plugin) PrepareInstanceLaunch(ctx context.Context, req spi.InstanceLaun
 	}
 	exe := p.ResolveExecutable(req.CustomPaths)
 	if exe.ExePath == "" {
-		return spi.InstanceLaunchSpec{}, hostenv.MissingClientPathError("MiniMax Code 客户端")
+		return spi.InstanceLaunchSpec{}, hostenv.MissingClientPathError(i18n.T("minimaxcode.clientLabel"))
 	}
 	env := append([]string{}, req.ProxyEnv...)
 	env = append(env, "MINIMAX_DATA_DIR="+req.Instance.ProfileDir)

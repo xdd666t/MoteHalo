@@ -10,6 +10,8 @@ import (
 	"motehalo/backend/internal/ai/hostenv"
 	"motehalo/backend/internal/ai/spi"
 	"motehalo/backend/internal/core/contract"
+	"motehalo/backend/internal/core/i18n"
+	_ "motehalo/backend/internal/feature/zed/locales"
 )
 
 type Plugin struct {
@@ -142,7 +144,7 @@ func (p *Plugin) LaunchClient(ctx context.Context, _ string) error {
 	}
 	exe := p.ResolveExecutable(custom)
 	if exe.ExePath == "" {
-		return hostenv.MissingClientPathError("Zed 客户端")
+		return hostenv.MissingClientPathError(i18n.T("zed.clientLabel"))
 	}
 	_, err := p.svc.Host.Launcher().LaunchDetachedWithEnv(exe.ExePath, nil, nil, "")
 	return err
@@ -196,7 +198,7 @@ func (p *Plugin) ReconcileClient(ctx context.Context, accs []spi.StoredAccount, 
 		DiskMatched:     matched,
 	}
 	if signedIn && !matched {
-		st.SyncWarning = "本机 Zed 当前登录账号 (" + liveUserID + ") 尚未导入 MoteHalo"
+		st.SyncWarning = i18n.T("zed.localAccountNotImportedPrefix") + liveUserID + i18n.T("zed.localAccountNotImportedSuffix")
 	}
 	return st, resolvedActive
 }

@@ -9,6 +9,7 @@ import {
   XCircle,
 } from "lucide-react";
 import { MoteHaloButton, MoteHaloInput } from "@motehalo/core-design-system";
+import { t, useAppLocale } from "@motehalo/core-i18n";
 import { getAIPlatformPlugin, type OAuthSessionView } from "@motehalo/ai-sdk";
 
 export interface StartOAuthOptions {
@@ -47,6 +48,7 @@ export const ImportWizardOAuthTab: React.FC<ImportWizardOAuthTabProps> = ({
   onCopyText,
   onClose,
 }) => {
+  useAppLocale();
   // @ephemeral-state: 手动回调 URL 草稿输入，关闭弹窗即丢弃
   const [callbackUrl, setCallbackUrl] = useState("");
   // @ephemeral-state: 回调提交中加载瞬态
@@ -142,7 +144,7 @@ export const ImportWizardOAuthTab: React.FC<ImportWizardOAuthTabProps> = ({
   const handleCopyAuthLink = async () => {
     if (startingAction !== null) return;
     if (canReusePending && activeOAuth?.authUrl) {
-      onCopyText(activeOAuth.authUrl, "授权链接");
+      onCopyText(activeOAuth.authUrl, t("aiWorkbench:importWizard.authLinkLabel"));
       return;
     }
     setStartingAction("copy");
@@ -157,7 +159,7 @@ export const ImportWizardOAuthTab: React.FC<ImportWizardOAuthTabProps> = ({
         sessionConfigRef.current = { loginId: sess.loginId, configKey };
       }
       if (sess?.authUrl && sess.mode !== "qr" && !sess.authUrl.startsWith("data:image/")) {
-        onCopyText(sess.authUrl, "授权链接");
+        onCopyText(sess.authUrl, t("aiWorkbench:importWizard.authLinkLabel"));
       }
     } finally {
       setStartingAction(null);
@@ -175,7 +177,7 @@ export const ImportWizardOAuthTab: React.FC<ImportWizardOAuthTabProps> = ({
           icon={startingAction === "open" ? <Loader2 size={14} className="animate-spin" /> : <Globe size={14} />}
           onClick={() => void handleOpenOAuth()}
         >
-          {plugin?.oauthButtonLabel ?? `打开 ${label} 浏览器授权`}
+          {plugin?.oauthButtonLabel ?? t("aiWorkbench:importWizard.oauthBtnDefault", { label })}
         </MoteHaloButton>
         {!isQrMode && (
           <MoteHaloButton
@@ -185,12 +187,12 @@ export const ImportWizardOAuthTab: React.FC<ImportWizardOAuthTabProps> = ({
             icon={startingAction === "copy" ? <Loader2 size={14} className="animate-spin" /> : <Copy size={14} />}
             onClick={() => void handleCopyAuthLink()}
           >
-            复制授权链接
+            {t("aiWorkbench:importWizard.copyAuthLinkBtn")}
           </MoteHaloButton>
         )}
         {activeOAuth && activeOAuth.status === "pending" && (
           <MoteHaloButton variant="ghost" onClick={() => void onCancelOAuth(activeOAuth.loginId)}>
-            取消授权
+            {t("aiWorkbench:importWizard.cancelOAuthBtn")}
           </MoteHaloButton>
         )}
       </div>
@@ -208,20 +210,20 @@ export const ImportWizardOAuthTab: React.FC<ImportWizardOAuthTabProps> = ({
               {activeOAuth.status === "failed" && <XCircle size={13} style={{ color: "var(--motehalo-danger)" }} />}
               {activeOAuth.status === "pending"
                 ? activeOAuth.builtinWindow
-                  ? "等待内置授权窗口完成登录..."
-                  : "等待浏览器完成授权..."
+                  ? t("aiWorkbench:importWizard.oauthPendingBuiltin")
+                  : t("aiWorkbench:importWizard.oauthPendingBrowser")
                 : activeOAuth.status === "completed"
                   ? activeOAuth.warning
-                    ? "授权已同步，但账号当前受限"
-                    : "授权成功，账号已同步"
-                  : activeOAuth.error || "授权失败"}
+                    ? t("aiWorkbench:importWizard.oauthCompletedWarn")
+                    : t("aiWorkbench:importWizard.oauthCompletedOk")
+                  : activeOAuth.error || t("aiWorkbench:importWizard.oauthFailed")}
             </span>
           </div>
           {activeOAuth.status === "pending" && activeOAuth.authUrl?.startsWith("data:image/") && (
             <div className="flex flex-col items-center gap-2 py-1">
               <img
                 src={activeOAuth.authUrl}
-                alt="扫码登录二维码"
+                alt={t("aiWorkbench:importWizard.qrAlt")}
                 className="h-44 w-44 rounded-[10px] bg-white p-2 shadow-sm"
               />
             </div>
@@ -241,15 +243,15 @@ export const ImportWizardOAuthTab: React.FC<ImportWizardOAuthTabProps> = ({
                     icon={<ExternalLink size={12} />}
                     onClick={() => onOpenExternal(activeOAuth.validationUrl!)}
                   >
-                    去验证
+                    {t("aiWorkbench:importWizard.verifyBtn")}
                   </MoteHaloButton>
                   <MoteHaloButton
                     size="sm"
                     variant="ghost"
                     icon={<Copy size={12} />}
-                    onClick={() => onCopyText(activeOAuth.validationUrl!, "验证链接（可粘贴到其他浏览器打开）")}
+                    onClick={() => onCopyText(activeOAuth.validationUrl!, t("aiWorkbench:importWizard.verifyLinkLabel"))}
                   >
-                    复制验证链接
+                    {t("aiWorkbench:importWizard.copyVerifyLinkBtn")}
                   </MoteHaloButton>
                 </div>
               )}
@@ -261,13 +263,13 @@ export const ImportWizardOAuthTab: React.FC<ImportWizardOAuthTabProps> = ({
               style={{ backgroundColor: "var(--motehalo-surface)", border: "1px solid var(--motehalo-border)" }}
             >
               <div>
-                <div className="text-[10px]" style={{ color: "var(--motehalo-text-tertiary)" }}>一次性设备授权码</div>
+                <div className="text-[10px]" style={{ color: "var(--motehalo-text-tertiary)" }}>{t("aiWorkbench:importWizard.userCodeLabel")}</div>
                 <div className="font-mono text-lg font-bold tracking-widest" style={{ color: "var(--motehalo-accent)" }}>
                   {activeOAuth.userCode}
                 </div>
               </div>
-              <MoteHaloButton size="sm" variant="soft" icon={<Copy size={12} />} onClick={() => onCopyText(activeOAuth.userCode!, "设备码")}>
-                复制设备码
+              <MoteHaloButton size="sm" variant="soft" icon={<Copy size={12} />} onClick={() => onCopyText(activeOAuth.userCode!, t("aiWorkbench:importWizard.deviceCodeLabel"))}>
+                {t("aiWorkbench:importWizard.copyDeviceCodeBtn")}
               </MoteHaloButton>
             </div>
           )}
@@ -283,7 +285,7 @@ export const ImportWizardOAuthTab: React.FC<ImportWizardOAuthTabProps> = ({
                 <MoteHaloInput
                   value={callbackUrl}
                   onChange={(e) => setCallbackUrl(e.target.value)}
-                  placeholder="若未自动回调，粘贴浏览器或客户端回调链接"
+                  placeholder={t("aiWorkbench:importWizard.callbackPlaceholder")}
                 />
                 <MoteHaloButton
                   variant="secondary"
@@ -298,7 +300,7 @@ export const ImportWizardOAuthTab: React.FC<ImportWizardOAuthTabProps> = ({
                     }
                   }}
                 >
-                  提交
+                  {t("aiWorkbench:importWizard.submitBtn")}
                 </MoteHaloButton>
               </div>
             )}
@@ -308,8 +310,8 @@ export const ImportWizardOAuthTab: React.FC<ImportWizardOAuthTabProps> = ({
           className="rounded-[12px] p-3.5 text-xs leading-5"
           style={{ backgroundColor: "var(--motehalo-surface-subtle)", color: "var(--motehalo-text-secondary)" }}
         >
-          点击上方按钮可在系统默认浏览器打开官方登录页，或直接复制授权链接粘贴到任意浏览器 / 独立配置文件中完成登录；所有 Token 直接与官方服务器交换并经本机 AES-256-GCM 加密存储，不经过任何第三方中转。
-          {plugin?.oauthNote ? `（${plugin.oauthNote}）` : ""}
+          {t("aiWorkbench:importWizard.oauthIntro")}
+          {plugin?.oauthNote ? t("aiWorkbench:common.detailParen", { text: plugin.oauthNote }) : ""}
         </div>
       )}
     </div>

@@ -10,6 +10,7 @@ import (
 	"motehalo/backend/internal/ai/hostenv"
 	"motehalo/backend/internal/ai/spi"
 	"motehalo/backend/internal/core/contract"
+	"motehalo/backend/internal/core/i18n"
 	"motehalo/backend/internal/feature/antigravity/agcli"
 	"motehalo/backend/internal/feature/antigravity/proto"
 )
@@ -82,7 +83,7 @@ func (p *Plugin) Descriptor() spi.PlatformDescriptor {
 		GlyphKind:                 "antigravity",
 		GlyphLayers:               []contract.GlyphLayerSpec{{Path: agBrandSVGPath, Opacity: 1.0}},
 		GlyphScale:                2.15,
-		Subtitle:                  "Google Antigravity 三端同步、官方 agy CLI 查额、智能刷新与用量分析",
+		Subtitle:                  i18n.T("antigravity.manifestDescription"),
 		Order:                     20,
 		DefaultPinned:             true,
 		SupportsOAuth:             true,
@@ -97,9 +98,9 @@ func (p *Plugin) Descriptor() spi.PlatformDescriptor {
 		LegacyPollingOptInKey:     "backgroundPoolRefresh",
 		QuotaStrategySettingKeys:  []string{"smartRefresh"},
 		PathKeys: []spi.PathKeySpec{
-			{Key: "antigravity", Label: "Antigravity Desktop 路径"},
-			{Key: "antigravity_ide", Label: "Antigravity IDE 路径"},
-			{Key: "antigravity_cli", Label: "Antigravity CLI (agy) 路径"},
+			{Key: "antigravity", Label: i18n.T("antigravity.pathDesktop")},
+			{Key: "antigravity_ide", Label: i18n.T("antigravity.pathIDE")},
+			{Key: "antigravity_cli", Label: i18n.T("antigravity.pathCLI")},
 		},
 	}
 }
@@ -223,10 +224,10 @@ func applyAccountHealthWarning(proj *spi.AccountProjection, acc spi.StoredAccoun
 	switch {
 	case pl.ErrorReason == "ACCOUNT_DISABLED" || acc.Status == "disabled" || acc.Status == "banned":
 		proj.Health, proj.Score = "abnormal", -100
-		proj.StatusWarning = spi.NonEmptyOr(acc.QuotaError, "账号已被停用")
+		proj.StatusWarning = spi.NonEmptyOr(acc.QuotaError, i18n.T("antigravity.statusDisabled"))
 	case acc.RequiresReauth || pl.PendingOAuth || (q != nil && q.IsForbidden):
 		proj.Health, proj.Score = "abnormal", -100
-		proj.StatusWarning = spi.NonEmptyOr(acc.ReauthReason, spi.NonEmptyOr(acc.QuotaError, "需要重新授权或验证"))
+		proj.StatusWarning = spi.NonEmptyOr(acc.ReauthReason, spi.NonEmptyOr(acc.QuotaError, i18n.T("antigravity.statusNeedsReauth")))
 	case acc.QuotaError != "":
 		proj.Health, proj.Score = "abnormal", -100
 		proj.StatusWarning = acc.QuotaError
@@ -264,7 +265,7 @@ func applyAccountBucketProjection(proj *spi.AccountProjection, q *Quota, nowMs i
 		} else {
 			proj.PrimaryMetric = fmt.Sprintf("%d%%", minAll)
 			proj.Score = float64(minAll)
-			proj.RecommendReason = fmt.Sprintf("剩余 %d%%", minAll)
+			proj.RecommendReason = i18n.T("antigravity.remainingPct", minAll)
 			proj.SecondaryScore = float64(minAll)
 		}
 	}

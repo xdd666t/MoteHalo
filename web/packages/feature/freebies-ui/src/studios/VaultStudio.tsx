@@ -1,6 +1,8 @@
+import "../locales/zh-CN";
 import React, { useEffect, useMemo, useState } from "react";
 import { Activity, Loader2, MoreHorizontal, SlidersHorizontal, Sparkles, Square } from "lucide-react";
 import { useAppEnvironment } from "@motehalo/app-desktop-ipc";
+import { t, useAppLocale } from "@motehalo/core-i18n";
 import {
   MoteHaloButton,
   MoteHaloCard,
@@ -41,6 +43,7 @@ const EMPTY_FORM: VaultKeyFormState = {
 };
 
 export const VaultStudio: React.FC<VaultStudioProps> = ({ initialOffer, onConsumeInitialOffer }) => {
+  const locale = useAppLocale();
   const env = useAppEnvironment();
   const snapshot = FreebiesStoreContext.useSelector((s) => s.snapshot);
   const runningBatch = FreebiesStoreContext.useSelector((s) => s.runningBatch);
@@ -76,11 +79,11 @@ export const VaultStudio: React.FC<VaultStudioProps> = ({ initialOffer, onConsum
   const keys = snapshot?.vaultKeys ?? [];
   const proxyOptions = useMemo(
     () => [
-      { value: "", label: "跟随系统代理" },
-      { value: "direct", label: "强制直连" },
+      { value: "", label: t("freebies:vault.followSystemProxy") },
+      { value: "direct", label: t("freebies:vault.forceDirect") },
       ...(snapshot?.proxies ?? []).map((p) => ({ value: p.id, label: `${p.name} (${p.scheme}://${p.host}:${p.port})` })),
     ],
-    [snapshot?.proxies],
+    [snapshot?.proxies, locale],
   );
 
   const clearSmartPaste = () => {
@@ -192,7 +195,7 @@ export const VaultStudio: React.FC<VaultStudioProps> = ({ initialOffer, onConsum
             value={pasteInput}
             onChange={(e) => setPasteInput(e.target.value)}
             onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); void handleSmartImport(); } }}
-            placeholder="直接粘贴 API Key、.env 配置或 curl，自动识别平台、模型与余额..."
+            placeholder={t("freebies:vault.smartPlaceholder")}
             className="h-8 flex-1 text-xs"
           />
           <MoteHaloButton
@@ -203,7 +206,7 @@ export const VaultStudio: React.FC<VaultStudioProps> = ({ initialOffer, onConsum
             icon={importingKey ? <Loader2 size={13} className="animate-spin" /> : <Sparkles size={13} />}
             onClick={() => void handleSmartImport()}
           >
-            {importingKey ? "识别探活中..." : "智能收纳"}
+            {t(importingKey ? "freebies:vault.importing" : "freebies:vault.smartImport")}
           </MoteHaloButton>
         </div>
         <div className="flex shrink-0 items-center gap-1.5">
@@ -215,16 +218,16 @@ export const VaultStudio: React.FC<VaultStudioProps> = ({ initialOffer, onConsum
               data-testid="vault-probe-all-btn"
               onClick={() => (runningBatch ? void cancelTask("probe_all_vault_keys") : void probeAllVaultKeys())}
             >
-              {runningBatch ? "终止探活" : "全部探活"}
+              {t(runningBatch ? "freebies:vault.stopProbeAll" : "freebies:vault.probeAll")}
             </MoteHaloButton>
           )}
           <MoteHaloDropdownMenu>
             <MoteHaloDropdownMenuTrigger asChild>
-              <MoteHaloButton size="sm" variant="secondary" aria-label="更多操作"><MoreHorizontal size={14} /></MoteHaloButton>
+              <MoteHaloButton size="sm" variant="secondary" aria-label={t("freebies:vault.moreActions")}><MoreHorizontal size={14} /></MoteHaloButton>
             </MoteHaloDropdownMenuTrigger>
             <MoteHaloDropdownMenuContent align="end">
               <MoteHaloDropdownMenuItem onSelect={() => { setForm(EMPTY_FORM); setDialogOpen(true); }}>
-                <span className="inline-flex items-center gap-1.5"><SlidersHorizontal size={12} /> 高级手动填写表单</span>
+                <span className="inline-flex items-center gap-1.5"><SlidersHorizontal size={12} /> {t("freebies:vault.advancedForm")}</span>
               </MoteHaloDropdownMenuItem>
             </MoteHaloDropdownMenuContent>
           </MoteHaloDropdownMenu>
@@ -249,9 +252,9 @@ export const VaultStudio: React.FC<VaultStudioProps> = ({ initialOffer, onConsum
 
       {keys.length === 0 ? (
         <MoteHaloCard className="flex flex-col items-center justify-center gap-2 py-12 text-center">
-          <div className="text-sm font-medium">粘贴任意免费 API Key 即可一键加密收纳</div>
+          <div className="text-sm font-medium">{t("freebies:vault.emptyTitle")}</div>
           <p className="max-w-md text-xs" style={{ color: "var(--motehalo-text-secondary)" }}>
-            支持直接粘贴 OpenRouter / Gemini / Groq / 硅基流动 / 阿里云百炼 / 公益站的 Key、.env 或 curl，自动识别厂商、拉取可用免费模型与余额，全程系统密钥加密。
+            {t("freebies:vault.emptyDesc")}
           </p>
         </MoteHaloCard>
       ) : (

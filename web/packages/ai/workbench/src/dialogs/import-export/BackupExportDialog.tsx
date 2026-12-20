@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from "react";
 import { Archive, ShieldCheck } from "lucide-react";
 import { useAppEnvironment } from "@motehalo/app-desktop-ipc";
 import { MoteHaloDialogFrame, MoteHaloSegmentedTabs, showMoteHaloToast } from "@motehalo/core-design-system";
+import { t, useAppLocale } from "@motehalo/core-i18n";
 import {
   AITraceKeys,
   DefaultGlobalAISettings,
@@ -33,6 +34,7 @@ export const BackupExportDialog: React.FC<BackupExportDialogProps> = ({
   singleAccountLabel,
   onClose,
 }) => {
+  useAppLocale();
   const env = useAppEnvironment();
   const overview = useAIStore((s) => s.overview);
   const updateGlobalSettings = useAIStore((s) => s.updateGlobalSettings);
@@ -130,8 +132,8 @@ export const BackupExportDialog: React.FC<BackupExportDialogProps> = ({
   const isSingleAccount = Boolean(singleAccountLabel && scopedIds?.length === 1);
 
   const validateExport = (): string | null => {
-    if (mode === "encrypted" && passphrase.trim().length < 6) return "请设置至少 6 位主密码";
-    if (mode === "cockpit_json" && !cockpitRiskAck) return "请先勾选确认明文凭据导出风险";
+    if (mode === "encrypted" && passphrase.trim().length < 6) return t("aiWorkbench:backup.errPassphraseLen");
+    if (mode === "cockpit_json" && !cockpitRiskAck) return t("aiWorkbench:backup.errCockpitAck");
     return null;
   };
 
@@ -144,7 +146,7 @@ export const BackupExportDialog: React.FC<BackupExportDialogProps> = ({
         await navigator.clipboard.writeText(text);
         return;
       }
-      throw new Error("写入剪贴板失败，请改用「导出保存到文件」");
+      throw new Error(t("aiWorkbench:backup.errClipboard"));
     }
   };
 
@@ -173,7 +175,7 @@ export const BackupExportDialog: React.FC<BackupExportDialogProps> = ({
             ? `motehalo_ai_encrypted_${stamp}.json`
             : `cockpit_${platform === "all" ? "all" : platform}_${stamp}.json`;
         const picked = await env.backend.call("host.pickSavePath", {
-          title: "选择导出保存位置",
+          title: t("aiWorkbench:backup.savePickerTitle"),
           defaultName: defName,
           extensions: ["json"],
         });
@@ -191,7 +193,7 @@ export const BackupExportDialog: React.FC<BackupExportDialogProps> = ({
       });
 
       if (!toFile) {
-        if (!res.content) throw new Error("未生成可复制的导出内容");
+        if (!res.content) throw new Error(t("aiWorkbench:backup.errNoContent"));
         await writeClipboardText(res.content);
         if (copiedTimerRef.current) clearTimeout(copiedTimerRef.current);
         setCopied(true);
@@ -201,17 +203,17 @@ export const BackupExportDialog: React.FC<BackupExportDialogProps> = ({
         }, 2200);
         showMoteHaloToast(
           mode === "encrypted"
-            ? `已复制 ${res.accountCount} 个账号的加密文本到剪贴板`
-            : `已复制 ${res.accountCount} 个账号导出内容到剪贴板`,
+            ? t("aiWorkbench:backup.copiedEncryptedToast", { count: res.accountCount })
+            : t("aiWorkbench:backup.copiedPlainToast", { count: res.accountCount }),
         );
       } else if (res.savedPath) {
-        const decHint = res.decryptorPath ? "（已同目录生成离线解密器）" : "";
-        showMoteHaloToast(`已导出 ${res.accountCount} 个账号至 ${res.savedPath}${decHint}`);
+        const decHint = res.decryptorPath ? t("aiWorkbench:backup.decryptorSuffix") : "";
+        showMoteHaloToast(t("aiWorkbench:backup.exportedPathToast", { count: res.accountCount, path: res.savedPath, hint: decHint }));
       } else {
-        showMoteHaloToast(`已导出 ${res.accountCount} 个账号`);
+        showMoteHaloToast(t("aiWorkbench:backup.exportedCountToast", { count: res.accountCount }));
       }
     } catch (e) {
-      setErrorText(e instanceof Error ? e.message : "导出失败");
+      setErrorText(e instanceof Error ? e.message : t("aiWorkbench:backup.exportFailedErr"));
     } finally {
       if (!toFile) copyingRef.current = false;
       else setActiveAction((cur) => (cur === "save_file" ? null : cur));
@@ -220,7 +222,7 @@ export const BackupExportDialog: React.FC<BackupExportDialogProps> = ({
 
   const handleCreateManagedBackup = async () => {
     if (abFormat === "encrypted" && backupPassphrase.trim().length < 6) {
-      setErrorText("主密码加密备份需输入至少 6 位主密码（或切换为本机密钥库加密）");
+      setErrorText(t("aiWorkbench:backup.errBackupPassphraseLen"));
       return;
     }
     setErrorText("");
@@ -231,9 +233,9 @@ export const BackupExportDialog: React.FC<BackupExportDialogProps> = ({
         passphrase: abFormat === "encrypted" ? backupPassphrase.trim() : undefined,
       });
       await loadBackups();
-      showMoteHaloToast("加密托管备份已创建");
+      showMoteHaloToast(t("aiWorkbench:backup.backupCreatedToast"));
     } catch (e) {
-      setErrorText(e instanceof Error ? e.message : "创建备份失败");
+      setErrorText(e instanceof Error ? e.message : t("aiWorkbench:backup.createBackupFailedErr"));
     } finally {
       setActiveAction((cur) => (cur === "create_backup" ? null : cur));
     }
@@ -244,7 +246,7 @@ export const BackupExportDialog: React.FC<BackupExportDialogProps> = ({
     try {
       const prev = await env.backend.call("ai.previewImport", { filePaths: [entry.filePath] });
       if (prev.needsPassphrase) {
-        setErrorText("该备份为口令加密格式，请通过「导入备份文件」向导输入主密码还原");
+        setErrorText(t("aiWorkbench:backup.errEncryptedRestore"));
         return;
       }
       await env.backend.call("ai.commitImport", {
@@ -255,23 +257,23 @@ export const BackupExportDialog: React.FC<BackupExportDialogProps> = ({
       await loadOverview();
       if (initialPlatform && initialPlatform !== "all") await loadPlatform(initialPlatform);
       setRestoreConfirm(null);
-      showMoteHaloToast("已从托管备份无损还原");
+      showMoteHaloToast(t("aiWorkbench:backup.restoredToast"));
       onClose();
     } catch (e) {
-      setErrorText(e instanceof Error ? e.message : "还原备份失败");
+      setErrorText(e instanceof Error ? e.message : t("aiWorkbench:backup.restoreFailedErr"));
     } finally {
       setActiveAction((cur) => (cur === "restore_backup" ? null : cur));
     }
   };
 
   const singlePlatformLabel =
-    platform === "all" ? "全部平台" : (getAIPlatformPlugin(platform)?.displayName ?? platform);
+    platform === "all" ? t("aiWorkbench:backup.allPlatforms") : (getAIPlatformPlugin(platform)?.displayName ?? platform);
 
   return (
     <MoteHaloDialogFrame
       open={open}
       onClose={onClose}
-      title={isSingleAccount ? "导出账号" : "备份与导出"}
+      title={isSingleAccount ? t("aiWorkbench:backup.titleSingle") : t("aiWorkbench:backup.titleAll")}
       maxWidth="min(570px, 94vw)"
       fixedHeight={isSingleAccount ? undefined : "460px"}
       scrollResetKey={tab}
@@ -284,8 +286,8 @@ export const BackupExportDialog: React.FC<BackupExportDialogProps> = ({
             value={tab}
             onChange={setTab}
             items={[
-              { id: "export", label: "账号导出", icon: <ShieldCheck size={12} />, testId: "backup-tab-export" },
-              { id: "backups", label: `托管备份 (${backups.length})`, icon: <Archive size={12} />, testId: "backup-tab-list" },
+              { id: "export", label: t("aiWorkbench:backup.tabExport"), icon: <ShieldCheck size={12} />, testId: "backup-tab-export" },
+              { id: "backups", label: t("aiWorkbench:backup.tabBackups", { count: backups.length }), icon: <Archive size={12} />, testId: "backup-tab-list" },
             ]}
           />
         ) : undefined
@@ -362,7 +364,7 @@ export const BackupExportDialog: React.FC<BackupExportDialogProps> = ({
                 .catch(() => ({ removed: 0 }))
                 .then(async (res) => {
                   await loadBackups();
-                  showMoteHaloToast(`已清理 ${res.removed ?? 0} 份过期备份`);
+                  showMoteHaloToast(t("aiWorkbench:backup.cleanedToast", { count: res.removed ?? 0 }));
                 });
             }}
             onOpenBackupDir={() => void env.backend.call("ai.openBackupDir", {})}
@@ -377,7 +379,7 @@ export const BackupExportDialog: React.FC<BackupExportDialogProps> = ({
                   maxCount: abMaxCount,
                   format: abFormat,
                 },
-              }).then(() => showMoteHaloToast("已保存自动备份策略"));
+              }).then(() => showMoteHaloToast(t("aiWorkbench:backup.policySavedToast")));
             }}
             onRequestRestore={setRestoreConfirm}
             onConfirmRestore={(b) => void handleRestoreEntry(b)}

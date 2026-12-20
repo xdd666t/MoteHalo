@@ -14,8 +14,10 @@ import (
 	"strings"
 	"time"
 
+	_ "motehalo/backend/internal/cli/cliutil/locales"
 	"motehalo/backend/internal/core/contract"
 	"motehalo/backend/internal/core/foundation"
+	"motehalo/backend/internal/core/i18n"
 )
 
 const defaultMCPProtocolVersion = "2024-11-05"
@@ -55,47 +57,68 @@ type mcpToolDef struct {
 type mcpEmptyArgs struct{}
 
 type mcpListAccountsArgs struct {
-	Platform string `json:"platform" desc:"平台 ID（可先通过 list_platforms 获取）"`
+	Platform string `json:"platform" desc:"Platform ID (list_platforms)"`
 }
 
 type mcpGetQuotaArgs struct {
-	Platform  string `json:"platform" desc:"平台 ID"`
-	AccountID string `json:"account_id" desc:"账号 ID 或唯一邮箱/标识"`
-	Refresh   bool   `json:"refresh,omitempty" desc:"是否在返回前强制刷新一次远端配额（默认 false）"`
+	Platform  string `json:"platform" desc:"Platform ID"`
+	AccountID string `json:"account_id" desc:"Account ID or unique email/identifier"`
+	Refresh   bool   `json:"refresh,omitempty" desc:"Force remote quota refresh before returning (default false)"`
 }
 
 type mcpSwitchAccountArgs struct {
-	Platform  string `json:"platform" desc:"平台 ID"`
-	AccountID string `json:"account_id" desc:"目标账号 ID 或唯一邮箱/标识"`
-	Target    string `json:"target,omitempty" desc:"可选目标变体（如 cli / desktop / wsl / 渠道变体）"`
+	Platform  string `json:"platform" desc:"Platform ID"`
+	AccountID string `json:"account_id" desc:"Target account ID or unique email/identifier"`
+	Target    string `json:"target,omitempty" desc:"Optional target variant"`
+}
+
+func localizeMCPSchema(schema map[string]any, descKeys map[string]string) map[string]any {
+	if props, ok := schema["properties"].(map[string]any); ok {
+		for field, key := range descKeys {
+			if p, ok := props[field].(map[string]any); ok {
+				p["description"] = i18n.T(key)
+			}
+		}
+	}
+	return schema
 }
 
 func mcpToolDefinitions() []mcpToolDef {
 	return []mcpToolDef{
 		{
 			Name:        "check_connection",
-			Description: "检查本机 MoteHalo 后台守护进程连通性、版本及托管 AI 平台账号总览。",
+			Description: i18n.T("cli.mcp.toolCheckConnection"),
 			InputSchema: contract.SchemaOf(mcpEmptyArgs{}),
 		},
 		{
 			Name:        "list_platforms",
-			Description: "列出本机 MoteHalo 已注册的所有 AI 平台、当前生效账号摘要与客户端探测状态（零凭据）。",
+			Description: i18n.T("cli.mcp.toolListPlatforms"),
 			InputSchema: contract.SchemaOf(mcpEmptyArgs{}),
 		},
 		{
 			Name:        "list_accounts",
-			Description: "列出指定 AI 平台下的全部账号脱敏摘要、健康态与剩余配额指标（严禁暴露任何 Token 或密钥）。",
-			InputSchema: contract.SchemaOf(mcpListAccountsArgs{}),
+			Description: i18n.T("cli.mcp.toolListAccounts"),
+			InputSchema: localizeMCPSchema(contract.SchemaOf(mcpListAccountsArgs{}), map[string]string{
+				"platform": "cli.mcp.propPlatformList",
+			}),
 		},
 		{
 			Name:        "get_quota",
-			Description: "查询指定平台单个账号的详细配额窗口与重置提示，可选触发一次实时刷新。",
-			InputSchema: contract.SchemaOf(mcpGetQuotaArgs{}),
+			Description: i18n.T("cli.mcp.toolGetQuota"),
+			InputSchema: localizeMCPSchema(contract.SchemaOf(mcpGetQuotaArgs{}), map[string]string{
+				"platform":   "cli.mcp.propPlatform",
+				"account_id": "cli.mcp.propAccountID",
+				"refresh":    "cli.mcp.propRefresh",
+			}),
 		},
 		{
 			Name:        "switch_account",
-			Description: "通过本机 MoteHalo 守护进程安全切换指定平台的生效账号（自动执行磁盘快照备份与并发锁保护）。",
-			InputSchema: contract.SchemaOf(mcpSwitchAccountArgs{}),
+			Description: i18n.T("cli.mcp.toolSwitchAccount"),
+			InputSchema: localizeMCPSchema(contract.SchemaOf(mcpSwitchAccountArgs{}), map[string]string{
+				"platform":   "cli.mcp.propPlatform",
+				"account_id": "cli.mcp.propSwitchAccountID",
+				"target":     "cli.mcp.propTarget",
+			}),
 		},
 	}
 }
@@ -149,10 +172,10 @@ func readMCPMessage(br *bufio.Reader) ([]byte, mcpFraming, error) {
 			}
 		}
 		if contentLength <= 0 {
-			return nil, framingContentLength, errors.New("无效的 Content-Length 帧头")
+			return nil, framingContentLength, errors.New(i18n.T("cli.mcp.invalidContentLength"))
 		}
 		if contentLength > 4*1024*1024 {
-			return nil, framingContentLength, errors.New("MCP 请求帧超过 4MB 上限")
+			return nil, framingContentLength, errors.New(i18n.T("cli.mcp.frameTooLarge"))
 		}
 		buf := make([]byte, contentLength)
 		if _, readErr := io.ReadFull(br, buf); readErr != nil {
@@ -248,7 +271,7 @@ func dispatchMCPToolCall(ctx context.Context, dataDir string, name string, rawAr
 		return makeMCPToolResult(res, err)
 
 	default:
-		return makeMCPToolResult(nil, fmt.Errorf("未知的 MCP 工具: %s", name))
+		return makeMCPToolResult(nil, fmt.Errorf("%s", i18n.T("cli.mcp.unknownTool", name)))
 	}
 }
 
@@ -312,7 +335,7 @@ func handleMCPRequest(ctx context.Context, dataDir string, req mcpRequest) (mcpR
 			return mcpResponse{
 				JSONRPC: "2.0",
 				ID:      req.ID,
-				Error:   &mcpError{Code: -32602, Message: "tools/call 参数无效，缺少 name"},
+				Error:   &mcpError{Code: -32602, Message: i18n.T("cli.mcp.missingToolName")},
 			}, true
 		}
 		return mcpResponse{
@@ -328,7 +351,7 @@ func handleMCPRequest(ctx context.Context, dataDir string, req mcpRequest) (mcpR
 		return mcpResponse{
 			JSONRPC: "2.0",
 			ID:      req.ID,
-			Error:   &mcpError{Code: -32601, Message: fmt.Sprintf("不支持的 MCP 方法: %s", req.Method)},
+			Error:   &mcpError{Code: -32601, Message: i18n.T("cli.mcp.unsupportedMethod", req.Method)},
 		}, true
 	}
 }
@@ -352,7 +375,7 @@ func ServeMCP(ctx context.Context, in io.Reader, out io.Writer, dataDir string) 
 			_ = writeMCPMessage(out, framing, mcpResponse{
 				JSONRPC: "2.0",
 				ID:      json.RawMessage("null"),
-				Error:   &mcpError{Code: -32700, Message: "JSON 解析失败"},
+				Error:   &mcpError{Code: -32700, Message: i18n.T("cli.mcp.jsonParseFailed")},
 			})
 			continue
 		}
@@ -367,12 +390,12 @@ func ServeMCP(ctx context.Context, in io.Reader, out io.Writer, dataDir string) 
 // RunMCPCommand 执行 `motehalo-cli mcp serve [--data-dir <dir>]`。
 func RunMCPCommand(args []string, in io.Reader, out, errOut io.Writer) int {
 	if len(args) == 0 || args[0] == "-h" || args[0] == "--help" {
-		fmt.Fprintln(errOut, "用法: motehalo-cli mcp serve [--data-dir <dir>]")
+		fmt.Fprintln(errOut, i18n.T("cli.mcp.usage"))
 		return 0
 	}
 	sub := strings.ToLower(strings.TrimSpace(args[0]))
 	if sub != "serve" {
-		fmt.Fprintf(errOut, "[motehalo-cli mcp] 未知子命令: %s（支持: serve）\n", sub)
+		fmt.Fprint(errOut, i18n.T("cli.mcp.unknownSubcmd", sub))
 		return 2
 	}
 	flags := cliutil.ParseArgsFlexible(args[1:], map[string]bool{"data-dir": true})

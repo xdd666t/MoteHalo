@@ -1,6 +1,8 @@
+import "./locales/zh-CN";
 import React from "react";
 import { Clock } from "lucide-react";
 import { MoteHaloBadge, MoteHaloProgressBar } from "@motehalo/core-design-system";
+import { t, useAppLocale } from "@motehalo/core-i18n";
 import {
   formatCredits,
   formatRemainingDuration,
@@ -18,6 +20,7 @@ import type { QoderPayload, QoderQuota } from "./types";
 export const QoderAccountCard: React.FC<{
   readonly ctx: PlatformCardRenderContext<QoderPayload, QoderQuota>;
 }> = ({ ctx }) => {
+  useAppLocale();
   const { account } = ctx;
   const p = account.payload ?? { channel: "qoder_cn" };
   const q = account.quota;
@@ -30,7 +33,7 @@ export const QoderAccountCard: React.FC<{
   const copyId = account.identity || p.userId || p.displayName || account.id;
   const displayTitle = maskIdentity(rawTitle, ctx.privacyMode);
   const planTag = (q?.planTag || p.planType || "FREE").toUpperCase();
-  const subtitle = [`Qoder ${channelLabel}`, q?.isEnterpriseManaged ? "企业托管" : undefined, account.notes]
+  const subtitle = [`Qoder ${channelLabel}`, q?.isEnterpriseManaged ? t("qoder:card.enterpriseManaged") : undefined, account.notes]
     .filter(Boolean)
     .join(" · ");
   const pct = q?.hasUsage ? q.remainingPercent : 0;
@@ -62,7 +65,7 @@ export const QoderAccountCard: React.FC<{
         platform="qoder"
         title={displayTitle}
         subtitle={subtitle}
-        copyLabel="复制账号标识"
+        copyLabel={t("qoder:card.copyLabel")}
         errorReason={alertMessage && !hasReauthAction ? alertMessage : undefined}
         errorTestId={`qoder-error-icon-${account.id}`}
         groupName={ctx.groupName}
@@ -75,7 +78,7 @@ export const QoderAccountCard: React.FC<{
             <MoteHaloBadge tone={planBadgeTone(planTag)}>{planTag}</MoteHaloBadge>
             {ctx.isActive && (
               <MoteHaloBadge tone="success" dot>
-                当前
+                {t("qoder:card.active")}
               </MoteHaloBadge>
             )}
           </>
@@ -88,7 +91,7 @@ export const QoderAccountCard: React.FC<{
       >
         <div className="flex items-center justify-between gap-2 text-[11px]">
           <span style={{ color: "var(--motehalo-text-tertiary)" }}>
-            {q?.isEnterpriseManaged ? "企业配额余量" : "综合配额余量"}
+            {q?.isEnterpriseManaged ? t("qoder:card.enterpriseQuotaLeft") : t("qoder:card.totalQuotaLeft")}
           </span>
           <span
             className="font-mono font-bold tabular-nums"
@@ -102,24 +105,30 @@ export const QoderAccountCard: React.FC<{
                     : "var(--motehalo-text-primary)",
             }}
           >
-            {q?.hasUsage ? `${pct}%` : "待刷新"}
+            {q?.hasUsage ? `${pct}%` : t("qoder:card.pendingRefresh")}
           </span>
         </div>
         {q?.hasUsage && <MoteHaloProgressBar percent={pct} tone={tone} height={5} />}
 
         {q?.userQuota?.present && (
           <div className="flex items-center justify-between gap-2 text-[11px] font-mono tabular-nums">
-            <span style={{ color: "var(--motehalo-text-secondary)" }}>套餐额度</span>
+            <span style={{ color: "var(--motehalo-text-secondary)" }}>{t("qoder:card.planQuota")}</span>
             <span style={{ color: "var(--motehalo-text-primary)" }}>
-              剩 {formatCredits(q.userQuota.remaining)} / {formatCredits(q.userQuota.total)}
+              {t("qoder:card.leftRatio", {
+                remaining: formatCredits(q.userQuota.remaining),
+                total: formatCredits(q.userQuota.total),
+              })}
             </span>
           </div>
         )}
         {q?.addOnQuota?.present && (
           <div className="flex items-center justify-between gap-2 text-[11px] font-mono tabular-nums">
-            <span style={{ color: "var(--motehalo-text-secondary)" }}>加量包</span>
+            <span style={{ color: "var(--motehalo-text-secondary)" }}>{t("qoder:card.addOnQuota")}</span>
             <span style={{ color: "var(--motehalo-text-primary)" }}>
-              剩 {formatCredits(q.addOnQuota.remaining)} / {formatCredits(q.addOnQuota.total)}
+              {t("qoder:card.leftRatio", {
+                remaining: formatCredits(q.addOnQuota.remaining),
+                total: formatCredits(q.addOnQuota.total),
+              })}
             </span>
           </div>
         )}
@@ -129,15 +138,15 @@ export const QoderAccountCard: React.FC<{
         >
           <span>
             {q?.sharedCreditPackageUsed
-              ? `共享积分已用 ${formatCredits(q.sharedCreditPackageUsed)}`
+              ? t("qoder:card.sharedCreditsUsed", { value: formatCredits(q.sharedCreditPackageUsed) })
               : isCN
-                ? "渠道隔离：仅作用于国内端"
-                : "渠道隔离：仅作用于国际端"}
+                ? t("qoder:card.isolatedCn")
+                : t("qoder:card.isolatedGlobal")}
           </span>
           {q?.expiresAt && q.expiresAt > nowMs ? (
             <span className="inline-flex items-center gap-0.5 tabular-nums">
               <Clock size={9} />
-              {formatRemainingDuration(q.expiresAt, nowMs)}后到期
+              {t("qoder:card.expiresIn", { duration: formatRemainingDuration(q.expiresAt, nowMs) })}
             </span>
           ) : null}
         </div>
@@ -155,7 +164,7 @@ export const QoderAccountCard: React.FC<{
               onClick={ctx.onReauth}
               className="shrink-0 font-semibold underline cursor-pointer"
             >
-              重新登录
+              {t("qoder:card.relogin")}
             </button>
           }
         />
@@ -181,8 +190,8 @@ export const QoderAccountCard: React.FC<{
         isRefreshing={isRefreshing}
         switchTitle={
           ctx.isActive
-            ? `当前已是此账号，点击可再次切号并重启 Qoder ${channelLabel}`
-            : `切到此账号并重启 Qoder ${channelLabel}`
+            ? t("qoder:card.switchTitleActive", { channelLabel })
+            : t("qoder:card.switchTitle", { channelLabel })
         }
         switchDisabled={isSwitching}
         onSwitch={ctx.onSwitch}

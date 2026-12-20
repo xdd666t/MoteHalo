@@ -10,8 +10,10 @@ import (
 
 	"motehalo/backend/internal/ai/hostenv"
 	"motehalo/backend/internal/ai/spi"
+	"motehalo/backend/internal/core/i18n"
 	"motehalo/backend/internal/core/logging"
 	"motehalo/backend/internal/feature/codex/appserver"
+	_ "motehalo/backend/internal/feature/codex/locales"
 	"motehalo/backend/internal/feature/codex/proto"
 )
 
@@ -80,7 +82,7 @@ func (m *Manager) WakeupAccount(ctx context.Context, acc spi.StoredAccount, mode
 	normModel := proto.NormalizeWakeupModel(model)
 	rec := m.wakeupSingleAccount(ctx, acc, normModel, proto.DefaultWakeupReasoningEffort, proto.DefaultWakeupPrompt, true)
 	if !rec.Success {
-		return errors.New(spi.NonEmptyOr(rec.Error, "Codex CLI 唤醒失败"))
+		return errors.New(spi.NonEmptyOr(rec.Error, i18n.T("codex.wakeupFailed")))
 	}
 	return nil
 }
@@ -101,7 +103,7 @@ func (m *Manager) CancelWakeup() bool {
 // WakeupAccounts 按序批量执行 Codex OAuth 账号唤醒（纯官方 CLI app-server 隔离模式）。
 func (m *Manager) WakeupAccounts(ctx context.Context, in WakeupAccountsInput) (WakeupAccountsResult, error) {
 	if m.deps.AppServer == nil {
-		return WakeupAccountsResult{}, errors.New("Codex app-server 引擎未就绪")
+		return WakeupAccountsResult{}, errors.New(i18n.T("codex.appServerNotReady"))
 	}
 	if _, err := m.deps.AppServer.RequireCompatibleCLI(ctx); err != nil {
 		return WakeupAccountsResult{}, err
@@ -134,11 +136,11 @@ func (m *Manager) WakeupAccounts(ctx context.Context, in WakeupAccountsInput) (W
 
 func (m *Manager) resolveWakeupTargets(ctx context.Context, rawIDs []string) ([]spi.StoredAccount, error) {
 	if m.deps.Svc.Store == nil {
-		return nil, errors.New("Codex 账号存储未就绪")
+		return nil, errors.New(i18n.T("codex.accountStoreNotReady"))
 	}
 	allAccs, err := m.deps.Svc.Store.ListAccounts(ctx)
 	if err != nil {
-		return nil, fmt.Errorf("读取 Codex 账号列表失败: %w", err)
+		return nil, fmt.Errorf("%s: %w", i18n.T("codex.readAccountListFailed"), err)
 	}
 	byID := make(map[string]spi.StoredAccount, len(allAccs))
 	for _, a := range allAccs {
@@ -160,7 +162,7 @@ func (m *Manager) resolveWakeupTargets(ctx context.Context, rawIDs []string) ([]
 		}
 	}
 	if len(targets) == 0 {
-		return nil, errors.New("请至少选择一个有效的 Codex OAuth 账号")
+		return nil, errors.New(i18n.T("codex.selectValidOAuthAccount"))
 	}
 	return targets, nil
 }
@@ -191,7 +193,7 @@ func (m *Manager) runWakeupBatchLoop(batchCtx context.Context, targets []spi.Sto
 		pl := proto.DecodePayload(acc)
 		res.Records = append(res.Records, WakeupAccountResult{
 			AccountID: acc.ID, Email: spi.NonEmptyOr(acc.Identity, acc.DisplayName), WorkspaceName: pl.AccountName,
-			Engine: proto.WakeupEngineCLI, Model: model, ReasoningEffort: effort, Error: "已取消唤醒",
+			Engine: proto.WakeupEngineCLI, Model: model, ReasoningEffort: effort, Error: i18n.T("codex.wakeupCancelled"),
 		})
 		res.FailureCount++
 	}
@@ -209,7 +211,7 @@ func (m *Manager) runWakeupBatchLoop(batchCtx context.Context, targets []spi.Sto
 		accCancel()
 		if batchCtx.Err() != nil && !rec.Success {
 			res.Cancelled = true
-			rec.Error = "已取消唤醒"
+			rec.Error = i18n.T("codex.wakeupCancelled")
 		}
 		if rec.Success {
 			res.SuccessCount++
@@ -235,7 +237,7 @@ func (m *Manager) wakeupSingleAccount(ctx context.Context, acc spi.StoredAccount
 		return rec
 	}
 	if m.deps.AppServer == nil {
-		return finish("Codex app-server 引擎未就绪")
+		return finish(i18n.T("codex.appServerNotReady"))
 	}
 
 	opened, err := m.deps.AppServer.OpenAccountSession(ctx, acc, appserver.AccountSessionOptions{})
@@ -252,7 +254,7 @@ func (m *Manager) wakeupSingleAccount(ctx context.Context, acc spi.StoredAccount
 		return finish(m.handleWakeupError(ctx, opened.Account, opened.Payload, opened.CLI.BinaryPath, err))
 	}
 	rec.Success = true
-	rec.Reply = proto.TruncateRunes(spi.NonEmptyOr(turnRes.Reply, "Codex CLI 已完成唤醒"), 240)
+	rec.Reply = proto.TruncateRunes(spi.NonEmptyOr(turnRes.Reply, i18n.T("codex.wakeupDone")), 240)
 	if refreshAfter {
 		rec.QuotaRefreshError = m.refreshQuotaInSession(ctx, opened, turnRes.RateLimits)
 	}
@@ -281,7 +283,7 @@ func (m *Manager) refreshQuotaInSession(ctx context.Context, opened *appserver.O
 
 func (m *Manager) handleWakeupError(ctx context.Context, acc spi.StoredAccount, pl proto.Payload, binaryPath string, err error) string {
 	if errors.Is(err, context.Canceled) {
-		return "已取消唤醒"
+		return i18n.T("codex.wakeupCancelled")
 	}
 	if binaryPath != "" && m.deps.AppServer != nil {
 		m.deps.AppServer.MarkIncompatibleIfMethodNotFound(binaryPath, err)
@@ -290,31 +292,31 @@ func (m *Manager) handleWakeupError(ctx context.Context, acc spi.StoredAccount, 
 	if errors.As(err, &rpcErr) {
 		if rpcErr.IsDeviceLimited {
 			m.markDeviceLimited(ctx, acc.ID, pl)
-			return proto.DeviceLimitMsg
+			return proto.DeviceLimitMsg()
 		}
 		if rpcErr.IsRateLimited && m.deps.Svc.Host != nil {
 			m.deps.Svc.Host.RecordRateLimit(proto.PlatformID, acc.ID, 0, "codex_wakeup_429", false)
 		}
 		if rpcErr.IsMethodNotFound {
-			return "当前本机 Codex CLI 版本过低，不支持 app-server 协议，请点击「一键升级 CLI」后重试"
+			return i18n.T("codex.degradeCliTooLowRetry")
 		}
 	}
 	if proto.IsDeviceLimitMessage([]byte(err.Error())) {
 		m.markDeviceLimited(ctx, acc.ID, pl)
-		return proto.DeviceLimitMsg
+		return proto.DeviceLimitMsg()
 	}
 	if errors.Is(err, context.DeadlineExceeded) {
-		return "官方 Codex CLI 唤醒超时"
+		return i18n.T("codex.wakeupTimeout")
 	}
 	return err.Error()
 }
 
 func (m *Manager) markDeviceLimited(ctx context.Context, accID string, pl proto.Payload) {
 	pl.DeviceRestricted = true
-	pl.DeviceRestrictedReason = proto.DeviceLimitMsg
+	pl.DeviceRestrictedReason = proto.DeviceLimitMsg()
 	if m.deps.Svc.Store != nil {
 		_, _ = m.deps.Svc.Store.ApplyAccountMutation(ctx, accID, spi.AccountMutation{
-			Payload: hostenv.MustMarshalJSON(pl), QuotaError: hostenv.StrPtr(proto.DeviceLimitMsg),
+			Payload: hostenv.MustMarshalJSON(pl), QuotaError: hostenv.StrPtr(proto.DeviceLimitMsg()),
 		})
 	}
 }

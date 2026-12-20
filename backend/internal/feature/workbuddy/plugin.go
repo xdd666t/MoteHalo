@@ -13,7 +13,9 @@ import (
 	"motehalo/backend/internal/ai/hostenv"
 	"motehalo/backend/internal/ai/spi"
 	"motehalo/backend/internal/ai/usage"
+	"motehalo/backend/internal/core/i18n"
 	"motehalo/backend/internal/feature/workbuddy/codec"
+	_ "motehalo/backend/internal/feature/workbuddy/locales"
 )
 
 type Plugin struct {
@@ -178,9 +180,9 @@ func (p *Plugin) StopClient(ctx context.Context, target string) error {
 func (p *Plugin) LaunchClient(ctx context.Context, target string) error {
 	gs := p.svc.Store.GetGlobalSettings(ctx)
 	var exe spi.ExecutableTarget
-	missingLabel := "WorkBuddy 客户端"
+	missingLabel := i18n.T("workbuddy.clientLabel")
 	if strings.TrimSpace(target) != "" {
-		missingLabel = specForPartition(target).DisplayName + " 客户端"
+		missingLabel = specForPartition(target).DisplayName + i18n.T("workbuddy.clientSuffix")
 		exe = p.resolveExecutableForPartition(gs.CustomClientPaths, target)
 	} else {
 		exe = p.ResolveExecutable(gs.CustomClientPaths)

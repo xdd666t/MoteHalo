@@ -9,6 +9,8 @@ import (
 	"os/exec"
 	"path/filepath"
 	"strings"
+
+	"motehalo/backend/internal/core/i18n"
 )
 
 // PublishReleaseOptions 定义公开仓库 GitHub Release 一键发布参数。
@@ -135,7 +137,7 @@ func writeSHA256SumsFile(path string, assets []ReleaseAssetMeta) error {
 		sb.WriteString(fmt.Sprintf("%s  %s\n", h, name))
 	}
 	if sb.Len() == 0 {
-		return fmt.Errorf("SHA256SUMS 内容为空")
+		return fmt.Errorf("%s", i18n.T("cliRelease.release.emptyChecksums"))
 	}
 	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
 		return err
@@ -145,23 +147,30 @@ func writeSHA256SumsFile(path string, assets []ReleaseAssetMeta) error {
 
 func buildReleaseBodyWithCI(notes string, ci ciProvenanceInfo) string {
 	var sb strings.Builder
+	// @i18n-ignore: GitHub Release body accompanies Chinese CHANGELOG.md
 	sb.WriteString("### 更新内容\n")
 	sb.WriteString(strings.TrimSpace(notes))
 	sb.WriteString("\n")
 	if ci.Enabled && ci.Repository != "" {
+		// @i18n-ignore: GitHub Release body accompanies Chinese CHANGELOG.md
 		sb.WriteString("\n### 公开构建与溯源验证\n")
+		// @i18n-ignore: GitHub Release body accompanies Chinese CHANGELOG.md
 		sb.WriteString("- 构建环境：GitHub Actions 托管公开流水线（Windows / macOS / Linux，非本地私有编译）\n")
+		// @i18n-ignore: GitHub Release body accompanies Chinese CHANGELOG.md
 		sb.WriteString("- 校验清单：三端完整 SHA-256 摘要见下方附件 `SHA256SUMS.txt`\n")
 		if ci.CommitSHA != "" {
 			shortSHA := ci.CommitSHA
 			if len(shortSHA) > 12 {
 				shortSHA = shortSHA[:12]
 			}
+			// @i18n-ignore: GitHub Release body accompanies Chinese CHANGELOG.md
 			sb.WriteString(fmt.Sprintf("- 源码提交：[`%s`](%s/%s/commit/%s)\n", shortSHA, ci.ServerURL, ci.Repository, ci.CommitSHA))
 		}
 		if ci.RunID != "" {
+			// @i18n-ignore: GitHub Release body accompanies Chinese CHANGELOG.md
 			sb.WriteString(fmt.Sprintf("- 构建日志：[%s/actions/runs/%s](%s/%s/actions/runs/%s)\n", ci.Repository, ci.RunID, ci.ServerURL, ci.Repository, ci.RunID))
 		}
+		// @i18n-ignore: GitHub Release body accompanies Chinese CHANGELOG.md
 		sb.WriteString(fmt.Sprintf("- SLSA 构建来源验签：\n```bash\ngh attestation verify <安装包文件> --repo %s\n```\n", ci.Repository))
 	}
 	return sb.String()
@@ -174,40 +183,40 @@ func BuildAndPackageRelease(repoRoot string, opts pkgbuild.WindowsBuildOptions) 
 		fmt.Fprintf(os.Stderr, "[release] %v\n", err)
 		return 1
 	}
-	fmt.Printf("[release] 开始构建发布产物 (v%s)...\n", version)
+	fmt.Print(i18n.T("cliRelease.release.buildStart", version))
 	if code := pkgbuild.BuildWindowsInstaller(repoRoot, opts); code != 0 {
 		return code
 	}
 	installerPath := filepath.Join(repoRoot, "dist", "installer", fmt.Sprintf("MoteHalo-Setup-%s.exe", version))
 	hash, err := cliutil.Sha256File(installerPath)
 	if err != nil {
-		fmt.Fprintf(os.Stderr, "[release] 计算安装包哈希失败: %v\n", err)
+		fmt.Fprint(os.Stderr, i18n.T("cliRelease.release.hashInstallerFailed", err))
 		return 1
 	}
 	notes := extractChangelogNotesForVersion(repoRoot, version)
 	forceUpdate := changelog.ReadForceUpdateFlag(repoRoot)
 	updateFiles, bundleErr := pkgbuild.BuildMygoUpdateBundle(repoRoot, version, notes, forceUpdate)
 	if bundleErr != nil {
-		fmt.Fprintf(os.Stderr, "[release] 生成 MyGo 热更新归档失败: %v\n", bundleErr)
+		fmt.Fprint(os.Stderr, i18n.T("cliRelease.release.genUpdateArchiveFailed", bundleErr))
 		return 1
 	}
 	sumsMeta := []ReleaseAssetMeta{{Name: filepath.Base(installerPath), SHA256: hash}}
 	for _, uf := range updateFiles {
 		uh, uhErr := cliutil.Sha256File(uf)
 		if uhErr != nil {
-			fmt.Fprintf(os.Stderr, "[release] 计算更新资产 %s SHA-256 失败: %v\n", filepath.Base(uf), uhErr)
+			fmt.Fprint(os.Stderr, i18n.T("cliRelease.release.hashUpdateAssetFailed", filepath.Base(uf), uhErr))
 			return 1
 		}
 		sumsMeta = append(sumsMeta, ReleaseAssetMeta{Name: filepath.Base(uf), SHA256: uh})
 	}
 	sumsPath := filepath.Join(repoRoot, "dist", "installer", "SHA256SUMS.txt")
 	if err := writeSHA256SumsFile(sumsPath, sumsMeta); err != nil {
-		fmt.Fprintf(os.Stderr, "[release] 写入 SHA256SUMS.txt 失败: %v\n", err)
+		fmt.Fprint(os.Stderr, i18n.T("cliRelease.release.writeChecksumsFailed", err))
 		return 1
 	}
-	fmt.Printf("[release] 发布产物就绪:\n  - Windows 安装包: %s\n  - SHA-256: %s\n  - 校验清单: %s\n", installerPath, hash, sumsPath)
+	fmt.Print(i18n.T("cliRelease.release.releaseReady", installerPath, hash, sumsPath))
 	for _, m := range sumsMeta[1:] {
-		fmt.Printf("  - MyGo 更新资产: %s (SHA-256=%s)\n", m.Name, m.SHA256)
+		fmt.Print(i18n.T("cliRelease.release.releaseUpdateAsset", m.Name, m.SHA256))
 	}
 	return 0
 }
@@ -295,7 +304,7 @@ func resolvePublishPlan(repoRoot string, opts PublishReleaseOptions) (resolvedPu
 
 func ensurePublishInstaller(repoRoot, version, installerPath string, opts PublishReleaseOptions) int {
 	if opts.Rebuild || !cliutil.FileExists(installerPath) {
-		fmt.Printf("[publish-release] 自动构建 Windows 安装包 (v%s)...\n", version)
+		fmt.Print(i18n.T("cliRelease.release.publishAutoBuildWin", version))
 		if code := pkgbuild.BuildWindowsInstaller(repoRoot, pkgbuild.WindowsBuildOptions{
 			SkipTests:   opts.SkipTests,
 			SkipWeb:     opts.SkipWeb,
@@ -307,7 +316,7 @@ func ensurePublishInstaller(repoRoot, version, installerPath string, opts Publis
 		}
 	}
 	if !cliutil.FileExists(installerPath) {
-		fmt.Fprintf(os.Stderr, "[publish-release] 缺少安装包文件: %s\n", installerPath)
+		fmt.Fprint(os.Stderr, i18n.T("cliRelease.release.publishMissingInstaller", installerPath))
 		return 1
 	}
 	return 0
@@ -323,13 +332,13 @@ func buildPublishReleaseAssets(repoRoot string, plan resolvedPublishPlan) ([]Rel
 	for _, p := range baseAssets {
 		h, hErr := cliutil.Sha256File(p)
 		if hErr != nil {
-			return nil, nil, fmt.Errorf("计算资产 %s SHA-256 失败: %w", filepath.Base(p), hErr)
+			return nil, nil, fmt.Errorf("%s: %w", i18n.T("cliRelease.release.hashAssetFailed", filepath.Base(p)), hErr)
 		}
 		assetsMeta = append(assetsMeta, ReleaseAssetMeta{Name: filepath.Base(p), SHA256: h})
 	}
 	sumsPath := filepath.Join(repoRoot, "dist", "installer", "SHA256SUMS.txt")
 	if err := writeSHA256SumsFile(sumsPath, assetsMeta); err != nil {
-		return nil, nil, fmt.Errorf("写入 SHA256SUMS.txt 失败: %w", err)
+		return nil, nil, fmt.Errorf("%s: %w", i18n.T("cliRelease.release.writeSumsFailed"), err)
 	}
 	// 严格保持 update-*.json 排在最后上传：Setup.exe -> .tar.gz -> SHA256SUMS.txt -> update-windows-amd64.json
 	assetsToUpload := make([]string, 0, len(baseAssets)+1)
@@ -345,8 +354,8 @@ func buildPublishReleaseAssets(repoRoot string, plan resolvedPublishPlan) ([]Rel
 }
 
 func printPublishDryRun(plan resolvedPublishPlan, assetsMeta []ReleaseAssetMeta, body string) {
-	fmt.Printf("[publish-release] Dry-Run 预演（未修改线上 GitHub Release）:\n  Repo: %s/%s\n  Tag: %s\n  Title: %s\n  ForceUpdate: %v\n  Upload Order:\n",
-		plan.owner, plan.repo, plan.tag, plan.releaseName, plan.effectiveForceUpdate)
+	fmt.Print(i18n.T("cliRelease.release.publishDryRun",
+		plan.owner, plan.repo, plan.tag, plan.releaseName, plan.effectiveForceUpdate))
 	for i, am := range assetsMeta {
 		fmt.Printf("    %d. %s (SHA-256: %s)\n", i+1, am.Name, am.SHA256)
 	}
@@ -356,14 +365,14 @@ func printPublishDryRun(plan resolvedPublishPlan, assetsMeta []ReleaseAssetMeta,
 func executeGitHubReleasePublish(repoRoot string, plan resolvedPublishPlan, opts PublishReleaseOptions, body string, assetsToUpload []string) int {
 	token := resolveGitHubPublishToken(repoRoot, opts.Token)
 	if token == "" {
-		fmt.Fprintln(os.Stderr, "[publish-release] 未检测到发布用 GitHub 写权限凭据，请设置 GITHUB_TOKEN / GH_TOKEN、配置 local.properties (github.token) 或登录 Git Credential Manager")
+		fmt.Fprintln(os.Stderr, i18n.T("cliRelease.release.publishNoToken"))
 		return 1
 	}
 	targetCommitish := ""
 	if opts.BumpVersion {
 		sha, syncErr := syncReleaseBumpToRemote(repoRoot, plan.version)
 		if syncErr != nil {
-			fmt.Fprintf(os.Stderr, "[publish-release] 推送封版提交失败: %v\n", syncErr)
+			fmt.Fprint(os.Stderr, i18n.T("cliRelease.release.publishPushFailed", syncErr))
 			return 1
 		}
 		targetCommitish = sha
@@ -371,13 +380,13 @@ func executeGitHubReleasePublish(repoRoot string, plan resolvedPublishPlan, opts
 	apiClient, uploadClient := newGitHubHTTPClients()
 	relResp, err := upsertGitHubRelease(apiClient, plan.owner, plan.repo, token, plan.tag, plan.releaseName, body, targetCommitish, opts.Draft, opts.Prerelease)
 	if err != nil {
-		fmt.Fprintf(os.Stderr, "[publish-release] 创建或更新 GitHub Release 失败: %v\n", err)
+		fmt.Fprint(os.Stderr, i18n.T("cliRelease.release.publishCreateFailed", err))
 		return 1
 	}
 	if err := uploadGitHubReleaseAssetsConcurrent(apiClient, uploadClient, plan.owner, plan.repo, relResp.ID, relResp.UploadURL, token, assetsToUpload, opts.OverwriteExisting, 4); err != nil {
 		fmt.Fprintf(os.Stderr, "[publish-release] %v\n", err)
 		return 1
 	}
-	fmt.Printf("[publish-release] 发布成功: %s\n", relResp.HTMLURL)
+	fmt.Print(i18n.T("cliRelease.release.publishDone", relResp.HTMLURL))
 	return 0
 }

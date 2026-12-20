@@ -9,6 +9,8 @@ import (
 	"github.com/egoist/mygo"
 
 	"motehalo/backend/internal/core/foundation"
+	"motehalo/backend/internal/core/i18n"
+	_ "motehalo/backend/internal/desktophost/locales"
 )
 
 const (
@@ -146,7 +148,7 @@ func SetupSystemTray(cb TrayCallbacks) (*mygo.Tray, error) {
 		ID:      "motehalo_tray",
 		Icon:    foundation.BuildAppIconPNG(64),
 		Title:   "MoteHalo",
-		ToolTip: "MoteHalo - 本地全能硬核工具箱",
+		ToolTip: i18n.T("desktophost.tray.defaultTooltip"),
 		Menu:    menu,
 	})
 	if err != nil {

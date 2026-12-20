@@ -16,6 +16,7 @@
     "@motehalo/app-desktop-ipc": "workspace:*",
     "@motehalo/app-shell": "workspace:*",
     "@motehalo/core-design-system": "workspace:*",
+    "@motehalo/core-i18n": "workspace:*",
     "@motehalo/core-navigation": "workspace:*",
     "@motehalo/core-persistence": "workspace:*",
     "@motehalo/domain": "workspace:*",

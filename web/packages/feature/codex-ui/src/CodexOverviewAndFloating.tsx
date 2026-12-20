@@ -1,6 +1,8 @@
+import "./locales/zh-CN";
 import React, { useEffect, useState } from "react";
 import { Clock, FolderOpen, KeyRound, Loader2 } from "lucide-react";
 import { useAppEnvironment } from "@motehalo/app-desktop-ipc";
+import { t, useAppLocale } from "@motehalo/core-i18n";
 import {
   MoteHaloBadge,
   MoteHaloButton,
@@ -83,6 +85,7 @@ const MiniQuotaCell: React.FC<{
 export const ActiveCodexSummary: React.FC<{
   readonly ctx: PlatformOverviewBodyContext<CodexPayload, CodexQuota>;
 }> = ({ ctx }) => {
+  useAppLocale();
   const { account, privacyMode, nowMs } = ctx;
   const p = account.payload ?? {};
   const isApiKey = p.authMode === "apikey";
@@ -112,7 +115,7 @@ export const ActiveCodexSummary: React.FC<{
         </span>
         <div className="flex shrink-0 items-center gap-1">
           {subInfo && (
-            <span title={`订阅有效至 ${subInfo.dateText}`}>
+            <span title={t("codex:overview.subValidUntil", { date: subInfo.dateText })}>
               <MoteHaloBadge tone={subBadgeTone}>{subInfo.badgeLabel}</MoteHaloBadge>
             </span>
           )}
@@ -144,7 +147,7 @@ export const ActiveCodexSummary: React.FC<{
         </div>
       ) : (
         <div className="text-[11px]" style={{ color: "var(--motehalo-text-tertiary)" }}>
-          尚未拉取配额，点击右上角刷新
+          {t("codex:overview.noQuotaHint")}
         </div>
       )}
     </div>
@@ -154,6 +157,7 @@ export const ActiveCodexSummary: React.FC<{
 export const FloatingCodexBody: React.FC<{
   readonly ctx: PlatformOverviewBodyContext<CodexPayload, CodexQuota>;
 }> = ({ ctx }) => {
+  useAppLocale();
   const { account, privacyMode, nowMs, refreshing } = ctx;
   const p = account.payload ?? {};
   const eff = getEffectiveCodexQuota(account.quota, nowMs);
@@ -182,8 +186,8 @@ export const FloatingCodexBody: React.FC<{
           {refreshing && (
             <span
               role="status"
-              title="正在刷新配额"
-              aria-label="正在刷新配额"
+              title={t("codex:overview.refreshingQuota")}
+              aria-label={t("codex:overview.refreshingQuota")}
               data-testid="popover-active-refresh-spinner"
               className="inline-flex shrink-0 items-center"
             >
@@ -193,7 +197,7 @@ export const FloatingCodexBody: React.FC<{
         </div>
         <div className="flex shrink-0 items-center gap-1">
           {subInfo && (
-            <span title={`订阅有效至 ${subInfo.dateText}`}>
+            <span title={t("codex:overview.subValidUntil", { date: subInfo.dateText })}>
               <MoteHaloBadge tone={subBadgeTone}>{subInfo.badgeLabel}</MoteHaloBadge>
             </span>
           )}
@@ -223,7 +227,7 @@ export const FloatingCodexBody: React.FC<{
         </div>
       ) : (
         <div className="text-[11px]" style={{ color: "var(--motehalo-text-tertiary)" }}>
-          {p.authMode === "apikey" ? `API Key ${p.apiKeyMasked || ""}` : "待刷新配额"}
+          {p.authMode === "apikey" ? `API Key ${p.apiKeyMasked || ""}` : t("codex:overview.pendingRefreshQuota")}
         </div>
       )}
     </>
@@ -233,6 +237,7 @@ export const FloatingCodexBody: React.FC<{
 export const CodexAutoGuardSection: React.FC<{
   readonly ctx: PlatformAutoGuardRenderContext<CodexSettings>;
 }> = ({ ctx }) => {
+  useAppLocale();
   const autoSwitch = ctx.settings.autoSwitch;
   const primaryThreshold = autoSwitch?.primaryThreshold ?? 15;
   const secondaryThreshold = autoSwitch?.secondaryThreshold ?? 10;
@@ -259,14 +264,14 @@ export const CodexAutoGuardSection: React.FC<{
   return (
     <div className="grid grid-cols-2 gap-2.5" data-testid="codex-autoguard-thresholds">
       <AutoGuardNumberField
-        label="5h 主窗口触发阈值 (%)"
+        label={t("codex:overview.primaryThresholdLabel")}
         value={primaryThreshold}
         min={1}
         max={90}
         onChange={(v) => patchDebounced({ primaryThreshold: v })}
       />
       <AutoGuardNumberField
-        label="7d 周窗口触发阈值 (%)"
+        label={t("codex:overview.secondaryThresholdLabel")}
         value={secondaryThreshold}
         min={1}
         max={90}
@@ -279,16 +284,17 @@ export const CodexAutoGuardSection: React.FC<{
 export const CodexLinkageSection: React.FC<{
   readonly ctx: PlatformSettingsRenderContext<CodexSettings>;
 }> = ({ ctx }) => {
+  useAppLocale();
   const s = ctx.settings ?? {};
   const ua = typeof navigator !== "undefined" ? navigator.userAgent : "";
   const isMac = /Mac|Darwin/i.test(ua);
   const isLinux = /Linux/i.test(ua) && !/Android/i.test(ua);
   const isUnixDesktop = isMac || isLinux;
   const appPathHint = isMac
-    ? "可指定 VS Code / Cursor / Codex Desktop 的 .app 应用包路径"
+    ? t("codex:overview.appPathMac")
     : isLinux
-      ? "可指定 VS Code / Cursor / Codex 客户端可执行文件路径"
-      : "可指定 VS Code / Cursor / Codex Desktop 的可执行文件路径";
+      ? t("codex:overview.appPathLinux")
+      : t("codex:overview.appPathWin");
   return (
     <div
       className="flex flex-col gap-2.5 rounded-[12px] p-3.5"
@@ -298,23 +304,23 @@ export const CodexLinkageSection: React.FC<{
       }}
     >
       <div className="text-xs font-semibold" style={{ color: "var(--motehalo-text-primary)" }}>
-        {isUnixDesktop ? "Codex 切号指定重启" : "Codex WSL 同步与切号指定重启"}
+        {isUnixDesktop ? t("codex:overview.linkageTitleUnix") : t("codex:overview.linkageTitleWin")}
       </div>
       {!isUnixDesktop && (
         <>
           <div className="flex items-center justify-between gap-3">
             <div>
               <div className="text-xs font-medium" style={{ color: "var(--motehalo-text-primary)" }}>
-                切号同步写入 WSL 配置目录
+                {t("codex:overview.syncWslLabel")}
               </div>
               <div className="text-[11px]" style={{ color: "var(--motehalo-text-tertiary)" }}>
-                例如 \\wsl$\Ubuntu\home\user\.codex
+                {t("codex:overview.syncWslHint")}
               </div>
             </div>
             <MoteHaloSwitch
               checked={Boolean(s.syncWsl)}
               onChange={(v) => ctx.onChange({ ...s, syncWsl: v })}
-              ariaLabel="同步 WSL Codex 配置目录"
+              ariaLabel={t("codex:overview.syncWslAria")}
             />
           </div>
           <div className="flex items-center gap-1.5">
@@ -329,12 +335,12 @@ export const CodexLinkageSection: React.FC<{
                 variant="secondary"
                 icon={<FolderOpen size={12} />}
                 onClick={() =>
-                  void ctx.onPickDirectory?.("选择 WSL .codex 配置目录").then((p) => {
+                  void ctx.onPickDirectory?.(t("codex:overview.pickWslDirTitle")).then((p) => {
                     if (p) ctx.onChange({ ...s, wslConfigDir: p });
                   })
                 }
               >
-                目录
+                {t("codex:overview.dirBtn")}
               </MoteHaloButton>
             )}
           </div>
@@ -347,7 +353,7 @@ export const CodexLinkageSection: React.FC<{
       >
         <div>
           <div className="text-xs font-medium" style={{ color: "var(--motehalo-text-primary)" }}>
-            切号后重启指定应用
+            {t("codex:overview.restartAppLabel")}
           </div>
           <div className="text-[11px]" style={{ color: "var(--motehalo-text-tertiary)" }}>
             {appPathHint}
@@ -356,14 +362,14 @@ export const CodexLinkageSection: React.FC<{
         <MoteHaloSwitch
           checked={Boolean(s.restartAppOnSwitch)}
           onChange={(v) => ctx.onChange({ ...s, restartAppOnSwitch: v })}
-          ariaLabel="切号后重启指定应用"
+          ariaLabel={t("codex:overview.restartAppLabel")}
         />
       </div>
       <div className="flex items-center gap-1.5">
         <MoteHaloInput
           value={s.specifiedAppPath ?? ""}
           onChange={(e) => ctx.onChange({ ...s, specifiedAppPath: e.target.value })}
-          placeholder="指定切号重启的应用可执行文件路径"
+          placeholder={t("codex:overview.specifiedAppPlaceholder")}
         />
         {ctx.onPickClientExe && (
           <MoteHaloButton
@@ -371,12 +377,12 @@ export const CodexLinkageSection: React.FC<{
             variant="secondary"
             icon={<FolderOpen size={12} />}
             onClick={() =>
-              void ctx.onPickClientExe?.("Codex 联动应用").then((p) => {
+              void ctx.onPickClientExe?.(t("codex:overview.linkedAppDialogTitle")).then((p) => {
                 if (p) ctx.onChange({ ...s, specifiedAppPath: p });
               })
             }
           >
-            选择
+            {t("codex:overview.selectBtn")}
           </MoteHaloButton>
         )}
       </div>
@@ -387,16 +393,16 @@ export const CodexLinkageSection: React.FC<{
       >
         <div>
           <div className="text-xs font-medium" style={{ color: "var(--motehalo-text-primary)" }}>
-            切号同步写入 OpenCode (openai)
+            {t("codex:overview.syncOpenCodeLabel")}
           </div>
           <div className="text-[11px]" style={{ color: "var(--motehalo-text-tertiary)" }}>
-            自动识别 OpenCode V2 CLI 凭据库，未安装 V2 时回退合并 auth.json
+            {t("codex:overview.syncOpenCodeHint")}
           </div>
         </div>
         <MoteHaloSwitch
           checked={Boolean(s.syncOpenCodeOnSwitch)}
           onChange={(v) => ctx.onChange({ ...s, syncOpenCodeOnSwitch: v })}
-          ariaLabel="切号同步写入 OpenCode"
+          ariaLabel={t("codex:overview.syncOpenCodeAria")}
         />
       </div>
 
@@ -404,16 +410,16 @@ export const CodexLinkageSection: React.FC<{
         <div className="flex items-center justify-between gap-3 pl-3">
           <div>
             <div className="text-xs font-medium" style={{ color: "var(--motehalo-text-primary)" }}>
-              同步后自动重启 OpenCode 客户端
+              {t("codex:overview.restartOpenCodeLabel")}
             </div>
             <div className="text-[11px]" style={{ color: "var(--motehalo-text-tertiary)" }}>
-              切号同步 OpenCode 凭据后重启桌面端使其立即刷新登录态
+              {t("codex:overview.restartOpenCodeHint")}
             </div>
           </div>
           <MoteHaloSwitch
             checked={Boolean(s.restartOpenCodeOnSwitch)}
             onChange={(v) => ctx.onChange({ ...s, restartOpenCodeOnSwitch: v })}
-            ariaLabel="同步后自动重启 OpenCode 客户端"
+            ariaLabel={t("codex:overview.restartOpenCodeAria")}
           />
         </div>
       )}
@@ -424,16 +430,16 @@ export const CodexLinkageSection: React.FC<{
       >
         <div>
           <div className="text-xs font-medium" style={{ color: "var(--motehalo-text-primary)" }}>
-            切号同步写入 OpenClaw (openai-codex)
+            {t("codex:overview.syncOpenClawLabel")}
           </div>
           <div className="text-[11px]" style={{ color: "var(--motehalo-text-tertiary)" }}>
-            原子合并 auth-profiles.json 并自动清理过期 openai-codex:* 配置
+            {t("codex:overview.syncOpenClawHint")}
           </div>
         </div>
         <MoteHaloSwitch
           checked={Boolean(s.syncOpenClawOnSwitch)}
           onChange={(v) => ctx.onChange({ ...s, syncOpenClawOnSwitch: v })}
-          ariaLabel="切号同步写入 OpenClaw"
+          ariaLabel={t("codex:overview.syncOpenClawAria")}
         />
       </div>
 
@@ -443,16 +449,16 @@ export const CodexLinkageSection: React.FC<{
       >
         <div>
           <div className="text-xs font-medium" style={{ color: "var(--motehalo-text-primary)" }}>
-            切号同步写入 Hermes (openai-codex)
+            {t("codex:overview.syncHermesLabel")}
           </div>
           <div className="text-[11px]" style={{ color: "var(--motehalo-text-tertiary)" }}>
-            原子合并更新 ~/.hermes/auth.json 的 providers 与 credential_pool
+            {t("codex:overview.syncHermesHint")}
           </div>
         </div>
         <MoteHaloSwitch
           checked={Boolean(s.syncHermesOnSwitch)}
           onChange={(v) => ctx.onChange({ ...s, syncHermesOnSwitch: v })}
-          ariaLabel="切号同步写入 Hermes"
+          ariaLabel={t("codex:overview.syncHermesAria")}
         />
       </div>
     </div>
@@ -462,6 +468,7 @@ export const CodexLinkageSection: React.FC<{
 export const CodexApiKeyImportForm: React.FC<{
   readonly ctx: PlatformImportRenderContext;
 }> = ({ ctx }) => {
+  useAppLocale();
   const env = useAppEnvironment();
   const loadPlatform = useAIStore((s) => s.loadPlatform);
   const loadOverview = useAIStore((s) => s.loadOverview);
@@ -486,10 +493,10 @@ export const CodexApiKeyImportForm: React.FC<{
         boundOAuthAccountId: baseUrl.trim() ? boundOAuthAccountId.trim() : "",
       });
       await Promise.all([loadPlatform("codex"), loadOverview()]);
-      showMoteHaloToast("Codex API Key 已安全加密保存");
+      showMoteHaloToast(t("codex:overview.apiKeySaved"));
       ctx.onDone();
     } catch (err) {
-      showMoteHaloToast(err instanceof Error ? err.message : "保存 API Key 失败");
+      showMoteHaloToast(err instanceof Error ? err.message : t("codex:overview.apiKeySaveFailed"));
     } finally {
       setBusy(false);
     }
@@ -505,13 +512,13 @@ export const CodexApiKeyImportForm: React.FC<{
     >
       <div className="flex items-center gap-1.5 text-xs font-semibold">
         <KeyRound size={13} style={{ color: "var(--motehalo-accent)" }} />
-        添加 Codex API Key（支持中转站 Base URL 与默认模型）
+        {t("codex:overview.apiKeyFormTitle")}
       </div>
       <div className="grid grid-cols-2 gap-2">
         <MoteHaloInput
           value={name}
           onChange={(e) => setName(e.target.value)}
-          placeholder="显示名称（如：公司中转 Key）"
+          placeholder={t("codex:overview.apiKeyNamePlaceholder")}
         />
         <MoteHaloInput
           type="password"
@@ -522,12 +529,12 @@ export const CodexApiKeyImportForm: React.FC<{
         <MoteHaloInput
           value={baseUrl}
           onChange={(e) => setBaseUrl(e.target.value)}
-          placeholder="Base URL（可选，默认官方）"
+          placeholder={t("codex:overview.apiKeyBaseUrlPlaceholder")}
         />
         <MoteHaloInput
           value={model}
           onChange={(e) => setModel(e.target.value)}
-          placeholder="默认模型（如：gpt-5-codex）"
+          placeholder={t("codex:overview.apiKeyModelPlaceholder")}
         />
       </div>
       {baseUrl.trim() && (
@@ -539,7 +546,7 @@ export const CodexApiKeyImportForm: React.FC<{
       <MoteHaloInput
         value={notes}
         onChange={(e) => setNotes(e.target.value)}
-        placeholder="备注（可选）"
+        placeholder={t("codex:overview.apiKeyNotesPlaceholder")}
       />
       <div className="flex justify-end">
         <MoteHaloButton
@@ -549,7 +556,7 @@ export const CodexApiKeyImportForm: React.FC<{
           icon={<KeyRound size={12} />}
           onClick={() => void handleSubmit()}
         >
-          保存 API Key 账号
+          {t("codex:overview.apiKeySaveBtn")}
         </MoteHaloButton>
       </div>
     </div>
@@ -559,6 +566,7 @@ export const CodexApiKeyImportForm: React.FC<{
 export const CodexApiKeyMetaExtra: React.FC<{
   readonly ctx: PlatformMetaEditorContext<CodexPayload, CodexQuota>;
 }> = ({ ctx }) => {
+  useAppLocale();
   const env = useAppEnvironment();
   const loadPlatform = useAIStore((s) => s.loadPlatform);
   const { account, notes, registerSubmit } = ctx;
@@ -598,7 +606,7 @@ export const CodexApiKeyMetaExtra: React.FC<{
         await loadPlatform("codex");
         return true;
       } catch (err) {
-        showMoteHaloToast(err instanceof Error ? err.message : "保存 Codex API Key 失败");
+        showMoteHaloToast(err instanceof Error ? err.message : t("codex:overview.apiKeySaveCodexFailed"));
         return false;
       }
     });
@@ -614,7 +622,7 @@ export const CodexApiKeyMetaExtra: React.FC<{
           className="mb-1 block text-[11px] font-medium"
           style={{ color: "var(--motehalo-text-secondary)" }}
         >
-          名称
+          {t("codex:overview.metaName")}
         </label>
         <MoteHaloInput value={name} onChange={(e) => setName(e.target.value)} />
       </div>
@@ -623,13 +631,13 @@ export const CodexApiKeyMetaExtra: React.FC<{
           className="mb-1 block text-[11px] font-medium"
           style={{ color: "var(--motehalo-text-secondary)" }}
         >
-          新 API Key（留空保持不变）
+          {t("codex:overview.metaNewKey")}
         </label>
         <MoteHaloInput
           type="password"
           value={apiKey}
           onChange={(e) => setApiKey(e.target.value)}
-          placeholder="留空则沿用原加密密钥"
+          placeholder={t("codex:overview.metaNewKeyPlaceholder")}
         />
       </div>
       <div className="grid grid-cols-2 gap-2">
@@ -651,7 +659,7 @@ export const CodexApiKeyMetaExtra: React.FC<{
             className="mb-1 block text-[11px] font-medium"
             style={{ color: "var(--motehalo-text-secondary)" }}
           >
-            默认模型
+            {t("codex:overview.metaDefaultModel")}
           </label>
           <MoteHaloInput
             value={model}

@@ -21,6 +21,7 @@ import (
 
 	"motehalo/backend/internal/core/contract"
 	corehttp "motehalo/backend/internal/core/http"
+	"motehalo/backend/internal/core/i18n"
 	"motehalo/backend/internal/core/persistence"
 )
 
@@ -191,7 +192,7 @@ func (s *Server) Dispatch(ctx context.Context, method string, rawParams json.Raw
 	h, ok := s.handlers[method]
 	s.mu.RUnlock()
 	if !ok {
-		return nil, fmt.Errorf("未注册的 RPC 方法: %s", method)
+		return nil, fmt.Errorf(i18n.T("desktopipc.server.unknownMethod"), method)
 	}
 	if len(rawParams) == 0 {
 		rawParams = json.RawMessage("{}")
@@ -248,7 +249,7 @@ func (s *Server) Start() error {
 		// 端口冲突时自动退回随机回环端口
 		ln, err = net.Listen("tcp", "127.0.0.1:0")
 		if err != nil {
-			return fmt.Errorf("监听本地 IPC 端口失败: %w", err)
+			return fmt.Errorf(i18n.T("desktopipc.server.listenFailed"), err)
 		}
 	}
 	s.listener = ln
@@ -443,7 +444,7 @@ func (s *Server) handleRPC(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusUnauthorized)
 		_ = json.NewEncoder(w).Encode(rpcResponse{
 			OK:    false,
-			Error: &rpcErrorBody{Code: "UNAUTHORIZED", Message: "无效的本地 IPC 会话令牌"},
+			Error: &rpcErrorBody{Code: "UNAUTHORIZED", Message: i18n.T("desktopipc.server.invalidToken")},
 		})
 		return
 	}
@@ -459,7 +460,7 @@ func (s *Server) handleRPC(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusBadRequest)
 		_ = json.NewEncoder(w).Encode(rpcResponse{
 			OK:    false,
-			Error: &rpcErrorBody{Code: "BAD_REQUEST", Message: "非法 JSON-RPC 请求体"},
+			Error: &rpcErrorBody{Code: "BAD_REQUEST", Message: i18n.T("desktopipc.server.badRequest")},
 		})
 		return
 	}

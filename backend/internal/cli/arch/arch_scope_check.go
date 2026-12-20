@@ -8,6 +8,8 @@ import (
 	"path/filepath"
 	"sort"
 	"strings"
+
+	"motehalo/backend/internal/core/i18n"
 )
 
 // CheckScopeBoundaries 校验当前工作区（及可选 base 分支差集）的全部变更文件是否严格落在指定模块边界内。
@@ -19,7 +21,7 @@ func CheckScopeBoundaries(repoRoot, scope, baseRef string) []string {
 	}
 	changed, err := listGitChangedPaths(repoRoot, baseRef)
 	if err != nil {
-		return []string{"读取 Git 变更列表失败（无法校验 --scope " + scope + "）: " + err.Error()}
+		return []string{i18n.T("cliArch.scope.readGitChangesFailed") + scope + "）: " + err.Error()}
 	}
 	return CheckScopeForPaths(scope, changed)
 }
@@ -38,7 +40,7 @@ func CheckScopeForPaths(scope string, changedPaths []string) []string {
 			continue
 		}
 		if !isPathAllowedForScope(scope, p) {
-			errs = append(errs, fmt.Sprintf("越界改动 [--scope %s]: 禁止修改非所属模块文件 %s", scope, p))
+			errs = append(errs, i18n.T("cliArch.scope.outOfScope", scope, p))
 		}
 	}
 	sort.Strings(errs)
@@ -109,7 +111,7 @@ func listGitChangedPaths(repoRoot, baseRef string) ([]string, error) {
 		diffCmd := exec.Command("git", "-C", repoRoot, "diff", "--name-only", strings.TrimSpace(baseRef)+"...HEAD")
 		diffOut, diffErr := diffCmd.Output()
 		if diffErr != nil {
-			return nil, fmt.Errorf("git diff --base %s 失败: %w", baseRef, diffErr)
+			return nil, fmt.Errorf("%s: %w", i18n.T("cliArch.scope.gitDiffFailed", baseRef), diffErr)
 		}
 		for _, line := range strings.Split(strings.ReplaceAll(string(diffOut), "\r\n", "\n"), "\n") {
 			addLine(line)
@@ -128,7 +130,7 @@ func listGitChangedPaths(repoRoot, baseRef string) ([]string, error) {
 func RunTestFeature(repoRoot, featureID string) int {
 	featureID = strings.TrimSpace(featureID)
 	if featureID == "" {
-		fmt.Fprintln(os.Stderr, "[arch test-feature] 缺少模块 ID，示例: motehalo-cli arch test-feature codex 或 ai-core")
+		fmt.Fprintln(os.Stderr, i18n.T("cliArch.scope.missingModuleID"))
 		return 2
 	}
 
@@ -139,58 +141,58 @@ func RunTestFeature(repoRoot, featureID string) int {
 	backendDir := filepath.Join(repoRoot, "backend", "internal", "feature", featureID)
 	frontendDir := filepath.Join(repoRoot, "web", "packages", "feature", featureID+"-ui")
 	if !cliutil.DirExists(backendDir) && !cliutil.DirExists(frontendDir) {
-		fmt.Fprintf(os.Stderr, "[arch test-feature] 未找到模块 %q 的后端或前端包目录\n", featureID)
+		fmt.Fprint(os.Stderr, i18n.T("cliArch.scope.moduleNotFound", featureID))
 		return 2
 	}
 
 	if cliutil.DirExists(backendDir) {
-		fmt.Printf("[arch test-feature:%s] 1/3 运行 Go 模块竞态单测...\n", featureID)
+		fmt.Print(i18n.T("cliArch.scope.stepGoTest", featureID))
 		cmd := exec.Command("go", "-C", filepath.Join(repoRoot, "backend"), "test", "-race", "-count=1", "./internal/feature/"+featureID+"/...")
 		cmd.Stdout = os.Stdout
 		cmd.Stderr = os.Stderr
 		if err := cmd.Run(); err != nil {
-			fmt.Fprintf(os.Stderr, "[arch test-feature:%s] Go 单测失败: %v\n", featureID, err)
+			fmt.Fprint(os.Stderr, i18n.T("cliArch.scope.goTestFailed", featureID, err))
 			return 1
 		}
 	}
 
 	if cliutil.DirExists(filepath.Join(frontendDir, "src", "__tests__")) {
-		fmt.Printf("[arch test-feature:%s] 2/3 运行前端模块 Vitest 单测...\n", featureID)
+		fmt.Print(i18n.T("cliArch.scope.stepWebTest", featureID))
 		cmd := exec.Command("pnpm", "--dir", filepath.Join(repoRoot, "web"), "exec", "vitest", "run", "packages/feature/"+featureID+"-ui")
 		cmd.Stdout = os.Stdout
 		cmd.Stderr = os.Stderr
 		if err := cmd.Run(); err != nil {
-			fmt.Fprintf(os.Stderr, "[arch test-feature:%s] 前端单测失败: %v\n", featureID, err)
+			fmt.Fprint(os.Stderr, i18n.T("cliArch.scope.webTestFailed", featureID, err))
 			return 1
 		}
 	} else if cliutil.DirExists(filepath.Join(frontendDir, "src")) {
-		fmt.Fprintf(os.Stderr, "[arch test-feature:%s] 前端模块 %s 缺少 src/__tests__ 测试目录，禁止静默跳过 Vitest\n", featureID, frontendDir)
+		fmt.Fprint(os.Stderr, i18n.T("cliArch.scope.missingWebTests", featureID, frontendDir))
 		return 1
 	}
 
-	fmt.Printf("[arch test-feature:%s] 3/3 执行架构边界与 --scope %s 越界门禁...\n", featureID, featureID)
+	fmt.Print(i18n.T("cliArch.scope.stepArchCheck", featureID, featureID))
 	return RunArchCheckWithOptions(repoRoot, ArchCheckOptions{Scope: featureID})
 }
 
 func runTestAICoreScope(repoRoot string) int {
-	fmt.Println("[arch test-feature:ai-core] 1/3 运行 Go AI 微内核竞态单测...")
+	fmt.Println(i18n.T("cliArch.scope.aiCoreStepGo"))
 	goCmd := exec.Command("go", "-C", filepath.Join(repoRoot, "backend"), "test", "-race", "-count=1", "./internal/ai/...")
 	goCmd.Stdout = os.Stdout
 	goCmd.Stderr = os.Stderr
 	if err := goCmd.Run(); err != nil {
-		fmt.Fprintf(os.Stderr, "[arch test-feature:ai-core] Go 单测失败: %v\n", err)
+		fmt.Fprint(os.Stderr, i18n.T("cliArch.scope.aiCoreGoFailed", err))
 		return 1
 	}
 
-	fmt.Println("[arch test-feature:ai-core] 2/3 运行前端 AI 内核包 Vitest 单测...")
+	fmt.Println(i18n.T("cliArch.scope.aiCoreStepWeb"))
 	webCmd := exec.Command("pnpm", "--dir", filepath.Join(repoRoot, "web"), "exec", "vitest", "run", "packages/ai")
 	webCmd.Stdout = os.Stdout
 	webCmd.Stderr = os.Stderr
 	if err := webCmd.Run(); err != nil {
-		fmt.Fprintf(os.Stderr, "[arch test-feature:ai-core] 前端单测失败: %v\n", err)
+		fmt.Fprint(os.Stderr, i18n.T("cliArch.scope.aiCoreWebFailed", err))
 		return 1
 	}
 
-	fmt.Println("[arch test-feature:ai-core] 3/3 执行架构边界与 --scope ai-core 越界门禁...")
+	fmt.Println(i18n.T("cliArch.scope.aiCoreStepArch"))
 	return RunArchCheckWithOptions(repoRoot, ArchCheckOptions{Scope: "ai-core"})
 }

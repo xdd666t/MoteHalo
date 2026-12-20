@@ -9,6 +9,8 @@ import (
 	"time"
 
 	"motehalo/backend/internal/core/contract"
+	"motehalo/backend/internal/core/i18n"
+	_ "motehalo/backend/internal/feature/systools/locales"
 	"motehalo/backend/internal/feature/systools/metrics"
 )
 
@@ -141,7 +143,7 @@ func ProbeNetworkLatency(ctx context.Context, gatewayIP string) LatencyProbeRepo
 	if gw := strings.TrimSpace(gatewayIP); gw != "" {
 		specs = append(specs, probeSpec{
 			id:         "gateway",
-			label:      "网关",
+			label:      i18n.T("systools.gateway"),
 			targets:    []string{net.JoinHostPort(gw, "53"), net.JoinHostPort(gw, "80")},
 			acceptRefu: true,
 		})
@@ -149,12 +151,12 @@ func ProbeNetworkLatency(ctx context.Context, gatewayIP string) LatencyProbeRepo
 	specs = append(specs,
 		probeSpec{
 			id:      "cn",
-			label:   "国内",
+			label:   i18n.T("systools.domestic"),
 			targets: []string{"223.5.5.5:53", "119.29.29.29:53"},
 		},
 		probeSpec{
 			id:      "global",
-			label:   "国际",
+			label:   i18n.T("systools.international"),
 			targets: []string{"1.1.1.1:443", "8.8.8.8:53"},
 		},
 	)
@@ -207,7 +209,7 @@ func runTCPProbe(ctx context.Context, id, label string, targets []string, accept
 				OK:        true,
 			}
 		}
-		lastErr = "超时"
+		lastErr = i18n.T("systools.timeout")
 	}
 	return LatencyProbeItem{
 		ID:        id,

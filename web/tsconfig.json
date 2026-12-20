@@ -2,6 +2,7 @@
   "files": [],
   "references": [
     { "path": "./packages/core/foundation" },
+    { "path": "./packages/core/i18n" },
     { "path": "./packages/core/persistence" },
     { "path": "./packages/core/navigation" },
     { "path": "./packages/core/design-system" },

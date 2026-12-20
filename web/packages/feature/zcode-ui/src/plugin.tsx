@@ -1,5 +1,7 @@
+import "./locales/zh-CN";
 import type { AIPlatformClientPlugin } from "@motehalo/ai-sdk";
 import { maskIdentity } from "@motehalo/ai-sdk";
+import { t } from "@motehalo/core-i18n";
 import { ZCodeAccountCard } from "./ZCodeAccountCard";
 import { ZCodeDetailBody } from "./ZCodeDetailBody";
 import { ZCodeIcon } from "./ZCodeIcon";
@@ -35,19 +37,40 @@ export const zcodeAIPlugin: AIPlatformClientPlugin<ZCodePayload, ZCodeQuota, ZCo
     { value: "API_KEY", label: "API Key" },
   ],
   shortHint: "BigModel / Z.ai",
-  localImportDesc:
-    "自动解密本机 ~/.zcode/v2/credentials.json（支持 enc:v1 与 enc:v2）并扫描 config.json 内已托管的 API Key。",
-  tokenImportPlaceholder: "粘贴 ZCode Cockpit 导出 JSON、credentials.json 或带 zcode_jwt_token 的对象",
-  oauthButtonLabel: "ZCode 内置窗口一键授权",
-  oauthNote: "默认弹出内置无痕窗口自动拦截 zcode:// 回调并同步账号，也可点击「复制授权链接」到外部浏览器登录后手动粘贴回调链接",
-  isolationHint:
-    "每个 ZCode 多开实例独占 electron/session 与 data/.zcode/v2 目录，并通过 ZCODE_* 环境变量严格隔离。",
-  refreshProfileTags: ["BigModel / Z.ai 双区", "个人账单 & Team MCP 配额", "AES-256-GCM 凭据加密"],
-  refreshTransportDesc:
-    "使用 ZCode 会话 JWT 查询个人 billing/balance 或 BigModel Team MCP 用量；API Key 账号自动跳过远端刷新。",
-  refreshSkipRuleDesc: "自动跳过 API Key 模式账号与需重新授权的账号。",
-  autoGuardSwitchDesc: "严格在同服务分区（BigModel / Z.ai）内挑选剩余配额最高 OAuth 账号接管",
-  clientPathEntries: [{ key: "zcode", label: "ZCode 客户端" }],
+  get localImportDesc() {
+    return t("zcode:plugin.localImportDesc");
+  },
+  get tokenImportPlaceholder() {
+    return t("zcode:plugin.tokenImportPlaceholder");
+  },
+  get oauthButtonLabel() {
+    return t("zcode:plugin.oauthButtonLabel");
+  },
+  get oauthNote() {
+    return t("zcode:plugin.oauthNote");
+  },
+  get isolationHint() {
+    return t("zcode:plugin.isolationHint");
+  },
+  get refreshProfileTags() {
+    return [
+      t("zcode:plugin.refreshTagRegions"),
+      t("zcode:plugin.refreshTagQuota"),
+      t("zcode:plugin.refreshTagCrypto"),
+    ];
+  },
+  get refreshTransportDesc() {
+    return t("zcode:plugin.refreshTransportDesc");
+  },
+  get refreshSkipRuleDesc() {
+    return t("zcode:plugin.refreshSkipRuleDesc");
+  },
+  get autoGuardSwitchDesc() {
+    return t("zcode:plugin.autoGuardSwitchDesc");
+  },
+  get clientPathEntries() {
+    return [{ key: "zcode", label: t("zcode:plugin.clientPathLabel") }];
+  },
   order: 105,
   defaultPinned: false,
   renderIcon: (props) => <ZCodeIcon {...props} />,
@@ -70,9 +93,9 @@ export const zcodeAIPlugin: AIPlatformClientPlugin<ZCodePayload, ZCodeQuota, ZCo
       creditsText: isApiKey
         ? `${provLabel} · API Key`
         : q?.hasUsage
-          ? `${provLabel} · 剩余 ${q.remainingPercent}%`
-          : `${provLabel} · 待刷新`,
-      warning: !isApiKey ? (acc.requiresReauth ? acc.reauthReason || "需重登" : acc.quotaError) : undefined,
+          ? `${provLabel} · ${t("zcode:common.remainingPct", { pct: q.remainingPercent })}`
+          : `${provLabel} · ${t("zcode:common.pendingRefresh")}`,
+      warning: !isApiKey ? (acc.requiresReauth ? acc.reauthReason || t("zcode:common.reauthNeeded") : acc.quotaError) : undefined,
       canRefresh: !isApiKey,
     };
   },
@@ -85,8 +108,8 @@ export const zcodeAIPlugin: AIPlatformClientPlugin<ZCodePayload, ZCodeQuota, ZCo
     const summary = isApiKey
       ? `${provLabel} · API Key`
       : q?.hasUsage
-        ? `${provLabel} · 剩余 ${q.remainingPercent}%`
-        : `${provLabel} · 待刷新`;
+        ? `${provLabel} · ${t("zcode:common.remainingPct", { pct: q.remainingPercent })}`
+        : `${provLabel} · ${t("zcode:common.pendingRefresh")}`;
     return {
       platform: "zcode",
       id: acc.id,
@@ -97,7 +120,7 @@ export const zcodeAIPlugin: AIPlatformClientPlugin<ZCodePayload, ZCodeQuota, ZCo
       planLabel: isApiKey ? "API KEY" : (acc.projection?.planLabel || q?.plan || p.planType || "FREE").toUpperCase(),
       quotaSummary: summary,
       quotaPercent: !isApiKey && q?.hasUsage ? q.remainingPercent : undefined,
-      statusWarn: !isApiKey ? (acc.requiresReauth ? acc.reauthReason || "需重登" : acc.quotaError) : undefined,
+      statusWarn: !isApiKey ? (acc.requiresReauth ? acc.reauthReason || t("zcode:common.reauthNeeded") : acc.quotaError) : undefined,
       isActive: ctx.isActive,
       canRefresh: !isApiKey,
     };

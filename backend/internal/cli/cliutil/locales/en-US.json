@@ -1,0 +1,59 @@
+{
+  "common": {
+    "repoRootNotFound": "MoteHalo repository root not found (start: %s)"
+  },
+  "main": {
+    "missingSubcommand": "[motehalo-cli] Missing subcommand, args: %v\n",
+    "unknownCommand": "[motehalo-cli] Unknown command: %s %s\n",
+    "archGenRPCFailed": "[arch gen-rpc] Failed: %v\n",
+    "archGenRPCDone": "[arch gen-rpc] Generated %d RPC contract file(s)\n",
+    "archGenTraceFailed": "[arch gen-trace] Failed: %v\n",
+    "archGenTraceDone": "[arch gen-trace] Generated %d OperationTrace contract file(s)\n",
+    "archGenOpenAPIFailed": "[arch gen-openapi] Failed: %v\n",
+    "archGenOpenAPIDone": "[arch gen-openapi] Generated %d OpenAPI 3.1 contract file(s)\n",
+    "archGenContractsRPCFailed": "[arch gen-contracts] RPC generation failed: %v\n",
+    "archGenContractsTraceFailed": "[arch gen-contracts] Trace generation failed: %v\n",
+    "archGenContractsOpenAPIFailed": "[arch gen-contracts] OpenAPI generation failed: %v\n",
+    "archGenContractsDone": "[arch gen-contracts] Generated %d RPC, %d OperationTrace, and %d OpenAPI 3.1 contract file(s)\n",
+    "usage": "MoteHalo Unified Go CLI\n\nUsage:\n  go -C backend run ./cmd/motehalo-cli [--lang zh-CN|en-US] <group> <command> [options]\n\nSupported domains and commands:\n  doctor      [--data-dir <dir>] [--json]                                         Check local MoteHalo daemon connectivity and account overview\n  account     platforms | list <platform> | quota <platform> <id> [--refresh] | switch <platform> <id> [--target <v>]\n  mcp         serve [--data-dir <dir>]                                            Start local stdio MCP Server (zero external dependencies)\n  arch        gen-rpc [--feature <id>] | gen-trace [--feature <id>] | gen-contracts [--feature <id>] | check [--scope <id>] [--base <ref>] [--json] | audit [--days <n>] [--top <n>] [--json] | test-feature <id>\n  changelog   next-version | add <entry>... | bump [--notes <text>] | check | normalize\n  windows     generate-icon | stop-processes [--root <dir>] | build-exe [--skip-tests] [--skip-web] [--skip-build] | build-installer [--skip-web] [--skip-build] [--compression fast|normal|max] | build-portable [--skip-build] | package-all [--skip-web] [--skip-build]\n  macos       build-app [--arch arm64|amd64] [--skip-web] [--skip-build] | build-dmg [--arch arm64|amd64] [--skip-web] [--skip-build] | package-all [--archs arm64,amd64] [--skip-web] [--skip-build]\n  linux       build-bin [--arch amd64|arm64] [--skip-web] [--skip-build] | build-deb | build-rpm | build-appimage | package-all [--archs arm64,amd64] [--skip-web] [--skip-build]\n  release     keygen [--force] | ship [--bump] [--watch] [--dry-run] [--draft] [--prerelease] [--force-update] [--allow-dirty] [--dispatch] | cross-compile [--targets ...] | prepare | upload-assets | atomic-publish | build-and-package | publish-release"
+  },
+  "account": {
+    "missingPlatform": "Missing platform argument",
+    "missingPlatformOrID": "Missing platform or account_id argument",
+    "accountNotFound": "Account not found under platform %s: %s",
+    "refreshQuotaFailed": "Failed to refresh account quota",
+    "doctorDisconnected": "MoteHalo daemon disconnected: %s\n",
+    "doctorConnected": "MoteHalo daemon connected (v%s, PID=%d, %s)\n",
+    "doctorDataDir": "Data directory: %s\n",
+    "doctorSummary": "Registered platforms: %d | Accounts: %d (healthy %d / abnormal %d) | Detected clients: %d\n",
+    "usage": "Usage:\n  motehalo-cli account platforms [--data-dir <dir>] [--json]\n  motehalo-cli account list <platform> [--data-dir <dir>] [--json]\n  motehalo-cli account quota <platform> <account-id> [--refresh] [--data-dir <dir>] [--json]\n  motehalo-cli account switch <platform> <account-id> [--target <variant>] [--data-dir <dir>] [--json]",
+    "unknownSubcmd": "[motehalo-cli account] Unknown subcommand: %s\n",
+    "platformRow": "%-14s %-16s accounts:%-3d healthy:%-3d active:%s\n",
+    "listMissingPlatform": "[motehalo-cli account list] Missing <platform> argument",
+    "listHeader": "%s (%s) — %d account(s):\n",
+    "quotaUsage": "[motehalo-cli account quota] Usage: motehalo-cli account quota <platform> <account-id> [--refresh] [--json]",
+    "quotaRow": "[%s] %s (%s) | Plan: %s | Health: %s | Primary: %s\n",
+    "switchUsage": "[motehalo-cli account switch] Usage: motehalo-cli account switch <platform> <account-id> [--target <variant>] [--json]"
+  },
+  "mcp": {
+    "propPlatformList": "Platform ID (call list_platforms first)",
+    "propPlatform": "Platform ID",
+    "propAccountID": "Account ID or unique email/identifier",
+    "propSwitchAccountID": "Target account ID or unique email/identifier",
+    "propRefresh": "Whether to force a remote quota refresh before returning (default false)",
+    "propTarget": "Optional target variant (e.g. cli / desktop / wsl / channel variant)",
+    "toolCheckConnection": "Check local MoteHalo daemon connectivity, version, and managed AI platform account summary.",
+    "toolListPlatforms": "List all registered AI platforms in local MoteHalo, active account summaries, and client detection state (zero credentials).",
+    "toolListAccounts": "List redacted account summaries, health status, and remaining quota metrics for an AI platform (never exposes tokens or keys).",
+    "toolGetQuota": "Query detailed quota windows and reset hints for a single account, with optional live refresh.",
+    "toolSwitchAccount": "Safely switch the active account for a platform via the local MoteHalo daemon (with snapshot backup and concurrency lock).",
+    "invalidContentLength": "Invalid Content-Length header",
+    "frameTooLarge": "MCP request frame exceeds 4MB limit",
+    "unknownTool": "Unknown MCP tool: %s",
+    "missingToolName": "Invalid tools/call params: missing name",
+    "unsupportedMethod": "Unsupported MCP method: %s",
+    "jsonParseFailed": "JSON parse failed",
+    "usage": "Usage: motehalo-cli mcp serve [--data-dir <dir>]",
+    "unknownSubcmd": "[motehalo-cli mcp] Unknown subcommand: %s (supported: serve)\n"
+  }
+}

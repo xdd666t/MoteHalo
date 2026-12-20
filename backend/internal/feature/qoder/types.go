@@ -10,6 +10,7 @@ import (
 	"motehalo/backend/internal/ai/hostenv"
 	"motehalo/backend/internal/ai/spi"
 	"motehalo/backend/internal/core/contract"
+	"motehalo/backend/internal/core/i18n"
 	"motehalo/backend/internal/feature/qoder/codec"
 )
 
@@ -137,7 +138,7 @@ func (p *Plugin) Descriptor() spi.PlatformDescriptor {
 			{Path: qoderBrandSVGLayer2, Opacity: 1.0},
 		},
 		GlyphScale:    2.15,
-		Subtitle:      "Qoder CN / Global 严格区隔、Desktop/CLI/IDE 凭据同步、CN 活动签到与双源用量扫描",
+		Subtitle:      i18n.T("qoder.manifestDescription"),
 		Order:         50,
 		DefaultPinned: true,
 		SupportsOAuth: true, SupportsCheckin: true, SupportsUsage: true, SupportsMulti: true, SupportsTokenKeepalive: true,
@@ -147,10 +148,10 @@ func (p *Plugin) Descriptor() spi.PlatformDescriptor {
 			{Key: ChannelGlobal, Label: "Qoder Global"},
 		},
 		PathKeys: []spi.PathKeySpec{
-			{Key: ChannelCN, Label: "Qoder CN 客户端路径"},
-			{Key: "qoder_cn_ide", Label: "Qoder CN IDE 路径"},
+			{Key: ChannelCN, Label: i18n.T("qoder.pathCN")},
+			{Key: "qoder_cn_ide", Label: i18n.T("qoder.pathCNIDE")},
 			{Key: "qoder_cn_cli", Label: "Qoder CN CLI (qoderclicn)"},
-			{Key: ChannelGlobal, Label: "Qoder 国际版路径"},
+			{Key: ChannelGlobal, Label: i18n.T("qoder.pathGlobal")},
 			{Key: "qoder_cli", Label: "Qoder CLI (qodercli)"},
 		},
 	}
@@ -220,16 +221,16 @@ func (p *Plugin) ProjectAccount(acc spi.StoredAccount, nowMs int64) spi.AccountP
 	}
 	if isBanned {
 		proj.Health, proj.Score = "abnormal", -100
-		proj.StatusWarning = spi.NonEmptyOr(pl.StatusReason, "Qoder 账号状态受限")
+		proj.StatusWarning = spi.NonEmptyOr(pl.StatusReason, i18n.T("qoder.accountRestricted"))
 	} else if acc.RequiresReauth {
 		proj.Health, proj.Score = "abnormal", -100
-		proj.StatusWarning = spi.NonEmptyOr(acc.ReauthReason, "登录态失效，请重新登录")
+		proj.StatusWarning = spi.NonEmptyOr(acc.ReauthReason, i18n.T("qoder.reloginHint"))
 	} else if acc.QuotaError != "" {
 		proj.StatusWarning = acc.QuotaError
 	}
 	if q != nil && q.IsEnterpriseManaged && !q.HasUsage {
-		proj.PrimaryMetric = "企业托管"
-		proj.QuotaChips = append(proj.QuotaChips, spi.QuotaChip{Key: "ent", Label: "配额", Percentage: 100, ValueText: "企业托管", Tone: "accent"})
+		proj.PrimaryMetric = i18n.T("qoder.enterpriseManaged")
+		proj.QuotaChips = append(proj.QuotaChips, spi.QuotaChip{Key: "ent", Label: i18n.T("qoder.labelQuota"), Percentage: 100, ValueText: i18n.T("qoder.enterpriseManaged"), Tone: "accent"})
 		return proj
 	}
 	if q != nil && q.HasUsage {
@@ -247,11 +248,11 @@ func (p *Plugin) ProjectAccount(acc spi.StoredAccount, nowMs int64) spi.AccountP
 		} else {
 			proj.PrimaryMetric = fmt.Sprintf("%d%%", rem)
 		}
-		proj.QuotaChips = append(proj.QuotaChips, spi.QuotaChip{Key: "quota", Label: "积分", Percentage: rem, ValueText: proj.PrimaryMetric, Tone: tone})
+		proj.QuotaChips = append(proj.QuotaChips, spi.QuotaChip{Key: "quota", Label: i18n.T("qoder.labelCredits"), Percentage: rem, ValueText: proj.PrimaryMetric, Tone: tone})
 		if q.AddOnQuota.Present && q.AddOnQuota.Total > 0 {
 			addRem := hostenv.ClampQuotaInt(100 - q.AddOnQuota.Percentage)
 			proj.QuotaChips = append(proj.QuotaChips, spi.QuotaChip{
-				Key: "addon", Label: "加量包", Percentage: addRem,
+				Key: "addon", Label: i18n.T("qoder.labelAddOn"), Percentage: addRem,
 				ValueText: fmt.Sprintf("%s/%s", hostenv.FormatCompactCredits(q.AddOnQuota.Remaining), hostenv.FormatCompactCredits(q.AddOnQuota.Total)),
 				Tone:      "accent",
 			})

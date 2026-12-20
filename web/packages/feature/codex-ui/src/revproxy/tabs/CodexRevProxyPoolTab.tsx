@@ -1,22 +1,26 @@
+import "../../locales/zh-CN";
 import React, { useMemo, useState } from "react";
 import { Activity, CheckSquare, Loader2, RefreshCw, Search, Sliders, Square, Wand2 } from "lucide-react";
 import { useTraceString } from "@motehalo/app-desktop-ipc";
 import { maskIdentity, quotaTone, useAIStore } from "@motehalo/ai-sdk";
 import { MoteHaloBadge, MoteHaloButton, MoteHaloIconButton, MoteHaloInput, MoteHaloPopover, MoteHaloProgressBar, MoteHaloSwitch, showMoteHaloToast } from "@motehalo/core-design-system";
+import { getAppLocale, t, useAppLocale } from "@motehalo/core-i18n";
 import { CODEXTraceKeys as K } from "../../generated/traceKeys";
 import { formatCompactTokens, formatUsd, type CodexRevProxyPoolAccount, type CodexRevProxySnapshot, type PoolPolicy } from "../types";
 import type { RevProxyConfigPatch } from "../useCodexRevProxy";
 
 function poolStatus(health: string, detail?: string, until?: number) {
   if (health === "healthy") return "";
-  if (health === "unknown") return "等待引擎确认";
-  if (health === "protected") return detail || "低于阈值已保护暂停";
+  if (health === "unknown") return t("codex:revproxy.tabs.pool.stUnknown");
+  if (health === "protected") return detail || t("codex:revproxy.tabs.pool.stProtected");
+  // @i18n-ignore: legacy backend status literal matching
   const quota = detail?.includes("usage_limit_reached") || detail === "额度用尽";
-  if (health !== "cooldown" && !quota) return detail === "需重新登录" ? detail : detail || "暂不可用";
+  // @i18n-ignore: legacy backend status literal matching
+  if (health !== "cooldown" && !quota) return detail === "需重新登录" ? t("codex:revproxy.tabs.pool.stReauthNeeded") : detail || t("codex:revproxy.tabs.pool.stUnavailable");
   const reset = until && until > Date.now() ? new Date(until) : null;
   const date = reset && reset.toDateString() !== new Date().toDateString() ? `${reset.getMonth() + 1}/${reset.getDate()} ` : "";
-  const eta = reset ? `${date}${reset.toLocaleTimeString("zh-CN", { hour: "2-digit", minute: "2-digit", hour12: false })} 恢复` : "恢复时间未知";
-  return `${quota ? "额度用尽" : "冷却中"} · ${eta}`;
+  const eta = reset ? t("codex:revproxy.tabs.pool.etaRecover", { time: `${date}${reset.toLocaleTimeString(getAppLocale(), { hour: "2-digit", minute: "2-digit", hour12: false })}` }) : t("codex:revproxy.tabs.pool.etaUnknown");
+  return `${quota ? t("codex:revproxy.tabs.pool.stQuotaExhausted") : t("codex:revproxy.tabs.pool.stCooldown")} · ${eta}`;
 }
 
 export interface CodexRevProxyPoolTabProps {
@@ -35,6 +39,7 @@ const WeightPopover: React.FC<{
   readonly busy: boolean;
   readonly onSave: (weight: number, priority: number) => void;
 }> = ({ acc, snapshot, busy, onSave }) => {
+  useAppLocale();
   // @ephemeral-state: 行内权重调节弹层状态与草稿值
   const [open, setOpen] = useState(false);
   const curW = snapshot.config.options.weights[acc.accountId] ?? 1;
@@ -55,27 +60,27 @@ const WeightPopover: React.FC<{
       side="bottom"
       align="end"
       sideOffset={6}
-      ariaLabel="调节账号权重与优先级"
+      ariaLabel={t("codex:revproxy.tabs.pool.weightAria")}
       contentClassName="flex w-[224px] flex-col gap-2.5 rounded-[12px] p-3"
       contentStyle={{ backgroundColor: "var(--motehalo-surface)", border: "1px solid var(--motehalo-border)", boxShadow: "var(--motehalo-shadow-float)" }}
       trigger={
-        <MoteHaloIconButton size="sm" variant="ghost" title="调节权重倍率与优先级" aria-label="调节权重" disabled={busy}>
+        <MoteHaloIconButton size="sm" variant="ghost" title={t("codex:revproxy.tabs.pool.weightTitle")} aria-label={t("codex:revproxy.tabs.pool.weightIconAria")} disabled={busy}>
           <Sliders size={12} />
         </MoteHaloIconButton>
       }
     >
-      <div className="text-xs font-semibold">路由权重与优先级</div>
+      <div className="text-xs font-semibold">{t("codex:revproxy.tabs.pool.weightHeading")}</div>
       <label className="flex items-center justify-between gap-2 text-xs">
-        <span style={{ color: "var(--motehalo-text-secondary)" }}>权重倍率 (1-1000)</span>
+        <span style={{ color: "var(--motehalo-text-secondary)" }}>{t("codex:revproxy.tabs.pool.weightLabel")}</span>
         <MoteHaloInput type="number" min={1} max={1000} value={w} onChange={(e) => setW(e.target.value)} className="w-20 font-mono" />
       </label>
       <label className="flex items-center justify-between gap-2 text-xs">
-        <span style={{ color: "var(--motehalo-text-secondary)" }}>优先偏置 (0-100)</span>
+        <span style={{ color: "var(--motehalo-text-secondary)" }}>{t("codex:revproxy.tabs.pool.priorityLabel")}</span>
         <MoteHaloInput type="number" min={0} max={100} value={p} onChange={(e) => setP(e.target.value)} className="w-20 font-mono" />
       </label>
       <div className="flex justify-end gap-1.5">
         <MoteHaloButton size="sm" variant="secondary" onClick={() => setOpen(false)}>
-          取消
+          {t("codex:revproxy.tabs.pool.cancel")}
         </MoteHaloButton>
         <MoteHaloButton
           size="sm"
@@ -85,7 +90,7 @@ const WeightPopover: React.FC<{
             setOpen(false);
           }}
         >
-          热生效
+          {t("codex:revproxy.tabs.pool.applyHot")}
         </MoteHaloButton>
       </div>
     </MoteHaloPopover>
@@ -101,6 +106,7 @@ export const CodexRevProxyPoolTab: React.FC<CodexRevProxyPoolTabProps> = ({
   onProbeAccount,
   onRefresh,
 }) => {
+  useAppLocale();
   const refreshAccount = useAIStore((s) => s.refreshAccount);
   const [query, setQuery] = useTraceString(K.codexRevproxyPoolSearch);
   const [filter, setFilter] = useTraceString(K.codexRevproxyPoolFilter);
@@ -173,9 +179,9 @@ export const CodexRevProxyPoolTab: React.FC<CodexRevProxyPoolTabProps> = ({
     try {
       await refreshAccount("codex", accountId, true);
       await onRefresh();
-      showMoteHaloToast("账号配额已刷新");
+      showMoteHaloToast(t("codex:revproxy.tabs.pool.quotaRefreshed"));
     } catch {
-      showMoteHaloToast("刷新配额失败");
+      showMoteHaloToast(t("codex:revproxy.tabs.pool.quotaFailed"));
     } finally {
       setRefreshingId(null);
     }
@@ -187,13 +193,13 @@ export const CodexRevProxyPoolTab: React.FC<CodexRevProxyPoolTabProps> = ({
         <div className="flex flex-wrap items-center gap-2">
           <span className="inline-flex items-center gap-1.5 text-xs font-semibold">
             <Wand2 size={13} className="text-accent-ink" />
-            号池管理模式
+            {t("codex:revproxy.tabs.pool.modeTitle")}
           </span>
           <div className="inline-flex rounded-[8px] p-0.5" style={{ backgroundColor: "var(--motehalo-surface-subtle)", border: "1px solid var(--motehalo-border)" }}>
             {(
               [
-                ["manual", "手动白名单"],
-                ["auto", "智能自动号池"],
+                ["manual", t("codex:revproxy.tabs.pool.modeManual")],
+                ["auto", t("codex:revproxy.tabs.pool.modeAuto")],
               ] as const
             ).map(([mode, label]) => (
               <button
@@ -217,39 +223,39 @@ export const CodexRevProxyPoolTab: React.FC<CodexRevProxyPoolTabProps> = ({
             <>
               {groups.length > 0 && (
                 <select
-                  aria-label="自动号池限定分组"
+                  aria-label={t("codex:revproxy.tabs.pool.autoGroupAria")}
                   value={pol.includeGroups?.[0] ?? ""}
                   onChange={(e) => patchPolicy({ includeGroups: e.target.value ? [e.target.value] : [] })}
                   className="rp-select max-w-32"
                 >
-                  <option value="">全部分组</option>
+                  <option value="">{t("codex:revproxy.tabs.pool.allGroups")}</option>
                   {groups.map((g) => (
                     <option key={g} value={g}>
-                      分组：{g}
+                      {t("codex:revproxy.tabs.pool.groupPrefix", { g })}
                     </option>
                   ))}
                 </select>
               )}
               {plans.length > 0 && (
                 <select
-                  aria-label="自动号池限定套餐"
+                  aria-label={t("codex:revproxy.tabs.pool.autoPlanAria")}
                   value={pol.includePlans?.[0] ?? ""}
                   onChange={(e) => patchPolicy({ includePlans: e.target.value ? [e.target.value] : [] })}
                   className="rp-select max-w-32"
                 >
-                  <option value="">全部套餐</option>
+                  <option value="">{t("codex:revproxy.tabs.pool.allPlans")}</option>
                   {plans.map((p) => (
                     <option key={p} value={p}>
-                      套餐：{p}
+                      {t("codex:revproxy.tabs.pool.planPrefix", { p })}
                     </option>
                   ))}
                 </select>
               )}
               <div className="flex items-center gap-1.5 text-[11px]" style={{ color: "var(--motehalo-text-secondary)" }}>
-                <span>自动隔离异常号</span>
+                <span>{t("codex:revproxy.tabs.pool.autoIsolate")}</span>
                 <MoteHaloSwitch
                   checked={pol.autoIsolateAbnormal}
-                  ariaLabel="自动隔离异常号"
+                  ariaLabel={t("codex:revproxy.tabs.pool.autoIsolate")}
                   onChange={(v) => patchPolicy({ autoIsolateAbnormal: v })}
                 />
               </div>
@@ -264,7 +270,7 @@ export const CodexRevProxyPoolTab: React.FC<CodexRevProxyPoolTabProps> = ({
           disabled={busy || probingId !== null || pq.totalCount === 0}
           onClick={() => void handleProbe()}
         >
-          全池拨测
+          {t("codex:revproxy.tabs.pool.probeAll")}
         </MoteHaloButton>
       </div>
 
@@ -278,16 +284,16 @@ export const CodexRevProxyPoolTab: React.FC<CodexRevProxyPoolTabProps> = ({
             type="text"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="搜索账号邮箱、工作区或套餐..."
+            placeholder={t("codex:revproxy.tabs.pool.searchPlaceholder")}
             className="h-full w-full bg-transparent text-xs outline-none"
             style={{ color: "var(--motehalo-text-primary)" }}
           />
         </div>
         <div className="flex flex-wrap items-center gap-1.5">
           <MoteHaloBadge tone="accent">
-            入池 {pq.totalCount} · 可用 {pq.healthyCount} · 冷却 {pq.cooldownCount}
-            {pq.protectedCount > 0 && ` · 保护 ${pq.protectedCount}`}
-            {pq.abnormalCount > 0 && ` · 异常 ${pq.abnormalCount}`}
+            {t("codex:revproxy.tabs.pool.summary", { total: pq.totalCount, healthy: pq.healthyCount, cooldown: pq.cooldownCount })}
+            {pq.protectedCount > 0 && t("codex:revproxy.tabs.pool.summaryProtected", { count: pq.protectedCount })}
+            {pq.abnormalCount > 0 && t("codex:revproxy.tabs.pool.summaryAbnormal", { count: pq.abnormalCount })}
           </MoteHaloBadge>
           {!isAuto && (
             <>
@@ -297,7 +303,7 @@ export const CodexRevProxyPoolTab: React.FC<CodexRevProxyPoolTabProps> = ({
                 disabled={busy || eligibleIds.length === 0}
                 onClick={() => void onUpdateWhitelist([...new Set([...whitelistSet, ...eligibleIds])])}
               >
-                全选健康号
+                {t("codex:revproxy.tabs.pool.selectHealthy")}
               </MoteHaloButton>
               <MoteHaloButton
                 size="sm"
@@ -305,7 +311,7 @@ export const CodexRevProxyPoolTab: React.FC<CodexRevProxyPoolTabProps> = ({
                 disabled={busy || !filtered.some((a) => whitelistSet.has(a.accountId))}
                 onClick={() => void onUpdateWhitelist([...whitelistSet].filter((id) => !removeIds.has(id)))}
               >
-                移出所示
+                {t("codex:revproxy.tabs.pool.removeShown")}
               </MoteHaloButton>
             </>
           )}
@@ -314,20 +320,20 @@ export const CodexRevProxyPoolTab: React.FC<CodexRevProxyPoolTabProps> = ({
 
       <div className="flex flex-wrap items-center gap-1.5 text-xs">
         {[
-          ["all", "全部"],
-          ["selected", "已入池"],
-          ["healthy", "健康"],
-          ["cooldown", "冷却"],
-          ["protected", "低额保护"],
-          ["abnormal", "异常"],
+          ["all", t("codex:revproxy.tabs.pool.fAll")],
+          ["selected", t("codex:revproxy.tabs.pool.fSelected")],
+          ["healthy", t("codex:revproxy.tabs.pool.fHealthy")],
+          ["cooldown", t("codex:revproxy.tabs.pool.fCooldown")],
+          ["protected", t("codex:revproxy.tabs.pool.fProtected")],
+          ["abnormal", t("codex:revproxy.tabs.pool.fAbnormal")],
         ].map(([id, name]) => (
           <button key={id} type="button" aria-pressed={filter === id} className="rp-pill" onClick={() => setFilter(id!)}>
             {name}
           </button>
         ))}
         {groups.length > 0 && (
-          <select aria-label="账号分组筛选" value={group} onChange={(e) => setGroup(e.target.value)} className="rp-select max-w-36">
-            <option value="">全部分组</option>
+          <select aria-label={t("codex:revproxy.tabs.pool.groupFilterAria")} value={group} onChange={(e) => setGroup(e.target.value)} className="rp-select max-w-36">
+            <option value="">{t("codex:revproxy.tabs.pool.allGroups")}</option>
             {groups.map((id) => (
               <option key={id} value={id}>
                 {id}
@@ -340,7 +346,7 @@ export const CodexRevProxyPoolTab: React.FC<CodexRevProxyPoolTabProps> = ({
       <div className="motehalo-scroll-stable flex min-h-0 flex-1 flex-col gap-1.5 overflow-x-hidden overflow-y-auto overscroll-contain [&>*]:shrink-0">
         {filtered.length === 0 ? (
           <div className="py-10 text-center text-xs" style={{ color: "var(--motehalo-text-tertiary)" }}>
-            没有匹配的 Codex 账号
+            {t("codex:revproxy.tabs.pool.empty")}
           </div>
         ) : (
           filtered.map((acc) => {
@@ -379,12 +385,12 @@ export const CodexRevProxyPoolTab: React.FC<CodexRevProxyPoolTabProps> = ({
                         <span
                           className="rounded-[5px] px-1.5 py-0.5 font-mono text-[10px]"
                           style={{ backgroundColor: "var(--motehalo-surface)", color: "var(--motehalo-text-secondary)", border: "1px solid var(--motehalo-border)" }}
-                          title="当前热生效的动态权重与优先级"
+                          title={t("codex:revproxy.tabs.pool.weightTip")}
                         >
                           W:{acc.effectiveWeight} · P:{acc.effectivePriority ?? 0}
                         </span>
                       )}
-                      {acc.lowQuota && <MoteHaloBadge tone="warning">{acc.hardProtected ? "硬保护暂停" : "低额降权"}</MoteHaloBadge>}
+                      {acc.lowQuota && <MoteHaloBadge tone="warning">{acc.hardProtected ? t("codex:revproxy.tabs.pool.hardProtected") : t("codex:revproxy.tabs.pool.lowQuotaDown")}</MoteHaloBadge>}
                       {probe && (
                         <span title={probe.detail}>
                           <MoteHaloBadge tone={probe.ok ? "success" : "danger"}>
@@ -398,15 +404,20 @@ export const CodexRevProxyPoolTab: React.FC<CodexRevProxyPoolTabProps> = ({
                         className="mt-0.5 truncate text-[11px] font-medium"
                         style={{ color: acc.health === "cooldown" || acc.health === "protected" ? "var(--motehalo-warning)" : "var(--motehalo-danger)" }}
                       >
-                        {!acc.eligible ? acc.ineligibleReason || "不可入池" : poolStatus(acc.health, acc.statusDetail, acc.cooldownUntil)}
+                        {!acc.eligible ? acc.ineligibleReason || t("codex:revproxy.tabs.pool.ineligible") : poolStatus(acc.health, acc.statusDetail, acc.cooldownUntil)}
                       </div>
                     )}
                     <div className="mt-0.5 truncate text-[10.5px]" style={{ color: "var(--motehalo-text-tertiary)" }}>
                       {[
                         acc.workspaceName,
                         acc.requests > 0
-                          ? `${acc.requests} 次 · ${formatCompactTokens(acc.totalTokens)} Token · ${acc.errors} 失败 · ${formatUsd(acc.estimatedCostUsd)}`
-                          : "尚未承载反代请求",
+                          ? t("codex:revproxy.tabs.pool.itemStats", {
+                              req: acc.requests,
+                              tokens: formatCompactTokens(acc.totalTokens),
+                              err: acc.errors,
+                              cost: formatUsd(acc.estimatedCostUsd),
+                            })
+                          : t("codex:revproxy.tabs.pool.noRequestsYet"),
                       ]
                         .filter(Boolean)
                         .join(" · ")}
@@ -437,8 +448,8 @@ export const CodexRevProxyPoolTab: React.FC<CodexRevProxyPoolTabProps> = ({
                     <MoteHaloIconButton
                       size="sm"
                       variant="ghost"
-                      title="实时拨测该账号连通性与延迟（0 Token 消耗）"
-                      aria-label={`拨测 ${acc.email}`}
+                      title={t("codex:revproxy.tabs.pool.probeOneTitle")}
+                      aria-label={t("codex:revproxy.tabs.pool.probeOneAria", { email: acc.email })}
                       disabled={busy || probingId !== null || !acc.eligible}
                       onClick={() => void handleProbe(acc.accountId)}
                     >
@@ -447,8 +458,8 @@ export const CodexRevProxyPoolTab: React.FC<CodexRevProxyPoolTabProps> = ({
                     <MoteHaloIconButton
                       size="sm"
                       variant="ghost"
-                      title="刷新该账号最新配额"
-                      aria-label={`刷新 ${acc.email} 配额`}
+                      title={t("codex:revproxy.tabs.pool.refreshOneTitle")}
+                      aria-label={t("codex:revproxy.tabs.pool.refreshOneAria", { email: acc.email })}
                       disabled={refreshingId !== null}
                       onClick={() => void handleRefreshOne(acc.accountId)}
                     >

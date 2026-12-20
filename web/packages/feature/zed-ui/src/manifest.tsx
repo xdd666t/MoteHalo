@@ -1,4 +1,6 @@
+import "./locales/zh-CN";
 import { defineStandardPlatformFeature } from "@motehalo/ai-workbench";
+import { t } from "@motehalo/core-i18n";
 import { ZedIcon } from "./ZedIcon";
 
 const feature = defineStandardPlatformFeature({
@@ -6,7 +8,9 @@ const feature = defineStandardPlatformFeature({
   order: 27,
   defaultPinned: false,
   label: "Zed",
-  description: "Zed 原生 RSA 回环 OAuth 登录、Token Spend / Edit Predictions 监控与系统凭据无缝切号",
+  get description() {
+    return t("zed:manifest.description");
+  },
   keywords: ["zed", "editor", "ide", "edit predictions", "token spend"],
   icon: ({ size }) => <ZedIcon size={size} />,
 });

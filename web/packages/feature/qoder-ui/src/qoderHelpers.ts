@@ -1,3 +1,5 @@
+import "./locales/zh-CN";
+import { t } from "@motehalo/core-i18n";
 import type { QoderChannel } from "./types";
 
 export function isQoderCNChannel(channel?: string): boolean {
@@ -6,10 +8,20 @@ export function isQoderCNChannel(channel?: string): boolean {
 }
 
 export function formatQoderChannelLabel(channel?: string): string {
-  return isQoderCNChannel(channel) ? "国内版" : "国际版";
+  return isQoderCNChannel(channel) ? t("qoder:channel.cnShort") : t("qoder:channel.globalShort");
 }
 
 export const QoderChannelOptions: readonly { readonly id: QoderChannel; readonly label: string }[] = [
-  { id: "qoder_cn", label: "国内版 (qoder_cn)" },
-  { id: "qoder", label: "国际版 (qoder)" },
+  {
+    id: "qoder_cn",
+    get label() {
+      return t("qoder:channel.cnOption");
+    },
+  },
+  {
+    id: "qoder",
+    get label() {
+      return t("qoder:channel.globalOption");
+    },
+  },
 ];

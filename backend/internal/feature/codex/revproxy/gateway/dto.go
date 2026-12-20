@@ -1,6 +1,10 @@
 package gateway
 
-import "motehalo/backend/internal/ai/spi"
+import (
+	"motehalo/backend/internal/ai/spi"
+	"motehalo/backend/internal/core/i18n"
+	_ "motehalo/backend/internal/feature/codex/locales"
+)
 
 // PublicClient 是下发给前端的脱敏客户端视图（含当日/当月预算消耗）。
 type PublicClient struct {
@@ -91,37 +95,37 @@ type UsageSummary struct {
 func BuildStartProxySteps(expectRestart bool) []spi.SwitchProgressStep {
 	rest := stepRest(expectRestart)
 	return []spi.SwitchProgressStep{
-		{Key: "prepare", Title: "校验号池与 OAuth 绑定", Status: "running", Detail: "正在校验白名单号池与绑定 OAuth 登录身份"},
-		{Key: "start_proxy", Title: "启动本地反代网关", Status: "pending"},
-		{Key: "stop_client", Title: "优雅退出 Codex 客户端", Status: rest},
-		{Key: "write_creds", Title: "写入反代路由与 OAuth 身份", Status: "pending"},
-		{Key: "cooldown", Title: "自然冷却等待", Status: rest},
-		{Key: "launch_client", Title: "模拟桌面启动", Status: rest},
-		{Key: "verify", Title: "核验反代状态就绪", Status: "pending"},
+		{Key: "prepare", Title: i18n.T("codex.gwStepPreparePool"), Status: "running", Detail: i18n.T("codex.gwStepPreparePoolDetail")},
+		{Key: "start_proxy", Title: i18n.T("codex.gwStepStartProxy"), Status: "pending"},
+		{Key: "stop_client", Title: i18n.T("codex.stepStopCodexClient"), Status: rest},
+		{Key: "write_creds", Title: i18n.T("codex.gwStepWriteRouteOAuth"), Status: "pending"},
+		{Key: "cooldown", Title: i18n.T("codex.stepCooldown"), Status: rest},
+		{Key: "launch_client", Title: i18n.T("codex.stepSimulateLaunch"), Status: rest},
+		{Key: "verify", Title: i18n.T("codex.gwStepVerifyProxyReady"), Status: "pending"},
 	}
 }
 
 func BuildStopProxySteps(expectRestart bool) []spi.SwitchProgressStep {
 	rest := stepRest(expectRestart)
 	return []spi.SwitchProgressStep{
-		{Key: "stop_proxy", Title: "停止本地反代网关", Status: "running", Detail: "正在回写轮转凭据并关闭本地反代进程"},
-		{Key: "stop_client", Title: "优雅退出 Codex 客户端", Status: rest},
-		{Key: "write_creds", Title: "恢复官方直连配置", Status: "pending"},
-		{Key: "cooldown", Title: "自然冷却等待", Status: rest},
-		{Key: "launch_client", Title: "模拟桌面启动", Status: rest},
-		{Key: "verify", Title: "核验官方直连就绪", Status: "pending"},
+		{Key: "stop_proxy", Title: i18n.T("codex.gwStepStopProxy"), Status: "running", Detail: i18n.T("codex.gwStepStopProxyDetail")},
+		{Key: "stop_client", Title: i18n.T("codex.stepStopCodexClient"), Status: rest},
+		{Key: "write_creds", Title: i18n.T("codex.gwStepRestoreOfficial"), Status: "pending"},
+		{Key: "cooldown", Title: i18n.T("codex.stepCooldown"), Status: rest},
+		{Key: "launch_client", Title: i18n.T("codex.stepSimulateLaunch"), Status: rest},
+		{Key: "verify", Title: i18n.T("codex.gwStepVerifyDirectReady"), Status: "pending"},
 	}
 }
 
 func BuildRebindOAuthSteps(expectRestart bool) []spi.SwitchProgressStep {
 	rest := stepRest(expectRestart)
 	return []spi.SwitchProgressStep{
-		{Key: "prepare", Title: "校验新绑定 OAuth 账号", Status: "running", Detail: "正在校验并刷新目标 OAuth 凭据"},
-		{Key: "stop_client", Title: "优雅退出 Codex 客户端", Status: rest},
-		{Key: "write_creds", Title: "热写入 OAuth 登录身份", Status: "pending"},
-		{Key: "cooldown", Title: "自然冷却等待", Status: rest},
-		{Key: "launch_client", Title: "模拟桌面启动", Status: rest},
-		{Key: "verify", Title: "核验反代绑定就绪", Status: "pending"},
+		{Key: "prepare", Title: i18n.T("codex.gwStepPrepareRebind"), Status: "running", Detail: i18n.T("codex.gwStepPrepareRebindDetail")},
+		{Key: "stop_client", Title: i18n.T("codex.stepStopCodexClient"), Status: rest},
+		{Key: "write_creds", Title: i18n.T("codex.gwStepWriteOAuth"), Status: "pending"},
+		{Key: "cooldown", Title: i18n.T("codex.stepCooldown"), Status: rest},
+		{Key: "launch_client", Title: i18n.T("codex.stepSimulateLaunch"), Status: rest},
+		{Key: "verify", Title: i18n.T("codex.gwStepVerifyRebindReady"), Status: "pending"},
 	}
 }
 

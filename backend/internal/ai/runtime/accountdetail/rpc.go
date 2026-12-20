@@ -8,6 +8,7 @@ import (
 	"motehalo/backend/internal/ai/store"
 	"motehalo/backend/internal/ai/usage"
 	"motehalo/backend/internal/core/contract"
+	"motehalo/backend/internal/core/i18n"
 )
 
 // PluginLookup 抽象按平台 ID 查找已注册插件的只读端口。
@@ -31,14 +32,14 @@ func RegisterRPC(reg contract.RPCRegistrar, repo *store.Repository, usageEngine 
 	}) (spi.AccountDetailView, error) {
 		plug, ok := lookup(p.Platform)
 		if !ok {
-			return spi.AccountDetailView{}, fmt.Errorf("未注册的 AI 平台: %s", p.Platform)
+			return spi.AccountDetailView{}, fmt.Errorf("%s", i18n.T("ai.runtime.unregisteredPlatform", i18n.Vars{"platform": p.Platform}))
 		}
 		return GetDetail(ctx, repo, usageEngine, plug, p.AccountID)
 	})
 	contract.Handle(reg, "ai.addAccountRiskEvent", func(ctx context.Context, in spi.AddAccountRiskEventInput) (spi.AccountDetailView, error) {
 		plug, ok := lookup(in.Platform)
 		if !ok {
-			return spi.AccountDetailView{}, fmt.Errorf("未注册的 AI 平台: %s", in.Platform)
+			return spi.AccountDetailView{}, fmt.Errorf("%s", i18n.T("ai.runtime.unregisteredPlatform", i18n.Vars{"platform": in.Platform}))
 		}
 		return AddManualEvent(ctx, repo, usageEngine, plug, in)
 	})
@@ -50,7 +51,7 @@ func RegisterRPC(reg contract.RPCRegistrar, repo *store.Repository, usageEngine 
 	}) (spi.AccountDetailView, error) {
 		plug, ok := lookup(p.Platform)
 		if !ok {
-			return spi.AccountDetailView{}, fmt.Errorf("未注册的 AI 平台: %s", p.Platform)
+			return spi.AccountDetailView{}, fmt.Errorf("%s", i18n.T("ai.runtime.unregisteredPlatform", i18n.Vars{"platform": p.Platform}))
 		}
 		return UpdateEventNote(ctx, repo, usageEngine, plug, p.AccountID, p.EventID, p.Note)
 	})
@@ -61,7 +62,7 @@ func RegisterRPC(reg contract.RPCRegistrar, repo *store.Repository, usageEngine 
 	}) (spi.AccountDetailView, error) {
 		plug, ok := lookup(p.Platform)
 		if !ok {
-			return spi.AccountDetailView{}, fmt.Errorf("未注册的 AI 平台: %s", p.Platform)
+			return spi.AccountDetailView{}, fmt.Errorf("%s", i18n.T("ai.runtime.unregisteredPlatform", i18n.Vars{"platform": p.Platform}))
 		}
 		return DeleteManualEvent(ctx, repo, usageEngine, plug, p.AccountID, p.EventID)
 	})

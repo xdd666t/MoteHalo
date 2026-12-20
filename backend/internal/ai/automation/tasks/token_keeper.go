@@ -9,6 +9,7 @@ import (
 	"motehalo/backend/internal/ai/hostenv"
 	"motehalo/backend/internal/ai/spi"
 	"motehalo/backend/internal/ai/store"
+	"motehalo/backend/internal/core/i18n"
 )
 
 const (
@@ -219,7 +220,7 @@ func (k *TokenKeeper) runPlatformTokenKeepalive(ctx context.Context, host HostPo
 			attempted++
 			k.markFailure(attemptKey, res.BackoffAfter, time.Now())
 			if k.env != nil && k.env.Log != nil {
-				k.env.Log.Warn("ai.token_keeper", "后台 OAuth 令牌保活失败，已进入退避 platform=%s account=%s err=%v", plat, acc.ID, runErr)
+				k.env.Log.Warn("ai.token_keeper", "%s", i18n.T("ai.automation.tkFailLog", i18n.Vars{"plat": plat, "acc": acc.ID, "err": runErr}))
 			}
 			continue
 		}
@@ -228,7 +229,7 @@ func (k *TokenKeeper) runPlatformTokenKeepalive(ctx context.Context, host HostPo
 			attempted++
 			updatedAny = true
 			if k.env != nil && k.env.Log != nil {
-				k.env.Log.Info("ai.token_keeper", "后台 OAuth 令牌保活成功 platform=%s account=%s", plat, acc.ID)
+				k.env.Log.Info("ai.token_keeper", "%s", i18n.T("ai.automation.tkOKLog", i18n.Vars{"plat": plat, "acc": acc.ID}))
 			}
 		}
 	}

@@ -6,6 +6,8 @@ import (
 	"time"
 
 	"motehalo/backend/internal/ai/hostenv"
+	"motehalo/backend/internal/core/i18n"
+	_ "motehalo/backend/internal/feature/codex/locales"
 	"motehalo/backend/internal/feature/codex/revproxy/gateway"
 )
 
@@ -148,27 +150,13 @@ func EvaluateBoundOAuthExpiry(accessToken string, now time.Time) (expiring bool,
 		rem = time.Unix(exp, 0).Sub(now)
 	}
 	if rem <= 0 {
-		return true, "绑定 OAuth 访问令牌已过期，建议立即刷新或切绑健康账号"
+		return true, i18n.T("codex.policyBoundExpired")
 	}
 	if rem <= 24*time.Hour {
 		hours := max(1, int(math.Ceil(rem.Hours())))
-		return true, "绑定 OAuth 访问令牌将在约 " + itoa(hours) + " 小时内过期，建议提前刷新"
+		return true, i18n.T("codex.policyBoundExpiringHours", hours)
 	}
 	return false, ""
-}
-
-func itoa(n int) string {
-	if n == 0 {
-		return "0"
-	}
-	var buf [20]byte
-	i := len(buf)
-	for n > 0 {
-		i--
-		buf[i] = byte('0' + n%10)
-		n /= 10
-	}
-	return string(buf[i:])
 }
 
 func clampPct(v int) int {

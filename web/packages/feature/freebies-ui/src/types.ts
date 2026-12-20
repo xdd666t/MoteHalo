@@ -1,3 +1,6 @@
+import "./locales/zh-CN";
+import { t } from "@motehalo/core-i18n";
+
 export type FreebiesToolId = "overview" | "radar" | "vault" | "policy";
 
 export type OfferCategory = "daily" | "weekly" | "monthly" | "other";
@@ -155,8 +158,8 @@ export function formatShortTime(ts?: number): string {
 export function formatDeadlineCountdown(deadlineAt?: number): string {
   if (!deadlineAt || deadlineAt <= 0) return "";
   const diffMs = deadlineAt - Date.now();
-  if (diffMs <= 0) return "已截止";
+  if (diffMs <= 0) return t("freebies:types.deadlinePassed");
   const days = Math.ceil(diffMs / (24 * 3600 * 1000));
-  if (days <= 1) return "24h 内截止";
-  return `剩 ${days} 天`;
+  if (days <= 1) return t("freebies:types.deadline24h");
+  return t("freebies:types.deadlineDays", { days });
 }

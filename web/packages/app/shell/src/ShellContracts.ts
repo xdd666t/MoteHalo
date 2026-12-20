@@ -76,8 +76,12 @@ export function getToolboxRouteMetas(): readonly RouteMeta[] {
 
 export const FixedToolboxNavItem: MoteHaloSideNavItem = {
   routeId: MainRouteIds.toolbox,
-  label: BuiltInToolboxRouteMeta.shortLabel,
-  fullLabel: BuiltInToolboxRouteMeta.label,
+  get label() {
+    return BuiltInToolboxRouteMeta.shortLabel;
+  },
+  get fullLabel() {
+    return BuiltInToolboxRouteMeta.label;
+  },
   status: SideNavItemStatus.Fixed,
   removable: false,
   showDragHandle: false,

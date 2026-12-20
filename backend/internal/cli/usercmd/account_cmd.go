@@ -12,6 +12,8 @@ import (
 
 	"motehalo/backend/internal/ai/spi"
 	"motehalo/backend/internal/app/desktopipc"
+	_ "motehalo/backend/internal/cli/cliutil/locales"
+	"motehalo/backend/internal/core/i18n"
 )
 
 // DoctorReport 描述本机 MoteHalo 后台连通性与账户总览健康快照（零凭据、零 Token）。
@@ -191,7 +193,7 @@ func FetchPlatforms(ctx context.Context, dataDir string) ([]PlatformSummaryItem,
 func FetchAccountList(ctx context.Context, dataDir, platform string) (AccountListOutput, error) {
 	cleanPlatform := strings.ToLower(strings.TrimSpace(platform))
 	if cleanPlatform == "" {
-		return AccountListOutput{}, errors.New("缺少 platform 参数")
+		return AccountListOutput{}, errors.New(i18n.T("cli.account.missingPlatform"))
 	}
 	client, err := desktopipc.DiscoverClient(dataDir)
 	if err != nil {
@@ -263,7 +265,7 @@ func FetchAccountQuota(ctx context.Context, dataDir, platform, accountID string,
 	cleanPlatform := strings.ToLower(strings.TrimSpace(platform))
 	cleanID := strings.TrimSpace(accountID)
 	if cleanPlatform == "" || cleanID == "" {
-		return AccountQuotaOutput{}, errors.New("缺少 platform 或 account_id 参数")
+		return AccountQuotaOutput{}, errors.New(i18n.T("cli.account.missingPlatformOrID"))
 	}
 	client, err := desktopipc.DiscoverClient(dataDir)
 	if err != nil {
@@ -275,7 +277,7 @@ func FetchAccountQuota(ctx context.Context, dataDir, platform, accountID string,
 	}
 	acc, ok := resolveAccountEnvelope(snap.Accounts, cleanID)
 	if !ok {
-		return AccountQuotaOutput{}, fmt.Errorf("未在平台 %s 下找到账号: %s", cleanPlatform, cleanID)
+		return AccountQuotaOutput{}, fmt.Errorf("%s", i18n.T("cli.account.accountNotFound", cleanPlatform, cleanID))
 	}
 	refreshed := false
 	if refresh {
@@ -284,7 +286,7 @@ func FetchAccountQuota(ctx context.Context, dataDir, platform, accountID string,
 			"id":       acc.ID,
 			"force":    true,
 		}, nil); err != nil {
-			return AccountQuotaOutput{}, fmt.Errorf("刷新账号配额失败: %w", err)
+			return AccountQuotaOutput{}, fmt.Errorf("%s: %w", i18n.T("cli.account.refreshQuotaFailed"), err)
 		}
 		refreshed = true
 		if err := client.Call(ctx, "ai.getPlatformSnapshot", map[string]any{"platform": cleanPlatform}, &snap); err != nil {
@@ -324,7 +326,7 @@ func PerformAccountSwitch(ctx context.Context, dataDir, platform, accountID, tar
 	cleanPlatform := strings.ToLower(strings.TrimSpace(platform))
 	cleanID := strings.TrimSpace(accountID)
 	if cleanPlatform == "" || cleanID == "" {
-		return spi.SwitchResult{}, errors.New("缺少 platform 或 account_id 参数")
+		return spi.SwitchResult{}, errors.New(i18n.T("cli.account.missingPlatformOrID"))
 	}
 	client, err := desktopipc.DiscoverClient(dataDir)
 	if err != nil {
@@ -374,24 +376,20 @@ func RunDoctorCommand(args []string, stdout, stderr io.Writer) int {
 		return 0
 	}
 	if !report.Connected {
-		fmt.Fprintf(stderr, "MoteHalo 后台未连接: %s\n", report.Error)
+		fmt.Fprint(stderr, i18n.T("cli.account.doctorDisconnected", report.Error))
 		return 1
 	}
-	fmt.Fprintf(stdout, "MoteHalo 后台已连接 (v%s, PID=%d, %s)\n", report.AppVersion, report.PID, report.BaseURL)
-	fmt.Fprintf(stdout, "数据目录: %s\n", report.DataDir)
-	fmt.Fprintf(stdout, "已注册平台: %d | 账号总数: %d (健康 %d / 异常 %d) | 已探测客户端: %d\n",
-		report.PlatformCount, report.TotalAccounts, report.HealthyAccounts, report.AbnormalAccounts, report.DetectedClients)
+	fmt.Fprint(stdout, i18n.T("cli.account.doctorConnected", report.AppVersion, report.PID, report.BaseURL))
+	fmt.Fprint(stdout, i18n.T("cli.account.doctorDataDir", report.DataDir))
+	fmt.Fprint(stdout, i18n.T("cli.account.doctorSummary",
+		report.PlatformCount, report.TotalAccounts, report.HealthyAccounts, report.AbnormalAccounts, report.DetectedClients))
 	return 0
 }
 
 // RunAccountCommand 执行 `motehalo-cli account <platforms|list|quota|switch> ...`。
 func RunAccountCommand(args []string, stdout, stderr io.Writer) int {
 	if len(args) == 0 || args[0] == "-h" || args[0] == "--help" {
-		fmt.Fprintln(stdout, `用法:
-  motehalo-cli account platforms [--data-dir <dir>] [--json]
-  motehalo-cli account list <platform> [--data-dir <dir>] [--json]
-  motehalo-cli account quota <platform> <account-id> [--refresh] [--data-dir <dir>] [--json]
-  motehalo-cli account switch <platform> <account-id> [--target <variant>] [--data-dir <dir>] [--json]`)
+		fmt.Fprintln(stdout, i18n.T("cli.account.usage"))
 		return 0
 	}
 	sub := strings.ToLower(strings.TrimSpace(args[0]))
@@ -409,7 +407,7 @@ func RunAccountCommand(args []string, stdout, stderr io.Writer) int {
 	case "switch":
 		return runAccountSwitchSubcmd(ctx, flags, stdout, stderr)
 	default:
-		fmt.Fprintf(stderr, "[motehalo-cli account] 未知子命令: %s\n", sub)
+		fmt.Fprint(stderr, i18n.T("cli.account.unknownSubcmd", sub))
 		return 2
 	}
 }
@@ -429,14 +427,14 @@ func runAccountPlatformsSubcmd(ctx context.Context, flags cliutil.ParsedFlags, s
 		if active == "" {
 			active = "-"
 		}
-		fmt.Fprintf(stdout, "%-14s %-16s 账号:%-3d 健康:%-3d 当前:%s\n", p.ID, p.DisplayName, p.TotalAccounts, p.HealthyAccounts, active)
+		fmt.Fprint(stdout, i18n.T("cli.account.platformRow", p.ID, p.DisplayName, p.TotalAccounts, p.HealthyAccounts, active))
 	}
 	return 0
 }
 
 func runAccountListSubcmd(ctx context.Context, flags cliutil.ParsedFlags, stdout, stderr io.Writer) int {
 	if len(flags.Positionals) < 1 {
-		fmt.Fprintln(stderr, "[motehalo-cli account list] 缺少 <platform> 参数")
+		fmt.Fprintln(stderr, i18n.T("cli.account.listMissingPlatform"))
 		return 2
 	}
 	out, err := FetchAccountList(ctx, flags.Strings["data-dir"], flags.Positionals[0])
@@ -448,7 +446,7 @@ func runAccountListSubcmd(ctx context.Context, flags cliutil.ParsedFlags, stdout
 		_ = writeJSONLine(stdout, out)
 		return 0
 	}
-	fmt.Fprintf(stdout, "%s (%s) — 共 %d 个账号:\n", out.DisplayName, out.Platform, len(out.Accounts))
+	fmt.Fprint(stdout, i18n.T("cli.account.listHeader", out.DisplayName, out.Platform, len(out.Accounts)))
 	for _, a := range out.Accounts {
 		mark := " "
 		if a.IsActive {
@@ -465,7 +463,7 @@ func runAccountListSubcmd(ctx context.Context, flags cliutil.ParsedFlags, stdout
 
 func runAccountQuotaSubcmd(ctx context.Context, flags cliutil.ParsedFlags, stdout, stderr io.Writer) int {
 	if len(flags.Positionals) < 2 {
-		fmt.Fprintln(stderr, "[motehalo-cli account quota] 用法: motehalo-cli account quota <platform> <account-id> [--refresh] [--json]")
+		fmt.Fprintln(stderr, i18n.T("cli.account.quotaUsage"))
 		return 2
 	}
 	out, err := FetchAccountQuota(ctx, flags.Strings["data-dir"], flags.Positionals[0], flags.Positionals[1], flags.Bools["refresh"])
@@ -477,8 +475,8 @@ func runAccountQuotaSubcmd(ctx context.Context, flags cliutil.ParsedFlags, stdou
 		_ = writeJSONLine(stdout, out)
 		return 0
 	}
-	fmt.Fprintf(stdout, "[%s] %s (%s) | 套餐: %s | 健康: %s | 主指标: %s\n",
-		out.Platform, out.Title, out.AccountID, out.PlanLabel, out.Health, out.PrimaryMetric)
+	fmt.Fprint(stdout, i18n.T("cli.account.quotaRow",
+		out.Platform, out.Title, out.AccountID, out.PlanLabel, out.Health, out.PrimaryMetric))
 	for _, chip := range out.QuotaChips {
 		if chip.Percentage >= 0 {
 			fmt.Fprintf(stdout, "  - %s: %d%% %s\n", chip.Label, chip.Percentage, chip.ResetHint)
@@ -491,7 +489,7 @@ func runAccountQuotaSubcmd(ctx context.Context, flags cliutil.ParsedFlags, stdou
 
 func runAccountSwitchSubcmd(ctx context.Context, flags cliutil.ParsedFlags, stdout, stderr io.Writer) int {
 	if len(flags.Positionals) < 2 {
-		fmt.Fprintln(stderr, "[motehalo-cli account switch] 用法: motehalo-cli account switch <platform> <account-id> [--target <variant>] [--json]")
+		fmt.Fprintln(stderr, i18n.T("cli.account.switchUsage"))
 		return 2
 	}
 	res, err := PerformAccountSwitch(ctx, flags.Strings["data-dir"], flags.Positionals[0], flags.Positionals[1], flags.Strings["target"])

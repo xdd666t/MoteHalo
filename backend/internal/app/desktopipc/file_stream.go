@@ -13,6 +13,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"motehalo/backend/internal/core/i18n"
 )
 
 const (
@@ -58,18 +60,18 @@ func NewLocalFileRegistry(stageDir string) *LocalFileRegistry {
 func (r *LocalFileRegistry) RegisterPath(absPath string, baseURL string) (LocalFileMeta, error) {
 	cleaned := filepath.Clean(strings.TrimSpace(absPath))
 	if cleaned == "" || cleaned == "." {
-		return LocalFileMeta{}, fmt.Errorf("文件路径不能为空")
+		return LocalFileMeta{}, fmt.Errorf("%s", i18n.T("desktopipc.stream.emptyPath"))
 	}
 	abs, err := filepath.Abs(cleaned)
 	if err != nil {
-		return LocalFileMeta{}, fmt.Errorf("解析文件路径失败: %w", err)
+		return LocalFileMeta{}, fmt.Errorf(i18n.T("desktopipc.stream.resolvePathFailed"), err)
 	}
 	info, err := os.Stat(abs)
 	if err != nil {
-		return LocalFileMeta{}, fmt.Errorf("文件不存在: %s", abs)
+		return LocalFileMeta{}, fmt.Errorf(i18n.T("desktopipc.stream.fileNotFound"), abs)
 	}
 	if info.IsDir() {
-		return LocalFileMeta{}, fmt.Errorf("目标为目录而非文件: %s", abs)
+		return LocalFileMeta{}, fmt.Errorf(i18n.T("desktopipc.stream.pathIsDir"), abs)
 	}
 
 	normKey := strings.ToLower(filepath.ToSlash(abs))
@@ -158,7 +160,7 @@ func (s *Server) handleStageFile(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if !s.checkAuth(r) {
-		writeStageJSONError(w, http.StatusUnauthorized, "本地会话鉴权失败，请重启应用")
+		writeStageJSONError(w, http.StatusUnauthorized, i18n.T("desktopipc.stream.authFailed"))
 		return
 	}
 	stageDir := s.fileRegistry.stageDir
@@ -175,12 +177,12 @@ func (s *Server) handleStageFile(w http.ResponseWriter, r *http.Request) {
 	contentType := strings.ToLower(r.Header.Get("Content-Type"))
 	if strings.HasPrefix(contentType, "multipart/form-data") {
 		if err := r.ParseMultipartForm(32 << 20); err != nil {
-			writeStageJSONError(w, http.StatusBadRequest, "解析上传表单失败: "+err.Error())
+			writeStageJSONError(w, http.StatusBadRequest, i18n.T("desktopipc.stream.parseFormFailed")+err.Error())
 			return
 		}
 		mf, hdr, err := r.FormFile("file")
 		if err != nil {
-			writeStageJSONError(w, http.StatusBadRequest, "缺少 file 字段: "+err.Error())
+			writeStageJSONError(w, http.StatusBadRequest, i18n.T("desktopipc.stream.missingFileField")+err.Error())
 			return
 		}
 		defer mf.Close()
@@ -221,11 +223,11 @@ func (s *Server) handleStageFile(w http.ResponseWriter, r *http.Request) {
 	syncErr := tmpFile.Sync()
 	closeErr := tmpFile.Close()
 	if copyErr != nil || syncErr != nil || closeErr != nil {
-		writeStageJSONError(w, http.StatusInternalServerError, "写入暂存文件失败")
+		writeStageJSONError(w, http.StatusInternalServerError, i18n.T("desktopipc.stream.writeStagedFailed"))
 		return
 	}
 	if written > maxStageUploadBytes {
-		writeStageJSONError(w, http.StatusRequestEntityTooLarge, "单文件超出 512MB 暂存上限，请改用原生文件选择器直读")
+		writeStageJSONError(w, http.StatusRequestEntityTooLarge, i18n.T("desktopipc.stream.stageSizeLimit"))
 		return
 	}
 	if err = os.Rename(tmpPath, destPath); err != nil {

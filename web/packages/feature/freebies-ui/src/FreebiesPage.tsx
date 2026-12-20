@@ -1,7 +1,9 @@
+import "./locales/zh-CN";
 import React, { useEffect, useState } from "react";
 import { useAppEnvironment, useTraceState } from "@motehalo/app-desktop-ipc";
 import { MoteHaloBadge, MoteHaloErrorBoundary, SplitWorkbenchLayout } from "@motehalo/core-design-system";
 import { useScopedStore } from "@motehalo/core-foundation";
+import { t, useAppLocale } from "@motehalo/core-i18n";
 import { useOptionalMoteHaloNavigation } from "@motehalo/core-navigation";
 import { FreebiesTraceKeys } from "./generated/traceKeys";
 import {
@@ -23,26 +25,27 @@ const normalizeTool = (raw: string): FreebiesToolId =>
   VALID_TOOLS.has(raw as FreebiesToolId) ? (raw as FreebiesToolId) : "overview";
 
 const TOOL_GROUPS: readonly {
-  readonly title: string;
-  readonly items: readonly { id: FreebiesToolId; label: string; icon: React.ReactNode }[];
+  readonly titleKey: string;
+  readonly items: readonly { id: FreebiesToolId; labelKey: string; icon: React.ReactNode }[];
 }[] = [
   {
-    title: "签到与情报",
+    titleKey: "freebies:page.groupCheckinRadar",
     items: [
-      { id: "overview", label: "今日签到总览", icon: <OverviewIcon size={15} /> },
-      { id: "radar", label: "全网羊毛雷达", icon: <FreebiesRadarIcon size={15} /> },
+      { id: "overview", labelKey: "freebies:page.navOverview", icon: <OverviewIcon size={15} /> },
+      { id: "radar", labelKey: "freebies:page.navRadar", icon: <FreebiesRadarIcon size={15} /> },
     ],
   },
   {
-    title: "密钥与网络",
+    titleKey: "freebies:page.groupVaultNetwork",
     items: [
-      { id: "vault", label: "免费 Key 保险箱", icon: <KeyVaultIcon size={15} /> },
-      { id: "policy", label: "同步与代理池", icon: <ShieldPolicyIcon size={15} /> },
+      { id: "vault", labelKey: "freebies:page.navVault", icon: <KeyVaultIcon size={15} /> },
+      { id: "policy", labelKey: "freebies:page.navPolicy", icon: <ShieldPolicyIcon size={15} /> },
     ],
   },
 ];
 
 const FreebiesWorkbenchInner: React.FC = () => {
+  useAppLocale();
   const env = useAppEnvironment();
   const nav = useOptionalMoteHaloNavigation();
   const [tool, setTool] = useTraceState<FreebiesToolId>(
@@ -81,25 +84,30 @@ const FreebiesWorkbenchInner: React.FC = () => {
       header={
         <>
           <div className="flex items-center gap-2 text-xs font-semibold">
-            <span>羊毛雷达</span>
-            <MoteHaloBadge tone="accent">原生协议签到 · 情报追踪 · 加密保险箱</MoteHaloBadge>
+            <span>{t("freebies:page.title")}</span>
+            <MoteHaloBadge tone="accent">{t("freebies:page.subtitleBadge")}</MoteHaloBadge>
           </div>
           <span className="text-[11px]" style={{ color: "var(--motehalo-text-tertiary)" }}>
             {overview
-              ? `AI 平台今日 ${overview.doneAllToday}/${overview.totalAllAccounts} · 在册羊毛 ${overview.activeOffersCount} 项 (≈¥${overview.totalCnyValue})`
-              : "AI 平台签到 · 羊毛情报 · Key 保险箱"}
+              ? t("freebies:page.summaryText", {
+                  done: overview.doneAllToday,
+                  total: overview.totalAllAccounts,
+                  offers: overview.activeOffersCount,
+                  value: overview.totalCnyValue,
+                })
+              : t("freebies:page.summaryFallback")}
           </span>
         </>
       }
       sidebar={
         <div className="flex flex-col gap-3.5 p-2.5">
           {TOOL_GROUPS.map((group) => (
-            <div key={group.title} className="flex flex-col gap-0.5">
+            <div key={group.titleKey} className="flex flex-col gap-0.5">
               <span
                 className="px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wider"
                 style={{ color: "var(--motehalo-text-tertiary)" }}
               >
-                {group.title}
+                {t(group.titleKey)}
               </span>
               {group.items.map((item) => {
                 const active = tool === item.id;
@@ -125,7 +133,7 @@ const FreebiesWorkbenchInner: React.FC = () => {
                   >
                     <span className="flex min-w-0 items-center gap-2">
                       <span className="shrink-0">{item.icon}</span>
-                      <span className="truncate">{item.label}</span>
+                      <span className="truncate">{t(item.labelKey)}</span>
                     </span>
                     {badgeCount > 0 && (
                       <span
@@ -154,9 +162,9 @@ const FreebiesWorkbenchInner: React.FC = () => {
     >
       <MoteHaloErrorBoundary
         resetKey={tool}
-        title="羊毛雷达子页渲染异常"
-        description="当前视图遇到意外错误，可切换左侧其他视图或点击重试恢复。"
-        fallbackActionLabel={tool !== "overview" ? "返回今日总览" : undefined}
+        title={t("freebies:page.errorTitle")}
+        description={t("freebies:page.errorDesc")}
+        fallbackActionLabel={tool !== "overview" ? t("freebies:page.backToOverview") : undefined}
         onFallbackAction={tool !== "overview" ? () => setTool("overview") : undefined}
       >
         {tool === "overview" && <OverviewStudio onJumpTool={setTool} />}

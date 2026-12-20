@@ -1,4 +1,5 @@
 import type { BackendClient } from "@motehalo/app-desktop-ipc";
+import { t } from "@motehalo/core-i18n";
 import type { OverviewSnapshot, PlatformSnapshot } from "../types";
 import type { AIStoreState } from "./aiStoreTypes";
 import { applyPlatformSnapshot, setAccountBusy, type AIGetState, type AISetState } from "./aiStoreHelpers";
@@ -188,7 +189,7 @@ function createAccountLifecycleActions(backend: BackendClient, set: AISetState, 
         return res;
       } catch (err) {
         if (showModal) {
-          const msg = err instanceof Error ? err.message : "切号失败";
+          const msg = err instanceof Error ? err.message : t("aiSdk:switchSession.switchFailed");
           set((s) => ({ switchSession: finalizeSwitchSessionFailure(s.switchSession, msg) }));
         }
         throw err;

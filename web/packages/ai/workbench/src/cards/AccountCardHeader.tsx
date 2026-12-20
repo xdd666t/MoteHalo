@@ -1,6 +1,8 @@
 import React from "react";
 import { Copy } from "lucide-react";
 import { MoteHaloTooltip } from "@motehalo/core-design-system";
+import { t, useAppLocale } from "@motehalo/core-i18n";
+import "../locales/zh-CN";
 import { PlatformBrandIcon, getAIPlatformPlugin } from "@motehalo/ai-sdk";
 import { CardSelectionContext } from "./CardSelectionSupport";
 
@@ -14,6 +16,7 @@ export interface AccountCardErrorIconProps {
  * 账号卡片顶栏圆形红色感叹号异常指示器：悬停展示完整异常原因，点击直达风控时间线。
  */
 export const AccountCardErrorIcon: React.FC<AccountCardErrorIconProps> = ({ reason, testId, onClick }) => {
+  useAppLocale();
   const cardCtx = React.useContext(CardSelectionContext);
   const handleClick = onClick ?? cardCtx.onOpenRiskTimeline;
   const tooltipContent = (
@@ -26,7 +29,7 @@ export const AccountCardErrorIcon: React.FC<AccountCardErrorIconProps> = ({ reas
           className="h-1.5 w-1.5 shrink-0 rounded-full"
           style={{ backgroundColor: "var(--motehalo-danger)" }}
         />
-        <span>异常 / 风控原因</span>
+        <span>{t("aiWorkbench:cards.errorReasonTitle")}</span>
       </div>
       <div
         className="text-[11.5px] leading-[1.45] break-words whitespace-pre-wrap"
@@ -36,7 +39,7 @@ export const AccountCardErrorIcon: React.FC<AccountCardErrorIconProps> = ({ reas
       </div>
       {handleClick && (
         <div className="pt-0.5 text-[10.5px]" style={{ color: "var(--motehalo-text-tertiary)" }}>
-          点击查看完整风控时间线
+          {t("aiWorkbench:cards.openRiskTimelineHint")}
         </div>
       )}
     </div>
@@ -54,7 +57,7 @@ export const AccountCardErrorIcon: React.FC<AccountCardErrorIconProps> = ({ reas
       <button
         type="button"
         data-testid={testId}
-        aria-label={`异常原因：${reason}`}
+        aria-label={t("aiWorkbench:cards.errorReasonAria", { reason })}
         onPointerDown={(e) => e.stopPropagation()}
         onClick={
           handleClick

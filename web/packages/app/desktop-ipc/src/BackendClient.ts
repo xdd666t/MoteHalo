@@ -1,4 +1,6 @@
 import type { LocalFileRef } from "@motehalo/core-foundation";
+import { t } from "@motehalo/core-i18n";
+import "./locales/zh-CN";
 import type {
   BackendEventTopicMap,
   KnownBackendEventTopic,
@@ -140,7 +142,7 @@ export class BackendClient {
     });
     const parsed = (await resp.json().catch(() => null)) as { ok?: boolean; file?: LocalFileRef; error?: string } | null;
     if (!resp.ok || !parsed?.ok || !parsed.file) {
-      throw new BackendRpcError(`HTTP_${resp.status}`, parsed?.error ?? `暂存本地文件失败 (${file.name})`);
+      throw new BackendRpcError(`HTTP_${resp.status}`, parsed?.error ?? t("desktopIpc:errors.stageFileFailed", { name: file.name }));
     }
     const f = parsed.file;
     return {
@@ -229,7 +231,7 @@ export class BackendClient {
     if (!response.ok || !envelope?.ok) {
       throw new BackendRpcError(
         envelope?.error?.code ?? `HTTP_${response.status}`,
-        envelope?.error?.message ?? `RPC 调用失败 (${method})`,
+        envelope?.error?.message ?? t("desktopIpc:errors.rpcCallFailed", { method }),
       );
     }
     return envelope.result as T;

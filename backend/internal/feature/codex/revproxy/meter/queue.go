@@ -9,6 +9,9 @@ import (
 	"net/http"
 	"strings"
 	"time"
+
+	"motehalo/backend/internal/core/i18n"
+	_ "motehalo/backend/internal/feature/codex/locales"
 )
 
 // 客户端标识仅在内存匹配。引擎返回的密钥、请求头、响应头和失败正文一律不进入流水。
@@ -184,15 +187,15 @@ func (f AuthFile) Health() (string, int64, bool) {
 	}
 	switch {
 	case strings.Contains(reason, "usage_limit_reached") || strings.Contains(reason, "usage limit has been reached"):
-		return "额度用尽", until, true
+		return i18n.T("codex.meterExhausted"), until, true
 	case strings.Contains(reason, "rate_limit") || strings.Contains(reason, "429"):
-		return "请求限流", until, true
+		return i18n.T("codex.meterRateLimited"), until, true
 	case isReauthStatusReason(reason):
-		return "需重新登录", 0, false
+		return i18n.T("codex.reauthRequired"), 0, false
 	case until > 0:
-		return "冷却中", until, true
+		return i18n.T("codex.meterCooling"), until, true
 	}
-	return "暂不可用", 0, false
+	return i18n.T("codex.meterUnavailable"), 0, false
 }
 
 func isReauthStatusReason(reason string) bool {

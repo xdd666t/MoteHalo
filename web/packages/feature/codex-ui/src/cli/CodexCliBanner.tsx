@@ -1,3 +1,4 @@
+import "../locales/zh-CN";
 import React from "react";
 import {
   AlertTriangle,
@@ -9,6 +10,7 @@ import {
   ShieldCheck,
 } from "lucide-react";
 import { MoteHaloBadge, MoteHaloButton, MoteHaloProgressBar } from "@motehalo/core-design-system";
+import { t, useAppLocale } from "@motehalo/core-i18n";
 import type { CodexCLIStatus } from "../types";
 
 export function isCliInstallBusy(st: CodexCLIStatus | null): boolean {
@@ -81,12 +83,13 @@ export const CodexCliBanner: React.FC<CodexCliBannerProps> = ({
   onCancelInstallCli,
   onCheckUpdate,
 }) => {
+  useAppLocale();
   const cliInstalling = isCliInstallBusy(cliStatus);
   const available = Boolean(cliStatus?.available);
   const compatible = isCliReadyAndCompatible(cliStatus);
 
   if (cliInstalling && cliStatus) {
-    const verb = available ? "升级" : "安装";
+    const verb = available ? t("codex:cli.verbUpgrade") : t("codex:cli.verbInstall");
     return (
       <div
         data-testid={`${testIdPrefix}-cli-installing`}
@@ -102,8 +105,12 @@ export const CodexCliBanner: React.FC<CodexCliBannerProps> = ({
             <Loader2 size={12} className="shrink-0 animate-spin" style={{ color: "var(--motehalo-accent)" }} />
             <span className="truncate">
               {cliStatus.installPhase === "downloading"
-                ? `正在下载官方 Codex CLI${cliStatus.targetVersion ? ` v${cliStatus.targetVersion}` : ""}（${formatMB(cliStatus.receivedBytes)}${cliStatus.totalBytes ? ` / ${formatMB(cliStatus.totalBytes)}` : ""}）`
-                : cliStatus.message || `正在${verb}官方 Codex CLI...`}
+                ? t("codex:cli.downloading", {
+                    version: cliStatus.targetVersion ? ` v${cliStatus.targetVersion}` : "",
+                    received: formatMB(cliStatus.receivedBytes),
+                    total: cliStatus.totalBytes ? ` / ${formatMB(cliStatus.totalBytes)}` : "",
+                  })
+                : cliStatus.message || t("codex:cli.workingFallback", { verb })}
             </span>
           </span>
           <button
@@ -113,7 +120,7 @@ export const CodexCliBanner: React.FC<CodexCliBannerProps> = ({
             className="shrink-0 cursor-pointer font-semibold underline"
             style={{ color: "var(--motehalo-text-secondary)" }}
           >
-            取消{verb}
+            {t("codex:cli.cancelAction", { verb })}
           </button>
         </div>
         <MoteHaloProgressBar percent={calcInstallPercent(cliStatus)} tone="accent" height={4} />
@@ -126,18 +133,23 @@ export const CodexCliBanner: React.FC<CodexCliBannerProps> = ({
     const actionLabel =
       cliStatus.installPhase === "failed"
         ? isIncompatible
-          ? "重试升级"
-          : "重试安装"
+          ? t("codex:cli.retryUpgrade")
+          : t("codex:cli.retryInstall")
         : isIncompatible
-          ? "一键升级 CLI"
-          : "一键安装 CLI";
+          ? t("codex:cli.oneClickUpgrade")
+          : t("codex:cli.oneClickInstall");
     const headline =
       cliStatus.installPhase === "failed" && cliStatus.installError
-        ? `CLI ${isIncompatible ? "升级" : "安装"}失败：${cliStatus.installError}`
+        ? t("codex:cli.actionFailed", {
+            verb: isIncompatible ? t("codex:cli.verbUpgrade") : t("codex:cli.verbInstall"),
+            error: cliStatus.installError,
+          })
         : isIncompatible
           ? cliStatus.compatReason ||
-            `当前本机 Codex CLI${cliStatus.version ? ` v${cliStatus.version}` : ""} 版本过低，不支持 app-server 协议`
-          : cliStatus.message || "未检测到本机官方 Codex CLI（全部操作统一通过官方 CLI app-server 执行）";
+            t("codex:cli.incompatibleFallback", {
+              version: cliStatus.version ? ` v${cliStatus.version}` : "",
+            })
+          : cliStatus.message || t("codex:cli.missingFallback");
 
     return (
       <div
@@ -156,8 +168,8 @@ export const CodexCliBanner: React.FC<CodexCliBannerProps> = ({
           </span>
           <span className="pl-5 text-[10px] opacity-90">
             {isIncompatible
-              ? "将免 Node.js 自动下载最新官方独立二进制至 MoteHalo 工具目录（SHA-512 校验，安全排空在途任务后原子切换，不改动系统全局环境）"
-              : "点击一键免 Node.js 安装官方二进制（SHA-512 校验），自动配置隔离沙盒环境"}
+              ? t("codex:cli.upgradeDesc")
+              : t("codex:cli.installDesc")}
           </span>
         </div>
         <div className="flex shrink-0 items-center gap-2">
@@ -176,7 +188,7 @@ export const CodexCliBanner: React.FC<CodexCliBannerProps> = ({
             className="inline-flex cursor-pointer items-center gap-1 font-semibold underline"
           >
             <RefreshCw size={11} />
-            重新检测
+            {t("codex:cli.recheck")}
           </button>
         </div>
       </div>
@@ -206,7 +218,7 @@ export const CodexCliBanner: React.FC<CodexCliBannerProps> = ({
           <MoteHaloBadge tone="success">
             <span className="inline-flex items-center gap-1">
               <CheckCircle2 size={10} />
-              {cliStatus?.version ? `CLI v${cliStatus.version}` : "已就绪"}
+              {cliStatus?.version ? `CLI v${cliStatus.version}` : t("codex:cli.readyBadge")}
             </span>
           </MoteHaloBadge>
         )}
@@ -222,7 +234,7 @@ export const CodexCliBanner: React.FC<CodexCliBannerProps> = ({
             style={{ color: "var(--motehalo-accent)" }}
           >
             <ArrowUpCircle size={11} />
-            升级至 v{cliStatus.latestVersion}
+            {t("codex:cli.upgradeTo", { version: cliStatus.latestVersion })}
           </button>
         ) : compatible && onCheckUpdate ? (
           <button
@@ -234,7 +246,7 @@ export const CodexCliBanner: React.FC<CodexCliBannerProps> = ({
             style={{ color: "var(--motehalo-text-secondary)" }}
           >
             <RefreshCw size={10} className={checkingUpdate ? "animate-spin" : ""} />
-            {checkingUpdate ? "检查中..." : "检查 CLI 更新"}
+            {checkingUpdate ? t("codex:cli.checking") : t("codex:cli.checkUpdate")}
           </button>
         ) : null}
       </div>

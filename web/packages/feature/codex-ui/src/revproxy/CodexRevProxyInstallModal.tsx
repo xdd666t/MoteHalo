@@ -1,6 +1,8 @@
+import "../locales/zh-CN";
 import React from "react";
 import { AlertTriangle, Download, Loader2 } from "lucide-react";
 import { MoteHaloButton, MoteHaloDialogFrame, MoteHaloProgressBar } from "@motehalo/core-design-system";
+import { t, useAppLocale } from "@motehalo/core-i18n";
 import type { CodexRevProxyEngineInfo } from "./types";
 
 export interface CodexRevProxyInstallModalProps {
@@ -20,6 +22,7 @@ export const CodexRevProxyInstallModal: React.FC<CodexRevProxyInstallModalProps>
   onConfirm,
   onManualConfig,
 }) => {
+  useAppLocale();
   const downloading = Boolean(engine?.downloading) || busy;
   const pct = engine?.downloadPercent ?? 0;
   const errMsg = !downloading ? engine?.downloadError : undefined;
@@ -32,8 +35,8 @@ export const CodexRevProxyInstallModal: React.FC<CodexRevProxyInstallModalProps>
       size="sm"
       maxWidth="460px"
       testId="codex-revproxy-install-modal"
-      title="确认安装反代引擎"
-      subtitle="启动 Codex 本地反代前需先安装开源 CLIProxyAPI 引擎"
+      title={t("codex:revproxy.install.title")}
+      subtitle={t("codex:revproxy.install.subtitle")}
       icon={
         <span
           className="flex h-8 w-8 items-center justify-center rounded-[10px]"
@@ -45,11 +48,11 @@ export const CodexRevProxyInstallModal: React.FC<CodexRevProxyInstallModalProps>
       footer={
         <div className="flex items-center justify-between gap-2">
           <MoteHaloButton size="sm" variant="ghost" disabled={downloading} onClick={onManualConfig}>
-            手动指定路径
+            {t("codex:revproxy.install.manualPath")}
           </MoteHaloButton>
           <div className="flex items-center gap-2">
             <MoteHaloButton size="sm" variant="secondary" onClick={onCancel}>
-              {downloading ? "后台继续" : "暂不安装"}
+              {downloading ? t("codex:revproxy.install.keepBackground") : t("codex:revproxy.install.skipInstall")}
             </MoteHaloButton>
             <MoteHaloButton
               size="sm"
@@ -61,11 +64,11 @@ export const CodexRevProxyInstallModal: React.FC<CodexRevProxyInstallModalProps>
             >
               {downloading
                 ? pct > 0
-                  ? `安装中 ${pct}%`
-                  : "安装中..."
+                  ? t("codex:revproxy.install.installingPct", { pct })
+                  : t("codex:revproxy.install.installing")
                 : errMsg
-                  ? "重试安装"
-                  : "确认安装引擎"}
+                  ? t("codex:revproxy.install.retry")
+                  : t("codex:revproxy.install.confirm")}
             </MoteHaloButton>
           </div>
         </div>
@@ -81,11 +84,11 @@ export const CodexRevProxyInstallModal: React.FC<CodexRevProxyInstallModalProps>
           }}
         >
           <div>
-            当前未检测到本机 <code className="font-mono">CLIProxyAPI</code> 引擎。点击确认将从官方仓库{" "}
-            <code className="font-mono">router-for-me/CLIProxyAPI</code>（MIT）自动下载适配当前系统的预编译包，并完成 SHA-256 校验与托管安装。
+            {t("codex:revproxy.install.descPre")}<code className="font-mono">CLIProxyAPI</code>{t("codex:revproxy.install.descMid")}{" "}
+            <code className="font-mono">router-for-me/CLIProxyAPI</code>{t("codex:revproxy.install.descPost")}
           </div>
           <div className="mt-1.5 text-[11px]" style={{ color: "var(--motehalo-text-tertiary)" }}>
-            安装完成后将自动衔接后续启动流程；也可点左下角手动指定已有本地二进制。
+            {t("codex:revproxy.install.descHint")}
           </div>
         </div>
 
@@ -96,7 +99,7 @@ export const CodexRevProxyInstallModal: React.FC<CodexRevProxyInstallModalProps>
           >
             <div className="flex items-center justify-between text-[11px]">
               <span className="truncate" style={{ color: "var(--motehalo-text-primary)" }}>
-                {engine?.downloadStage || "正在拉取并安装 CLIProxyAPI 引擎..."}
+                {engine?.downloadStage || t("codex:revproxy.install.stageFallback")}
               </span>
               <span className="shrink-0 font-mono font-semibold tabular-nums">{pct}%</span>
             </div>

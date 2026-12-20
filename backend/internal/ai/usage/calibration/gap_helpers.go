@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"motehalo/backend/internal/ai/spi"
+	"motehalo/backend/internal/core/i18n"
 )
 
 func weightedQuantileImplied(segs []cleanCalibSeg, q float64) float64 {
@@ -260,35 +261,35 @@ func EstimateWindowGapCost(segs []GapSegment, predictedBudget float64, startMs, 
 func FormatBucketCalibrationNote(b spi.BucketEstimate) string {
 	switch b.Source {
 	case "official":
-		return "官方账单限额"
+		return i18n.T("ai.usage.noteOfficial")
 	case "calibrated":
 		cov := b.TotalCleanDeltaFrac
 		if cov <= 0 {
 			cov = b.CleanDeltaFraction
 		}
 		if b.CalibratedCycleCount > 1 && cov > 0 {
-			return fmt.Sprintf("累计 %d 周期 · %.0f%% 纯净样本", b.CalibratedCycleCount, cov*100.0)
+			return i18n.T("ai.usage.noteCalibratedCycles", i18n.Vars{"cycles": b.CalibratedCycleCount, "pct": fmt.Sprintf("%.0f", cov*100.0)})
 		}
 		if b.CleanSegmentCount > 0 && b.CleanDeltaCredits > 0 && b.CleanObservedCostUsd > 0 {
-			return fmt.Sprintf("%d 段实测 · Δ$%.2f / Δ%.1f 积分", b.CleanSegmentCount, b.CleanObservedCostUsd, b.CleanDeltaCredits)
+			return i18n.T("ai.usage.noteCalibratedCredits", i18n.Vars{"segs": b.CleanSegmentCount, "cost": fmt.Sprintf("%.2f", b.CleanObservedCostUsd), "credits": fmt.Sprintf("%.1f", b.CleanDeltaCredits)})
 		}
 		if b.CleanSegmentCount > 0 && b.CleanDeltaFraction > 0 && b.CleanObservedCostUsd > 0 {
-			return fmt.Sprintf("%d 段实测 · Δ$%.2f / Δ%.1f%%", b.CleanSegmentCount, b.CleanObservedCostUsd, b.CleanDeltaFraction*100.0)
+			return i18n.T("ai.usage.noteCalibratedFrac", i18n.Vars{"segs": b.CleanSegmentCount, "cost": fmt.Sprintf("%.2f", b.CleanObservedCostUsd), "pct": fmt.Sprintf("%.1f", b.CleanDeltaFraction*100.0)})
 		}
-		return "本周期实测反推"
+		return i18n.T("ai.usage.noteCalibratedFallback")
 	case "credit_rate":
-		return "同平台实测积分单价推算"
+		return i18n.T("ai.usage.noteCreditRate")
 	case "ewma":
 		if b.CalibratedCycleCount > 0 && b.TotalCleanDeltaFrac > 0 {
-			return fmt.Sprintf("历史 %d 周期记忆 · %.0f%% 样本", b.CalibratedCycleCount, b.TotalCleanDeltaFrac*100.0)
+			return i18n.T("ai.usage.noteEwmaCycles", i18n.Vars{"cycles": b.CalibratedCycleCount, "pct": fmt.Sprintf("%.0f", b.TotalCleanDeltaFrac*100.0)})
 		}
-		return "本号历史周期记忆"
+		return i18n.T("ai.usage.noteEwmaFallback")
 	case "cross_window":
-		return "双窗同步跌幅比例推导"
+		return i18n.T("ai.usage.noteCrossWindow")
 	case "tier_pool":
-		return "同套餐实测群体参考"
+		return i18n.T("ai.usage.noteTierPool")
 	default:
-		return "收集实测中 · 达标后自动校准"
+		return i18n.T("ai.usage.noteDefault")
 	}
 }
 

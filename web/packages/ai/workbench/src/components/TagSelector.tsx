@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from "react";
 import { Check, Plus, Tags } from "lucide-react";
 import { MoteHaloButton, MoteHaloInput } from "@motehalo/core-design-system";
+import { t, useAppLocale } from "@motehalo/core-i18n";
 
 export interface TagSelectorProps {
   readonly availableTags: readonly string[];
@@ -29,10 +30,13 @@ export const TagSelector: React.FC<TagSelectorProps> = ({
   allowCreate = true,
   compact = false,
   disabled = false,
-  emptyHint = "暂无可选标签，可在下方直接新建",
-  placeholder = "输入新标签名，回车新增并选中",
+  emptyHint,
+  placeholder,
   testIdPrefix = "tag-selector",
 }) => {
+  useAppLocale();
+  const resolvedEmptyHint = emptyHint ?? t("aiWorkbench:filter.selectorEmptyDefault");
+  const resolvedPlaceholder = placeholder ?? t("aiWorkbench:filter.selectorPlaceholderDefault");
   const [draft, setDraft] = useState("");
   const [creating, setCreating] = useState(false);
 
@@ -137,7 +141,7 @@ export const TagSelector: React.FC<TagSelectorProps> = ({
             border: "1px dashed var(--motehalo-border)",
           }}
         >
-          {emptyHint}
+          {resolvedEmptyHint}
         </div>
       )}
 
@@ -155,7 +159,7 @@ export const TagSelector: React.FC<TagSelectorProps> = ({
                   void handleCreate();
                 }
               }}
-              placeholder={placeholder}
+              placeholder={resolvedPlaceholder}
             />
           </div>
           <MoteHaloButton
@@ -166,7 +170,7 @@ export const TagSelector: React.FC<TagSelectorProps> = ({
             icon={<Plus size={12} />}
             onClick={() => void handleCreate()}
           >
-            新增
+            {t("aiWorkbench:filter.selectorAddBtn")}
           </MoteHaloButton>
           {onOpenTagManager && (
             <button
@@ -177,7 +181,7 @@ export const TagSelector: React.FC<TagSelectorProps> = ({
               style={{ color: "var(--motehalo-accent)" }}
             >
               <Tags size={12} />
-              <span>管理</span>
+              <span>{t("aiWorkbench:filter.selectorManageBtn")}</span>
             </button>
           )}
         </div>

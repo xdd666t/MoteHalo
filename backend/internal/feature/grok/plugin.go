@@ -17,6 +17,8 @@ import (
 	"motehalo/backend/internal/ai/hostenv"
 	"motehalo/backend/internal/ai/spi"
 	"motehalo/backend/internal/core/contract"
+	"motehalo/backend/internal/core/i18n"
+	_ "motehalo/backend/internal/feature/grok/locales"
 )
 
 type Plugin struct {
@@ -165,17 +167,17 @@ func validateAPIProviderConfig(rawBaseURL, rawModel string) (string, string, err
 		return "", "", nil
 	}
 	if baseURL == "" {
-		return "", "", errors.New("第三方兼容 API 缺少 Base URL")
+		return "", "", errors.New(i18n.T("grok.thirdPartyMissingBaseURL"))
 	}
 	if model == "" {
-		return "", "", errors.New("第三方兼容 API 缺少模型 ID")
+		return "", "", errors.New(i18n.T("grok.thirdPartyMissingModelID"))
 	}
 	u, err := url.Parse(baseURL)
 	if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Hostname() == "" {
-		return "", "", errors.New("Base URL 格式无效，仅支持完整的 http:// 或 https:// 地址")
+		return "", "", errors.New(i18n.T("grok.invalidBaseURL"))
 	}
 	if u.User != nil || u.RawQuery != "" || u.Fragment != "" {
-		return "", "", errors.New("Base URL 不能包含认证信息、查询参数或片段")
+		return "", "", errors.New(i18n.T("grok.baseURLNoExtras"))
 	}
 	return strings.TrimRight(baseURL, "/"), model, nil
 }
@@ -191,10 +193,10 @@ func maskAPIKeyLabel(apiKey string) string {
 func (p *Plugin) AddAPIKeyAccount(ctx context.Context, apiKey, apiBaseURL, apiModel, label string) (string, error) {
 	key := strings.TrimSpace(apiKey)
 	if key == "" {
-		return "", errors.New("API Key 不能为空")
+		return "", errors.New(i18n.T("grok.emptyAPIKey"))
 	}
 	if strings.ContainsAny(key, " \t\r\n") {
-		return "", errors.New("API Key 不能包含空白字符")
+		return "", errors.New(i18n.T("grok.apiKeyNoWhitespace"))
 	}
 	normBase, normModel, err := validateAPIProviderConfig(apiBaseURL, apiModel)
 	if err != nil {
@@ -376,7 +378,7 @@ func (p *Plugin) ReconcileClient(ctx context.Context, accs []spi.StoredAccount, 
 			}
 		}
 		if !st.DiskMatched && st.ActiveLabel != "" {
-			st.SyncWarning = "本机 Grok CLI 当前登录账号 (" + st.ActiveLabel + ") 尚未导入 MoteHalo"
+			st.SyncWarning = i18n.T("grok.localAccountNotImportedPrefix") + st.ActiveLabel + i18n.T("grok.localAccountNotImportedSuffix")
 		}
 	}
 	return st, activeID

@@ -1,3 +1,5 @@
+import "./locales/zh-CN";
+import { t } from "@motehalo/core-i18n";
 import {
   resolveAccountAuthAlert,
   resolveEffectiveWindow,
@@ -123,7 +125,9 @@ export function getEffectiveAntigravityQuota(
           rawPercentage: clamped,
           expiredReset: false,
           predictedRestored: false,
-          resetLabel: bucket.exhausted || clamped <= 0 ? "账号受限 · 待验证" : "账号受限",
+          resetLabel: bucket.exhausted || clamped <= 0
+            ? t("antigravity:helpers.restrictedVerify")
+            : t("antigravity:helpers.restricted"),
           live: bucket.live,
         },
       };
@@ -139,7 +143,7 @@ export function getEffectiveAntigravityQuota(
             rawPercentage: clamped,
             expiredReset: false,
             predictedRestored: false,
-            resetLabel: "受周限额阻断",
+            resetLabel: t("antigravity:helpers.blockedByWeekly"),
             live: bucket.live,
           },
         };
@@ -152,7 +156,7 @@ export function getEffectiveAntigravityQuota(
             rawPercentage: clamped,
             expiredReset: true,
             predictedRestored: true,
-            resetLabel: "周额已到重置点 · 待同步",
+            resetLabel: t("antigravity:helpers.weeklyResetPending"),
             live: bucket.live,
           },
         };
@@ -201,10 +205,13 @@ export function detectAntigravityCliIssue(acc: AntigravityEnvelope): Antigravity
   if (reason === "ANTIGRAVITY_QUOTA_CLI_REQUIRED") return "missing";
   if (reason === "ANTIGRAVITY_QUOTA_CLI_OUTDATED") return "outdated";
   if (!reason && acc.quotaError) {
-    if (acc.quotaError.includes("未检测到本机") && acc.quotaError.includes("agy CLI")) {
+    const low = acc.quotaError.toLowerCase();
+    // @i18n-ignore: matches backend localized quotaError (zh-CN / en-US)
+    if ((acc.quotaError.includes("未检测到本机") || low.includes("not detected")) && low.includes("agy cli")) {
       return "missing";
     }
-    if (acc.quotaError.includes("agy CLI 版本过低")) {
+    // @i18n-ignore: matches backend localized quotaError (zh-CN / en-US)
+    if (acc.quotaError.includes("agy CLI 版本过低") || low.includes("agy cli version is too old")) {
       return "outdated";
     }
   }
@@ -250,16 +257,16 @@ export function getAntigravityForbiddenHint(acc: AntigravityEnvelope): string {
   const restriction = detectAntigravityCloudCodeRestriction(acc);
   if (restriction === "validation_required") {
     return (acc.payload?.validationUrl ?? "").trim()
-      ? "账号当前受 Cloud Code 验证限制，请先点击下方「去验证」完成 Google 核验后再刷新。"
-      : "账号受 Google 核验限制，重复 OAuth 授权无法解除；请切入官方 Antigravity 客户端或在浏览器完成账号验证后刷新。";
+      ? t("antigravity:helpers.hintVerifyWithUrl")
+      : t("antigravity:helpers.hintVerifyNoUrl");
   }
   if (restriction === "account_disabled") {
-    return "账号已被 Google 停用或受限，已自动熔断停刷。";
+    return t("antigravity:helpers.hintDisabled");
   }
   if (restriction === "subscription_required") {
-    return "当前账号需要有效订阅才能使用 Antigravity。";
+    return t("antigravity:helpers.hintSubRequired");
   }
-  return "账号当前受 Cloud Code 限制，请完成验证后刷新。";
+  return t("antigravity:helpers.hintRestrictedFallback");
 }
 
 export function resolveAntigravityAlertAction(
@@ -277,22 +284,32 @@ export function resolveAntigravityAlertAction(
     if (opts?.agyCliReady) {
       return {
         kind: "refresh",
-        label: "刷新",
-        title: "已检测到官方 agy CLI，立即刷新额度",
+        label: t("antigravity:helpers.actionRefresh"),
+        title: t("antigravity:helpers.actionRefreshTitle"),
       };
     }
     if (opts?.hasInstallHandler) {
       if (opts.agyCliInstalling) {
         return {
           kind: "install_cli",
-          label: cliIssue === "outdated" ? "升级中..." : "安装中...",
-          title: "正在后台安装官方 agy CLI，点击查看进度",
+          label: t(cliIssue === "outdated" ? "antigravity:helpers.actionUpgrading" : "antigravity:helpers.actionInstalling"),
+          title: t("antigravity:helpers.actionInstallingTitle"),
           busy: true,
         };
       }
       return cliIssue === "outdated"
-        ? { kind: "install_cli", label: "升级", title: "一键升级官方 agy CLI", busy: false }
-        : { kind: "install_cli", label: "安装", title: "一键安装官方 agy CLI", busy: false };
+        ? {
+            kind: "install_cli",
+            label: t("antigravity:helpers.actionUpgrade"),
+            title: t("antigravity:helpers.actionUpgradeTitle"),
+            busy: false,
+          }
+        : {
+            kind: "install_cli",
+            label: t("antigravity:helpers.actionInstall"),
+            title: t("antigravity:helpers.actionInstallTitle"),
+            busy: false,
+          };
     }
     if (!(acc.requiresReauth || acc.quota?.isForbidden)) {
       return null;
@@ -301,7 +318,7 @@ export function resolveAntigravityAlertAction(
 
   if (disabled || isAntigravityCliSignInError(acc)) return null;
   if (pendingOAuth) {
-    return { kind: "reauth", label: "绑定授权" };
+    return { kind: "reauth", label: t("antigravity:helpers.actionBindAuth") };
   }
   const restriction = detectAntigravityCloudCodeRestriction(acc);
   if (restriction) {
@@ -322,7 +339,7 @@ export function resolveAntigravityAlertAction(
       }),
     )
   ) {
-    return { kind: "reauth", label: "重新授权" };
+    return { kind: "reauth", label: t("antigravity:helpers.actionReauth") };
   }
   return null;
 }

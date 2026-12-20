@@ -22,7 +22,9 @@ import {
 } from "lucide-react";
 import { getAIPlatformPlugin, type AIViewMode } from "@motehalo/ai-sdk";
 import { MoteHaloButton, MoteHaloConfirmDialog, MoteHaloIconButton, MoteHaloPopover } from "@motehalo/core-design-system";
-import { AccountFilterPopover, type AccountFilterPopoverProps } from "./AccountFilterPopover";
+import { t, useAppLocale } from "@motehalo/core-i18n";
+import "../../locales/zh-CN";
+import { AccountFilterPopover, type AccountFilterPopoverProps } from "../AccountFilterPopover";
 import {
   PlatformSubTabs,
   ToolbarSearchInput,
@@ -33,10 +35,10 @@ export type ToolbarFilterConfig = Omit<AccountFilterPopoverProps, "activePlatfor
   readonly visible?: boolean;
 };
 
-const ViewModeLabels: Record<AIViewMode, string> = {
-  grid: "卡片",
-  compact: "紧凑",
-  list: "列表",
+const ViewModeLabelKeys: Record<AIViewMode, string> = {
+  grid: "aiWorkbench:toolbar.viewGrid",
+  compact: "aiWorkbench:toolbar.viewCompact",
+  list: "aiWorkbench:toolbar.viewList",
 };
 
 export interface PlatformToolbarProps {
@@ -108,6 +110,7 @@ export const PlatformToolbar: React.FC<PlatformToolbarProps> = ({
   onOpenRefreshStrategy,
   onOpenSettings,
 }) => {
+  useAppLocale();
   const [menuOpen, setMenuOpen] = useState(false);
   // @ephemeral-state: 重启客户端二次确认瞬态弹窗状态，不持久化
   const [restartConfirmOpen, setRestartConfirmOpen] = useState(false);
@@ -183,8 +186,8 @@ export const PlatformToolbar: React.FC<PlatformToolbarProps> = ({
         <div className="flex shrink-0 items-center gap-1.5" data-testid="aihub-toolbar-actions">
           <div className="flex shrink-0 items-center gap-1" data-testid="aihub-toolbar-utility-actions">
             <MoteHaloIconButton
-              title={privacyMode ? "关闭隐私脱敏" : "开启隐私脱敏"}
-              aria-label="切换隐私脱敏模式"
+              title={privacyMode ? t("aiWorkbench:toolbar.privacyOff") : t("aiWorkbench:toolbar.privacyOn")}
+              aria-label={t("aiWorkbench:toolbar.privacyAria")}
               data-testid="ai-toggle-privacy"
               active={privacyMode}
               onClick={onTogglePrivacy}
@@ -192,8 +195,8 @@ export const PlatformToolbar: React.FC<PlatformToolbarProps> = ({
               {privacyMode ? <EyeOff size={14} /> : <Eye size={14} />}
             </MoteHaloIconButton>
             <MoteHaloIconButton
-              title={`手动刷新 ${platformLabel} 配额（先按序刷新当前可见账号，再刷新隐藏账号）`}
-              aria-label={`刷新 ${platformLabel} 配额`}
+              title={t("aiWorkbench:toolbar.refreshPlatformTitle", { name: platformLabel })}
+              aria-label={t("aiWorkbench:toolbar.refreshPlatformAria", { name: platformLabel })}
               data-testid="ai-refresh-all"
               disabled={refreshingAll}
               onClick={onRefreshAll}
@@ -210,8 +213,8 @@ export const PlatformToolbar: React.FC<PlatformToolbarProps> = ({
               icon={<Plus size={14} />}
               onClick={onOpenImport}
             >
-              <span>导入</span>
-              <span className="hidden xl:inline"> / 添加</span>
+              <span>{t("aiWorkbench:toolbar.importShort")}</span>
+              <span className="hidden xl:inline">{t("aiWorkbench:toolbar.importSuffix")}</span>
             </MoteHaloButton>
             <MoteHaloPopover
               open={menuOpen}
@@ -220,7 +223,7 @@ export const PlatformToolbar: React.FC<PlatformToolbarProps> = ({
               align="end"
               sideOffset={8}
               role="menu"
-              ariaLabel="更多操作与设置"
+              ariaLabel={t("aiWorkbench:toolbar.moreMenuAria")}
               testId="ai-more-dropdown"
               contentClassName="flex w-[224px] flex-col gap-0.5 rounded-[12px] p-1.5"
               contentStyle={{
@@ -230,8 +233,8 @@ export const PlatformToolbar: React.FC<PlatformToolbarProps> = ({
               }}
               trigger={
                 <MoteHaloIconButton
-                  title="更多操作、视图、用量与设置"
-                  aria-label="更多操作与设置"
+                  title={t("aiWorkbench:toolbar.moreMenuTitle")}
+                  aria-label={t("aiWorkbench:toolbar.moreMenuAria")}
                   data-testid="ai-more-menu"
                   active={menuOpen}
                 >
@@ -249,8 +252,8 @@ export const PlatformToolbar: React.FC<PlatformToolbarProps> = ({
                     <List size={13} />
                   )
                 }
-                label="切换展示视图"
-                badge={ViewModeLabels[viewMode]}
+                label={t("aiWorkbench:toolbar.switchViewMode")}
+                badge={t(ViewModeLabelKeys[viewMode])}
                 testId="ai-toggle-view"
                 onClick={() => {
                   setMenuOpen(false);
@@ -260,7 +263,7 @@ export const PlatformToolbar: React.FC<PlatformToolbarProps> = ({
               {onOpenPlatformUsage && (
                 <ToolbarMenuItem
                   icon={<BarChart3 size={13} />}
-                  label={usageMenuLabel ?? `${platformLabel} 用量统计`}
+                  label={usageMenuLabel ?? t("aiWorkbench:toolbar.platformUsageDefault", { name: platformLabel })}
                   testId={`ai-open-usage-${platform}`}
                   onClick={() => {
                     setMenuOpen(false);
@@ -271,7 +274,7 @@ export const PlatformToolbar: React.FC<PlatformToolbarProps> = ({
               {onOpenUsageRecovery && (
                 <ToolbarMenuItem
                   icon={<Database size={13} />}
-                  label="扫描本地记录与校准额度"
+                  label={t("aiWorkbench:toolbar.usageRecovery")}
                   testId="ai-open-usage-recovery"
                   onClick={() => {
                     setMenuOpen(false);
@@ -282,7 +285,7 @@ export const PlatformToolbar: React.FC<PlatformToolbarProps> = ({
               {onOpenRefreshStrategy && (
                 <ToolbarMenuItem
                   icon={<SlidersHorizontal size={13} />}
-                  label="额度刷新与本地计算"
+                  label={t("aiWorkbench:toolbar.refreshStrategy")}
                   badge={refreshStrategyBadge}
                   testId="ai-open-refresh-strategy"
                   onClick={() => {
@@ -294,7 +297,7 @@ export const PlatformToolbar: React.FC<PlatformToolbarProps> = ({
               <div className="my-0.5" style={{ borderTop: "1px solid var(--motehalo-border)" }} />
               <ToolbarMenuItem
                 icon={<FolderInput size={13} />}
-                label={`读取本机 ${platformLabel} 登录态`}
+                label={t("aiWorkbench:toolbar.importLocalPlatform", { name: platformLabel })}
                 testId={`ai-import-local-${platform}`}
                 onClick={() => {
                   setMenuOpen(false);
@@ -303,7 +306,7 @@ export const PlatformToolbar: React.FC<PlatformToolbarProps> = ({
               />
               <ToolbarMenuItem
                 icon={<ScanSearch size={13} />}
-                label={reconciling ? "正在重新对账本机..." : "重新对账本机登录态"}
+                label={reconciling ? t("aiWorkbench:toolbar.reconcilingLocal") : t("aiWorkbench:toolbar.reconcileLocal")}
                 onClick={() => {
                   setMenuOpen(false);
                   onReconcileLocal();
@@ -312,7 +315,7 @@ export const PlatformToolbar: React.FC<PlatformToolbarProps> = ({
               {canRestartClient && onRestartClient && (
                 <ToolbarMenuItem
                   icon={<Power size={13} />}
-                  label={`安全重启 ${platformLabel} 客户端`}
+                  label={t("aiWorkbench:toolbar.restartPlatform", { name: platformLabel })}
                   testId="ai-menu-restart-client"
                   onClick={() => {
                     setMenuOpen(false);
@@ -324,7 +327,7 @@ export const PlatformToolbar: React.FC<PlatformToolbarProps> = ({
               {onOpenGroupTagManager && (
                 <ToolbarMenuItem
                   icon={<FolderKanban size={13} />}
-                  label="分组与标签管理"
+                  label={t("aiWorkbench:toolbar.groupTagManager")}
                   testId="ai-menu-group-tags"
                   onClick={() => {
                     setMenuOpen(false);
@@ -334,7 +337,7 @@ export const PlatformToolbar: React.FC<PlatformToolbarProps> = ({
               )}
               <ToolbarMenuItem
                 icon={<Archive size={13} />}
-                label="备份管理与安全导出"
+                label={t("aiWorkbench:toolbar.backupExport")}
                 testId="ai-menu-backup"
                 onClick={() => {
                   setMenuOpen(false);
@@ -343,7 +346,7 @@ export const PlatformToolbar: React.FC<PlatformToolbarProps> = ({
               />
               <ToolbarMenuItem
                 icon={<Trash2 size={13} />}
-                label="加密回收站"
+                label={t("aiWorkbench:toolbar.recycleBin")}
                 badge={recycledCount > 0 ? String(recycledCount) : undefined}
                 testId="ai-menu-recycle"
                 onClick={() => {
@@ -353,7 +356,7 @@ export const PlatformToolbar: React.FC<PlatformToolbarProps> = ({
               />
               <ToolbarMenuItem
                 icon={<History size={13} />}
-                label="切号审计与快照回滚"
+                label={t("aiWorkbench:toolbar.switchHistory")}
                 testId="ai-menu-history"
                 onClick={() => {
                   setMenuOpen(false);
@@ -364,7 +367,7 @@ export const PlatformToolbar: React.FC<PlatformToolbarProps> = ({
               <div className="my-0.5" style={{ borderTop: "1px solid var(--motehalo-border)" }} />
               <ToolbarMenuItem
                 icon={<Settings2 size={13} />}
-                label="AI 中心设置"
+                label={t("aiWorkbench:toolbar.aiSettings")}
                 testId="ai-open-settings"
                 onClick={() => {
                   setMenuOpen(false);
@@ -378,9 +381,9 @@ export const PlatformToolbar: React.FC<PlatformToolbarProps> = ({
       {onRestartClient && (
         <MoteHaloConfirmDialog
           open={restartConfirmOpen}
-          title={`重启 ${platformLabel} 客户端`}
-          description={`将关闭当前正在运行的 ${platformLabel} 客户端进程并重新启动，进行中的会话可能会被中断。确定继续吗？`}
-          confirmLabel="确认重启"
+          title={t("aiWorkbench:toolbar.restartTitle", { name: platformLabel })}
+          description={t("aiWorkbench:toolbar.restartDesc", { name: platformLabel })}
+          confirmLabel={t("aiWorkbench:toolbar.restartConfirm")}
           danger
           onCancel={() => setRestartConfirmOpen(false)}
           onConfirm={() => {

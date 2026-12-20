@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import { Info } from "lucide-react";
 import type { AppEnvironment } from "@motehalo/app-desktop-ipc";
+import { t, useAppLocale } from "@motehalo/core-i18n";
 import type { UsageModalTab } from "./openUsageWindow";
 import { PlatformUsageHeader } from "./components/PlatformUsageHeader";
 import { UsageOverviewTab } from "./tabs/UsageOverviewTab";
@@ -48,6 +49,7 @@ export const PlatformUsageView: React.FC<PlatformUsageViewProps> = ({
   onOpenSettings,
   onAfterManualScan,
 }) => {
+  useAppLocale();
   const scrollBodyRef = useRef<HTMLDivElement | null>(null);
   const [isScrolled, setIsScrolled] = useState(false);
 
@@ -123,8 +125,8 @@ export const PlatformUsageView: React.FC<PlatformUsageViewProps> = ({
 
   const scanTitle =
     capabilities.sourceKind === "cloud"
-      ? `拉取 ${platformLabel} 云端用量明细并刷新统计（带冷却保护）`
-      : `重新扫描本机 ${platformLabel} 会话日志并刷新统计`;
+      ? t("aiUsage:view.scanCloudTitle", { name: platformLabel })
+      : t("aiUsage:view.scanLocalTitle", { name: platformLabel });
 
   const showNoticeBanner =
     !isSnapshotOnlyMode && !plugin?.hideUsageSourceBadge && Boolean(capabilities.limitationNotice || dashboard?.syncHint);
@@ -132,9 +134,11 @@ export const PlatformUsageView: React.FC<PlatformUsageViewProps> = ({
     capabilities.hasSmartRefresh || pricing?.rates?.some((r) => Boolean(r.until && r.nextInput)),
   );
   const periodPresetLabel =
-    plugin?.usagePeriodPresetLabel ?? (capabilities.hasSmartRefresh ? "本轮周限额内用量" : "当前配额周期用量");
+    plugin?.usagePeriodPresetLabel ??
+    (capabilities.hasSmartRefresh ? t("aiUsage:view.periodPresetWeekly") : t("aiUsage:view.periodPresetCurrent"));
   const quotaSectionTitle =
-    plugin?.usageQuotaSectionTitle ?? (capabilities.hasSmartRefresh ? "预测周额度与 5 小时窗口校准" : "当前配额周期与额度校准");
+    plugin?.usageQuotaSectionTitle ??
+    (capabilities.hasSmartRefresh ? t("aiUsage:view.quotaSectionWeekly") : t("aiUsage:view.quotaSectionCurrent"));
   const activeExtraTab = extraTabs.find((t) => t.id === tab);
 
   return (
@@ -186,7 +190,7 @@ export const PlatformUsageView: React.FC<PlatformUsageViewProps> = ({
                 style={{ backgroundColor: "var(--motehalo-surface-subtle)", border: "1px solid var(--usage-card-border)", color: "var(--motehalo-text-secondary)" }}
               >
                 <Info size={14} className="mt-0.5 shrink-0" style={{ color: "var(--usage-primary)" }} />
-                <span>{capabilities.limitationNotice || "当前平台采用积分快照模式，暂未提供 Token 明细。"}</span>
+                <span>{capabilities.limitationNotice || t("aiUsage:view.snapshotFallback")}</span>
               </div>
             )
           ) : activeExtraTab ? (
@@ -211,7 +215,7 @@ export const PlatformUsageView: React.FC<PlatformUsageViewProps> = ({
                       className="shrink-0 font-medium underline cursor-pointer disabled:opacity-50"
                       style={{ color: "var(--usage-primary)" }}
                     >
-                      {scanning ? "同步中..." : "立即同步云端明细"}
+                      {scanning ? t("aiUsage:view.syncing") : t("aiUsage:view.syncCloudNow")}
                     </button>
                   )}
                 </div>

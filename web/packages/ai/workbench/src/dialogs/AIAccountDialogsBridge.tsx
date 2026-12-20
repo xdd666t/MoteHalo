@@ -1,6 +1,7 @@
 import React from "react";
 import type { AppEnvironment } from "@motehalo/app-desktop-ipc";
 import { MoteHaloConfirmDialog, showMoteHaloToast } from "@motehalo/core-design-system";
+import { t, useAppLocale } from "@motehalo/core-i18n";
 import {
   getAIPlatformPlugin,
   maskIdentity,
@@ -68,6 +69,7 @@ export const AIAccountDialogsBridge: React.FC<DialogBridgeCommonProps> = ({
   pickClientExe,
   pickDirectory,
 }) => {
+  useAppLocale();
   const closeDialog = useAIStore((s) => s.closeDialog);
   const openDialog = useAIStore((s) => s.openDialog);
   const busySwitchKey = useAIStore((s) => s.busySwitchKey);
@@ -170,14 +172,16 @@ export const AIAccountDialogsBridge: React.FC<DialogBridgeCommonProps> = ({
             closeDialog();
             try {
               const res = await switchAccount(opts);
-              const baseMsg = res.message || `已切换至 ${res.accountLabel}`;
-              const text = res.restartWarn ? `${baseMsg}（${res.restartWarn}）` : baseMsg;
-              if (res.restartWarn && res.restartWarn.includes("路径")) {
+              const baseMsg = res.message || t("aiWorkbench:accountBridges.switchedFallback", { label: res.accountLabel });
+              const text = res.restartWarn
+                ? `${baseMsg}${t("aiWorkbench:common.detailParen", { text: res.restartWarn })}`
+                : baseMsg;
+              if (res.restartWarn && /(?:路径|\bpath\b)/i.test(res.restartWarn)) { // @i18n-ignore: 匹配中英文路径提示关键字
                 showMoteHaloToast(text, {
                   tone: "warning",
                   duration: 8000,
                   action: {
-                    label: "去指定路径",
+                    label: t("aiWorkbench:accountBridges.goSetPath"),
                     onClick: () => openDialog({ kind: "settings", initialTab: "general" }),
                   },
                 });
@@ -204,16 +208,16 @@ export const AIAccountDialogsBridge: React.FC<DialogBridgeCommonProps> = ({
       return (
         <MoteHaloConfirmDialog
           open={open}
-          title="移入加密回收站"
-          description={`确定将 ${platLabel}「${maskIdentity(activeDialog.label, privacy)}」移入加密回收站吗？凭据副本将被保留，可随时在回收站无损恢复，不会影响本机官方客户端登录文件。`}
-          confirmLabel="移入回收站"
+          title={t("aiWorkbench:accountBridges.recycleTitle")}
+          description={t("aiWorkbench:accountBridges.recycleDesc", { platform: platLabel, label: maskIdentity(activeDialog.label, privacy) })}
+          confirmLabel={t("aiWorkbench:accountBridges.recycleConfirm")}
           danger
           onCancel={closeDialog}
           onConfirm={() => {
             closeDialog();
             void deleteAccounts(activeDialog.platform, activeDialog.ids)
-              .then(() => showMoteHaloToast("已移入加密回收站"))
-              .catch((err) => showMoteHaloToast(err instanceof Error ? err.message : "移入回收站失败"));
+              .then(() => showMoteHaloToast(t("aiWorkbench:accountBridges.recycledToast")))
+              .catch((err) => showMoteHaloToast(err instanceof Error ? err.message : t("aiWorkbench:accountBridges.recycleFailedToast")));
           }}
         />
       );
@@ -234,16 +238,16 @@ export const AIAccountDialogsBridge: React.FC<DialogBridgeCommonProps> = ({
               await upsertGroup(plat, name, id);
               return true;
             } catch (err) {
-              showMoteHaloToast(err instanceof Error ? err.message : "保存分组失败");
+              showMoteHaloToast(err instanceof Error ? err.message : t("aiWorkbench:accountBridges.saveGroupFailed"));
               return false;
             }
           }}
           onDeleteGroup={async (plat, id) => {
             try {
               await deleteGroup(plat, id);
-              showMoteHaloToast("分组已删除");
+              showMoteHaloToast(t("aiWorkbench:accountBridges.groupDeleted"));
             } catch (err) {
-              showMoteHaloToast(err instanceof Error ? err.message : "删除分组失败");
+              showMoteHaloToast(err instanceof Error ? err.message : t("aiWorkbench:accountBridges.deleteGroupFailed"));
             }
           }}
           onUpsertTag={async (plat, name, id) => {
@@ -251,16 +255,16 @@ export const AIAccountDialogsBridge: React.FC<DialogBridgeCommonProps> = ({
               await upsertTag(plat, name, id);
               return name;
             } catch (err) {
-              showMoteHaloToast(err instanceof Error ? err.message : "保存标签失败");
+              showMoteHaloToast(err instanceof Error ? err.message : t("aiWorkbench:accountBridges.saveTagFailed"));
               return null;
             }
           }}
           onDeleteTag={async (plat, id) => {
             try {
               await deleteTag(plat, id);
-              showMoteHaloToast("标签已删除");
+              showMoteHaloToast(t("aiWorkbench:accountBridges.tagDeleted"));
             } catch (err) {
-              showMoteHaloToast(err instanceof Error ? err.message : "删除标签失败");
+              showMoteHaloToast(err instanceof Error ? err.message : t("aiWorkbench:accountBridges.deleteTagFailed"));
             }
           }}
         />

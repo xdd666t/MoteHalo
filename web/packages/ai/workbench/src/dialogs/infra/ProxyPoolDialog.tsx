@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from "react";
 import { Activity, Globe, Square } from "lucide-react";
 import { MoteHaloButton, MoteHaloDialogFrame } from "@motehalo/core-design-system";
+import { t, useAppLocale } from "@motehalo/core-i18n";
 import {
   getAIPlatformPlugin,
   type ProxyBindingConfig,
@@ -73,6 +74,7 @@ export const ProxyPoolDialog: React.FC<ProxyPoolDialogProps> = ({
   onCancelProbeAll,
   onSetPlatformDefaultProxy,
 }) => {
+  useAppLocale();
   const [form, setForm] = useState<ProxyPoolFormState>(EMPTY_FORM);
   const [saving, setSaving] = useState(false);
   const [probingId, setProbingId] = useState<string | null>(null);
@@ -169,7 +171,7 @@ export const ProxyPoolDialog: React.FC<ProxyPoolDialogProps> = ({
     <MoteHaloDialogFrame
       open={open}
       onClose={onClose}
-      title="加密代理池管理"
+      title={t("aiWorkbench:proxyPool.dialogTitle")}
       size="lg"
       fixedHeight="580px"
       footer={
@@ -192,9 +194,9 @@ export const ProxyPoolDialog: React.FC<ProxyPoolDialogProps> = ({
               }
             }}
           >
-            {probingAll ? "终止检测" : "全部实测出口 IP"}
+            {probingAll ? t("aiWorkbench:proxyPool.stopProbe") : t("aiWorkbench:proxyPool.probeAll")}
           </MoteHaloButton>
-          <MoteHaloButton variant="primary" size="sm" onClick={onClose}>完成</MoteHaloButton>
+          <MoteHaloButton variant="primary" size="sm" onClick={onClose}>{t("aiWorkbench:proxyPool.done")}</MoteHaloButton>
         </>
       }
     >
@@ -205,18 +207,18 @@ export const ProxyPoolDialog: React.FC<ProxyPoolDialogProps> = ({
         >
           <div className="flex items-center gap-1.5 text-[11px]" style={{ color: "var(--motehalo-text-secondary)" }}>
             <Globe size={13} style={{ color: accent }} />
-            <span className="font-medium" style={{ color: "var(--motehalo-text-primary)" }}>{label} 平台默认代理</span>
-            <span>（未单独指定代理的账号与实例将自动继承此节点）</span>
+            <span className="font-medium" style={{ color: "var(--motehalo-text-primary)" }}>{t("aiWorkbench:proxyPool.platformDefaultTitle", { label })}</span>
+            <span>{t("aiWorkbench:proxyPool.platformDefaultDesc")}</span>
           </div>
           <select
-            aria-label={`${label} 平台默认代理`}
+            aria-label={t("aiWorkbench:proxyPool.platformDefaultTitle", { label })}
             value={currentDefaultVal}
             onChange={(e) => void handleChangePlatformDefault(e.target.value)}
             className="motehalo-focus-ring h-7 rounded-[7px] px-2 text-[11px] outline-none"
             style={selectStyle}
           >
-            <option value="inherit">继承本机系统代理</option>
-            <option value="direct">强制直连（剥离宿主代理）</option>
+            <option value="inherit">{t("aiWorkbench:proxyPool.inheritSystem")}</option>
+            <option value="direct">{t("aiWorkbench:proxyPool.forceDirect")}</option>
             {proxyProfiles.map((p) => (
               <option key={p.id} value={`profile:${p.id}`}>
                 {p.name} ({p.displayEndpoint})

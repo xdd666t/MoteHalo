@@ -12,6 +12,7 @@ import (
 	"motehalo/backend/internal/ai/hostenv"
 	"motehalo/backend/internal/ai/spi"
 	"motehalo/backend/internal/core/contract"
+	"motehalo/backend/internal/core/i18n"
 )
 
 func zcodeProcessNames() []string {
@@ -218,10 +219,10 @@ func (p *Plugin) FormatTaskbarQuota(base contract.TaskbarAIPlatformQuota, active
 func (p *Plugin) AddAPIKey(ctx context.Context, apiKey, provider, label string) (string, error) {
 	key := strings.TrimSpace(apiKey)
 	if key == "" {
-		return "", errors.New("请输入有效的 ZCode API Key")
+		return "", errors.New(i18n.T("zcode.enterValidAPIKey"))
 	}
 	if strings.ContainsAny(key, " \t\r\n") {
-		return "", errors.New("ZCode API Key 不能包含空白字符")
+		return "", errors.New(i18n.T("zcode.apiKeyNoWhitespace"))
 	}
 	prov := NormalizeProvider(provider)
 	name := strings.TrimSpace(label)
@@ -255,11 +256,11 @@ func (p *Plugin) AddAPIKey(ctx context.Context, apiKey, provider, label string) 
 func (p *Plugin) ImportTokens(ctx context.Context, text, partitionKey string) (int, int, error) {
 	trimmed := strings.TrimSpace(text)
 	if trimmed == "" {
-		return 0, 0, errors.New("请粘贴 ZCode 导出 JSON、credentials.json 或 config.json")
+		return 0, 0, errors.New(i18n.T("zcode.pastePrompt"))
 	}
 	cmds := p.parseZCodeImportCmds(trimmed)
 	if len(cmds) == 0 {
-		return 0, 0, errors.New("未识别到可导入的 ZCode 账号（支持 Cockpit JSON、credentials.json 或带 zcode_jwt_token + access_token 的对象）")
+		return 0, 0, errors.New(i18n.T("zcode.unrecognizedCred"))
 	}
 	existing := map[string]bool{}
 	accs, _ := p.svc.Store.ListAccounts(ctx)

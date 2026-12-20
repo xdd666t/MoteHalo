@@ -2,6 +2,8 @@ import React, { Suspense, useEffect, useMemo } from "react";
 import { useAppEnvironment } from "@motehalo/app-desktop-ipc";
 import { showMoteHaloToast } from "@motehalo/core-design-system";
 import { useStore } from "@motehalo/core-foundation";
+import { t } from "@motehalo/core-i18n";
+import "./locales/zh-CN";
 import type { FeatureManifest } from "@motehalo/core-navigation";
 import { AI_OVERVIEW_ROUTE_ID } from "@motehalo/ai-sdk";
 import type { PlatformUsageWindowSettingsSlotProps } from "@motehalo/ai-usage";
@@ -77,13 +79,13 @@ const UsageWindowSettingsBridge: React.FC<PlatformUsageWindowSettingsSlotProps> 
           void store.getState().recomputeLiveQuota(platform).catch(() => {});
         }}
         onOpenPath={(path) => {
-          void env.backend.call("host.openPath", { path }).catch(() => showMoteHaloToast("打开路径失败"));
+          void env.backend.call("host.openPath", { path }).catch(() => showMoteHaloToast(t("aiOverview:toast.openPathFailed")));
         }}
-        onCopyText={(text, label = "内容") => {
+        onCopyText={(text, label = t("aiOverview:toast.content")) => {
           void env.backend
             .call("host.writeClipboard", { text })
-            .then(() => showMoteHaloToast(`已复制${label}`))
-            .catch(() => showMoteHaloToast("复制失败"));
+            .then(() => showMoteHaloToast(t("aiOverview:toast.copiedLabel", { label })))
+            .catch(() => showMoteHaloToast(t("aiOverview:toast.copyFailed")));
         }}
       />
     </Suspense>
@@ -96,10 +98,17 @@ export const aiOverviewFeatureManifest: FeatureManifest = {
   defaultPinned: true,
   route: {
     id: AI_OVERVIEW_ROUTE_ID,
-    label: "AI 总览",
-    shortLabel: "AI 总览",
-    description: "聚合全部 AI 编程平台的当前生效账号、智能推荐接棒、全局签到与跨平台检索",
+    get label() {
+      return t("aiOverview:route.label");
+    },
+    get shortLabel() {
+      return t("aiOverview:route.shortLabel");
+    },
+    get description() {
+      return t("aiOverview:route.description");
+    },
     phaseStatus: "live",
+    // @i18n-ignore: bilingual command palette search keywords
     keywords: ["ai", "overview", "quota", "总览", "额度", "切号", "推荐", "全局"],
     pinEligible: true,
     fixedSelectable: false,

@@ -12,6 +12,7 @@ import (
 	"motehalo/backend/internal/ai/automation"
 	"motehalo/backend/internal/ai/runtime/accountdetail"
 	"motehalo/backend/internal/ai/spi"
+	"motehalo/backend/internal/core/i18n"
 )
 
 // --- 核心业务编排：刷新、切号、本地导入 ---
@@ -31,7 +32,7 @@ func (r *Runtime) refreshAccountInternal(ctx context.Context, platformID, accoun
 	plat := strings.ToLower(strings.TrimSpace(platformID))
 	plug, ok := r.Plugin(plat)
 	if !ok {
-		return spi.PlatformSnapshot{}, fmt.Errorf("未注册的 AI 平台: %s", plat)
+		return spi.PlatformSnapshot{}, fmt.Errorf("%s", i18n.T("ai.runtime.unregisteredPlatform", i18n.Vars{"platform": plat}))
 	}
 	key := plat + ":" + accountID
 	if force {
@@ -50,7 +51,7 @@ func (r *Runtime) refreshAccountInternal(ctx context.Context, platformID, accoun
 		}
 		if !found {
 			mu.Unlock()
-			return errors.New("账号不存在")
+			return errors.New(i18n.T("ai.runtime.accountNotFound"))
 		}
 		prevQuota := append(json.RawMessage(nil), acc.Quota...)
 		prevAnchor := acc.LastRefreshedAt
@@ -203,7 +204,7 @@ func (r *Runtime) TriggerRefreshAccounts(ctx context.Context, accountsByPlatform
 func (r *Runtime) SwitchAccount(ctx context.Context, platformID, accountID string, opts spi.SwitchOptions) (spi.SwitchResult, error) {
 	plat := strings.ToLower(strings.TrimSpace(platformID))
 	if _, ok := r.Plugin(plat); !ok {
-		return spi.SwitchResult{}, fmt.Errorf("未注册的 AI 平台: %s", plat)
+		return spi.SwitchResult{}, fmt.Errorf("%s", i18n.T("ai.runtime.unregisteredPlatform", i18n.Vars{"platform": plat}))
 	}
 	if opts.Trigger == "" || strings.EqualFold(strings.TrimSpace(opts.Trigger), "auto") {
 		opts.Trigger = "manual"
@@ -222,7 +223,7 @@ func (r *Runtime) SwitchAccount(ctx context.Context, platformID, accountID strin
 func (r *Runtime) SwitchAccountLocked(ctx context.Context, plat, accountID string, opts spi.SwitchOptions) (spi.SwitchResult, error) {
 	plug, ok := r.Plugin(plat)
 	if !ok {
-		return spi.SwitchResult{}, fmt.Errorf("未注册的 AI 平台: %s", plat)
+		return spi.SwitchResult{}, fmt.Errorf("%s", i18n.T("ai.runtime.unregisteredPlatform", i18n.Vars{"platform": plat}))
 	}
 	if r.Proxy != nil {
 		ctx = r.Proxy.WithAccountProxy(ctx, plat, accountID)
@@ -247,7 +248,7 @@ func (r *Runtime) ImportLocal(ctx context.Context, platformID, target string) ([
 	plat := strings.ToLower(strings.TrimSpace(platformID))
 	plug, ok := r.Plugin(plat)
 	if !ok {
-		return nil, fmt.Errorf("未注册的 AI 平台: %s", plat)
+		return nil, fmt.Errorf("%s", i18n.T("ai.runtime.unregisteredPlatform", i18n.Vars{"platform": plat}))
 	}
 	cmds, err := plug.ImportLocal(ctx, target)
 	if err != nil {

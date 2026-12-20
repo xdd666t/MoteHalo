@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"motehalo/backend/internal/core/contract"
+	"motehalo/backend/internal/core/i18n"
 	"motehalo/backend/internal/feature/systools/radar"
 )
 
@@ -129,7 +130,7 @@ func (r *Runtime) ToggleHostsProfileAndApply(ctx context.Context, id string, ena
 	}
 	if !found {
 		r.mu.Unlock()
-		return "", r.HostsSnapshot(), fmt.Errorf("未找到指定 Hosts 方案")
+		return "", r.HostsSnapshot(), fmt.Errorf("%s", i18n.T("systools.hostsProfileNotFound"))
 	}
 	if err := r.saveHostsProfilesLocked(ctx); err != nil {
 		r.mu.Unlock()

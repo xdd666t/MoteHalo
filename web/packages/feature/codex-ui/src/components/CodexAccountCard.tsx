@@ -1,6 +1,8 @@
+import "../locales/zh-CN";
 import React from "react";
 import { Clock, KeyRound } from "lucide-react";
 import { MoteHaloBadge, MoteHaloProgressBar } from "@motehalo/core-design-system";
+import { t, useAppLocale } from "@motehalo/core-i18n";
 import {
   formatLiveQuotaTooltip,
   maskIdentity,
@@ -87,6 +89,7 @@ const CodexWindowTile: React.FC<{
 export const CodexAccountCard: React.FC<{
   readonly ctx: PlatformCardRenderContext<CodexPayload, CodexQuota>;
 }> = ({ ctx }) => {
+  useAppLocale();
   const { account } = ctx;
   const p = account.payload ?? {};
   const q = account.quota;
@@ -149,7 +152,7 @@ export const CodexAccountCard: React.FC<{
         platform="codex"
         title={primaryTitle}
         subtitle={subtitle}
-        copyLabel={isApiKey ? "复制账号" : "复制邮箱"}
+        copyLabel={isApiKey ? t("codex:card.copyAccount") : t("codex:card.copyEmail")}
         errorReason={alertMessage && !hasReauthAction ? alertMessage : undefined}
         errorTestId={`codex-error-icon-${account.id}`}
         groupName={ctx.groupName}
@@ -161,7 +164,7 @@ export const CodexAccountCard: React.FC<{
             <MoteHaloBadge tone={planBadgeTone(planLabel)}>{planLabel}</MoteHaloBadge>
             {ctx.isActive && (
               <MoteHaloBadge tone="success" dot>
-                当前
+                {t("codex:card.active")}
               </MoteHaloBadge>
             )}
           </>
@@ -192,7 +195,7 @@ export const CodexAccountCard: React.FC<{
               style={{ color: "var(--motehalo-text-secondary)" }}
             >
               <KeyRound size={12} />
-              密钥指纹
+              {t("codex:card.keyFingerprint")}
             </span>
             <span className="font-mono text-[11px]" style={{ color: "var(--motehalo-text-primary)" }}>
               {p.apiKeyMasked || "sk-••••"}
@@ -201,7 +204,7 @@ export const CodexAccountCard: React.FC<{
           {p.apiBaseUrl && (
             <div className="flex items-center justify-between gap-2">
               <span className="shrink-0" style={{ color: "var(--motehalo-text-tertiary)" }}>
-                接口地址
+                {t("codex:card.apiBaseUrl")}
               </span>
               <span
                 className="truncate font-mono text-[11px]"
@@ -214,7 +217,7 @@ export const CodexAccountCard: React.FC<{
           {p.apiModel && (
             <div className="flex items-center justify-between gap-2">
               <span className="shrink-0" style={{ color: "var(--motehalo-text-tertiary)" }}>
-                默认模型
+                {t("codex:card.defaultModel")}
               </span>
               <span
                 className="truncate font-mono text-[11px]"
@@ -278,7 +281,7 @@ export const CodexAccountCard: React.FC<{
             color: "var(--motehalo-text-tertiary)",
           }}
         >
-          尚未拉取真实配额窗口，点击右侧刷新获取配额剩余比例。
+          {t("codex:card.noQuotaHint")}
         </div>
       )}
 
@@ -296,7 +299,7 @@ export const CodexAccountCard: React.FC<{
               onClick={ctx.onReauth}
               className="shrink-0 font-semibold underline cursor-pointer"
             >
-              重新授权
+              {t("codex:card.reauthBtn")}
             </button>
           }
         />
@@ -337,15 +340,15 @@ export const CodexAccountCard: React.FC<{
         isRefreshing={isRefreshing}
         switchTitle={
           switchBlockedByAuth
-            ? "账号受限或授权已失效，请先重新授权后再切号"
+            ? t("codex:card.switchBlocked")
             : ctx.isActive
-              ? "当前已是此账号，点击可再次切号并重启客户端"
-              : "切到此账号并重启客户端"
+              ? t("codex:card.switchActiveTitle")
+              : t("codex:card.switchTitle")
         }
         switchDisabled={isSwitching || switchBlockedByAuth}
         onSwitch={ctx.onSwitch}
-        launchOptionsTitle="切号与启动选项"
-        launchOptionsAriaLabel="切号与启动选项"
+        launchOptionsTitle={t("codex:card.launchOptions")}
+        launchOptionsAriaLabel={t("codex:card.launchOptions")}
         launchOptionsDisabled={isSwitching}
         onOpenLaunchOptions={() => ctx.onOpenLaunch(rawIdentity)}
         exportTestId={`codex-export-${account.id}`}

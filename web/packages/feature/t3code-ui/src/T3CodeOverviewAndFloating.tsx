@@ -1,6 +1,8 @@
+import "./locales/zh-CN";
 import React, { useState } from "react";
 import { Layers, Loader2 } from "lucide-react";
 import { MoteHaloBadge, MoteHaloButton } from "@motehalo/core-design-system";
+import { t, useAppLocale } from "@motehalo/core-i18n";
 import {
   maskIdentity,
   planBadgeTone,
@@ -13,6 +15,7 @@ import type { T3CodePayload, T3CodeQuota, T3CodeSettings } from "./types";
 export const ActiveT3CodeSummary: React.FC<{
   readonly ctx: PlatformOverviewBodyContext<T3CodePayload, T3CodeQuota>;
 }> = ({ ctx }) => {
+  useAppLocale();
   const { account, privacyMode } = ctx;
   const p = account.payload ?? {};
   const q = account.quota;
@@ -28,8 +31,8 @@ export const ActiveT3CodeSummary: React.FC<{
       </div>
       <div className="text-[11px]" style={{ color: "var(--motehalo-text-tertiary)" }}>
         {q?.totalProviders
-          ? `Provider 绑定：${q.boundProviders ?? 0} / ${q.totalProviders}`
-          : "Clerk 会话就绪 · 支持 Codex / Antigravity 绑定"}
+          ? t("t3code:overview.providerBindingValue", { bound: q.boundProviders ?? 0, total: q.totalProviders })
+          : t("t3code:overview.sessionReadyFull")}
       </div>
     </div>
   );
@@ -38,6 +41,7 @@ export const ActiveT3CodeSummary: React.FC<{
 export const FloatingT3CodeBody: React.FC<{
   readonly ctx: PlatformOverviewBodyContext<T3CodePayload, T3CodeQuota>;
 }> = ({ ctx }) => {
+  useAppLocale();
   const { account, privacyMode, refreshing } = ctx;
   const p = account.payload ?? {};
   const q = account.quota;
@@ -57,7 +61,9 @@ export const FloatingT3CodeBody: React.FC<{
         <MoteHaloBadge tone={planBadgeTone(plan)}>{plan}</MoteHaloBadge>
       </div>
       <div className="text-[11px]" style={{ color: "var(--motehalo-text-tertiary)" }}>
-        {q?.totalProviders ? `Provider：${q.boundProviders ?? 0} / ${q.totalProviders}` : "Clerk 会话就绪"}
+        {q?.totalProviders
+          ? t("t3code:overview.floatingProviderValue", { bound: q.boundProviders ?? 0, total: q.totalProviders })
+          : t("t3code:overview.sessionReady")}
       </div>
     </>
   );
@@ -66,6 +72,7 @@ export const FloatingT3CodeBody: React.FC<{
 export const T3CodeToolbarExtra: React.FC<{
   readonly ctx: PlatformToolbarRenderContext<T3CodePayload, T3CodeQuota, T3CodeSettings>;
 }> = () => {
+  useAppLocale();
   const [modalOpen, setModalOpen] = useState(false); // @ephemeral-state: Provider 绑定弹窗开关
   return (
     <>
@@ -76,7 +83,7 @@ export const T3CodeToolbarExtra: React.FC<{
         onClick={() => setModalOpen(true)}
       >
         <Layers size={13} />
-        Provider 绑定
+        {t("t3code:overview.toolbarBtn")}
       </MoteHaloButton>
       <T3CodeProviderBindingsModal open={modalOpen} onClose={() => setModalOpen(false)} />
     </>

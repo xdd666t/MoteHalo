@@ -6,6 +6,7 @@ import (
 
 	"motehalo/backend/internal/ai/hostenv"
 	"motehalo/backend/internal/ai/spi"
+	"motehalo/backend/internal/core/i18n"
 )
 
 const (
@@ -222,12 +223,12 @@ func ClassifyQuotaRefreshError(tokenRefreshErr, quotaErr error, hasRefreshToken 
 		return false, qText
 	}
 	if !hasRefreshToken {
-		return true, "WORKBUDDY_REAUTH_REQUIRED: 登录凭据已失效且无刷新令牌，请重新登录"
+		return true, i18n.T("workbuddy.reauthExpiredNoRefresh")
 	}
 	if tokenRefreshErr != nil {
 		low := strings.ToLower(tokenRefreshErr.Error())
 		if strings.Contains(low, "invalid_grant") || strings.Contains(low, "refresh token revoked") || strings.Contains(low, "code=12153") {
-			return true, "WORKBUDDY_REAUTH_REQUIRED: WorkBuddy 刷新令牌已撤销，请重新登录"
+			return true, i18n.T("workbuddy.reauthRefreshRevoked")
 		}
 	}
 	return false, qText

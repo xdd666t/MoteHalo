@@ -1,6 +1,7 @@
 import React from "react";
 import { Layers, ReceiptText, Repeat, X } from "lucide-react";
 import { MoteHaloSelect } from "@motehalo/core-design-system";
+import { t, useAppLocale } from "@motehalo/core-i18n";
 import {
   cacheHitColor,
   formatCredits,
@@ -46,14 +47,14 @@ export interface UsageOverviewTabProps {
   readonly onDrillDown: (opts: { tab: "requests" | "errors"; modelGroup?: string }) => void;
 }
 
-const PresetOptions: readonly { readonly id: UsageDatePreset; readonly label: string }[] = [
-  { id: "weeklyQuota", label: "本轮周限额内用量" },
-  { id: "today", label: "今日" },
-  { id: "24h", label: "近 24 小时" },
-  { id: "yesterday", label: "昨日" },
-  { id: "week", label: "本周" },
-  { id: "30d", label: "近 30 天" },
-  { id: "all", label: "全部记录" },
+const PresetOptions: readonly { readonly id: UsageDatePreset; readonly labelKey: string }[] = [
+  { id: "weeklyQuota", labelKey: "aiUsage:overview.presetWeekly" },
+  { id: "today", labelKey: "aiUsage:overview.presetToday" },
+  { id: "24h", labelKey: "aiUsage:overview.preset24h" },
+  { id: "yesterday", labelKey: "aiUsage:overview.presetYesterday" },
+  { id: "week", labelKey: "aiUsage:overview.presetWeek" },
+  { id: "30d", labelKey: "aiUsage:overview.preset30d" },
+  { id: "all", labelKey: "aiUsage:overview.presetAll" },
 ];
 
 const OverviewCostCreditsLine: React.FC<{
@@ -76,8 +77,8 @@ const OverviewCostCreditsLine: React.FC<{
     >
       <span style={{ color: "var(--motehalo-text-secondary)" }}>
         {hasRangeCr
-          ? `本期实扣 ${formatCredits(dashboard.rangeCreditsUsed)} 积分`
-          : `已耗 ${formatCredits(used)} / ${formatCredits(total)} 积分`}
+          ? t("aiUsage:overview.rangeCreditsUsed", { val: formatCredits(dashboard.rangeCreditsUsed) })
+          : t("aiUsage:overview.cycleCreditsUsed", { used: formatCredits(used), total: formatCredits(total) })}
       </span>
       <span
         className="font-mono text-[11px] font-medium"
@@ -85,7 +86,9 @@ const OverviewCostCreditsLine: React.FC<{
           color: hasRate ? "var(--usage-primary, var(--motehalo-accent))" : "var(--motehalo-text-tertiary)",
         }}
       >
-        {hasRate ? `100 积分 ≈ ${formatCreditUnitRate(dashboard.usdPer100Credits, currency, fxRate)}` : "100 积分待校准"}
+        {hasRate
+          ? t("aiUsage:strip.creditRateUnit", { rate: formatCreditUnitRate(dashboard.usdPer100Credits, currency, fxRate) })
+          : t("aiUsage:overview.creditRateShortPending")}
       </span>
     </div>
   );
@@ -100,7 +103,7 @@ export const UsageOverviewTab: React.FC<UsageOverviewTabProps> = ({
   heatmapMetric,
   privacyMode,
   platformLabel = "",
-  periodPresetLabel = "当前配额周期用量",
+  periodPresetLabel = t("aiUsage:view.periodPresetCurrent"),
   hasErrorEvents = true,
   hasLatencyMetrics = true,
   recoveryScanning = false,
@@ -112,6 +115,7 @@ export const UsageOverviewTab: React.FC<UsageOverviewTabProps> = ({
   onCancelRecoveryScan,
   onDrillDown,
 }) => {
+  useAppLocale();
   if (loading && !dashboard) {
     return (
       <div className="flex flex-col gap-4">
@@ -135,7 +139,7 @@ export const UsageOverviewTab: React.FC<UsageOverviewTabProps> = ({
   if (!dashboard || !Array.isArray(dashboard.models)) {
     return (
       <div className="py-12 text-center text-xs" style={{ color: "var(--motehalo-text-tertiary)" }}>
-        尚未加载到{platformLabel ? ` ${platformLabel} ` : ""}用量记录
+        {t("aiUsage:overview.emptyRecords", { platform: platformLabel ? ` ${platformLabel} ` : "" })}
       </div>
     );
   }
@@ -148,13 +152,16 @@ export const UsageOverviewTab: React.FC<UsageOverviewTabProps> = ({
   const rangeHint = (() => {
     if (preset === "weeklyQuota") {
       if (dashboard.rangeStatus === "active" && dashboard.rangeResetMs) {
-        return `${formatUsageDateTime(dashboard.rangeStartMs, false).replace(/-/g, "/")} - 现在 (${formatCycleShort(dashboard.rangeResetMs)} 重置)`;
+        return t("aiUsage:overview.rangeActiveHint", {
+          start: formatUsageDateTime(dashboard.rangeStartMs, false).replace(/-/g, "/"),
+          reset: formatCycleShort(dashboard.rangeResetMs),
+        });
       }
-      if (dashboard.rangeStatus === "unstarted") return "本轮周限额尚未开始消耗（剩余 100%）";
-      if (dashboard.rangeStatus === "expired") return "本轮周限额已到重置时间，等待最新刷新";
-      return "最近 7 天（未读取到周限额重置时间）";
+      if (dashboard.rangeStatus === "unstarted") return t("aiUsage:overview.rangeUnstarted");
+      if (dashboard.rangeStatus === "expired") return t("aiUsage:overview.rangeExpired");
+      return t("aiUsage:overview.rangeFallback7d");
     }
-    if (preset === "all") return "全部历史记录";
+    if (preset === "all") return t("aiUsage:overview.rangeAll");
     return `${formatUsageDateTime(dashboard.rangeStartMs, false).replace(/-/g, "/")} - ${formatUsageDateTime(dashboard.rangeEndMs, false).replace(/-/g, "/")}`;
   })();
 
@@ -174,7 +181,7 @@ export const UsageOverviewTab: React.FC<UsageOverviewTabProps> = ({
       <div className="flex flex-wrap items-center gap-2.5">
         <MoteHaloSelect
           compact
-          aria-label="时间范围"
+          aria-label={t("aiUsage:overview.timeRangeAria")}
           data-testid="usage-preset-select"
           value={preset}
           onValueChange={(v) => onChangePreset(v as UsageDatePreset)}
@@ -186,14 +193,14 @@ export const UsageOverviewTab: React.FC<UsageOverviewTabProps> = ({
         >
           {PresetOptions.map((opt) => (
             <option key={opt.id} value={opt.id}>
-              {opt.id === "weeklyQuota" ? periodPresetLabel : opt.label}
+              {opt.id === "weeklyQuota" ? periodPresetLabel : t(opt.labelKey)}
             </option>
           ))}
         </MoteHaloSelect>
 
         <MoteHaloSelect
           compact
-          aria-label="筛选账号"
+          aria-label={t("aiUsage:overview.accountFilterAria")}
           data-testid="usage-account-select"
           value={accountEmail || dashboard.selectedAccount || "all"}
           onValueChange={onChangeAccount}
@@ -203,13 +210,13 @@ export const UsageOverviewTab: React.FC<UsageOverviewTabProps> = ({
             border: "1px solid var(--usage-card-border, var(--motehalo-border))",
           }}
         >
-          <option value="all">全部账号</option>
+          <option value="all">{t("aiUsage:overview.allAccounts")}</option>
           {accounts.map((email) => (
             <option key={email} value={email}>
               {maskIdentity(email, privacyMode)}
             </option>
           ))}
-          {dashboard.hasUnattributed && <option value="__unattributed__">历史未归属</option>}
+          {dashboard.hasUnattributed && <option value="__unattributed__">{t("aiUsage:overview.unattributed")}</option>}
         </MoteHaloSelect>
 
         <span className="text-[12px] tabular-nums" style={{ color: "var(--motehalo-text-tertiary)" }}>
@@ -230,8 +237,8 @@ export const UsageOverviewTab: React.FC<UsageOverviewTabProps> = ({
             }}
           >
             {recoveryScanning
-              ? "终止重建归属"
-              : `${dashboard.unattributedCount} 条历史未归属 · 重建归属`}
+              ? t("aiUsage:overview.cancelRecovery")
+              : t("aiUsage:overview.unattributedRebuild", { count: dashboard.unattributedCount })}
           </button>
         )}
 
@@ -244,12 +251,12 @@ export const UsageOverviewTab: React.FC<UsageOverviewTabProps> = ({
               border: "1px solid color-mix(in srgb, var(--usage-primary, var(--motehalo-accent)) 30%, var(--motehalo-border))",
             }}
           >
-            <span>模型：{modelFilter}</span>
+            <span>{t("aiUsage:overview.modelFilterChip", { model: modelFilter })}</span>
             <button
               type="button"
               onClick={() => onToggleModelFilter(modelFilter)}
               className="inline-flex h-4 w-4 items-center justify-center rounded-full cursor-pointer hover:bg-black/10"
-              aria-label="清除模型筛选"
+              aria-label={t("aiUsage:overview.clearModelFilterAria")}
             >
               <X size={10} />
             </button>
@@ -266,7 +273,7 @@ export const UsageOverviewTab: React.FC<UsageOverviewTabProps> = ({
         >
           <div className="flex items-center justify-between gap-2">
             <span className="text-[12px] font-normal" style={{ color: "var(--motehalo-text-tertiary)" }}>
-              请求次数
+              {t("aiUsage:overview.kpiRequests")}
             </span>
             <span className="inline-flex h-7 w-7 items-center justify-center rounded-[8px]" style={metricIconStyle}>
               <Repeat size={14} />
@@ -275,7 +282,7 @@ export const UsageOverviewTab: React.FC<UsageOverviewTabProps> = ({
           <div
             className="text-[26px] font-semibold leading-[1.2] tracking-[-0.025em] tabular-nums"
             style={{ color: "var(--motehalo-text-primary)" }}
-            title={`${dashboard.totalRequests.toLocaleString("en-US")} 次请求`}
+            title={t("aiUsage:overview.kpiRequestsTitle", { count: dashboard.totalRequests.toLocaleString("en-US") })}
           >
             {formatCompactCount(dashboard.totalRequests)}
           </div>
@@ -289,7 +296,7 @@ export const UsageOverviewTab: React.FC<UsageOverviewTabProps> = ({
                   className="h-1.5 w-1.5 rounded-full"
                   style={{ backgroundColor: "var(--usage-success-fill, var(--motehalo-success))" }}
                 />
-                {dashboard.successCount} 成功
+                {t("aiUsage:overview.kpiSuccess", { count: dashboard.successCount })}
               </span>
               {dashboard.errorCount > 0 ? (
                 hasErrorEvents ? (
@@ -303,7 +310,7 @@ export const UsageOverviewTab: React.FC<UsageOverviewTabProps> = ({
                       className="h-1.5 w-1.5 rounded-full"
                       style={{ backgroundColor: "var(--usage-danger-fill, var(--motehalo-danger))" }}
                     />
-                    {dashboard.errorCount} 错误
+                    {t("aiUsage:overview.kpiErrors", { count: dashboard.errorCount })}
                   </button>
                 ) : (
                   <span
@@ -314,15 +321,15 @@ export const UsageOverviewTab: React.FC<UsageOverviewTabProps> = ({
                       className="h-1.5 w-1.5 rounded-full"
                       style={{ backgroundColor: "var(--usage-danger-fill, var(--motehalo-danger))" }}
                     />
-                    {dashboard.errorCount} 错误
+                    {t("aiUsage:overview.kpiErrors", { count: dashboard.errorCount })}
                   </span>
                 )
               ) : (
-                <span style={{ color: "var(--motehalo-text-tertiary)" }}>0 错误</span>
+                <span style={{ color: "var(--motehalo-text-tertiary)" }}>{t("aiUsage:overview.kpiErrors", { count: 0 })}</span>
               )}
             </div>
             {dashboard.retryErrorCount > 0 && (
-              <span style={{ color: "var(--motehalo-text-tertiary)" }}>{dashboard.retryErrorCount} 重试错误</span>
+              <span style={{ color: "var(--motehalo-text-tertiary)" }}>{t("aiUsage:overview.kpiRetryErrors", { count: dashboard.retryErrorCount })}</span>
             )}
           </div>
           <UsageSparkline values={dashboard.series.map((p) => p.requests)} idSuffix="req" />
@@ -335,7 +342,7 @@ export const UsageOverviewTab: React.FC<UsageOverviewTabProps> = ({
         >
           <div className="flex items-center justify-between gap-2">
             <span className="text-[12px] font-normal" style={{ color: "var(--motehalo-text-tertiary)" }}>
-              累计 Token
+              {t("aiUsage:overview.kpiTokens")}
             </span>
             <span className="inline-flex h-7 w-7 items-center justify-center rounded-[8px]" style={metricIconStyle}>
               <Layers size={14} />
@@ -353,11 +360,14 @@ export const UsageOverviewTab: React.FC<UsageOverviewTabProps> = ({
             style={{ color: "var(--motehalo-text-secondary)" }}
           >
             <span>
-              {formatUsageTokens(totalIn)} 输入 / {formatUsageTokens(dashboard.outputTokens)} 输出
+              {t("aiUsage:overview.kpiTokensIO", {
+                in: formatUsageTokens(totalIn),
+                out: formatUsageTokens(dashboard.outputTokens),
+              })}
             </span>
             {dashboard.cacheHitPercent != null && (
               <span>
-                缓存命中{" "}
+                {t("aiUsage:overview.kpiCacheHit")}{" "}
                 <strong
                   className="font-medium tabular-nums"
                   style={{
@@ -385,7 +395,7 @@ export const UsageOverviewTab: React.FC<UsageOverviewTabProps> = ({
         >
           <div className="flex items-center justify-between gap-2">
             <span className="text-[12px] font-normal" style={{ color: "var(--motehalo-text-tertiary)" }}>
-              参考费用
+              {t("aiUsage:overview.kpiCost")}
             </span>
             <span className="inline-flex h-7 w-7 items-center justify-center rounded-[8px]" style={metricIconStyle}>
               <ReceiptText size={14} />
@@ -412,22 +422,32 @@ export const UsageOverviewTab: React.FC<UsageOverviewTabProps> = ({
           >
             {preset === "weeklyQuota" && ((dashboard.estimatedGapCostUsd ?? 0) > 0 || (dashboard.syncedOtherCostUsd ?? 0) > 0) ? (
               <span data-testid="usage-kpi-cost-gap-breakdown">
-                本机实测 {formatUsageMoney(dashboard.observedCostUsd ?? dashboard.costUsd ?? 0, currency, fxRate)}
+                {t("aiUsage:overview.kpiObserved", {
+                  val: formatUsageMoney(dashboard.observedCostUsd ?? dashboard.costUsd ?? 0, currency, fxRate),
+                })}
                 {(dashboard.syncedOtherCostUsd ?? 0) > 0
-                  ? ` · 他机同步 ${formatUsageMoney(dashboard.syncedOtherCostUsd, currency, fxRate)}`
+                  ? t("aiUsage:overview.kpiSyncedOther", {
+                      val: formatUsageMoney(dashboard.syncedOtherCostUsd, currency, fxRate),
+                    })
                   : ""}
                 {(dashboard.estimatedGapCostUsd ?? 0) > 0
-                  ? ` · 断档弥补 ${formatUsageMoney(dashboard.estimatedGapCostUsd, currency, fxRate)}`
+                  ? t("aiUsage:overview.kpiGapFill", {
+                      val: formatUsageMoney(dashboard.estimatedGapCostUsd, currency, fxRate),
+                    })
                   : ""}
               </span>
             ) : (
               <span>
-                单次均价 {dashboard.avgCostUsd != null ? formatUsageMoney(dashboard.avgCostUsd, currency, fxRate) : "-"}
+                {t("aiUsage:overview.kpiAvgCost", {
+                  val: dashboard.avgCostUsd != null ? formatUsageMoney(dashboard.avgCostUsd, currency, fxRate) : "-",
+                })}
               </span>
             )}
             {dashboard.cacheSavingsUsd > 0 && (
               <span style={{ color: "var(--usage-success-text, var(--motehalo-success))" }}>
-                缓存约省 {formatUsageMoney(dashboard.cacheSavingsUsd, currency, fxRate)}
+                {t("aiUsage:overview.kpiCacheSaved", {
+                  val: formatUsageMoney(dashboard.cacheSavingsUsd, currency, fxRate),
+                })}
               </span>
             )}
           </div>

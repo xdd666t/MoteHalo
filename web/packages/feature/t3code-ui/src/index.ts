@@ -1,3 +1,4 @@
+import "./locales/zh-CN";
 import "./generated/rpcContract";
 export { t3codeFeatureManifest, T3CODE_ROUTE_ID, T3CodePage } from "./manifest";
 export { t3codeAIPlugin } from "./plugin";

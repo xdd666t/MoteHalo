@@ -10,8 +10,10 @@ import (
 
 	"motehalo/backend/internal/core/contract"
 	"motehalo/backend/internal/core/foundation"
+	"motehalo/backend/internal/core/i18n"
 	"motehalo/backend/internal/core/logging"
 	"motehalo/backend/internal/core/persistence"
+	_ "motehalo/backend/internal/feature/systools/locales"
 	"motehalo/backend/internal/feature/systools/metrics"
 	"motehalo/backend/internal/feature/systools/radar"
 )
@@ -342,7 +344,7 @@ func (r *Runtime) TrayContribution() contract.TrayContribution {
 		Items: []contract.TrayMenuItemSpec{
 			{
 				ID:       trayToggleTaskbarID,
-				Label:    "任务栏网速状态胶囊",
+				Label:    i18n.T("systools.taskbarCapsuleTitle"),
 				Checked:  st.Config.Enabled,
 				ActionID: trayToggleTaskbarID,
 			},
@@ -437,7 +439,7 @@ func (r *Runtime) HostsSnapshot() HostsSnapshot {
 func (r *Runtime) UpsertHostsProfile(ctx context.Context, prof HostsProfile) (HostsSnapshot, error) {
 	prof.Name = strings.TrimSpace(prof.Name)
 	if prof.Name == "" {
-		return r.HostsSnapshot(), fmt.Errorf("Hosts 方案名称不能为空")
+		return r.HostsSnapshot(), fmt.Errorf("%s", i18n.T("systools.emptyHostsProfileName"))
 	}
 	prof.UpdatedAt = time.Now().UnixMilli()
 	r.mu.Lock()

@@ -1,4 +1,6 @@
+import "./locales/zh-CN";
 import React from "react";
+import { t, useAppLocale } from "@motehalo/core-i18n";
 import {
   formatShortDateTime,
   maskIdentity,
@@ -9,6 +11,7 @@ import type { T3CodePayload, T3CodeQuota } from "./types";
 export const T3CodeDetailBody: React.FC<{
   readonly ctx: PlatformDetailRenderContext<T3CodePayload, T3CodeQuota>;
 }> = ({ ctx }) => {
+  useAppLocale();
   const { account, privacyMode } = ctx;
   const p = account.payload ?? {};
   const q = account.quota;
@@ -21,7 +24,7 @@ export const T3CodeDetailBody: React.FC<{
       >
         <div>
           <div className="text-[10px]" style={{ color: "var(--motehalo-text-tertiary)" }}>
-            账号标识
+            {t("t3code:detail.identity")}
           </div>
           <div className="mt-0.5 truncate font-mono">
             {maskIdentity(p.email || p.name || account.identity, privacyMode)}
@@ -41,22 +44,22 @@ export const T3CodeDetailBody: React.FC<{
         </div>
         <div>
           <div className="text-[10px]" style={{ color: "var(--motehalo-text-tertiary)" }}>
-            JWT 过期时间
+            {t("t3code:detail.jwtExpires")}
           </div>
-          <div className="mt-0.5 font-mono">{p.expiresAt ? formatShortDateTime(p.expiresAt) : "未知"}</div>
+          <div className="mt-0.5 font-mono">{p.expiresAt ? formatShortDateTime(p.expiresAt) : t("t3code:detail.unknown")}</div>
         </div>
         <div className="col-span-2">
           <div className="text-[10px]" style={{ color: "var(--motehalo-text-tertiary)" }}>
-            已绑定 Provider 槽位
+            {t("t3code:detail.providerSlots")}
           </div>
           <div className="mt-0.5 font-semibold">
-            {q?.totalProviders ? `${q.boundProviders ?? 0} / ${q.totalProviders}` : "请在工具栏「Provider 绑定」中管理"}
+            {q?.totalProviders ? `${q.boundProviders ?? 0} / ${q.totalProviders}` : t("t3code:detail.manageInToolbarHint")}
           </div>
         </div>
         {p.stateDir ? (
           <div className="col-span-2">
             <div className="text-[10px]" style={{ color: "var(--motehalo-text-tertiary)" }}>
-              数据目录
+              {t("t3code:detail.dataDir")}
             </div>
             <div className="mt-0.5 break-all font-mono text-[11px]">{p.stateDir}</div>
           </div>

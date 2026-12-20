@@ -1,4 +1,6 @@
+import "./locales/zh-CN";
 import { defineStandardPlatformFeature } from "@motehalo/ai-workbench";
+import { t } from "@motehalo/core-i18n";
 import { WindsurfIcon } from "./WindsurfIcon";
 
 const feature = defineStandardPlatformFeature({
@@ -6,7 +8,9 @@ const feature = defineStandardPlatformFeature({
   order: 26,
   defaultPinned: false,
   label: "Windsurf",
-  description: "Windsurf Devin Auth & Firebase 双体系账号切换、Prompt/Add-on 积分监控与多开隔离",
+  get description() {
+    return t("windsurf:manifest.description");
+  },
   keywords: ["windsurf", "codeium", "devin", "cascade", "ide"],
   icon: ({ size }) => <WindsurfIcon size={size} />,
 });

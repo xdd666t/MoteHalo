@@ -1,0 +1,20 @@
+{
+  "upToDate": "当前已是最新版本",
+  "hotInstallErrLog": "热更新安装失败 (v%s): %v",
+  "hotInstallFailed": "热更新安装失败: %s",
+  "disabledReason": "当前为开发或未打包模式，自更新仅在已安装生产版本中启用",
+  "checking": "正在检查更新...",
+  "checkFailedLog": "检查更新失败: %v",
+  "checkFailedPrefix": "检查更新失败: ",
+  "skipped": "已跳过该版本更新",
+  "downloadingForce": "发现重要更新，正在下载并校验更新包...",
+  "downloading": "发现新版本，正在后台静默下载并完成热更新...",
+  "readyLog": "新版本 v%s 已通过 Ed25519 验签并完成本地热替换，等待重启生效",
+  "readyForce": "发现重要更新，已完成本地热更新准备，请立即重启应用以完成升级",
+  "ready": "已完成本地热更新，重启应用即可生效",
+  "relaunchUnsupported": "当前运行环境不支持应用内热更新重启",
+  "restarting": "正在重启应用以完成升级...",
+  "installFailed": "安装更新失败: %s",
+  "relaunchErrLog": "启动更新重启替换失败: %v",
+  "relaunchFailed": "启动更新替换失败: %s"
+}

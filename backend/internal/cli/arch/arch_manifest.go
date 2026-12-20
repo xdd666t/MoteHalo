@@ -3,13 +3,14 @@ package arch
 import (
 	"motehalo/backend/internal/cli/cliutil"
 	"encoding/json"
-	"fmt"
 	"os"
 	"path/filepath"
 	"regexp"
 	"runtime"
 	"strings"
 	"sync"
+
+	"motehalo/backend/internal/core/i18n"
 )
 
 type aiPlatformManifestEntry struct {
@@ -128,26 +129,26 @@ func checkPlatformManifestAlignment(repoRoot string) []string {
 	manifestPath := filepath.Join(repoRoot, "config", "platforms.manifest.json")
 	cm, err := loadManifestFromPath(manifestPath)
 	if err != nil {
-		return []string{fmt.Sprintf("缺少或无法解析平台唯一真相源 config/platforms.manifest.json: %v", err)}
+		return []string{i18n.T("cliArch.manifest.missingOrInvalid", err)}
 	}
 	var errs []string
 	if len(cm.aiPlatformIDsAll) == 0 {
-		return []string{"config/platforms.manifest.json 必须声明至少一个 AI 平台"}
+		return []string{i18n.T("cliArch.manifest.emptyPlatforms")}
 	}
 
 	seen := make(map[string]bool, len(cm.raw.AIPlatforms))
 	for _, entry := range cm.raw.AIPlatforms {
 		id := strings.TrimSpace(strings.ToLower(entry.ID))
 		if id == "" {
-			errs = append(errs, "config/platforms.manifest.json 存在空的平台 ID")
+			errs = append(errs, i18n.T("cliArch.manifest.emptyPlatformID"))
 			continue
 		}
 		if seen[id] {
-			errs = append(errs, fmt.Sprintf("config/platforms.manifest.json 平台 ID 重复: %s", id))
+			errs = append(errs, i18n.T("cliArch.manifest.duplicatePlatformID", id))
 		}
 		seen[id] = true
 		if entry.Tier != "heavy" && entry.Tier != "standard" {
-			errs = append(errs, fmt.Sprintf("config/platforms.manifest.json 平台 %s 的 tier 必须为 heavy 或 standard，当前为 %q", id, entry.Tier))
+			errs = append(errs, i18n.T("cliArch.manifest.invalidTier", id, entry.Tier))
 		}
 	}
 
@@ -164,22 +165,22 @@ func checkPlatformManifestAlignment(repoRoot string) []string {
 
 	for _, id := range cm.aiPlatformIDsAll {
 		if !cliutil.DirExists(filepath.Join(repoRoot, "backend", "internal", "feature", id)) {
-			errs = append(errs, fmt.Sprintf("platforms.manifest.json 声明的平台 %s 缺少后端目录 backend/internal/feature/%s", id, id))
+			errs = append(errs, i18n.T("cliArch.manifest.missingBackendDir", id, id))
 		}
 		if !cliutil.DirExists(filepath.Join(repoRoot, "web", "packages", "feature", id+"-ui")) {
-			errs = append(errs, fmt.Sprintf("platforms.manifest.json 声明的平台 %s 缺少前端目录 web/packages/feature/%s-ui", id, id))
+			errs = append(errs, i18n.T("cliArch.manifest.missingFrontendDir", id, id))
 		}
 		if !strings.Contains(goRootText, id+".New()") {
-			errs = append(errs, fmt.Sprintf("platforms.manifest.json 平台 %s 未在 backend/internal/app/background/feature_contracts.go 中注册", id))
+			errs = append(errs, i18n.T("cliArch.manifest.missingBackendContract", id))
 		}
 		if !strings.Contains(webRegText, `"@motehalo/feature-`+id+`-ui"`) {
-			errs = append(errs, fmt.Sprintf("platforms.manifest.json 平台 %s 未在 web/packages/desktop-app/src/featureRegistry.ts 中注册", id))
+			errs = append(errs, i18n.T("cliArch.manifest.missingFrontendRegistry", id))
 		}
 		if !strings.Contains(tsconfigText, `"./packages/feature/`+id+`-ui"`) {
-			errs = append(errs, fmt.Sprintf("platforms.manifest.json 平台 %s 未登记到 web/tsconfig.json references", id))
+			errs = append(errs, i18n.T("cliArch.manifest.missingTsconfigRef", id))
 		}
 		if !strings.Contains(desktopPkgText, `"@motehalo/feature-`+id+`-ui"`) {
-			errs = append(errs, fmt.Sprintf("platforms.manifest.json 平台 %s 未登记到 web/packages/desktop-app/package.json dependencies", id))
+			errs = append(errs, i18n.T("cliArch.manifest.missingDesktopAppDep", id))
 		}
 	}
 
@@ -197,7 +198,7 @@ func checkPlatformManifestAlignment(repoRoot string) []string {
 	if entries, rErr := os.ReadDir(filepath.Join(repoRoot, "backend", "internal", "feature")); rErr == nil {
 		for _, e := range entries {
 			if e.IsDir() && !knownBackend[e.Name()] {
-				errs = append(errs, fmt.Sprintf("发现未在 config/platforms.manifest.json 登记的后端功能目录: backend/internal/feature/%s", e.Name()))
+				errs = append(errs, i18n.T("cliArch.manifest.unregisteredBackendDir", e.Name()))
 			}
 		}
 	}
@@ -215,7 +216,7 @@ func checkPlatformManifestAlignment(repoRoot string) []string {
 	if entries, rErr := os.ReadDir(filepath.Join(repoRoot, "web", "packages", "feature")); rErr == nil {
 		for _, e := range entries {
 			if e.IsDir() && !knownWeb[e.Name()] {
-				errs = append(errs, fmt.Sprintf("发现未在 config/platforms.manifest.json 登记的前端功能目录: web/packages/feature/%s", e.Name()))
+				errs = append(errs, i18n.T("cliArch.manifest.unregisteredFrontendDir", e.Name()))
 			}
 		}
 	}

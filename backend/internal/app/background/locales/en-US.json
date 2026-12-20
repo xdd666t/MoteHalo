@@ -1,0 +1,35 @@
+{
+  "rpc": {
+    "unknownWindowAction": "Unknown window action",
+    "supportedFiles": "Supported Files",
+    "exportFiles": "Export Files",
+    "readSourceFailed": "Failed to read source file: %w",
+    "encryptedBackupNeedPass": "This backup is encrypted. Please enter the decryption passphrase first."
+  },
+  "runtime": {
+    "readyLog": "MoteHalo local runtime ready (v%s, %s)",
+    "registerTraceFailed": "Failed to register OperationTrace namespace for module %s: %w",
+    "initAIFailed": "Failed to initialize AI microkernel runtime: %w",
+    "initFreebiesFailed": "Failed to initialize Freebies Radar runtime: %w",
+    "contractFailed": "Module contract validation failed: %s",
+    "undeclaredMethod": "Backend registered undeclared RPC method: %s",
+    "unregisteredMethod": "RPC catalog declared %s, but backend did not register it"
+  },
+  "webdavDiff": {
+    "settings": "Appearance & System Settings",
+    "taskbar": "Taskbar Monitor Config",
+    "hosts": "Hosts Profiles",
+    "freebies": "Freebies Radar",
+    "trace": "Portable UI Trace"
+  },
+  "contract": {
+    "duplicateMethodCore": "Duplicate RPC method (%s): %s vs core",
+    "duplicateTopicCore": "Duplicate event topic (%s): %s vs core",
+    "invalidMethodPrefix": "Module %s declared out-of-scope RPC method %q (allowed prefixes: %v)",
+    "duplicateMethod": "Duplicate RPC method (%s): %s vs %s",
+    "invalidTopicPrefix": "Module %s declared out-of-scope event topic %q (allowed prefixes: %v)",
+    "duplicateTopic": "Duplicate event topic (%s): %s vs %s",
+    "invalidTracePrefix": "Module %s declared out-of-scope OperationTrace key %q (allowed prefix: %q)",
+    "duplicateTraceKey": "Duplicate OperationTrace key (%s): %s vs %s"
+  }
+}

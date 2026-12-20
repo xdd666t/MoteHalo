@@ -1,6 +1,7 @@
 import React, { useRef, useState } from "react";
 import { CheckCircle2, FolderInput, Loader2, Lock, Upload } from "lucide-react";
 import { MoteHaloBadge, MoteHaloButton, MoteHaloInlineFeedback, MoteHaloInput } from "@motehalo/core-design-system";
+import { t, useAppLocale } from "@motehalo/core-i18n";
 import {
   PlatformBrandIcon,
   getAIPlatformPlugin,
@@ -50,6 +51,7 @@ export const ImportWizardFileTab: React.FC<ImportWizardFileTabProps> = ({
   onDecryptPreview,
   onCommit,
 }) => {
+  useAppLocale();
   const [dragActive, setDragActive] = useState(false);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
@@ -77,10 +79,10 @@ export const ImportWizardFileTab: React.FC<ImportWizardFileTabProps> = ({
       >
         <Upload size={20} style={{ color: "var(--motehalo-accent)" }} />
         <div className="text-xs font-semibold" style={{ color: "var(--motehalo-text-primary)" }}>
-          拖拽 cockpit-tools 备份 (.zip / .json) 或 MoteHalo 加密备份到此处
+          {t("aiWorkbench:importWizard.dropTitle")}
         </div>
         <div className="text-[11px]" style={{ color: "var(--motehalo-text-tertiary)" }}>
-          全面兼容 {registeredNames || "全部已注册 AI 平台"} 全量备份并保留分组与标签
+          {t("aiWorkbench:importWizard.dropDesc", { platforms: registeredNames || t("aiWorkbench:importWizard.allRegisteredFallback") })}
         </div>
         <div className="flex flex-wrap items-center justify-center gap-2 pt-1">
           <MoteHaloButton
@@ -90,7 +92,7 @@ export const ImportWizardFileTab: React.FC<ImportWizardFileTabProps> = ({
             disabled={parsing}
             onClick={() => onPickFiles(() => fileInputRef.current?.click())}
           >
-            {parsing ? "解析中..." : "选择备份文件"}
+            {parsing ? t("aiWorkbench:importWizard.parsingBtn") : t("aiWorkbench:importWizard.pickFileBtn")}
           </MoteHaloButton>
           <input
             ref={fileInputRef}
@@ -114,7 +116,7 @@ export const ImportWizardFileTab: React.FC<ImportWizardFileTabProps> = ({
         >
           <div className="flex items-center gap-1.5 text-xs font-semibold" style={{ color: "var(--motehalo-text-primary)" }}>
             <Lock size={13} style={{ color: "var(--motehalo-accent)" }} />
-            检测到口令加密备份（{preview.sourceLabel}），请输入主密码解密预览
+            {t("aiWorkbench:importWizard.encryptedPrompt", { source: preview.sourceLabel })}
           </div>
           <div className="flex items-center gap-2">
             <MoteHaloInput
@@ -128,7 +130,7 @@ export const ImportWizardFileTab: React.FC<ImportWizardFileTabProps> = ({
                   onDecryptPreview();
                 }
               }}
-              placeholder="输入导出时设置的主密码"
+              placeholder={t("aiWorkbench:importWizard.passphrasePlaceholder")}
             />
             <MoteHaloButton
               data-testid="import-decrypt-btn"
@@ -136,7 +138,7 @@ export const ImportWizardFileTab: React.FC<ImportWizardFileTabProps> = ({
               disabled={parsing || !passphrase.trim()}
               onClick={onDecryptPreview}
             >
-              解密预览
+              {t("aiWorkbench:importWizard.decryptPreviewBtn")}
             </MoteHaloButton>
           </div>
         </div>
@@ -157,7 +159,7 @@ export const ImportWizardFileTab: React.FC<ImportWizardFileTabProps> = ({
                 {preview.detectedFormat}
               </span>
             </div>
-            <MoteHaloBadge tone="accent">共 {preview.totalAccounts} 账号</MoteHaloBadge>
+            <MoteHaloBadge tone="accent">{t("aiWorkbench:importWizard.totalAccountsBadge", { count: preview.totalAccounts })}</MoteHaloBadge>
           </div>
 
           <div className="grid grid-cols-3 gap-2">
@@ -189,7 +191,7 @@ export const ImportWizardFileTab: React.FC<ImportWizardFileTabProps> = ({
                     />
                   </div>
                   <div className="font-mono text-[11px] tabular-nums" style={{ color: "var(--motehalo-text-secondary)" }}>
-                    新增 {p.newCount} · 更新 {p.mergeCount}
+                    {t("aiWorkbench:importWizard.platformCounts", { added: p.newCount, merged: p.mergeCount })}
                   </div>
                 </label>
               );
@@ -198,8 +200,7 @@ export const ImportWizardFileTab: React.FC<ImportWizardFileTabProps> = ({
 
           {preview.skippedPlatforms && preview.skippedPlatforms.length > 0 && (
             <div className="rounded-[8px] px-2.5 py-1.5 text-[11px]" style={{ backgroundColor: "var(--motehalo-surface)", color: "var(--motehalo-text-secondary)" }}>
-              已按范围自动跳过非目标平台：
-              {preview.skippedPlatforms.map((s) => `${s.platform} (${s.count})`).join("、")}
+              {t("aiWorkbench:importWizard.skippedPlatforms", { list: preview.skippedPlatforms.map((s) => `${s.platform} (${s.count})`).join("、") })}
             </div>
           )}
 
@@ -219,7 +220,7 @@ export const ImportWizardFileTab: React.FC<ImportWizardFileTabProps> = ({
                     onChange={(e) => onChangeImportGroups(e.target.checked)}
                     className="h-3.5 w-3.5 accent-[var(--motehalo-accent)]"
                   />
-                  同步分组 ({preview.groupCount})
+                  {t("aiWorkbench:importWizard.syncGroupsLabel", { count: preview.groupCount })}
                 </label>
               )}
               <label className="inline-flex cursor-pointer items-center gap-1.5">
@@ -229,7 +230,7 @@ export const ImportWizardFileTab: React.FC<ImportWizardFileTabProps> = ({
                   onChange={(e) => onChangeRefreshAfter(e.target.checked)}
                   className="h-3.5 w-3.5 accent-[var(--motehalo-accent)]"
                 />
-                入库后刷新导入账号配额
+                {t("aiWorkbench:importWizard.refreshAfterLabel")}
               </label>
             </div>
             <MoteHaloButton
@@ -239,7 +240,7 @@ export const ImportWizardFileTab: React.FC<ImportWizardFileTabProps> = ({
               icon={committing ? <Loader2 size={13} className="animate-spin" /> : <CheckCircle2 size={13} />}
               onClick={onCommit}
             >
-              {committing ? "正在写入..." : `确认无损入库 (${chosenCount})`}
+              {committing ? t("aiWorkbench:importWizard.committingBtn") : t("aiWorkbench:importWizard.commitBtn", { count: chosenCount })}
             </MoteHaloButton>
           </div>
         </div>
@@ -276,17 +277,19 @@ export const ImportWizardLocalTab: React.FC<ImportWizardLocalTabProps> = ({
   onImportLocal,
   onImportAllLocal,
   onClose,
-}) => (
+}) => {
+  useAppLocale();
+  return (
   <div
     className="flex flex-col gap-3 rounded-[12px] p-4"
     style={{ backgroundColor: "var(--motehalo-surface-subtle)", border: "1px solid var(--motehalo-border)" }}
   >
     <div className="flex items-center justify-between gap-2">
       <span className="text-[13px] font-semibold" style={{ color: "var(--motehalo-text-primary)" }}>
-        本机 {currentLabel} 登录态检测
+        {t("aiWorkbench:importWizard.localDetectTitle", { label: currentLabel })}
       </span>
       <MoteHaloBadge tone={clientStatus?.detected ? "success" : "neutral"} dot>
-        {clientStatus?.detected ? "已检测到凭据" : "未检测到"}
+        {clientStatus?.detected ? t("aiWorkbench:importWizard.detectedBadge") : t("aiWorkbench:importWizard.notDetectedBadge")}
       </MoteHaloBadge>
     </div>
     {currentPlugin?.renderImportLocalExtras?.({
@@ -299,11 +302,11 @@ export const ImportWizardLocalTab: React.FC<ImportWizardLocalTabProps> = ({
       className="rounded-[9px] px-3 py-2 font-mono text-[11px] break-all"
       style={{ backgroundColor: "var(--motehalo-surface)", color: "var(--motehalo-text-secondary)" }}
     >
-      {clientStatus?.credentialPath || "自动探测默认客户端凭据位置"}
+      {clientStatus?.credentialPath || t("aiWorkbench:importWizard.credPathFallback")}
     </div>
     <p className="text-xs leading-5" style={{ color: "var(--motehalo-text-secondary)" }}>
       {currentPlugin?.localImportDesc ??
-        `自动读取本机已安装的 ${currentLabel} 登录态并安全纳入 MoteHalo 托管，不会影响原有客户端运行状态。`}
+        t("aiWorkbench:importWizard.localDescDefault", { label: currentLabel })}
     </p>
     <div className="flex flex-wrap items-center gap-2.5 pt-1">
       <MoteHaloButton
@@ -313,7 +316,7 @@ export const ImportWizardLocalTab: React.FC<ImportWizardLocalTabProps> = ({
         icon={isImportingLocal ? <Loader2 size={14} className="animate-spin" /> : <FolderInput size={14} />}
         onClick={onImportLocal}
       >
-        {isImportingLocal ? "正在读取本机登录态..." : `一键导入本机 ${currentLabel} 账号`}
+        {isImportingLocal ? t("aiWorkbench:importWizard.importingLocalBtn") : t("aiWorkbench:importWizard.importLocalBtn", { label: currentLabel })}
       </MoteHaloButton>
       <MoteHaloButton
         variant="secondary"
@@ -323,8 +326,9 @@ export const ImportWizardLocalTab: React.FC<ImportWizardLocalTabProps> = ({
         icon={importingAllLocal ? <Loader2 size={14} className="animate-spin" /> : <FolderInput size={14} />}
         onClick={onImportAllLocal}
       >
-        {importingAllLocal ? "正在扫描全部客户端..." : "一键读取全部客户端"}
+        {importingAllLocal ? t("aiWorkbench:importWizard.importingAllBtn") : t("aiWorkbench:importWizard.importAllBtn")}
       </MoteHaloButton>
     </div>
   </div>
-);
+  );
+};

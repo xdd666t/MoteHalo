@@ -12,6 +12,7 @@ import (
 	"motehalo/backend/internal/ai/fingerprint"
 	"motehalo/backend/internal/ai/hostenv"
 	"motehalo/backend/internal/ai/spi"
+	"motehalo/backend/internal/core/i18n"
 	"motehalo/backend/internal/feature/codebuddy/session"
 )
 
@@ -28,12 +29,12 @@ func (p *Plugin) injectIntoDataRoot(dataRoot string, acc spi.StoredAccount) erro
 	pl := decodePayload(acc)
 	creds := p.openCredentials(acc)
 	if creds.AccessToken == "" {
-		return errors.New("CodeBuddy 账号缺少 Access Token，无法切号")
+		return errors.New(i18n.T("codebuddy.missingAccessTokenSwitch"))
 	}
 	spec := specForPartition(pl.Partition)
 	sessionJSON := buildClientSessionJSON(acc, pl, creds)
 	if err := hostenv.WriteVSCodeSecretStorageForApp(dataRoot, spec.SafeStorageHints, codebuddySecretExtID, spec.SecretKey, sessionJSON); err != nil {
-		return fmt.Errorf("加密写入 %s state.vscdb 失败: %w", spec.DisplayName, err)
+		return fmt.Errorf("%s: %w", i18n.T("codebuddy.writeStateVscdbFailed", spec.DisplayName), err)
 	}
 	return nil
 }
@@ -54,15 +55,15 @@ func (p *Plugin) SwitchAccount(ctx context.Context, acc spi.StoredAccount, opts 
 	root := p.dataRootForPartition(pl.Partition)
 	snapFiles, sqliteSpecs := p.collectSwitchSnapshotTargets(cfg, root, spec)
 
-	p.svc.SwitchSafety.EmitStage(taskID, 1, 4, label, fmt.Sprintf("留存 %s state.vscdb 键级快照", spec.DisplayName))
+	p.svc.SwitchSafety.EmitStage(taskID, 1, 4, label, i18n.T("codebuddy.stageBackupStateVscdb", spec.DisplayName))
 	snapID := p.svc.SwitchSafety.CaptureSnapshotEx(PlatformID, snapFiles, nil, sqliteSpecs)
 	if restart {
-		p.svc.SwitchSafety.EmitStage(taskID, 2, 4, label, "正在关闭 "+spec.DisplayName)
+		p.svc.SwitchSafety.EmitStage(taskID, 2, 4, label, i18n.T("codebuddy.stageStoppingClient", spec.DisplayName))
 		if stopErr := p.StopClient(ctx, pl.Partition); stopErr != nil {
-			return spi.SwitchResult{SnapshotID: snapID}, fmt.Errorf("关闭客户端失败，已取消写入: %w", stopErr)
+			return spi.SwitchResult{SnapshotID: snapID}, fmt.Errorf("%s: %w", i18n.T("codebuddy.stopClientCanceledWrite"), stopErr)
 		}
 	}
-	p.svc.SwitchSafety.EmitStage(taskID, 3, 4, label, fmt.Sprintf("正在加密写入 %s SecretStorage", spec.DisplayName))
+	p.svc.SwitchSafety.EmitStage(taskID, 3, 4, label, i18n.T("codebuddy.stageWritingSecretStorage", spec.DisplayName))
 	_, prevUID, _ := p.readLocalTokenFromRoot(root, pl.Partition)
 	if err := p.injectIntoDataRoot(root, acc); err != nil {
 		return spi.SwitchResult{SnapshotID: snapID, RollbackSafe: true}, err
@@ -74,7 +75,7 @@ func (p *Plugin) SwitchAccount(ctx context.Context, acc spi.StoredAccount, opts 
 		if err := p.svc.SwitchSafety.WaitSwitchCooldown(ctx, taskID, label); err != nil {
 			return spi.SwitchResult{SnapshotID: snapID, RollbackSafe: true}, err
 		}
-		p.svc.SwitchSafety.EmitStage(taskID, 4, 4, label, "正在启动 "+spec.DisplayName)
+		p.svc.SwitchSafety.EmitStage(taskID, 4, 4, label, i18n.T("codebuddy.stageStartingClient", spec.DisplayName))
 		if err := p.LaunchClient(ctx, pl.Partition); err != nil {
 			warns = append(warns, err.Error())
 		} else {
@@ -84,22 +85,22 @@ func (p *Plugin) SwitchAccount(ctx context.Context, acc spi.StoredAccount, opts 
 	warn := strings.Join(warns, "；")
 	return spi.SwitchResult{
 		Platform: PlatformID, AccountID: acc.ID, AccountLabel: label, SnapshotID: snapID,
-		WrittenTarget: "已写入 " + strings.Join(targetsDesc, " + "), Restarted: restarted, RestartWarn: warn,
+		WrittenTarget: i18n.T("codebuddy.writtenTargetPrefix", strings.Join(targetsDesc, " + ")), Restarted: restarted, RestartWarn: warn,
 	}, nil
 }
 
 func (p *Plugin) switchCLITarget(ctx context.Context, acc spi.StoredAccount, pl Payload, creds Credentials, label, taskID string, restart bool) (spi.SwitchResult, error) {
 	cliPath := p.cliAuthFilePath()
-	p.svc.SwitchSafety.EmitStage(taskID, 1, 2, label, "留存 CodeBuddy CLI 登录态快照")
+	p.svc.SwitchSafety.EmitStage(taskID, 1, 2, label, i18n.T("codebuddy.stageBackupCLIAuth"))
 	snapID := p.svc.SwitchSafety.CaptureSnapshot(PlatformID, []string{cliPath}, nil)
-	p.svc.SwitchSafety.EmitStage(taskID, 2, 2, label, "正在注入 CodeBuddy CLI (cbc) 登录态")
+	p.svc.SwitchSafety.EmitStage(taskID, 2, 2, label, i18n.T("codebuddy.stageInjectingCLIAuth"))
 	writtenPath, err := p.writeCLIAuthFile(acc, pl, creds)
 	if err != nil {
 		return spi.SwitchResult{SnapshotID: snapID, RollbackSafe: true}, err
 	}
 	token, uid, partition, checkErr := p.readLocalCLIToken()
 	if checkErr != nil || token == "" || token != creds.AccessToken || partition != pl.Partition || (uid != "" && pl.UID != "" && uid != pl.UID) {
-		return spi.SwitchResult{SnapshotID: snapID, RollbackSafe: true}, fmt.Errorf("CLI 凭据读回不匹配")
+		return spi.SwitchResult{SnapshotID: snapID, RollbackSafe: true}, errors.New(i18n.T("codebuddy.cliCredentialReadbackMismatch"))
 	}
 	var warn string
 	restarted := false
@@ -112,7 +113,7 @@ func (p *Plugin) switchCLITarget(ctx context.Context, acc spi.StoredAccount, pl 
 	}
 	return spi.SwitchResult{
 		Platform: PlatformID, AccountID: acc.ID, AccountLabel: label, SnapshotID: snapID,
-		CredentialsVerified: true, WrittenTarget: fmt.Sprintf("已写入 CodeBuddy CLI (%s)", filepath.Base(writtenPath)), Restarted: restarted, RestartWarn: warn,
+		CredentialsVerified: true, WrittenTarget: i18n.T("codebuddy.writtenCLIAuth", filepath.Base(writtenPath)), Restarted: restarted, RestartWarn: warn,
 	}, nil
 }
 
@@ -163,25 +164,25 @@ func (p *Plugin) syncSwitchLinkages(ctx context.Context, cfg Settings, root, pre
 	p.syncTerminalFollowPointerBestEffort(pl.Partition, acc.ID)
 	if cfg.SyncCLIOnSwitch {
 		if _, err := p.writeCLIAuthFile(acc, pl, creds); err != nil {
-			warns = append(warns, "CodeBuddy CLI 同步失败: "+err.Error())
+			warns = append(warns, i18n.T("codebuddy.cliSyncFailed", err.Error()))
 		} else {
 			targetsDesc = append(targetsDesc, "CodeBuddy CLI (cbc)")
 		}
 	}
 	if cfg.SyncVSCodeExtOnSwitch {
 		if _, err := p.injectVSCodeExtension(acc, pl, creds); err != nil {
-			warns = append(warns, "VS Code 扩展同步失败: "+err.Error())
+			warns = append(warns, i18n.T("codebuddy.vscodeExtSyncFailed", err.Error()))
 		} else {
-			targetsDesc = append(targetsDesc, "VS Code 扩展")
+			targetsDesc = append(targetsDesc, i18n.T("codebuddy.vscodeExtLabel"))
 		}
 	}
 	if cfg.SyncJetBrainsOnSwitch {
 		writtenJB, err := p.injectJetBrainsPlugins(acc, pl, creds)
 		if len(writtenJB) > 0 {
-			targetsDesc = append(targetsDesc, fmt.Sprintf("JetBrains (%d个)", len(writtenJB)))
+			targetsDesc = append(targetsDesc, i18n.T("codebuddy.jetbrainsCount", len(writtenJB)))
 		}
 		if err != nil {
-			warns = append(warns, "JetBrains 插件同步失败: "+err.Error())
+			warns = append(warns, i18n.T("codebuddy.jetbrainsSyncFailed", err.Error()))
 		}
 	}
 	return targetsDesc, warns
@@ -255,7 +256,7 @@ func (p *Plugin) ImportLocal(ctx context.Context, target string) ([]spi.UpsertAc
 		}
 	}
 	if len(out) == 0 {
-		return nil, errors.New("未在本机 CodeBuddy CN、国际版或 CodeBuddy CLI 中找到已登录账号")
+		return nil, errors.New(i18n.T("codebuddy.noLocalAccountFound"))
 	}
 	return out, nil
 }
@@ -287,7 +288,7 @@ func (p *Plugin) IsInstanceLocalStateReady(profileDir string) bool {
 func (p *Plugin) PreflightInstance(_ context.Context, _ spi.ManagedInstance, acc *spi.StoredAccount) []spi.InstancePreflightCheck {
 	if acc != nil && acc.RequiresReauth {
 		return []spi.InstancePreflightCheck{{
-			Key: "codebuddy_auth", Label: "CodeBuddy 授权", Status: "block", Message: "账号登录已失效，请重新授权",
+			Key: "codebuddy_auth", Label: i18n.T("codebuddy.preflightAuthLabel"), Status: "block", Message: i18n.T("codebuddy.preflightAuthExpired"),
 		}}
 	}
 	return nil
@@ -324,7 +325,7 @@ func (p *Plugin) PrepareInstanceLaunch(_ context.Context, req spi.InstanceLaunch
 	if req.BoundAccount != nil && !req.UnboundBootstrap {
 		accPart := decodePayload(*req.BoundAccount).Partition
 		if accPart != part {
-			return spi.InstanceLaunchSpec{}, fmt.Errorf("实例分区 (%s) 与绑定账号分区 (%s) 不一致，禁止跨区混写", part, accPart)
+			return spi.InstanceLaunchSpec{}, errors.New(i18n.T("codebuddy.instancePartitionMismatch", part, accPart))
 		}
 		if err := p.injectIntoDataRoot(req.Instance.ProfileDir, *req.BoundAccount); err != nil {
 			return spi.InstanceLaunchSpec{}, err
@@ -332,7 +333,7 @@ func (p *Plugin) PrepareInstanceLaunch(_ context.Context, req spi.InstanceLaunch
 	}
 	exe := p.resolveExecutableForPartition(req.CustomPaths, part)
 	if exe.ExePath == "" {
-		return spi.InstanceLaunchSpec{}, hostenv.MissingClientPathError(specForPartition(part).DisplayName + " 客户端")
+		return spi.InstanceLaunchSpec{}, hostenv.MissingClientPathError(i18n.T("codebuddy.clientLabel", specForPartition(part).DisplayName))
 	}
 	_ = fingerprint.ApplyVSCodeProxySettings(req.Instance.ProfileDir, req.EffectiveProxyURL, req.EffectiveProxy.Mode)
 	args := append([]string{"--user-data-dir=" + req.Instance.ProfileDir}, req.ProxyFlags...)
@@ -490,7 +491,7 @@ func (p *Plugin) importCBTokenLines(ctx context.Context, trimmed, part string) [
 func (p *Plugin) ImportTokens(ctx context.Context, text, partitionKey string) (int, int, error) {
 	trimmed := strings.TrimSpace(text)
 	if trimmed == "" {
-		return 0, 0, errors.New("请粘贴 CodeBuddy Access Token 或导出 JSON")
+		return 0, 0, errors.New(i18n.T("codebuddy.pasteTokenOrJSON"))
 	}
 	part := NormalizePartition(partitionKey)
 	var cmds []spi.UpsertAccountCmd
@@ -504,7 +505,7 @@ func (p *Plugin) ImportTokens(ctx context.Context, text, partitionKey string) (i
 		cmds = p.importCBTokenLines(ctx, trimmed, part)
 	}
 	if len(cmds) == 0 {
-		return 0, 0, errors.New("未识别到有效的 CodeBuddy 账号凭据")
+		return 0, 0, errors.New(i18n.T("codebuddy.noValidAccountCredential"))
 	}
 	var added, updated int
 	for _, cmd := range cmds {

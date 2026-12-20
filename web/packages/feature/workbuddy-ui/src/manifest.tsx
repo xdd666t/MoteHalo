@@ -1,3 +1,5 @@
+import "./locales/zh-CN";
+import { t } from "@motehalo/core-i18n";
 import { defineStandardPlatformFeature } from "@motehalo/ai-workbench";
 import { WorkBuddyIcon } from "./WorkBuddyIcon";
 
@@ -6,8 +8,11 @@ const feature = defineStandardPlatformFeature({
   order: 16,
   defaultPinned: true,
   label: "WorkBuddy",
-  description: "国内版个人/企业积分包到期预警、5.6+ 加密回写校验与每日自动签到",
-  keywords: ["workbuddy", "wb", "积分", "签到", "tencent", "国内版"],
+  get description() {
+    return t("workbuddy:manifest.description");
+  },
+  // @i18n-ignore: bilingual command palette search keywords
+  keywords: ["workbuddy", "wb", "积分", "credits", "签到", "checkin", "tencent", "国内版", "cn"],
   icon: ({ size }) => <WorkBuddyIcon size={size} />,
 });
 

@@ -1,6 +1,8 @@
+import "./locales/zh-CN";
 import React from "react";
 import { Clock } from "lucide-react";
 import { MoteHaloBadge, MoteHaloProgressBar } from "@motehalo/core-design-system";
+import { t, useAppLocale } from "@motehalo/core-i18n";
 import {
   formatCredits,
   formatRemainingDuration,
@@ -17,6 +19,7 @@ import type { KiroPayload, KiroQuota } from "./types";
 export const KiroAccountCard: React.FC<{
   readonly ctx: PlatformCardRenderContext<KiroPayload, KiroQuota>;
 }> = ({ ctx }) => {
+  useAppLocale();
   const { account } = ctx;
   const p = account.payload ?? {};
   const q = account.quota;
@@ -64,7 +67,7 @@ export const KiroAccountCard: React.FC<{
         platform="kiro"
         title={displayTitle}
         subtitle={subtitle}
-        copyLabel="复制账号标识"
+        copyLabel={t("kiro:card.copyLabel")}
         errorReason={alertMessage && !hasReauthAction ? alertMessage : undefined}
         errorTestId={`kiro-error-icon-${account.id}`}
         groupName={ctx.groupName}
@@ -72,12 +75,12 @@ export const KiroAccountCard: React.FC<{
         onCopyIdentity={() => ctx.onCopyIdentity?.(rawIdentity)}
         badges={
           <>
-            {isBanned && <MoteHaloBadge tone="danger">已暂停</MoteHaloBadge>}
+            {isBanned && <MoteHaloBadge tone="danger">{t("kiro:common.suspended")}</MoteHaloBadge>}
             {authAlert && <MoteHaloBadge tone="danger">{authAlert.badgeLabel}</MoteHaloBadge>}
             <MoteHaloBadge tone={planBadgeTone(planLabel)}>{planLabel}</MoteHaloBadge>
             {ctx.isActive && (
               <MoteHaloBadge tone="success" dot>
-                当前
+                {t("kiro:common.active")}
               </MoteHaloBadge>
             )}
           </>
@@ -88,7 +91,7 @@ export const KiroAccountCard: React.FC<{
         <AccountCardAlertBanner
           variant="banned"
           testId={`kiro-banned-${account.id}`}
-          message={p.statusReason || "账号已被上游暂停 (TemporarilySuspended)"}
+          message={p.statusReason || t("kiro:card.bannedDefaultReason")}
           onOpenRiskTimeline={() => ctx.onOpenDetail("risk")}
         />
       )}
@@ -103,7 +106,7 @@ export const KiroAccountCard: React.FC<{
             <span className="font-semibold" style={{ color: "var(--motehalo-text-primary)" }}>
               {q?.hasCredits
                 ? `${formatCredits(q.creditsRemaining)} / ${formatCredits(q.creditsTotal)}`
-                : "待刷新"}
+                : t("kiro:common.pendingRefresh")}
             </span>
             {q?.hasCredits && (
               <span
@@ -131,7 +134,7 @@ export const KiroAccountCard: React.FC<{
           >
             <div className="flex items-center justify-between gap-2 text-[10px] font-mono tabular-nums">
               <span style={{ color: "var(--motehalo-text-secondary)" }}>
-                Bonus / Trial{q.bonusExpireDays ? ` (${q.bonusExpireDays}天)` : ""}
+                Bonus / Trial{q.bonusExpireDays ? ` (${t("kiro:common.daysUnit", { days: q.bonusExpireDays })})` : ""}
               </span>
               <span style={{ color: "var(--motehalo-text-primary)" }}>
                 {formatCredits(q.bonusRemaining)} / {formatCredits(q.bonusTotal)}
@@ -145,11 +148,11 @@ export const KiroAccountCard: React.FC<{
           className="flex items-center justify-between gap-2 text-[10px] font-mono"
           style={{ color: "var(--motehalo-text-tertiary)" }}
         >
-          <span>{q?.hasCredits ? `已消耗 ${formatCredits(q.creditsUsed)}` : providerLabel}</span>
+          <span>{q?.hasCredits ? t("kiro:card.usedCredits", { used: formatCredits(q.creditsUsed) }) : providerLabel}</span>
           {q?.usageResetAt && q.usageResetAt > nowMs ? (
             <span className="inline-flex items-center gap-0.5 tabular-nums">
               <Clock size={9} />
-              {formatRemainingDuration(q.usageResetAt, nowMs)}后重置
+              {t("kiro:common.resetIn", { wait: formatRemainingDuration(q.usageResetAt, nowMs) })}
             </span>
           ) : null}
         </div>
@@ -167,7 +170,7 @@ export const KiroAccountCard: React.FC<{
               onClick={ctx.onReauth}
               className="shrink-0 font-semibold underline cursor-pointer"
             >
-              重新授权
+              {t("kiro:common.reauthBtn")}
             </button>
           }
         />
@@ -193,8 +196,8 @@ export const KiroAccountCard: React.FC<{
         isRefreshing={isRefreshing}
         switchTitle={
           ctx.isActive
-            ? "当前已是此账号，点击可再次切号并重启 Kiro"
-            : "切到此账号并重启 Kiro"
+            ? t("kiro:card.switchActiveTitle")
+            : t("kiro:card.switchTitle")
         }
         switchDisabled={isSwitching || isBanned}
         onSwitch={ctx.onSwitch}

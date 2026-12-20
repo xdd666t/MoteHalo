@@ -10,6 +10,7 @@ import (
 	"motehalo/backend/internal/ai/hostenv"
 	"motehalo/backend/internal/ai/spi"
 	"motehalo/backend/internal/core/contract"
+	"motehalo/backend/internal/core/i18n"
 	"motehalo/backend/internal/feature/codebuddy/session"
 	"motehalo/backend/internal/feature/codebuddy/wxide"
 )
@@ -127,7 +128,7 @@ func (p *Plugin) Descriptor() spi.PlatformDescriptor {
 		GlyphKind:       "codebuddy",
 		GlyphLayers:     []contract.GlyphLayerSpec{{Path: codebuddyBrandSVG, Opacity: 1.0}},
 		GlyphScale:      2.15,
-		Subtitle:        "CodeBuddy 国内版 (CN) / 国际版 (Global) 严格双区隔离、资源包积分监控、CN 每日签到与加密多开",
+		Subtitle:        i18n.T("codebuddy.descriptorSubtitle"),
 		Order:           100,
 		DefaultPinned:   false,
 		SupportsOAuth:          true,
@@ -140,8 +141,8 @@ func (p *Plugin) Descriptor() spi.PlatformDescriptor {
 			{Key: PartitionGlobal, Label: "CodeBuddy Global"},
 		},
 		PathKeys: []spi.PathKeySpec{
-			{Key: PartitionCN, Label: "CodeBuddy CN 客户端路径"},
-			{Key: PartitionGlobal, Label: "CodeBuddy 国际版路径"},
+			{Key: PartitionCN, Label: i18n.T("codebuddy.pathKeyCN")},
+			{Key: PartitionGlobal, Label: i18n.T("codebuddy.pathKeyGlobal")},
 			{Key: "codebuddy_cli", Label: "CodeBuddy Code CLI (cbc)"},
 		},
 	}
@@ -230,7 +231,7 @@ func (p *Plugin) ProjectAccount(acc spi.StoredAccount, nowMs int64) spi.AccountP
 	}
 	if acc.RequiresReauth {
 		proj.Health, proj.Score = "abnormal", -100
-		proj.StatusWarning = spi.NonEmptyOr(acc.ReauthReason, "CodeBuddy 登录态已过期，请重新授权")
+		proj.StatusWarning = spi.NonEmptyOr(acc.ReauthReason, i18n.T("codebuddy.loginExpiredReauth"))
 	} else if acc.QuotaError != "" {
 		proj.StatusWarning = acc.QuotaError
 	}
@@ -247,9 +248,9 @@ func (p *Plugin) ProjectAccount(acc spi.StoredAccount, nowMs int64) spi.AccountP
 		proj.Unlimited = true
 		proj.RemainingPct = hostenv.IntPtr(100)
 		proj.Score = 100
-		proj.PrimaryMetric = "无限制"
+		proj.PrimaryMetric = i18n.T("codebuddy.unlimited")
 		proj.QuotaChips = append(proj.QuotaChips, spi.QuotaChip{
-			Key: "credits", Label: spec.DisplayName, Percentage: 100, ValueText: "无限制", ResetAtMs: q.ResetAtMs, ResetHint: resetHint, Tone: "success",
+			Key: "credits", Label: spec.DisplayName, Percentage: 100, ValueText: i18n.T("codebuddy.unlimited"), ResetAtMs: q.ResetAtMs, ResetHint: resetHint, Tone: "success",
 		})
 		return proj
 	}
@@ -265,7 +266,7 @@ func (p *Plugin) ProjectAccount(acc spi.StoredAccount, nowMs int64) spi.AccountP
 			tone = "warning"
 		}
 		proj.QuotaChips = append(proj.QuotaChips, spi.QuotaChip{
-			Key: "credits", Label: "积分", Percentage: rem, ValueText: fmt.Sprintf("%d%%", rem),
+			Key: "credits", Label: i18n.T("codebuddy.creditsLabel"), Percentage: rem, ValueText: fmt.Sprintf("%d%%", rem),
 			ResetAtMs: q.ResetAtMs, ResetHint: resetHint, Tone: tone,
 		})
 		if q.Expiring24h > 0 {

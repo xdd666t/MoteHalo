@@ -1,5 +1,7 @@
 import React from "react";
 import { dismissMoteHaloDialog, showMoteHaloDialog } from "@motehalo/core-design-system";
+import { t } from "@motehalo/core-i18n";
+import "./locales/zh-CN";
 import {
   registerUpdaterPromptPresenter,
   type UpdatePromptCallbacks,
@@ -25,7 +27,7 @@ export function showUpdatePromptDialog(
   // 同 tag 重复调用由 showMoteHaloDialog 原地热更新，零动画重播与闪烁。
   void showMoteHaloDialog({
     tag: UPDATER_PROMPT_DIALOG_TAG,
-    title: isForce ? "必须更新 MoteHalo" : "发现 MoteHalo 新版本",
+    title: isForce ? t("updater:dialog.forceTitle") : t("updater:dialog.newVersionTitle"),
     bare: true,
     dismissible: !isForce,
     closeOnBackdrop: false,

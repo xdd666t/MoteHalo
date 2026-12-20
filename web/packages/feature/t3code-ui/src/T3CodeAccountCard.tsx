@@ -1,6 +1,8 @@
+import "./locales/zh-CN";
 import React from "react";
 import { AlertTriangle, Clock, Layers } from "lucide-react";
 import { MoteHaloBadge } from "@motehalo/core-design-system";
+import { t, useAppLocale } from "@motehalo/core-i18n";
 import {
   formatShortDateTime,
   maskIdentity,
@@ -13,6 +15,7 @@ import type { T3CodePayload, T3CodeQuota } from "./types";
 export const T3CodeAccountCard: React.FC<{
   readonly ctx: PlatformCardRenderContext<T3CodePayload, T3CodeQuota>;
 }> = ({ ctx }) => {
+  useAppLocale();
   const { account } = ctx;
   const p = account.payload ?? {};
   const q = account.quota;
@@ -43,8 +46,8 @@ export const T3CodeAccountCard: React.FC<{
       <AccountCardHeader
         platform="t3code"
         title={displayTitle}
-        subtitle={subtitle || "T3 Code Clerk 会话"}
-        copyLabel="复制 T3 Code 账号"
+        subtitle={subtitle || t("t3code:card.defaultSubtitle")}
+        copyLabel={t("t3code:card.copyLabel")}
         errorReason={alertMessage}
         errorTestId={`t3code-error-icon-${account.id}`}
         groupName={ctx.groupName}
@@ -55,7 +58,7 @@ export const T3CodeAccountCard: React.FC<{
             <MoteHaloBadge tone={planBadgeTone(planBadge)}>{planBadge}</MoteHaloBadge>
             {ctx.isActive && (
               <MoteHaloBadge tone="success" dot>
-                当前
+                {t("t3code:common.active")}
               </MoteHaloBadge>
             )}
           </>
@@ -69,10 +72,12 @@ export const T3CodeAccountCard: React.FC<{
         <div className="flex items-center justify-between gap-2">
           <span className="flex items-center gap-1" style={{ color: "var(--motehalo-text-tertiary)" }}>
             <Layers size={11} />
-            Provider 绑定
+            {t("t3code:card.providerBinding")}
           </span>
           <span className="font-mono font-semibold tabular-nums" style={{ color: "var(--motehalo-text-primary)" }}>
-            {q?.totalProviders ? `${q.boundProviders ?? 0} / ${q.totalProviders} 已绑定` : "可配置 Codex / AG"}
+            {q?.totalProviders
+              ? t("t3code:card.boundCount", { bound: q.boundProviders ?? 0, total: q.totalProviders })
+              : t("t3code:card.configurableHint")}
           </span>
         </div>
         {p.expiresAt ? (
@@ -82,7 +87,7 @@ export const T3CodeAccountCard: React.FC<{
           >
             <span className="flex items-center gap-1">
               <Clock size={9} />
-              JWT 到期
+              {t("t3code:card.jwtExpires")}
             </span>
             <span>{formatShortDateTime(p.expiresAt)}</span>
           </div>
@@ -103,7 +108,7 @@ export const T3CodeAccountCard: React.FC<{
         isActive={ctx.isActive}
         isSwitching={isSwitching}
         isRefreshing={isRefreshing}
-        switchTitle="切到此 T3 Code 会话并重启客户端"
+        switchTitle={t("t3code:card.switchTitle")}
         switchDisabled={isSwitching}
         onSwitch={ctx.onSwitch}
         onOpenLaunchOptions={() => ctx.onOpenLaunch(rawIdentity)}

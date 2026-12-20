@@ -4,12 +4,12 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"strings"
 	"time"
 
 	"motehalo/backend/internal/ai/hostenv"
 	"motehalo/backend/internal/ai/spi"
+	"motehalo/backend/internal/core/i18n"
 	"motehalo/backend/internal/feature/trae/codec"
 )
 
@@ -62,7 +62,7 @@ func (p *Plugin) prepareTraeRefreshSession(ctx context.Context, acc spi.StoredAc
 	creds := p.openCredentials(acc)
 	accessTok, refreshTok := strings.TrimSpace(creds.AccessToken), strings.TrimSpace(creds.RefreshToken)
 	if accessTok == "" {
-		return nil, errors.New("Trae 账号缺少 accessToken")
+		return nil, errors.New(i18n.T("trae.missingAccessToken"))
 	}
 	sess := &traeRefreshSession{
 		spec: spec, pl: pl, creds: creds,
@@ -142,7 +142,7 @@ func (p *Plugin) verifyTraeLoginSession(ctx context.Context, sess *traeRefreshSe
 			}
 		}
 	}
-	msg := fmt.Sprintf("Trae 登录态已失效 (code=%s)", errCode)
+	msg := i18n.T("trae.sessionInvalidCode", errCode)
 	mut := spi.AccountMutation{
 		RequiresReauth: hostenv.BoolPtr(true), ReauthReason: hostenv.StrPtr(msg),
 		QuotaError: hostenv.StrPtr(msg), Payload: hostenv.MustMarshalJSON(sess.pl), TouchedRefreshed: true,

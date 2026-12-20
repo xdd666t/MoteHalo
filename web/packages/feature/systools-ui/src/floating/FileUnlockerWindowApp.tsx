@@ -1,6 +1,8 @@
+import "../locales/zh-CN";
 import React, { useEffect, useState } from "react";
 import { Unlock, X } from "lucide-react";
 import { useAppEnvironment } from "@motehalo/app-desktop-ipc";
+import { t, useAppLocale } from "@motehalo/core-i18n";
 import { FileUnlockerCore } from "../studios/FileUnlockerCore";
 
 const DragRegionStyle = { WebkitAppRegion: "drag" } as React.CSSProperties;
@@ -12,6 +14,7 @@ function readInitialTargetFromURL(): string {
 }
 
 export const FileUnlockerWindowApp: React.FC = () => {
+  useAppLocale();
   const env = useAppEnvironment();
   const [targetPath, setTargetPath] = useState<string>(() => readInitialTargetFromURL());
 
@@ -60,13 +63,13 @@ export const FileUnlockerWindowApp: React.FC = () => {
           >
             <Unlock size={13} />
           </span>
-          <span>MoteHalo 文件解除占用</span>
+          <span>{t("systools:unlockerWin.title")}</span>
         </div>
 
         <button
           type="button"
           style={NoDragStyle}
-          title="关闭窗口 (Esc)"
+          title={t("systools:unlockerWin.closeTitle")}
           onClick={() => void env.backend.call("systools.closeUnlockerWindow", {}).catch(() => {})}
           className="flex h-7 w-7 items-center justify-center rounded-[7px] cursor-pointer transition-colors hover:bg-[var(--motehalo-danger-soft)] hover:text-[var(--motehalo-danger)]"
         >

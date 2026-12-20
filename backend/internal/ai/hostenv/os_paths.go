@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	"motehalo/backend/internal/ai/spi"
+	"motehalo/backend/internal/core/i18n"
 	"motehalo/backend/internal/core/platform"
 	"motehalo/backend/internal/core/platform/appdiscover"
 	"motehalo/backend/internal/core/process"
@@ -243,20 +244,22 @@ func OSCredentialStoreLabel() string {
 	case "linux":
 		return "Linux Secret Service"
 	default:
-		return "Windows 凭据管理器"
+		return i18n.T("ai.hostenv.winCredStore")
 	}
 }
 
-// ClientPathSettingsHint 明确指向客户端路径配置入口，避免用户误找左下角全局设置。
-const ClientPathSettingsHint = "请在右上角「··· → AI 中心设置 → 常规与路径」中指定"
+// ClientPathSettingsHint 返回客户端路径配置入口提示（避免用户误找左下角全局设置）。
+func ClientPathSettingsHint() string {
+	return i18n.T("ai.hostenv.clientPathHint")
+}
 
 // MissingClientPathError 生成指向具体客户端变体与配置入口的清晰错误提示。
 func MissingClientPathError(displayName string) error {
 	name := strings.TrimSpace(displayName)
 	if name == "" {
-		name = "客户端"
+		name = i18n.T("ai.hostenv.defaultClientName")
 	}
-	return fmt.Errorf("未检测到本机 %s 路径，%s", name, ClientPathSettingsHint)
+	return fmt.Errorf("%s", i18n.T("ai.hostenv.missingClientPath", i18n.Vars{"name": name, "hint": ClientPathSettingsHint()}))
 }
 
 // DesktopAppSpec 描述跨平台桌面客户端的自动探测条件（兼容自定义安装目录、注册表、快捷方式与运行中进程）。

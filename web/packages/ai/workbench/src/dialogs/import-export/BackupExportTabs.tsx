@@ -22,33 +22,34 @@ import {
   MoteHaloSwitch,
 } from "@motehalo/core-design-system";
 import { formatShortDateTime, type AutoBackupEntry, type AIPlatformClientPlugin } from "@motehalo/ai-sdk";
+import { t, useAppLocale } from "@motehalo/core-i18n";
 
 export type ExportMode = "encrypted" | "cockpit_json";
 
 interface ExportTrackMeta {
   readonly id: ExportMode;
-  readonly title: string;
-  readonly desc: string;
-  readonly singleDesc: string;
-  readonly badge: string;
+  readonly titleKey: string;
+  readonly descKey: string;
+  readonly singleDescKey: string;
+  readonly badgeKey: string;
   readonly tone: "accent" | "success" | "neutral" | "warning";
 }
 
 const ExportTracks: readonly ExportTrackMeta[] = [
   {
     id: "encrypted",
-    title: "MoteHalo 加密压缩备份",
-    desc: "内置 motehalo.ai.bundle.v2 完整结构 + gzip 压缩 + PBKDF2-SHA256 / AES-256-GCM 加密，体积小且零明文泄露。",
-    singleDesc: "内置精简安全结构（不含个人分组/标签/备注）+ gzip 压缩与 AES-256-GCM 主密码加密，适合安全分享。",
-    badge: "加密推荐",
+    titleKey: "aiWorkbench:backup.trackEncryptedTitle",
+    descKey: "aiWorkbench:backup.trackEncryptedDesc",
+    singleDescKey: "aiWorkbench:backup.trackEncryptedSingleDesc",
+    badgeKey: "aiWorkbench:backup.trackEncryptedBadge",
     tone: "success",
   },
   {
     id: "cockpit_json",
-    title: "Cockpit 通用迁移",
-    desc: "导出兼容第三方 Cockpit 工具链的标准明文 JSON（含 Token 凭据），仅建议用于跨工具迁移。",
-    singleDesc: "导出兼容第三方 Cockpit 工具链的单账号明文 JSON（含 Token 凭据），迁移后请妥善清理。",
-    badge: "明文 JSON",
+    titleKey: "aiWorkbench:backup.trackCockpitTitle",
+    descKey: "aiWorkbench:backup.trackCockpitDesc",
+    singleDescKey: "aiWorkbench:backup.trackCockpitSingleDesc",
+    badgeKey: "aiWorkbench:backup.trackCockpitBadge",
     tone: "warning",
   },
 ];
@@ -95,16 +96,18 @@ export const BackupExportTab: React.FC<BackupExportTabProps> = ({
   onToggleShowPassphrase,
   onChangeCockpitAck,
   onExport,
-}) => (
+}) => {
+  useAppLocale();
+  return (
   <div className="flex flex-col gap-3">
     <div className="flex items-center justify-between gap-2 text-xs">
-      <span className="font-medium" style={{ color: "var(--motehalo-text-secondary)" }}>导出范围</span>
+      <span className="font-medium" style={{ color: "var(--motehalo-text-secondary)" }}>{t("aiWorkbench:backup.scopeLabel")}</span>
       {isSingleAccount ? (
         <MoteHaloBadge tone="accent">
           {singleAccountLabel} · {singlePlatformLabel}
         </MoteHaloBadge>
       ) : scopedIds ? (
-        <MoteHaloBadge tone="accent">已锁定勾选的 {scopedIds.length} 个账号</MoteHaloBadge>
+        <MoteHaloBadge tone="accent">{t("aiWorkbench:backup.lockedAccountsBadge", { count: scopedIds.length })}</MoteHaloBadge>
       ) : (
         <select
           value={platform}
@@ -116,10 +119,10 @@ export const BackupExportTab: React.FC<BackupExportTabProps> = ({
             border: "1px solid var(--motehalo-border)",
           }}
         >
-          <option value="all">全部平台（{plugins.length} 大 AI 平台）</option>
+          <option value="all">{t("aiWorkbench:backup.scopeAllOption", { count: plugins.length })}</option>
           {plugins.map((p) => (
             <option key={p.id} value={p.id}>
-              仅 {p.displayName}
+              {t("aiWorkbench:backup.scopeSingleOption", { name: p.displayName })}
             </option>
           ))}
         </select>
@@ -143,12 +146,12 @@ export const BackupExportTab: React.FC<BackupExportTabProps> = ({
           >
             <div className="flex items-center justify-between gap-1.5">
               <span className="text-xs font-semibold" style={{ color: "var(--motehalo-text-primary)" }}>
-                {tr.title}
+                {t(tr.titleKey)}
               </span>
-              <MoteHaloBadge tone={tr.tone}>{tr.badge}</MoteHaloBadge>
+              <MoteHaloBadge tone={tr.tone}>{t(tr.badgeKey)}</MoteHaloBadge>
             </div>
             <p className="text-[11px] leading-4" style={{ color: "var(--motehalo-text-secondary)" }}>
-              {isSingleAccount ? tr.singleDesc : tr.desc}
+              {isSingleAccount ? t(tr.singleDescKey) : t(tr.descKey)}
             </p>
           </button>
         );
@@ -163,10 +166,10 @@ export const BackupExportTab: React.FC<BackupExportTabProps> = ({
         <div className="flex items-center justify-between gap-2">
           <label className="flex items-center gap-1 text-[11px] font-medium" style={{ color: "var(--motehalo-text-secondary)" }}>
             <Lock size={11} />
-            主密码 *
+            {t("aiWorkbench:backup.passphraseLabel")}
           </label>
           <span className="text-[10px]" style={{ color: "var(--motehalo-text-tertiary)" }}>
-            用于加密导出文件或剪贴板密文（至少 6 位）
+            {t("aiWorkbench:backup.passphraseHint")}
           </span>
         </div>
         <div className="relative">
@@ -175,14 +178,14 @@ export const BackupExportTab: React.FC<BackupExportTabProps> = ({
             type={showPassphrase ? "text" : "password"}
             value={passphrase}
             onChange={(e) => onChangePassphrase(e.target.value)}
-            placeholder="至少 6 位加密口令"
+            placeholder={t("aiWorkbench:backup.passphrasePlaceholder")}
             className="pr-9"
           />
           <button
             type="button"
             data-testid="export-passphrase-toggle"
-            aria-label={showPassphrase ? "隐藏主密码" : "显示主密码"}
-            title={showPassphrase ? "隐藏主密码" : "显示主密码"}
+            aria-label={showPassphrase ? t("aiWorkbench:backup.hidePassphraseAria") : t("aiWorkbench:backup.showPassphraseAria")}
+            title={showPassphrase ? t("aiWorkbench:backup.hidePassphraseAria") : t("aiWorkbench:backup.showPassphraseAria")}
             onClick={onToggleShowPassphrase}
             className="motehalo-focus-ring absolute right-2 top-1/2 flex h-6 w-6 -translate-y-1/2 items-center justify-center rounded-[6px] cursor-pointer transition-colors hover:bg-[var(--motehalo-surface)]"
             style={{ color: "var(--motehalo-text-tertiary)" }}
@@ -205,7 +208,7 @@ export const BackupExportTab: React.FC<BackupExportTabProps> = ({
         <div className="flex items-start gap-2" style={{ color: "var(--motehalo-warning)" }}>
           <AlertTriangle size={14} className="mt-0.5 shrink-0" />
           <span className="leading-4">
-            高风险提示：Cockpit 通用迁移导出为未加密明文 JSON，包含账号 Access Token / Refresh Token 等敏感凭据。请仅在可信本机迁移时使用，并在完成后立即删除明文文件。
+            {t("aiWorkbench:backup.cockpitWarning")}
           </span>
         </div>
         <label
@@ -218,7 +221,7 @@ export const BackupExportTab: React.FC<BackupExportTabProps> = ({
             checked={cockpitRiskAck}
             onChange={(e) => onChangeCockpitAck(e.target.checked)}
           />
-          <span>我已知晓此文件包含明文凭据，将自行妥善保管并在迁移完成后及时销毁</span>
+          <span>{t("aiWorkbench:backup.cockpitAckLabel")}</span>
         </label>
       </div>
     )}
@@ -232,7 +235,7 @@ export const BackupExportTab: React.FC<BackupExportTabProps> = ({
           icon={<Download size={13} />}
           onClick={() => onExport(true)}
         >
-          导出保存到文件
+          {t("aiWorkbench:backup.saveFileBtn")}
         </MoteHaloButton>
         <MoteHaloButton
           variant="secondary"
@@ -251,13 +254,14 @@ export const BackupExportTab: React.FC<BackupExportTabProps> = ({
           }
           onClick={() => onExport(false)}
         >
-          {copied ? "已复制" : "复制到剪贴板"}
+          {copied ? t("aiWorkbench:backup.copiedBtn") : t("aiWorkbench:backup.copyBtn")}
         </MoteHaloButton>
       </div>
       <MoteHaloInlineFeedback message={errorText} tone="danger" testId="export-inline-error" />
     </div>
   </div>
-);
+  );
+};
 
 export interface BackupHistoryTabProps {
   readonly backupDir: string;
@@ -315,7 +319,9 @@ export const BackupHistoryTab: React.FC<BackupHistoryTabProps> = ({
   onRequestRestore,
   onConfirmRestore,
   onDeleteBackup,
-}) => (
+}) => {
+  useAppLocale();
+  return (
   <div className="flex flex-1 flex-col gap-3">
     <div
       className="flex flex-col gap-2.5 rounded-[11px] p-3"
@@ -324,18 +330,18 @@ export const BackupHistoryTab: React.FC<BackupHistoryTabProps> = ({
       <div className="flex items-center justify-between gap-2">
         <div>
           <div className="text-xs font-semibold" style={{ color: "var(--motehalo-text-primary)" }}>
-            后台定时自动备份
+            {t("aiWorkbench:backup.autoBackupTitle")}
           </div>
           <div className="truncate font-mono text-[10px]" style={{ color: "var(--motehalo-text-tertiary)" }}>
-            目录：{backupDir || "backups/ai"}
+            {t("aiWorkbench:backup.backupDirPrefix", { dir: backupDir || "backups/ai" })}
           </div>
         </div>
-        <MoteHaloSwitch checked={abEnabled} onChange={onChangeAbEnabled} ariaLabel="开启定时自动备份" />
+        <MoteHaloSwitch checked={abEnabled} onChange={onChangeAbEnabled} ariaLabel={t("aiWorkbench:backup.autoBackupAria")} />
       </div>
 
       <div className="grid grid-cols-4 gap-2 text-[11px]">
         <label className="flex flex-col gap-1" style={{ color: "var(--motehalo-text-secondary)" }}>
-          周期 (小时)
+          {t("aiWorkbench:backup.intervalLabel")}
           <MoteHaloInput
             type="number"
             value={String(abInterval)}
@@ -343,7 +349,7 @@ export const BackupHistoryTab: React.FC<BackupHistoryTabProps> = ({
           />
         </label>
         <label className="flex flex-col gap-1" style={{ color: "var(--motehalo-text-secondary)" }}>
-          保留天数
+          {t("aiWorkbench:backup.retentionDaysLabel")}
           <MoteHaloInput
             type="number"
             value={String(abRetDays)}
@@ -351,7 +357,7 @@ export const BackupHistoryTab: React.FC<BackupHistoryTabProps> = ({
           />
         </label>
         <label className="flex flex-col gap-1" style={{ color: "var(--motehalo-text-secondary)" }}>
-          最多保留份数
+          {t("aiWorkbench:backup.maxCountLabel")}
           <MoteHaloInput
             type="number"
             value={String(abMaxCount)}
@@ -359,15 +365,15 @@ export const BackupHistoryTab: React.FC<BackupHistoryTabProps> = ({
           />
         </label>
         <label className="flex flex-col gap-1" style={{ color: "var(--motehalo-text-secondary)" }}>
-          加密方式
+          {t("aiWorkbench:backup.formatLabel")}
           <select
             value={abFormat}
             onChange={(e) => onChangeAbFormat(e.target.value === "encrypted" ? "encrypted" : "vault")}
             className="h-9 rounded-[8px] px-2 text-xs outline-none"
             style={{ backgroundColor: "var(--motehalo-surface)", color: "var(--motehalo-text-primary)", border: "1px solid var(--motehalo-border)" }}
           >
-            <option value="vault">本机密钥库</option>
-            <option value="encrypted">主密码加密</option>
+            <option value="vault">{t("aiWorkbench:backup.formatVault")}</option>
+            <option value="encrypted">{t("aiWorkbench:backup.formatEncrypted")}</option>
           </select>
         </label>
       </div>
@@ -376,19 +382,19 @@ export const BackupHistoryTab: React.FC<BackupHistoryTabProps> = ({
         <div>
           <label className="mb-1 flex items-center gap-1 text-[11px] font-medium" style={{ color: "var(--motehalo-text-secondary)" }}>
             <Lock size={11} />
-            手动加密备份主密码（定时自动备份默认使用本机密钥库加密）
+            {t("aiWorkbench:backup.manualPassphraseLabel")}
           </label>
           <div className="relative">
             <MoteHaloInput
               type={showBackupPassphrase ? "text" : "password"}
               value={backupPassphrase}
               onChange={(e) => onChangeBackupPassphrase(e.target.value)}
-              placeholder="至少 6 位加密口令"
+              placeholder={t("aiWorkbench:backup.passphrasePlaceholder")}
               className="pr-9"
             />
             <button
               type="button"
-              aria-label={showBackupPassphrase ? "隐藏备份主密码" : "显示备份主密码"}
+              aria-label={showBackupPassphrase ? t("aiWorkbench:backup.hideBackupPassphraseAria") : t("aiWorkbench:backup.showBackupPassphraseAria")}
               onClick={onToggleShowBackupPassphrase}
               className="motehalo-focus-ring absolute right-2 top-1/2 flex h-6 w-6 -translate-y-1/2 items-center justify-center rounded-[6px] cursor-pointer transition-colors hover:bg-[var(--motehalo-surface)]"
               style={{ color: "var(--motehalo-text-tertiary)" }}
@@ -408,17 +414,17 @@ export const BackupHistoryTab: React.FC<BackupHistoryTabProps> = ({
             icon={<Archive size={12} />}
             onClick={onCreateBackup}
           >
-            立即加密备份
+            {t("aiWorkbench:backup.createBackupBtn")}
           </MoteHaloButton>
           <MoteHaloButton size="sm" variant="secondary" icon={<Sparkles size={12} />} onClick={onCleanupBackups}>
-            清理过期
+            {t("aiWorkbench:backup.cleanupBtn")}
           </MoteHaloButton>
           <MoteHaloButton size="sm" variant="ghost" icon={<FolderOpen size={12} />} onClick={onOpenBackupDir}>
-            打开目录
+            {t("aiWorkbench:backup.openDirBtn")}
           </MoteHaloButton>
         </div>
         <MoteHaloButton size="sm" variant="soft" onClick={onSaveAutoBackupPolicy}>
-          保存策略
+          {t("aiWorkbench:backup.savePolicyBtn")}
         </MoteHaloButton>
       </div>
     </div>
@@ -433,7 +439,7 @@ export const BackupHistoryTab: React.FC<BackupHistoryTabProps> = ({
             color: "var(--motehalo-text-tertiary)",
           }}
         >
-          尚无本地托管备份，点击「立即加密备份」生成首份 AES-256-GCM 密文快照。
+          {t("aiWorkbench:backup.backupsEmpty")}
         </div>
       ) : (
         backups.map((b) => (
@@ -448,14 +454,14 @@ export const BackupHistoryTab: React.FC<BackupHistoryTabProps> = ({
                   {b.fileName}
                 </span>
                 <MoteHaloBadge tone={b.trigger === "auto" ? "accent" : "neutral"}>
-                  {b.trigger === "auto" ? "自动" : "手动"}
+                  {b.trigger === "auto" ? t("aiWorkbench:backup.triggerAuto") : t("aiWorkbench:backup.triggerManual")}
                 </MoteHaloBadge>
                 <MoteHaloBadge tone={b.format === "vault" || b.format === "encrypted" ? "success" : "warning"}>
-                  {b.format === "vault" ? "本机加密" : b.format === "encrypted" ? "口令加密" : "旧版文件"}
+                  {b.format === "vault" ? t("aiWorkbench:backup.badgeVault") : b.format === "encrypted" ? t("aiWorkbench:backup.badgeEncrypted") : t("aiWorkbench:backup.badgeLegacy")}
                 </MoteHaloBadge>
               </div>
               <div className="mt-0.5 font-mono text-[10px] tabular-nums" style={{ color: "var(--motehalo-text-tertiary)" }}>
-                {formatShortDateTime(b.createdAt)} · {b.accountCount} 账号 · {(b.sizeBytes / 1024).toFixed(1)} KB
+                {t("aiWorkbench:backup.backupMeta", { time: formatShortDateTime(b.createdAt), count: b.accountCount, size: (b.sizeBytes / 1024).toFixed(1) })}
               </div>
             </div>
             <div className="flex shrink-0 items-center gap-1">
@@ -467,22 +473,22 @@ export const BackupHistoryTab: React.FC<BackupHistoryTabProps> = ({
                     disabled={activeAction === "restore_backup"}
                     onClick={() => onConfirmRestore(b)}
                   >
-                    确认还原
+                    {t("aiWorkbench:backup.confirmRestoreBtn")}
                   </MoteHaloButton>
                   <MoteHaloButton size="sm" variant="ghost" onClick={() => onRequestRestore(null)}>
-                    取消
+                    {t("aiWorkbench:backup.cancel")}
                   </MoteHaloButton>
                 </>
               ) : (
                 <>
                   <MoteHaloButton size="sm" variant="secondary" icon={<RotateCcw size={11} />} onClick={() => onRequestRestore(b)}>
-                    还原
+                    {t("aiWorkbench:backup.restoreBtn")}
                   </MoteHaloButton>
                   <MoteHaloIconButton
                     size="sm"
                     variant="danger"
-                    title="删除备份"
-                    aria-label="删除备份"
+                    title={t("aiWorkbench:backup.deleteBackupTitle")}
+                    aria-label={t("aiWorkbench:backup.deleteBackupTitle")}
                     onClick={() => onDeleteBackup(b.fileName)}
                   >
                     <Trash2 size={12} />
@@ -497,4 +503,5 @@ export const BackupHistoryTab: React.FC<BackupHistoryTabProps> = ({
 
     <MoteHaloInlineFeedback message={errorText} tone="danger" testId="backup-inline-error" className="mt-auto shrink-0" />
   </div>
-);
+  );
+};

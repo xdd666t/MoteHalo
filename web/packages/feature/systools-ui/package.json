@@ -14,6 +14,7 @@
   "dependencies": {
     "@motehalo/app-desktop-ipc": "workspace:*",
     "@motehalo/core-design-system": "workspace:*",
+    "@motehalo/core-i18n": "workspace:*",
     "@motehalo/core-navigation": "workspace:*",
     "@motehalo/core-persistence": "workspace:*",
     "lucide-react": "^0.511.0"

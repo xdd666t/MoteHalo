@@ -10,6 +10,7 @@ import (
 	"strings"
 	"time"
 
+	"motehalo/backend/internal/core/i18n"
 	"motehalo/backend/internal/core/persistence"
 )
 
@@ -172,7 +173,7 @@ func (r *Runtime) SaveUserPath(_ context.Context, entries []string) (string, err
 func (r *Runtime) UpsertUserEnvVar(_ context.Context, key, value string) (string, error) {
 	name := strings.TrimSpace(key)
 	if name == "" || strings.EqualFold(name, "PATH") {
-		return "", fmt.Errorf("变量名无效（PATH 请通过路径编辑器修改）")
+		return "", fmt.Errorf("%s", i18n.T("systools.invalidEnvName"))
 	}
 	bakPath := r.backupEnvSnapshot()
 	if err := writePlatformUserEnvVar(name, value); err != nil {
@@ -185,7 +186,7 @@ func (r *Runtime) UpsertUserEnvVar(_ context.Context, key, value string) (string
 func (r *Runtime) DeleteUserEnvVar(_ context.Context, key string) (string, error) {
 	name := strings.TrimSpace(key)
 	if name == "" || strings.EqualFold(name, "PATH") {
-		return "", fmt.Errorf("禁止直接删除 PATH 变量")
+		return "", fmt.Errorf("%s", i18n.T("systools.forbidDeletePath"))
 	}
 	bakPath := r.backupEnvSnapshot()
 	if err := deletePlatformUserEnvVar(name); err != nil {

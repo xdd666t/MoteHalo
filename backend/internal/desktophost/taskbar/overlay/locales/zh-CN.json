@@ -1,0 +1,5 @@
+{
+  "linuxTooltipTitle": "MoteHalo 实时监控",
+  "linuxNet": "网络: ↑%s/s  ↓%s/s",
+  "linuxPerf": "性能: CPU %.0f%%  内存 %.0f%%"
+}

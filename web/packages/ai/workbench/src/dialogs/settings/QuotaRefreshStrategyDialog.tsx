@@ -1,6 +1,7 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { X } from "lucide-react";
 import type { AppEnvironment } from "@motehalo/app-desktop-ipc";
+import { t, useAppLocale } from "@motehalo/core-i18n";
 import { MoteHaloConfirmDialog, MoteHaloDialogFrame, MoteHaloSegmentedTabs } from "@motehalo/core-design-system";
 import {
   AITraceKeys,
@@ -30,10 +31,12 @@ import { useQuotaStrategyAutosave } from "./useQuotaStrategyAutosave";
 
 export { QuotaRefreshModeBadges, resolveOverviewRefreshBadge, type QuotaRefreshMode } from "./quotaRefreshStrategyMeta";
 
-const tabs = [
-  { id: "schedule", label: "刷新与调度" },
-  { id: "local", label: "本地计算与日志" },
-] as const;
+function getTabs() {
+  return [
+    { id: "schedule", label: t("aiWorkbench:refreshStrategy.tabSchedule") },
+    { id: "local", label: t("aiWorkbench:refreshStrategy.tabLocal") },
+  ] as const;
+}
 
 const emptyPluginSettings: Record<string, unknown> = {};
 const emptyPluginSettingsByPlatform: Readonly<Record<string, Record<string, unknown>>> = {};
@@ -78,6 +81,8 @@ export const QuotaRefreshStrategyDialog: React.FC<QuotaRefreshStrategyDialogProp
   onOpenPath,
   onCopyText,
 }) => {
+  useAppLocale();
+  const tabs = getTabs();
   const readPlatformTab = (platformId: string): QuotaRefreshStrategyTab => {
     if (!platformId) return "schedule";
     return normalizeStrategyTab(traceManager?.get(refreshStrategyTabTraceKey(platformId) as never));
@@ -287,7 +292,7 @@ export const QuotaRefreshStrategyDialog: React.FC<QuotaRefreshStrategyDialogProp
       <MoteHaloDialogFrame
         open={open}
         onClose={close}
-        title="额度刷新与本地计算策略"
+        title={t("aiWorkbench:refreshStrategy.dialogTitle")}
         size="lg"
         maxWidth="min(820px, 94vw)"
         fixedHeight="660px"
@@ -297,7 +302,7 @@ export const QuotaRefreshStrategyDialog: React.FC<QuotaRefreshStrategyDialogProp
       >
         <div className="flex min-h-0 flex-1 overflow-hidden" data-testid="quota-refresh-strategy-dialog">
           <nav
-            aria-label="平台策略"
+            aria-label={t("aiWorkbench:refreshStrategy.navAria")}
             className="motehalo-scroll-stable h-full w-[168px] shrink-0 space-y-0.5 overflow-y-auto border-r border-[var(--motehalo-border)] bg-[var(--motehalo-surface-subtle)] p-2 max-[580px]:w-36"
           >
             {catalog.map((platform) => {
@@ -338,11 +343,11 @@ export const QuotaRefreshStrategyDialog: React.FC<QuotaRefreshStrategyDialogProp
                   aria-hidden={!status}
                   className={`whitespace-nowrap rounded-full bg-[var(--motehalo-surface-subtle)] px-1.5 py-0.5 text-[10px] text-[var(--motehalo-text-secondary)] transition-opacity duration-300 motion-reduce:transition-none ${status ? "opacity-100" : "pointer-events-none opacity-0"}`}
                 >
-                  {status === "saving" ? "保存中..." : "已自动保存"}
+                  {status === "saving" ? t("aiWorkbench:refreshStrategy.saving") : t("aiWorkbench:refreshStrategy.saved")}
                 </span>
               </div>
               {descriptor && entry && (
-                <div role="radiogroup" aria-label="刷新策略模式" className="inline-flex shrink-0 rounded-full border border-[var(--motehalo-border)] bg-[var(--motehalo-surface-subtle)] p-0.5">
+                <div role="radiogroup" aria-label={t("aiWorkbench:refreshStrategy.modeGroupAria")} className="inline-flex shrink-0 rounded-full border border-[var(--motehalo-border)] bg-[var(--motehalo-surface-subtle)] p-0.5">
                   {ModeMeta.filter(
                     (mode) => mode.id !== "local_first" || descriptor.supportsLive || entry.strategy.mode === "local_first",
                   ).map((mode) => {
@@ -370,7 +375,7 @@ export const QuotaRefreshStrategyDialog: React.FC<QuotaRefreshStrategyDialogProp
               )}
               <button
                 type="button"
-                aria-label="关闭弹窗"
+                aria-label={t("aiWorkbench:refreshStrategy.closeAria")}
                 className="motehalo-focus-ring absolute right-2.5 top-2 flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg text-[var(--motehalo-text-secondary)] hover:bg-[var(--motehalo-surface-subtle)]"
                 onClick={close}
               >
@@ -416,7 +421,7 @@ export const QuotaRefreshStrategyDialog: React.FC<QuotaRefreshStrategyDialogProp
         title={riskCopy.title}
         description={riskCopy.description}
         confirmLabel={riskCopy.confirmLabel}
-        cancelLabel={pendingRisk?.risk.kind === "remote_first_preset" ? "取消" : "保持关闭"}
+        cancelLabel={pendingRisk?.risk.kind === "remote_first_preset" ? t("aiWorkbench:refreshStrategy.cancel") : t("aiWorkbench:refreshStrategy.keepOff")}
         onCancel={() => setPendingRisk(null)}
         onConfirm={confirmRisk}
       />

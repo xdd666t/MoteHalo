@@ -1,5 +1,7 @@
+import "../locales/zh-CN";
 import type { AppEnvironment } from "@motehalo/app-desktop-ipc";
 import { showMoteHaloToast } from "@motehalo/core-design-system";
+import { t } from "@motehalo/core-i18n";
 import {
   createScopedStoreContext,
   createStore,
@@ -100,14 +102,14 @@ function buildFreebiesFeedAndCheckinActions(ctx: FreebiesActionContext) {
           force,
         })) as { results?: Array<{ message?: string; status?: string }> };
         if (cancelRequested.delete("refresh_feeds")) {
-          showMoteHaloToast("已终止刷新情报源");
+          showMoteHaloToast(t("freebies:store.feedsCancelled"));
           await loadSnapshot(true);
           return;
         }
-        showMoteHaloToast(res.results?.[0]?.message || "情报源同步完成", { tone: "success" });
+        showMoteHaloToast(res.results?.[0]?.message || t("freebies:store.feedsRefreshed"), { tone: "success" });
         await loadSnapshot(true);
       } catch (err) {
-        showMoteHaloToast(errMsg(err, "刷新情报源失败"), { tone: "error" });
+        showMoteHaloToast(errMsg(err, t("freebies:store.feedsRefreshFailed")), { tone: "error" });
       } finally {
         if (!isDisposed()) set({ refreshingFeeds: false });
       }
@@ -116,20 +118,20 @@ function buildFreebiesFeedAndCheckinActions(ctx: FreebiesActionContext) {
     upsertFeed: async (feed: Partial<FeedSource> & { name: string; url: string }) => {
       try {
         await env.backend.call("freebies.upsertFeed", feed as Record<string, unknown>);
-        showMoteHaloToast("订阅源已保存", { tone: "success" });
+        showMoteHaloToast(t("freebies:store.feedSaved"), { tone: "success" });
         await loadSnapshot(true);
       } catch (err) {
-        showMoteHaloToast(errMsg(err, "保存订阅源失败"), { tone: "error" });
+        showMoteHaloToast(errMsg(err, t("freebies:store.feedSaveFailed")), { tone: "error" });
       }
     },
 
     deleteFeed: async (id: string) => {
       try {
         await env.backend.call("freebies.deleteFeed", { id });
-        showMoteHaloToast("已删除自定义订阅源");
+        showMoteHaloToast(t("freebies:store.feedDeleted"));
         await loadSnapshot(true);
       } catch (err) {
-        showMoteHaloToast(errMsg(err, "删除订阅源失败"), { tone: "error" });
+        showMoteHaloToast(errMsg(err, t("freebies:store.feedDeleteFailed")), { tone: "error" });
       }
     },
 
@@ -141,27 +143,27 @@ function buildFreebiesFeedAndCheckinActions(ctx: FreebiesActionContext) {
         await env.backend.call("freebies.setOfferState", { offerId, ...patch });
         await loadSnapshot(true);
       } catch (err) {
-        showMoteHaloToast(errMsg(err, "更新追踪状态失败"), { tone: "error" });
+        showMoteHaloToast(errMsg(err, t("freebies:store.offerStateFailed")), { tone: "error" });
       }
     },
 
     upsertCustomOffer: async (offer: Partial<OfferItem> & { title: string }) => {
       try {
         await env.backend.call("freebies.upsertCustomOffer", offer as Record<string, unknown>);
-        showMoteHaloToast("自定义羊毛已保存", { tone: "success" });
+        showMoteHaloToast(t("freebies:store.customOfferSaved"), { tone: "success" });
         await loadSnapshot(true);
       } catch (err) {
-        showMoteHaloToast(errMsg(err, "保存自定义羊毛失败"), { tone: "error" });
+        showMoteHaloToast(errMsg(err, t("freebies:store.customOfferSaveFailed")), { tone: "error" });
       }
     },
 
     deleteCustomOffer: async (id: string) => {
       try {
         await env.backend.call("freebies.deleteCustomOffer", { id });
-        showMoteHaloToast("已移除自定义条目");
+        showMoteHaloToast(t("freebies:store.customOfferDeleted"));
         await loadSnapshot(true);
       } catch (err) {
-        showMoteHaloToast(errMsg(err, "删除失败"), { tone: "error" });
+        showMoteHaloToast(errMsg(err, t("freebies:store.deleteFailed")), { tone: "error" });
       }
     },
 
@@ -175,22 +177,26 @@ function buildFreebiesFeedAndCheckinActions(ctx: FreebiesActionContext) {
           pendingToday?: number;
         };
         if (cancelRequested.delete("run_all_due_checkins")) {
-          showMoteHaloToast("已终止一键补签");
+          showMoteHaloToast(t("freebies:store.batchCancelled"));
           await loadSnapshot(true);
           return;
         }
         const triggered = sum.triggeredPlatforms ?? 0;
         if (triggered === 0) {
-          showMoteHaloToast("所有已接入的 AI 平台今日均已完成签到", { tone: "success" });
+          showMoteHaloToast(t("freebies:store.allCheckedIn"), { tone: "success" });
         } else {
           showMoteHaloToast(
-            `已补签 ${triggered} 个平台 · 今日完成 ${sum.doneToday ?? 0}/${sum.totalAccounts ?? 0}`,
+            t("freebies:store.batchDone", {
+              triggered,
+              done: sum.doneToday ?? 0,
+              total: sum.totalAccounts ?? 0,
+            }),
             { tone: (sum.pendingToday ?? 0) > 0 ? "warning" : "success" },
           );
         }
         await loadSnapshot(true);
       } catch (err) {
-        showMoteHaloToast(errMsg(err, "一键补签失败"), { tone: "error" });
+        showMoteHaloToast(errMsg(err, t("freebies:store.batchFailed")), { tone: "error" });
       } finally {
         if (!isDisposed()) set({ runningBatch: false });
       }
@@ -205,16 +211,16 @@ function buildFreebiesFeedAndCheckinActions(ctx: FreebiesActionContext) {
           cancelled?: boolean;
         };
         if (res.cancelled || cancelRequested.delete("run_all_due_checkins")) {
-          showMoteHaloToast("已终止签到");
+          showMoteHaloToast(t("freebies:store.checkinCancelled"));
           await loadSnapshot(true);
           return;
         }
-        showMoteHaloToast(`${res.displayName ?? platformId}：${res.lastMessage ?? "签到已触发"}`, {
+        showMoteHaloToast(`${res.displayName ?? platformId}: ${res.lastMessage ?? t("freebies:store.checkinTriggered")}`, {
           tone: "success",
         });
         await loadSnapshot(true);
       } catch (err) {
-        showMoteHaloToast(errMsg(err, "触发 AI 平台签到失败"), { tone: "error" });
+        showMoteHaloToast(errMsg(err, t("freebies:store.checkinFailed")), { tone: "error" });
       } finally {
         if (!isDisposed()) set({ runningBatch: false });
       }
@@ -236,21 +242,21 @@ function buildFreebiesProxyActions(ctx: FreebiesActionContext) {
     updatePolicy: async (policy: PolicyConfig) => {
       try {
         await env.backend.call("freebies.updatePolicy", policy);
-        showMoteHaloToast("同步策略已保存", { tone: "success" });
+        showMoteHaloToast(t("freebies:store.policySaved"), { tone: "success" });
         await loadSnapshot(true);
       } catch (err) {
-        showMoteHaloToast(errMsg(err, "保存策略失败"), { tone: "error" });
+        showMoteHaloToast(errMsg(err, t("freebies:store.policySaveFailed")), { tone: "error" });
       }
     },
 
     upsertProxy: async (payload: ProxyUpsertPayload) => {
       try {
         await env.backend.call("freebies.upsertProxy", payload);
-        showMoteHaloToast("代理配置已保存", { tone: "success" });
+        showMoteHaloToast(t("freebies:store.proxySaved"), { tone: "success" });
         await loadSnapshot(true);
         return true;
       } catch (err) {
-        showMoteHaloToast(errMsg(err, "保存代理失败"), { tone: "error" });
+        showMoteHaloToast(errMsg(err, t("freebies:store.proxySaveFailed")), { tone: "error" });
         return false;
       }
     },
@@ -258,10 +264,10 @@ function buildFreebiesProxyActions(ctx: FreebiesActionContext) {
     deleteProxy: async (id: string) => {
       try {
         await env.backend.call("freebies.deleteProxy", { id });
-        showMoteHaloToast("已删除代理");
+        showMoteHaloToast(t("freebies:store.proxyDeleted"));
         await loadSnapshot(true);
       } catch (err) {
-        showMoteHaloToast(errMsg(err, "删除代理失败"), { tone: "error" });
+        showMoteHaloToast(errMsg(err, t("freebies:store.proxyDeleteFailed")), { tone: "error" });
       }
     },
 
@@ -273,13 +279,13 @@ function buildFreebiesProxyActions(ctx: FreebiesActionContext) {
           lastError?: string;
         };
         if (view.lastError) {
-          showMoteHaloToast(`代理异常：${view.lastError}`, { tone: "error" });
+          showMoteHaloToast(t("freebies:store.proxyError", { error: view.lastError }), { tone: "error" });
         } else {
-          showMoteHaloToast(`代理连通正常 (${view.lastLatencyMs ?? 0}ms)`, { tone: "success" });
+          showMoteHaloToast(t("freebies:store.proxyOk", { ms: view.lastLatencyMs ?? 0 }), { tone: "success" });
         }
         await loadSnapshot(true);
       } catch (err) {
-        showMoteHaloToast(errMsg(err, "测试代理失败"), { tone: "error" });
+        showMoteHaloToast(errMsg(err, t("freebies:store.proxyTestFailed")), { tone: "error" });
       } finally {
         if (!isDisposed()) setProxyBusy(id, false);
       }
@@ -301,11 +307,11 @@ function buildFreebiesVaultActions(ctx: FreebiesActionContext) {
     upsertVaultKey: async (payload: VaultKeyUpsertPayload) => {
       try {
         await env.backend.call("freebies.upsertVaultKey", payload);
-        showMoteHaloToast("API Key 已加密存入保险箱", { tone: "success" });
+        showMoteHaloToast(t("freebies:store.keySaved"), { tone: "success" });
         await loadSnapshot(true);
         return true;
       } catch (err) {
-        showMoteHaloToast(errMsg(err, "保存 API Key 失败"), { tone: "error" });
+        showMoteHaloToast(errMsg(err, t("freebies:store.keySaveFailed")), { tone: "error" });
         return false;
       }
     },
@@ -320,7 +326,7 @@ function buildFreebiesVaultActions(ctx: FreebiesActionContext) {
         }
         return res;
       } catch (err) {
-        showMoteHaloToast(errMsg(err, "智能收纳 API Key 失败"), { tone: "error" });
+        showMoteHaloToast(errMsg(err, t("freebies:store.smartImportFailed")), { tone: "error" });
         return null;
       } finally {
         if (!isDisposed()) set({ importingKey: false });
@@ -330,10 +336,10 @@ function buildFreebiesVaultActions(ctx: FreebiesActionContext) {
     deleteVaultKey: async (id: string) => {
       try {
         await env.backend.call("freebies.deleteVaultKey", { id });
-        showMoteHaloToast("已删除保险箱条目");
+        showMoteHaloToast(t("freebies:store.keyDeleted"));
         await loadSnapshot(true);
       } catch (err) {
-        showMoteHaloToast(errMsg(err, "删除失败"), { tone: "error" });
+        showMoteHaloToast(errMsg(err, t("freebies:store.deleteFailed")), { tone: "error" });
       }
     },
 
@@ -346,13 +352,13 @@ function buildFreebiesVaultActions(ctx: FreebiesActionContext) {
           lastError?: string;
         };
         if (view.status === "healthy" || view.status === "expiring") {
-          showMoteHaloToast(`探活正常 (${view.lastLatencyMs ?? 0}ms)`, { tone: "success" });
+          showMoteHaloToast(t("freebies:store.probeOk", { ms: view.lastLatencyMs ?? 0 }), { tone: "success" });
         } else {
-          showMoteHaloToast(view.lastError || "探活异常", { tone: "warning" });
+          showMoteHaloToast(view.lastError || t("freebies:store.probeWarn"), { tone: "warning" });
         }
         await loadSnapshot(true);
       } catch (err) {
-        showMoteHaloToast(errMsg(err, "探活失败"), { tone: "error" });
+        showMoteHaloToast(errMsg(err, t("freebies:store.probeFailed")), { tone: "error" });
       } finally {
         if (!isDisposed()) setKeyBusy(id, false);
       }
@@ -363,14 +369,14 @@ function buildFreebiesVaultActions(ctx: FreebiesActionContext) {
       try {
         const res = await env.backend.call("freebies.probeAllVaultKeys", {});
         if (cancelRequested.delete("probe_all_vault_keys")) {
-          showMoteHaloToast("已终止批量探活");
+          showMoteHaloToast(t("freebies:store.probeAllCancelled"));
           await loadSnapshot(true);
           return;
         }
-        showMoteHaloToast(`批量探活完成：可用 ${res.healthy} / ${res.total}`, { tone: "success" });
+        showMoteHaloToast(t("freebies:store.probeAllDone", { healthy: res.healthy, total: res.total }), { tone: "success" });
         await loadSnapshot(true);
       } catch (err) {
-        showMoteHaloToast(errMsg(err, "批量探活失败"), { tone: "error" });
+        showMoteHaloToast(errMsg(err, t("freebies:store.probeAllFailed")), { tone: "error" });
       } finally {
         if (!isDisposed()) set({ runningBatch: false });
       }
@@ -380,9 +386,9 @@ function buildFreebiesVaultActions(ctx: FreebiesActionContext) {
       try {
         const res = await env.backend.call("freebies.copyVaultSnippet", { id, format });
         await env.backend.call("host.writeClipboard", { text: res.snippet });
-        showMoteHaloToast("已复制到剪贴板", { tone: "success" });
+        showMoteHaloToast(t("freebies:store.copied"), { tone: "success" });
       } catch (err) {
-        showMoteHaloToast(errMsg(err, "复制接入配置失败"), { tone: "error" });
+        showMoteHaloToast(errMsg(err, t("freebies:store.copyFailed")), { tone: "error" });
       }
     },
   };
@@ -405,7 +411,7 @@ export function createFreebiesStore(env: AppEnvironment): FreebiesStore {
       } catch (err) {
         if (disposed) return;
         set({ loading: false });
-        if (!silent) showMoteHaloToast(errMsg(err, "加载羊毛雷达数据失败"), { tone: "error" });
+        if (!silent) showMoteHaloToast(errMsg(err, t("freebies:store.loadFailed")), { tone: "error" });
       }
     };
 

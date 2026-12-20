@@ -3,7 +3,6 @@ package workbuddy
 import (
 	"context"
 	"encoding/json"
-	"fmt"
 	"math"
 	"strings"
 	"time"
@@ -11,6 +10,7 @@ import (
 	"motehalo/backend/internal/ai/hostenv"
 	"motehalo/backend/internal/ai/spi"
 	"motehalo/backend/internal/core/contract"
+	"motehalo/backend/internal/core/i18n"
 	"motehalo/backend/internal/feature/workbuddy/codec"
 	"motehalo/backend/internal/feature/workbuddy/session"
 )
@@ -32,8 +32,6 @@ const (
 	wbKeyTTL             = codec.KeyTTL
 	wbKeyRetryCooldown   = codec.KeyRetryCooldown
 	wbBindingMissingExit = codec.BindingMissingExit
-	wbKeyMismatchMsg     = codec.KeyMismatchMsg
-	wbCryptoInvalidMsg   = codec.CryptoInvalidMsg
 	wbOfficialKeyScript  = codec.OfficialKeyScript
 )
 
@@ -55,6 +53,8 @@ type (
 
 var (
 	decodePayload                      = codec.DecodePayload
+	wbKeyMismatchMsg                   = codec.KeyMismatchMsg
+	wbCryptoInvalidMsg                 = codec.CryptoInvalidMsg
 	decodeQuota                        = codec.DecodeQuota
 	DefaultSettings                    = codec.DefaultSettings
 	NormalizeSettings                  = codec.NormalizeSettings
@@ -96,17 +96,17 @@ func (p *Plugin) Descriptor() spi.PlatformDescriptor {
 		GlyphKind:   "workbuddy",
 		GlyphLayers: []contract.GlyphLayerSpec{{Path: wbBrandSVG, Opacity: 1.0}},
 		GlyphScale:  1.98,
-		Subtitle:    "腾讯 WorkBuddy 国内版 / WorkBuddy AI 国际版 5.6+/5.12+ 加密切号、积分包监控、CN 每日错峰签到与用量扫描",
+		Subtitle:    i18n.T("workbuddy.manifestDescription"),
 		Order:       30, DefaultPinned: true,
 		SupportsOAuth: true, SupportsCheckin: true, SupportsUsage: true, SupportsMulti: true, SupportsTokenKeepalive: true,
 		DefaultCurrency: "CNY",
 		Partitions: []spi.PathKeySpec{
-			{Key: PartitionCN, Label: "WorkBuddy 国内版"},
-			{Key: PartitionGlobal, Label: "WorkBuddy AI 国际版"},
+			{Key: PartitionCN, Label: i18n.T("workbuddy.partitionCN")},
+			{Key: PartitionGlobal, Label: i18n.T("workbuddy.partitionGlobal")},
 		},
 		PathKeys: []spi.PathKeySpec{
-			{Key: "workbuddy", Label: "WorkBuddy 国内版路径"},
-			{Key: "workbuddy_ai", Label: "WorkBuddy AI 国际版路径"},
+			{Key: "workbuddy", Label: i18n.T("workbuddy.pathCN")},
+			{Key: "workbuddy_ai", Label: i18n.T("workbuddy.pathGlobal")},
 		},
 	}
 }
@@ -164,17 +164,17 @@ func (p *Plugin) ProjectAccount(acc spi.StoredAccount, nowMs int64) spi.AccountP
 	}
 	if acc.RequiresReauth {
 		proj.Health, proj.Score = "abnormal", -100
-		proj.StatusWarning = spi.NonEmptyOr(acc.ReauthReason, "登录凭据失效，请重新登录")
+		proj.StatusWarning = spi.NonEmptyOr(acc.ReauthReason, i18n.T("workbuddy.reloginHint"))
 	} else if acc.QuotaError != "" {
 		proj.StatusWarning = acc.QuotaError
 	}
 
 	if q != nil {
 		if q.Unlimited {
-			proj.PrimaryMetric = "无限"
+			proj.PrimaryMetric = i18n.T("workbuddy.unlimited")
 			proj.RemainingPct = hostenv.IntPtr(100)
 			proj.Score = 100
-			proj.QuotaChips = append(proj.QuotaChips, spi.QuotaChip{Key: "credits", Label: "积分", Percentage: 100, ValueText: "无限", Tone: "success"})
+			proj.QuotaChips = append(proj.QuotaChips, spi.QuotaChip{Key: "credits", Label: i18n.T("workbuddy.labelCredits"), Percentage: 100, ValueText: i18n.T("workbuddy.unlimited"), Tone: "success"})
 		} else if q.HasTotalLeft || len(q.Groups) > 0 {
 			proj.PrimaryMetric = hostenv.FormatCompactCredits(q.TotalLeft)
 			var totCap float64
@@ -196,19 +196,19 @@ func (p *Plugin) ProjectAccount(acc spi.StoredAccount, nowMs int64) spi.AccountP
 				tone = "warning"
 			}
 			proj.QuotaChips = append(proj.QuotaChips, spi.QuotaChip{
-				Key: "credits", Label: "积分", Percentage: pct, ValueText: proj.PrimaryMetric, Tone: tone,
+				Key: "credits", Label: i18n.T("workbuddy.labelCredits"), Percentage: pct, ValueText: proj.PrimaryMetric, Tone: tone,
 			})
 			if q.Expiring24h > 0 {
 				proj.ExpiringSoon = true
 				proj.QuotaChips = append(proj.QuotaChips, spi.QuotaChip{
-					Key: "expiring", Label: "24h过期", Percentage: 20, ValueText: hostenv.FormatCompactCredits(q.Expiring24h), Tone: "warning",
+					Key: "expiring", Label: i18n.T("workbuddy.labelExpiring24h"), Percentage: 20, ValueText: hostenv.FormatCompactCredits(q.Expiring24h), Tone: "warning",
 				})
 			}
 		}
 		if q.NextExpiryAt > nowMs {
 			proj.ResetAtMs = q.NextExpiryAt
 			proj.ExpiresAtMs = q.NextExpiryAt
-			proj.ResetHint = "过期 " + hostenv.FormatShortResetDuration(q.NextExpiryAt-nowMs)
+			proj.ResetHint = i18n.T("workbuddy.expiresPrefix") + hostenv.FormatShortResetDuration(q.NextExpiryAt-nowMs)
 		}
 		if !q.DosageNormal && q.DosageMessage != "" && proj.StatusWarning == "" {
 			proj.StatusWarning = q.DosageMessage
@@ -234,9 +234,9 @@ func (p *Plugin) ProjectSummary(accs []spi.StoredAccount, activeID string, nowMs
 	}
 	sum.CheckedIn = checkedIn
 	if totalLeft > 0 {
-		sum.ExtraBadge = fmt.Sprintf("总余 %s", hostenv.FormatCompactCredits(totalLeft))
+		sum.ExtraBadge = i18n.T("workbuddy.totalLeftBadge", hostenv.FormatCompactCredits(totalLeft))
 		if expiring > 0 {
-			sum.ExtraBadgeHint = fmt.Sprintf("24h临期 %s", hostenv.FormatCompactCredits(expiring))
+			sum.ExtraBadgeHint = i18n.T("workbuddy.expiring24hHint", hostenv.FormatCompactCredits(expiring))
 			sum.ExtraBadgeTone = "warning"
 		}
 	}

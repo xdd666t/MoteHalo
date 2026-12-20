@@ -7,7 +7,9 @@ import (
 	"path/filepath"
 	"strings"
 
+	"motehalo/backend/internal/core/i18n"
 	"motehalo/backend/internal/core/persistence"
+	_ "motehalo/backend/internal/feature/settings/locales"
 )
 
 // BackupPreviewResult 向前端展示恢复前备份文件的元数据与包含内容统计（强制二次确认）。
@@ -59,7 +61,7 @@ func PreviewBackup(filePath, passphrase string) (BackupPreviewResult, *DecodedBa
 	clean := filepath.Clean(strings.TrimSpace(filePath))
 	info, err := os.Stat(clean)
 	if err != nil || info.IsDir() {
-		return BackupPreviewResult{}, nil, fmt.Errorf("备份文件不存在: %s", clean)
+		return BackupPreviewResult{}, nil, fmt.Errorf("%s", i18n.T("settings.backupNotFound", clean))
 	}
 	raw, err := os.ReadFile(clean)
 	if err != nil {
@@ -71,7 +73,7 @@ func PreviewBackup(filePath, passphrase string) (BackupPreviewResult, *DecodedBa
 		ExportedAt string `json:"exportedAt"`
 	}
 	if err = json.Unmarshal(raw, &probe); err != nil {
-		return BackupPreviewResult{}, nil, fmt.Errorf("不是合法的 MoteHalo JSON 备份文件: %w", err)
+		return BackupPreviewResult{}, nil, fmt.Errorf("%s: %w", i18n.T("settings.invalidBackupJSON"), err)
 	}
 
 	res := BackupPreviewResult{
@@ -91,26 +93,26 @@ func PreviewBackup(filePath, passphrase string) (BackupPreviewResult, *DecodedBa
 		}
 		var env encryptedBackupEnvelope
 		if err = json.Unmarshal(raw, &env); err != nil {
-			return res, nil, fmt.Errorf("解析加密信封失败: %w", err)
+			return res, nil, fmt.Errorf("%s: %w", i18n.T("settings.parseEnvelopeFailed"), err)
 		}
 		dec, decErr := persistence.DecryptWithPassphrase(passphrase, env.Salt, env.Nonce, env.Ciphertext, env.Iterations)
 		if decErr != nil {
-			return res, nil, fmt.Errorf("主密码错误或密文已损坏，解密失败")
+			return res, nil, fmt.Errorf("%s", i18n.T("settings.decryptFailed"))
 		}
 		if env.Compression == "gzip" {
 			dec, decErr = persistence.GzipDecompress(dec, 64*1024*1024)
 			if decErr != nil {
-				return res, nil, fmt.Errorf("解压加密备份失败: %w", decErr)
+				return res, nil, fmt.Errorf("%s: %w", i18n.T("settings.decompressFailed"), decErr)
 			}
 		}
 		plainBytes = dec
 	} else if probe.Format != "motehalo-backup-v1" {
-		return res, nil, fmt.Errorf("不支持的备份格式: %s", probe.Format)
+		return res, nil, fmt.Errorf("%s", i18n.T("settings.unsupportedFormat", probe.Format))
 	}
 
 	var bundle DecodedBackupBundle
 	if err = json.Unmarshal(plainBytes, &bundle); err != nil {
-		return res, nil, fmt.Errorf("解析备份数据结构失败: %w", err)
+		return res, nil, fmt.Errorf("%s: %w", i18n.T("settings.parseBundleFailed"), err)
 	}
 	res.Version = bundle.Version
 	if bundle.ExportedAt != "" {

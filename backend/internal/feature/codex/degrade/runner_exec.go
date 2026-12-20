@@ -11,6 +11,7 @@ import (
 
 	"motehalo/backend/internal/ai/hostenv"
 	"motehalo/backend/internal/ai/spi"
+	"motehalo/backend/internal/core/i18n"
 	"motehalo/backend/internal/feature/codex/appserver"
 	"motehalo/backend/internal/feature/codex/proto"
 )
@@ -158,7 +159,7 @@ func (e *Engine) runModelTraceInSession(
 			detail := e.formatDegradeError(itemCtx, opened.Account, opened.Payload, opened.Creds, opened.CLI.BinaryPath, err)
 			return degradeExecOutcome{
 				artifact: artifact, usage: totalUsage, responseModel: responseModel, reroutedFrom: reroutedFrom,
-				errMsg: fmt.Sprintf("第 %d/%d 轮失败：%s", rIdx+1, len(challenges), detail),
+				errMsg: i18n.T("codex.degradeRoundFailed", rIdx+1, len(challenges), detail),
 			}, latestRL
 		}
 		artifact.SubReplies[rIdx], artifact.SubExpectedCounts[rIdx] = res.Reply, ch.ExpectedCount
@@ -238,7 +239,7 @@ func (e *Engine) resolvePostRunQuota(
 
 func (e *Engine) formatDegradeError(ctx context.Context, acc spi.StoredAccount, pl proto.Payload, creds proto.Credentials, binaryPath string, err error) string {
 	if errors.Is(err, context.Canceled) {
-		return "已终止检测"
+		return i18n.T("codex.degradeCancelled")
 	}
 	if binaryPath != "" && e.deps.AppServer != nil {
 		e.deps.AppServer.MarkIncompatibleIfMethodNotFound(binaryPath, err)
@@ -247,31 +248,31 @@ func (e *Engine) formatDegradeError(ctx context.Context, acc spi.StoredAccount, 
 	if errors.As(err, &rpcErr) {
 		if rpcErr.IsDeviceLimited {
 			e.markDeviceLimited(ctx, acc.ID, pl)
-			return proto.DeviceLimitMsg
+			return proto.DeviceLimitMsg()
 		}
 		if rpcErr.IsRateLimited && e.deps.Svc.Host != nil {
 			e.deps.Svc.Host.RecordRateLimit(proto.PlatformID, acc.ID, 0, "codex_degrade_429", false)
 		}
 		if rpcErr.IsMethodNotFound {
-			return "当前本机 Codex CLI 版本过低，不支持 app-server 协议，请点击「一键升级 CLI」后重试"
+			return i18n.T("codex.degradeCliTooLowRetry")
 		}
 	}
 	if proto.IsDeviceLimitMessage([]byte(err.Error())) {
 		e.markDeviceLimited(ctx, acc.ID, pl)
-		return proto.DeviceLimitMsg
+		return proto.DeviceLimitMsg()
 	}
 	if errors.Is(err, context.DeadlineExceeded) {
-		return "官方 Codex CLI app-server 执行总超时，请检查网络代理或切换低思考强度后重试"
+		return i18n.T("codex.degradeTimeout")
 	}
 	return appserver.RedactError(creds, err.Error())
 }
 
 func (e *Engine) markDeviceLimited(ctx context.Context, accID string, pl proto.Payload) {
 	pl.DeviceRestricted = true
-	pl.DeviceRestrictedReason = proto.DeviceLimitMsg
+	pl.DeviceRestrictedReason = proto.DeviceLimitMsg()
 	if e.deps.Svc.Store != nil {
 		_, _ = e.deps.Svc.Store.ApplyAccountMutation(ctx, accID, spi.AccountMutation{
-			Payload: hostenv.MustMarshalJSON(pl), QuotaError: hostenv.StrPtr(proto.DeviceLimitMsg),
+			Payload: hostenv.MustMarshalJSON(pl), QuotaError: hostenv.StrPtr(proto.DeviceLimitMsg()),
 		})
 	}
 }

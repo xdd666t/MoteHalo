@@ -8,6 +8,7 @@
   "include": ["src"],
   "references": [
     { "path": "../../core/navigation" },
+    { "path": "../../core/i18n" },
     { "path": "../../core/design-system" },
     { "path": "../../ai/sdk" },
     { "path": "../../ai/workbench" }

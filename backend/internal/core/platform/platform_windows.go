@@ -9,6 +9,8 @@ import (
 	"strings"
 	"syscall"
 	"unsafe"
+
+	"motehalo/backend/internal/core/i18n"
 )
 
 func joinHint(base string, elems ...string) string {
@@ -121,7 +123,7 @@ func MoveToTrash(paths []string) error {
 		}
 		abs, err := filepath.Abs(p)
 		if err != nil {
-			return fmt.Errorf("无法解析路径 %s: %w", p, err)
+			return fmt.Errorf("%s: %w", i18n.T("core.platform.resolvePathFailed", p), err)
 		}
 		if _, statErr := os.Stat(abs); statErr != nil {
 			if os.IsNotExist(statErr) {
@@ -139,7 +141,7 @@ func MoveToTrash(paths []string) error {
 	for _, p := range cleaned {
 		encoded, err := syscall.UTF16FromString(p)
 		if err != nil {
-			return fmt.Errorf("无效路径字符 (%s): %w", p, err)
+			return fmt.Errorf("%s: %w", i18n.T("core.platform.invalidPathChars", p), err)
 		}
 		utf16Buf = append(utf16Buf, encoded...)
 	}
@@ -152,10 +154,10 @@ func MoveToTrash(paths []string) error {
 	}
 	ret, _, _ := procSHFileOperationW.Call(uintptr(unsafe.Pointer(&op)))
 	if ret != 0 {
-		return fmt.Errorf("移入 Windows 回收站失败 (SHFileOperationW 返回码 0x%x)", ret)
+		return fmt.Errorf("%s", i18n.T("core.platform.winMoveToTrashFailed", ret))
 	}
 	if op.fAnyOperationsAborted != 0 {
-		return fmt.Errorf("移入回收站操作被中止")
+		return fmt.Errorf("%s", i18n.T("core.platform.moveToTrashAborted"))
 	}
 	return nil
 }

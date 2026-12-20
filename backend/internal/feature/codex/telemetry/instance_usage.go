@@ -16,7 +16,9 @@ import (
 	"motehalo/backend/internal/ai/hostenv"
 	"motehalo/backend/internal/ai/spi"
 	"motehalo/backend/internal/ai/usage"
+	"motehalo/backend/internal/core/i18n"
 	"motehalo/backend/internal/core/persistence"
+	_ "motehalo/backend/internal/feature/codex/locales"
 	"motehalo/backend/internal/feature/codex/proto"
 	"motehalo/backend/internal/feature/codex/sessionfix"
 	"motehalo/backend/internal/feature/codex/rollout"
@@ -102,7 +104,7 @@ func (e *Engine) PreflightInstance(_ context.Context, _ spi.ManagedInstance, acc
 	if acc != nil {
 		pl := proto.DecodePayload(*acc)
 		if err := proto.ValidateSwitchPreconditions(*acc, pl); err != nil {
-			checks = append(checks, spi.InstancePreflightCheck{Key: "codex_auth", Label: "Codex 账号状态", Status: "block", Message: err.Error()})
+			checks = append(checks, spi.InstancePreflightCheck{Key: "codex_auth", Label: i18n.T("codex.instPreflightLabel"), Status: "block", Message: err.Error()})
 		}
 	}
 	return checks
@@ -127,11 +129,11 @@ func (e *Engine) PrepareInstanceLaunch(ctx context.Context, req spi.InstanceLaun
 
 	target := e.deps.ResolveExecutable(req.CustomPaths)
 	if target.ExePath == "" {
-		return spi.InstanceLaunchSpec{}, errors.New("未找到 Codex Desktop 可执行文件，" + hostenv.ClientPathSettingsHint + "，或改用 CLI 启动模式")
+		return spi.InstanceLaunchSpec{}, errors.New(i18n.T("codex.instNoDesktopExe", hostenv.ClientPathSettingsHint()))
 	}
 	appDataDir := filepath.Join(req.Instance.ProfileDir, "codex-app-data")
 	if err := os.MkdirAll(appDataDir, 0o700); err != nil {
-		return spi.InstanceLaunchSpec{}, fmt.Errorf("创建 Codex Desktop 实例数据目录失败: %w", err)
+		return spi.InstanceLaunchSpec{}, fmt.Errorf("%s: %w", i18n.T("codex.instCreateDataDirFailed"), err)
 	}
 	env = append(env, "CODEX_ELECTRON_USER_DATA_PATH="+appDataDir)
 	args := append([]string{"--user-data-dir=" + appDataDir}, req.ProxyFlags...)
@@ -151,11 +153,11 @@ func (e *Engine) writeInstanceBoundAuth(ctx context.Context, profileDir string, 
 	if strings.EqualFold(pl.AuthMode, "apikey") && strings.TrimSpace(pl.APIBaseURL) != "" && strings.TrimSpace(pl.BoundOAuthAccountID) != "" && e.deps.Svc.Store != nil {
 		boundAcc, found, err := e.deps.Svc.Store.GetAccount(ctx, strings.TrimSpace(pl.BoundOAuthAccountID))
 		if err != nil || !found {
-			return errors.New("该 API Key 绑定的 OAuth 账号不存在，请重新绑定后再启动实例")
+			return errors.New(i18n.T("codex.instBoundOAuthMissing"))
 		}
 		boundPL := proto.DecodePayload(boundAcc)
 		if strings.EqualFold(boundPL.AuthMode, "apikey") {
-			return errors.New("绑定的账号不是 OAuth 账号，请重新选择")
+			return errors.New(i18n.T("codex.instBoundNotOAuth"))
 		}
 		authPL, authCreds, bearerToken = boundPL, e.deps.OpenCredentials(boundAcc), strings.TrimSpace(creds.APIKey)
 	}
@@ -171,7 +173,7 @@ func (e *Engine) writeInstanceBoundAuth(ctx context.Context, profileDir string, 
 	}
 	instLabel := spi.NonEmptyOr(acc.DisplayName, acc.Identity)
 	if _, cfgErr := proto.SyncConfigTOMLForSwitchWithBearer(filepath.Join(profileDir, "config.toml"), pl, instLabel, bearerToken); cfgErr != nil {
-		return fmt.Errorf("同步实例 config.toml 失败: %w", cfgErr)
+		return fmt.Errorf("%s: %w", i18n.T("codex.instSyncConfigFailed"), cfgErr)
 	}
 	backupRoot := ""
 	if e.deps.Svc.Host != nil {
@@ -250,10 +252,10 @@ func (e *Engine) syncSharedAssets(profileDir string) {
 func (e *Engine) UsageCapabilities() spi.UsageCapabilities {
 	return spi.UsageCapabilities{
 		Platform: proto.PlatformID, Mode: "token_full", SourceKind: "local",
-		SourceLabel: "本机 ~/.codex/sessions & WSL JSONL",
+		SourceLabel: i18n.T("codex.usageSourceLabel"),
 		HasCacheMetrics: true, HasLatencyMetrics: true, HasErrorEvents: true,
 		HasBucketPrediction: true, HasPricingTable: true, HasSmartRefresh: true, CanManualSync: true,
-		DataSourceHint: "自动解析本机及 WSL 的 Codex rollout-*.jsonl，并按切号时间线精确归因多账号。",
+		DataSourceHint: i18n.T("codex.usageDataSourceHint"),
 	}
 }
 
@@ -394,13 +396,13 @@ func (e *Engine) BuildAccountUsageSummary(ctx context.Context, acc spi.StoredAcc
 		RequestCount: st.RequestCount, SuccessCount: st.SuccessCount, ErrorCount: st.ErrorCount,
 		TotalTokens: st.TotalTokens, InputTokens: st.InputTokens, CacheReadTokens: st.CacheReadTokens, OutputTokens: st.OutputTokens,
 		CacheHitPercent: st.CacheHitPercent, CostUsd: st.CostUsd, ObservedCostUsd: st.CostUsd, EstimatedTotalCostUsd: st.CostUsd,
-		CacheSavingsUsd: st.CacheSavingsUsd, MetricMode: "usd_budget", PeriodLabel: "周额", SyncStatus: "ready",
+		CacheSavingsUsd: st.CacheSavingsUsd, MetricMode: "usd_budget", PeriodLabel: i18n.T("codex.usagePeriodWeekly"), SyncStatus: "ready",
 	}
 	if q != nil && e.Calibrator != nil {
 		e.attachCalibratedBuckets(&sum, acc, pl, q, key, win, winSpan, st, events, rates, pricingMode, nowMs)
 	}
 	if sum.PredictionSource == "prior" || sum.PredictedWeeklyUsd <= 0 {
-		sum.MetricMode, sum.PeriodLabel = "usd_spent_only", "本周消费"
+		sum.MetricMode, sum.PeriodLabel = "usd_spent_only", i18n.T("codex.usagePeriodThisWeek")
 	}
 	return sum
 }
@@ -414,7 +416,7 @@ func buildAPIKeyUsageSummary(acc spi.StoredAccount, key string, events []spi.Usa
 		RequestCount: st.RequestCount, SuccessCount: st.SuccessCount, ErrorCount: st.ErrorCount,
 		TotalTokens: st.TotalTokens, InputTokens: st.InputTokens, CacheReadTokens: st.CacheReadTokens, OutputTokens: st.OutputTokens,
 		CacheHitPercent: st.CacheHitPercent, CostUsd: st.CostUsd, CacheSavingsUsd: st.CacheSavingsUsd,
-		MetricMode: "usd_spent_only", PeriodLabel: "近7天", PredictionSource: "prior", PredictionConfidence: "prior", SyncStatus: "ready",
+		MetricMode: "usd_spent_only", PeriodLabel: i18n.T("codex.usagePeriodLast7d"), PredictionSource: "prior", PredictionConfidence: "prior", SyncStatus: "ready",
 	}
 }
 
@@ -492,7 +494,7 @@ func (e *Engine) estimateHourlySummaryBucket(
 	rPct := proto.RemoteAnchorPct(q.HourlyPercentage, q.HourlyRemotePercentage, q.HourlyLive)
 	first5h := codexFirstEventInWindow(events, key, cycStart, anchorAt)
 	b := e.Calibrator.EstimateOnly(e.buildCodexBucketInput(
-		q, key, pl.PlanType, pricingMode, "5h", "5h", "5 小时窗口",
+		q, key, pl.PlanType, pricingMode, "5h", "5h", i18n.T("codex.usageLabel5h"),
 		float64(rPct)/100.0, q.HourlyResetAt, winMs, histTrunc, first5h, nil,
 	), cCost, cTok, cReqs, cUnp, anchorAt)
 	if anchorAt < nowMs {
@@ -533,7 +535,7 @@ func (e *Engine) applyWeeklySummaryBucket(
 	histTrunc := usage.HasUnattributedEventsWindow(events, nil, cycStart, at)
 	extraCPs, firstWk := e.codexWeeklyStreamCheckpoints(q, key, events, cycStart, at, rates, pricingMode)
 	b := e.Calibrator.EstimateOnly(e.buildCodexBucketInput(
-		q, key, pl.PlanType, pricingMode, "7d", "weekly", "7 天窗口",
+		q, key, pl.PlanType, pricingMode, "7d", "weekly", i18n.T("codex.usageLabel7d"),
 		1-used/100, q.WeeklyResetAt, winSpan, histTrunc, firstWk, extraCPs,
 	), cCost, cTok, cReqs, cUnp, at)
 	if q.WeeklyResetAt > nowMs && (st.CostUsd > 0 || st.RequestCount > 0) {
@@ -548,10 +550,10 @@ func (e *Engine) applyWeeklySummaryBucket(
 	sum.PredictionConfidence = b.Confidence
 	sum.TotalCleanDeltaFrac = b.TotalCleanDeltaFrac
 	sum.CalibratedCycleCount = b.CalibratedCycleCount
-	sum.BudgetScopeLabel = "7 天周额"
+	sum.BudgetScopeLabel = i18n.T("codex.usageBudgetScope7d")
 	sum.CalibrationNote = usage.FormatBucketCalibrationNote(b)
 	if b.Source == "calibrated" && (histTrunc || cUnp > 0) {
-		sum.SyncHint = "有未归属或未计价的请求，周额估算可能偏低"
+		sum.SyncHint = i18n.T("codex.usageUnattributedHint")
 	}
 	sum.SyncedOtherCostUsd = b.SyncedOtherCostUsd
 	sum.SyncedDeviceCount = b.SyncedDeviceCount

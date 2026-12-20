@@ -1,6 +1,7 @@
 import React from "react";
 import { Activity, Clock, Gauge, ShieldAlert, ShieldCheck, UserCog, X } from "lucide-react";
 import { MoteHaloBadge } from "@motehalo/core-design-system";
+import { t, useAppLocale } from "@motehalo/core-i18n";
 import {
   PlatformBrandIcon,
   getAIPlatformPlugin,
@@ -26,13 +27,13 @@ export interface DetailHeaderBarProps {
 
 const TAB_ITEMS: ReadonlyArray<{
   readonly id: AccountDetailTab;
-  readonly label: string;
+  readonly labelKey: string;
   readonly icon: React.ComponentType<{ size?: number; className?: string }>;
 }> = [
-  { id: "quota", label: "配额明细", icon: Gauge },
-  { id: "risk", label: "风控时间线", icon: ShieldAlert },
-  { id: "profile", label: "档案与隔离环境", icon: UserCog },
-  { id: "local", label: "本机记录", icon: Activity },
+  { id: "quota", labelKey: "aiWorkbench:detail.tabQuota", icon: Gauge },
+  { id: "risk", labelKey: "aiWorkbench:detail.tabRisk", icon: ShieldAlert },
+  { id: "profile", labelKey: "aiWorkbench:detail.tabProfile", icon: UserCog },
+  { id: "local", labelKey: "aiWorkbench:detail.tabLocal", icon: Activity },
 ];
 
 export const DetailHeaderBar: React.FC<DetailHeaderBarProps> = ({
@@ -46,6 +47,7 @@ export const DetailHeaderBar: React.FC<DetailHeaderBarProps> = ({
   onChangeTab,
   onClose,
 }) => {
+  useAppLocale();
   const plugin = getAIPlatformPlugin(account.platform);
   const softBg = plugin?.brandSoftBg ?? "var(--motehalo-accent-soft)";
   const accent = plugin?.brandColorLight ?? "var(--motehalo-accent)";
@@ -95,7 +97,7 @@ export const DetailHeaderBar: React.FC<DetailHeaderBarProps> = ({
                 </MoteHaloBadge>
               ) : (
                 <MoteHaloBadge tone="success" dot>
-                  运行正常
+                  {t("aiWorkbench:detail.statusNormal")}
                 </MoteHaloBadge>
               )}
             </div>
@@ -104,29 +106,29 @@ export const DetailHeaderBar: React.FC<DetailHeaderBarProps> = ({
               style={{ color: "var(--motehalo-text-tertiary)" }}
             >
               <span>{plugin?.displayName ?? account.platform}</span>
-              {groupName && <span>分组：{groupName}</span>}
+              {groupName && <span>{t("aiWorkbench:detail.groupPrefix", { name: groupName })}</span>}
               <span className="inline-flex items-center gap-1 tabular-nums">
                 {totalRiskCount > 0 ? (
                   <>
                     <ShieldAlert size={11} style={{ color: "var(--motehalo-danger)" }} />
-                    <span>累计风控 {totalRiskCount} 次</span>
+                    <span>{t("aiWorkbench:detail.riskCountTotal", { count: totalRiskCount })}</span>
                   </>
                 ) : (
                   <>
                     <ShieldCheck size={11} style={{ color: "var(--motehalo-success)" }} />
-                    <span>暂无风控记录</span>
+                    <span>{t("aiWorkbench:detail.riskCountZero")}</span>
                   </>
                 )}
               </span>
               {activeDuration ? (
                 <span className="inline-flex items-center gap-1 tabular-nums" style={{ color: "var(--motehalo-danger)" }}>
                   <Clock size={11} />
-                  <span>当前已持续 {activeDuration}</span>
+                  <span>{t("aiWorkbench:detail.activeDuration", { dur: activeDuration })}</span>
                 </span>
               ) : riskSummary?.lastRecoveredAt ? (
                 <span className="inline-flex items-center gap-1 tabular-nums">
                   <Clock size={11} />
-                  <span>最近恢复 {formatRelativeAgo(riskSummary.lastRecoveredAt, nowMs)}</span>
+                  <span>{t("aiWorkbench:detail.lastRecovered", { ago: formatRelativeAgo(riskSummary.lastRecoveredAt, nowMs) })}</span>
                 </span>
               ) : null}
             </div>
@@ -136,7 +138,7 @@ export const DetailHeaderBar: React.FC<DetailHeaderBarProps> = ({
         <button
           type="button"
           onClick={onClose}
-          aria-label="关闭弹窗"
+          aria-label={t("aiWorkbench:detail.closeAria")}
           data-testid="account-detail-close"
           className="motehalo-focus-ring inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-[9px] transition-colors cursor-pointer"
           style={{ color: "var(--motehalo-text-tertiary)" }}
@@ -148,7 +150,7 @@ export const DetailHeaderBar: React.FC<DetailHeaderBarProps> = ({
       {/* 固定高度 4 Tab 导航条 */}
       <div
         role="tablist"
-        aria-label="账号详情分页"
+        aria-label={t("aiWorkbench:detail.tabsAria")}
         className="flex items-center gap-1 px-5 pb-2.5"
       >
         {TAB_ITEMS.map((tab) => {
@@ -169,7 +171,7 @@ export const DetailHeaderBar: React.FC<DetailHeaderBarProps> = ({
               }}
             >
               <Icon size={13} className="shrink-0" />
-              <span>{tab.label}</span>
+              <span>{t(tab.labelKey)}</span>
               {tab.id === "risk" && riskCount > 0 && (
                 <span
                   className="inline-flex min-w-[18px] items-center justify-center rounded-full px-1.5 py-0.5 font-mono text-[10px] leading-none tabular-nums"

@@ -18,6 +18,7 @@ import (
 
 	"motehalo/backend/internal/ai/spi"
 	netutil "motehalo/backend/internal/core/http"
+	"motehalo/backend/internal/core/i18n"
 	"motehalo/backend/internal/feature/codex/proto"
 )
 
@@ -142,11 +143,11 @@ func (m *Manager) GetCLIStatus(ctx context.Context) proto.CodexCLIStatus {
 // StartCLIInstall 启动官方 Codex CLI 一键安装或优雅升级（免 Node.js，SHA-512 校验，先排空在途子进程再原子替换）。
 func (m *Manager) StartCLIInstall() (proto.CodexCLIStatus, error) {
 	if codexNpmPlatformSuffix() == "" {
-		return proto.CodexCLIStatus{}, errors.New("当前操作系统/架构暂不支持自动安装或升级 Codex CLI")
+		return proto.CodexCLIStatus{}, errors.New(i18n.T("codex.cliAutoInstallUnsupported"))
 	}
 	targetPath := m.managedCodexCLIPath()
 	if targetPath == "" {
-		return proto.CodexCLIStatus{}, errors.New("MoteHalo 数据目录不可用，无法确定 Codex CLI 安装路径")
+		return proto.CodexCLIStatus{}, errors.New(i18n.T("codex.cliDataDirUnavailable"))
 	}
 
 	m.cliInstallMu.Lock()
@@ -163,7 +164,7 @@ func (m *Manager) StartCLIInstall() (proto.CodexCLIStatus, error) {
 	initial := proto.CodexCLIStatus{
 		Available: false, Compatible: false, CanUpgrade: true,
 		InstallDir: filepath.Dir(targetPath), Installing: true,
-		InstallPhase: "checking", Message: "正在查询官方 Codex CLI 最新版本...",
+		InstallPhase: "checking", Message: i18n.T("codex.cliCheckingLatest"),
 	}
 	job := &cliInstallJob{status: initial, cancel: cancel}
 	m.cliInstallJob = job
@@ -242,7 +243,7 @@ func (m *Manager) runCodexCLIInstallJob(ctx context.Context, job *cliInstallJob,
 		m.updateCLIInstallJob(job, func(s *proto.CodexCLIStatus) {
 			s.Available, s.Compatible, s.CompatReason = true, true, ""
 			s.BinaryPath, s.Version, s.LatestVersion, s.UpdateAvailable, s.Source = targetPath, ver, ver, false, "motehalo_managed"
-			s.Installing, s.InstallPhase, s.InstallError, s.Message = false, "installed", "", "官方 Codex CLI 已就绪"
+			s.Installing, s.InstallPhase, s.InstallError, s.Message = false, "installed", "", i18n.T("codex.cliReady")
 		})
 		if m.deps.Svc.Events != nil {
 			m.deps.Svc.Events.NotifyPlatformChanged(proto.PlatformID)
@@ -252,7 +253,7 @@ func (m *Manager) runCodexCLIInstallJob(ctx context.Context, job *cliInstallJob,
 	m.updateCLIInstallJob(job, func(s *proto.CodexCLIStatus) {
 		s.Available, s.Installing = false, false
 		if cancelled {
-			s.InstallPhase, s.InstallError, s.Message = "cancelled", "", "已取消安装"
+			s.InstallPhase, s.InstallError, s.Message = "cancelled", "", i18n.T("codex.cliInstallCancelled")
 		} else {
 			s.InstallPhase, s.InstallError, s.Message = "failed", errMsg, errMsg
 		}
@@ -270,12 +271,12 @@ func (m *Manager) executeCodexCLIInstall(ctx context.Context, job *cliInstallJob
 	}
 	m.updateCLIInstallJob(job, func(s *proto.CodexCLIStatus) {
 		s.TargetVersion, s.LatestVersion, s.InstallPhase = asset.Version, asset.Version, "downloading"
-		s.Message = fmt.Sprintf("正在从 %s 下载官方 Codex CLI v%s...", asset.SourceName, asset.Version)
+		s.Message = i18n.T("codex.cliDownloadingFrom", asset.SourceName, asset.Version)
 	})
 
 	tmpDir, err := os.MkdirTemp("", "motehalo-codex-cli-*")
 	if err != nil {
-		return "", "创建临时下载目录失败: " + err.Error(), false
+		return "", i18n.T("codex.cliCreateTempDirFailed", err.Error()), false
 	}
 	defer os.RemoveAll(tmpDir)
 
@@ -284,13 +285,13 @@ func (m *Manager) executeCodexCLIInstall(ctx context.Context, job *cliInstallJob
 		return "", dlErr, isCancelled
 	}
 	m.updateCLIInstallJob(job, func(s *proto.CodexCLIStatus) {
-		s.InstallPhase, s.Message = "verifying", "正在校验下载包完整性..."
+		s.InstallPhase, s.Message = "verifying", i18n.T("codex.cliVerifyingArchive")
 	})
 	if err := verifyCodexArchiveIntegrity(archivePath, asset.SHA512Hex, asset.SHA1Hex); err != nil {
 		return "", err.Error(), false
 	}
 	m.updateCLIInstallJob(job, func(s *proto.CodexCLIStatus) {
-		s.InstallPhase, s.Message = "installing", "正在验证新版本并优雅替换二进制..."
+		s.InstallPhase, s.Message = "installing", i18n.T("codex.cliReplacingBinary")
 	})
 	return m.stageAndPublishCodexBinary(ctx, archivePath, asset.Version, targetPath)
 }
@@ -298,7 +299,7 @@ func (m *Manager) executeCodexCLIInstall(ctx context.Context, job *cliInstallJob
 func (m *Manager) stageAndPublishCodexBinary(ctx context.Context, archivePath, assetVersion, targetPath string) (string, string, bool) {
 	targetDir := filepath.Dir(targetPath)
 	if err := os.MkdirAll(targetDir, 0o755); err != nil {
-		return "", "创建安装目录失败: " + err.Error(), false
+		return "", i18n.T("codex.cliCreateInstallDirFailed", err.Error()), false
 	}
 	stagedExt := ""
 	if runtime.GOOS == "windows" {
@@ -323,7 +324,7 @@ func (m *Manager) stageAndPublishCodexBinary(ctx context.Context, archivePath, a
 		return "", "", true
 	}
 	if verErr != nil || verRes.ExitCode != 0 {
-		return "", "已下载的 Codex CLI 预检 --version 失败，已自动清理", false
+		return "", i18n.T("codex.cliPrecheckVersionFailed"), false
 	}
 	verifiedVer := assetVersion
 	combined := strings.TrimSpace(string(verRes.Stdout) + "\n" + string(verRes.Stderr))
@@ -334,7 +335,7 @@ func (m *Manager) stageAndPublishCodexBinary(ctx context.Context, archivePath, a
 	// 优雅排空在途 MoteHalo app-server 子进程，避免 Windows 替换二进制时触发文件占用锁。
 	m.DrainActiveSessions(4 * time.Second)
 	if err := atomicPublishCodexBinary(stagedPath, targetPath); err != nil {
-		return "", "写入目标目录失败（请确认没有旧版 codex.exe 正在占用）: " + err.Error(), false
+		return "", i18n.T("codex.cliWriteTargetFailed", err.Error()), false
 	}
 	cleanupStaged = false
 	return verifiedVer, "", false
@@ -347,7 +348,7 @@ func (m *Manager) buildCodexInstallHTTPClient() *http.Client {
 		},
 		CheckRedirect: func(req *http.Request, via []*http.Request) error {
 			if len(via) >= 6 {
-				return errors.New("下载重定向次数过多")
+				return errors.New(i18n.T("codex.cliTooManyRedirects"))
 			}
 			return m.validateCodexInstallURL(req.URL.String())
 		},
@@ -357,21 +358,21 @@ func (m *Manager) buildCodexInstallHTTPClient() *http.Client {
 func (m *Manager) validateCodexInstallURL(raw string) error {
 	u, err := url.Parse(strings.TrimSpace(raw))
 	if err != nil || u.User != nil {
-		return errors.New("下载地址格式非法")
+		return errors.New(i18n.T("codex.cliInvalidDownloadURL"))
 	}
 	host := u.Hostname()
 	if m.CodexInstallAllowLoopback && (host == "127.0.0.1" || host == "localhost") && (u.Scheme == "http" || u.Scheme == "https") {
 		return nil
 	}
 	if u.Scheme != "https" {
-		return errors.New("仅允许通过 HTTPS 下载官方 Codex CLI")
+		return errors.New(i18n.T("codex.cliHTTPSOnly"))
 	}
 	for _, allowed := range codexAllowedInstallHosts {
 		if strings.EqualFold(host, allowed) {
 			return nil
 		}
 	}
-	return fmt.Errorf("拒绝从非官方域名下载: %s", host)
+	return errors.New(i18n.T("codex.cliUnofficialDomain", host))
 }
 
 func (m *Manager) resolveCodexCLIReleaseAsset(ctx context.Context, client *http.Client) (codexCLIReleaseAsset, error) {
@@ -387,7 +388,7 @@ func (m *Manager) resolveCodexCLIReleaseAsset(ctx context.Context, client *http.
 	if ghAsset, ghErr := m.fetchCodexAssetFromGitHub(ctx, client, ghURL); ghErr == nil {
 		return ghAsset, nil
 	} else {
-		return codexCLIReleaseAsset{}, fmt.Errorf("查询官方 Codex CLI 版本失败（请检查网络或系统代理）：npm=%v；GitHub=%v", err, ghErr)
+		return codexCLIReleaseAsset{}, errors.New(i18n.T("codex.cliFetchVersionFailed", err.Error(), ghErr.Error()))
 	}
 }
 
@@ -405,7 +406,7 @@ func (m *Manager) fetchCodexAssetFromNpm(ctx context.Context, client *http.Clien
 		Version string `json:"version"`
 	}
 	if json.Unmarshal(body, &root) != nil || strings.TrimSpace(root.Version) == "" {
-		return codexCLIReleaseAsset{}, errors.New("npm 最新版本清单缺少版本号")
+		return codexCLIReleaseAsset{}, errors.New(i18n.T("codex.cliNpmMissingVersion"))
 	}
 	ver := strings.TrimSpace(root.Version)
 	platURL := fmt.Sprintf("%s/@openai/codex/%s-%s", baseURL, url.PathEscape(ver), suffix)
@@ -424,7 +425,7 @@ func (m *Manager) fetchCodexAssetFromNpm(ctx context.Context, client *http.Clien
 		} `json:"dist"`
 	}
 	if json.Unmarshal(platBody, &plat) != nil || strings.TrimSpace(plat.Dist.Tarball) == "" {
-		return codexCLIReleaseAsset{}, errors.New("npm 平台二进制清单缺少下载地址")
+		return codexCLIReleaseAsset{}, errors.New(i18n.T("codex.cliNpmMissingTarball"))
 	}
 	if err := m.validateCodexInstallURL(plat.Dist.Tarball); err != nil {
 		return codexCLIReleaseAsset{}, err
@@ -437,7 +438,7 @@ func (m *Manager) fetchCodexAssetFromNpm(ctx context.Context, client *http.Clien
 	}
 	return codexCLIReleaseAsset{
 		Version: ver, URL: strings.TrimSpace(plat.Dist.Tarball), SHA512Hex: sha512Hex,
-		SHA1Hex: strings.ToLower(strings.TrimSpace(plat.Dist.Shasum)), SourceName: "npm 官方源",
+		SHA1Hex: strings.ToLower(strings.TrimSpace(plat.Dist.Shasum)), SourceName: i18n.T("codex.cliNpmSourceName"),
 	}, nil
 }
 
@@ -458,7 +459,7 @@ func (m *Manager) fetchCodexAssetFromGitHub(ctx context.Context, client *http.Cl
 		} `json:"assets"`
 	}
 	if json.Unmarshal(body, &rel) != nil {
-		return codexCLIReleaseAsset{}, errors.New("GitHub Release 清单解析失败")
+		return codexCLIReleaseAsset{}, errors.New(i18n.T("codex.cliGitHubManifestParseFailed"))
 	}
 	ver := strings.TrimPrefix(strings.TrimPrefix(strings.TrimSpace(rel.TagName), "rust-v"), "v")
 	for _, a := range rel.Assets {
@@ -469,7 +470,7 @@ func (m *Manager) fetchCodexAssetFromGitHub(ctx context.Context, client *http.Cl
 			return codexCLIReleaseAsset{Version: ver, URL: strings.TrimSpace(a.BrowserDownloadURL), SourceName: "GitHub Releases"}, nil
 		}
 	}
-	return codexCLIReleaseAsset{}, fmt.Errorf("未找到适配当前平台的发布包 (%s)", wantName)
+	return codexCLIReleaseAsset{}, errors.New(i18n.T("codex.cliNoAssetForPlatform", wantName))
 }
 
 func fetchSmallJSON(ctx context.Context, client *http.Client, rawURL string) ([]byte, error) {
@@ -491,7 +492,7 @@ func fetchSmallJSON(ctx context.Context, client *http.Client, rawURL string) ([]
 	}
 	raw, err := io.ReadAll(io.LimitReader(resp.Body, codexMetaMaxBytes+1))
 	if err != nil || len(raw) > codexMetaMaxBytes {
-		return nil, errors.New("元数据响应超限或读取失败")
+		return nil, errors.New(i18n.T("codex.cliMetadataReadFailed"))
 	}
 	return raw, nil
 }

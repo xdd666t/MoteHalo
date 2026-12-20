@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"golang.org/x/sys/windows"
+	"motehalo/backend/internal/core/i18n"
 	"motehalo/backend/internal/core/process/wininspect"
 )
 
@@ -183,7 +184,7 @@ func stopProcessTreePlatform(ctx context.Context, imageNames []string, pathSubst
 		entries, remRoots, remAll = collect()
 	}
 	if _, _, rem := collect(); len(rem) > 0 {
-		return fmt.Errorf("部分进程未能退出 (PID: %v)", rem)
+		return fmt.Errorf("%s", i18n.T("core.process.someProcessesDidNotExit", rem))
 	}
 	reportStopProgress(ctx, StopProgress{Phase: "done", Elapsed: time.Since(startedAt), UsedForceFallback: true})
 	return nil
@@ -320,7 +321,7 @@ func detectStoreAppPlatform(packageNames []string, appIDPrefixes []string, subEx
 func launchStoreAppPlatform(ctx context.Context, aumid string) error {
 	clean := strings.TrimSpace(aumid)
 	if clean == "" || strings.ContainsAny(clean, "\r\n\"'") {
-		return errors.New("无效的 Windows Store AppUserModelId")
+		return errors.New(i18n.T("core.process.invalidWinStoreAppID"))
 	}
 	script := fmt.Sprintf(
 		"try { $target='shell:AppsFolder\\' + %s; Start-Process -FilePath $target -ErrorAction Stop | Out-Null } catch { Write-Output $_.Exception.Message; exit 1 }",
@@ -338,7 +339,7 @@ func launchStoreAppPlatform(ctx context.Context, aumid string) error {
 		if msg == "" && err != nil {
 			msg = err.Error()
 		}
-		return fmt.Errorf("通过系统 Store 入口启动失败 (%s): %s", clean, msg)
+		return fmt.Errorf("%s", i18n.T("core.process.winStoreLaunchFailed", clean, msg))
 	}
 	return nil
 }
@@ -374,7 +375,7 @@ func waitTerminalChild(shell uint32) error {
 	deadline := time.Now().Add(5 * time.Second)
 	for time.Now().Before(deadline) {
 		if !isPIDRunningPlatform(shell) {
-			return errors.New("终端已退出，请检查 CLI 是否安装及启动参数")
+			return errors.New(i18n.T("core.process.terminalExitedCheckCLI"))
 		}
 		for _, entry := range snapshotWindowsProcessesFresh() {
 			if entry.PPID == shell && entry.Name != "conhost.exe" && entry.Name != "openconsole.exe" && isPIDRunningPlatform(entry.PID) {
@@ -383,5 +384,5 @@ func waitTerminalChild(shell uint32) error {
 		}
 		time.Sleep(100 * time.Millisecond)
 	}
-	return errors.New("等待 CLI 进程启动超时")
+	return errors.New(i18n.T("core.process.waitCLIStartTimeout"))
 }

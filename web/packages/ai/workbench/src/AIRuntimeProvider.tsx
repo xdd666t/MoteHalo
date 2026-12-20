@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { useAppEnvironment, useRpcQuery } from "@motehalo/app-desktop-ipc";
 import { showMoteHaloToast, useRetainedPresence } from "@motehalo/core-design-system";
+import { t, useAppLocale } from "@motehalo/core-i18n";
 import {
   AIStoreContext,
   DefaultGlobalAISettings,
@@ -43,6 +44,7 @@ const AIWorkbenchDialogsHostInner: React.FC<{
   readonly activeDialog: AIDialogRequest;
   readonly open: boolean;
 }> = ({ activeDialog, open }) => {
+  useAppLocale();
   const env = useAppEnvironment();
   const overview = useAIStore((s) => s.overview);
   const platforms = useAIStore((s) => s.platforms);
@@ -167,21 +169,21 @@ const AIWorkbenchDialogsHostInner: React.FC<{
   const catalog = overview?.catalog ?? [];
   const snapshot = dialogPlatform ? platforms[dialogPlatform] : undefined;
 
-  const copyText = (text: string, label = "内容") => {
+  const copyText = (text: string, label = t("aiWorkbench:common.content")) => {
     void env.backend
       .call("host.writeClipboard", { text })
-      .then(() => showMoteHaloToast(`已复制${label}`))
-      .catch(() => showMoteHaloToast("复制失败"));
+      .then(() => showMoteHaloToast(t("aiWorkbench:common.copiedLabel", { label })))
+      .catch(() => showMoteHaloToast(t("aiWorkbench:common.copyFailed")));
   };
   const openExternal = (url: string) => {
-    void env.backend.call("host.openExternal", { url }).catch(() => showMoteHaloToast("无法打开外部链接"));
+    void env.backend.call("host.openExternal", { url }).catch(() => showMoteHaloToast(t("aiWorkbench:common.openExternalFailed")));
   };
   const openPath = (p: string) => {
-    void env.backend.call("host.openPath", { path: p }).catch(() => showMoteHaloToast("无法打开路径"));
+    void env.backend.call("host.openPath", { path: p }).catch(() => showMoteHaloToast(t("aiWorkbench:common.openPathFailed")));
   };
   const pickClientExe = async (label: string): Promise<string | null> => {
     try {
-      return (await env.backend.call("host.pickFile", { title: `选择 ${label} 可执行文件` }))?.path ?? null;
+      return (await env.backend.call("host.pickFile", { title: t("aiWorkbench:common.pickExeTitle", { label }) }))?.path ?? null;
     } catch {
       return null;
     }
@@ -273,9 +275,9 @@ export const AIRuntimeProvider: React.FC<{ readonly children: React.ReactNode }>
       const privacy = Boolean(store.getState().overview?.globalSettings?.privacyMode);
       const toText = maskIdentity(ev.toLabel || ev.toAccountId, privacy);
       const headline = ev.rebounded
-        ? `${ev.displayName} 账号被外部进程回弹为 ${toText}`
-        : `${ev.displayName} 客户端凭据已外部变更为 ${toText}`;
-      const suffix = ev.detail ? `（${ev.detail}）` : "";
+        ? t("aiWorkbench:common.driftRebounded", { name: ev.displayName, to: toText })
+        : t("aiWorkbench:common.driftChanged", { name: ev.displayName, to: toText });
+      const suffix = ev.detail ? t("aiWorkbench:common.detailParen", { text: ev.detail }) : "";
       showMoteHaloToast(`${headline}${suffix}`);
     });
     void store

@@ -9,6 +9,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"motehalo/backend/internal/core/i18n"
 )
 
 const (
@@ -64,11 +66,11 @@ func BeijingLocation() *time.Location {
 
 func NormalizeCategory(raw string) string {
 	switch strings.ToLower(strings.TrimSpace(raw)) {
-	case OfferCatDaily, "每日", "每天":
+	case OfferCatDaily, "每日", "每天": // @i18n-ignore: AIHOT Chinese feed parser token
 		return OfferCatDaily
-	case OfferCatWeekly, "每周":
+	case OfferCatWeekly, "每周": // @i18n-ignore: AIHOT Chinese feed parser token
 		return OfferCatWeekly
-	case OfferCatMonthly, "每月":
+	case OfferCatMonthly, "每月": // @i18n-ignore: AIHOT Chinese feed parser token
 		return OfferCatMonthly
 	default:
 		return OfferCatOther
@@ -148,11 +150,11 @@ func splitThresholds(raw string) []string {
 func mapSectionToCategory(heading string) string {
 	h := strings.TrimSpace(heading)
 	switch {
-	case strings.Contains(h, "每天") || strings.Contains(strings.ToLower(h), "daily"):
+	case strings.Contains(h, "每天") || strings.Contains(strings.ToLower(h), "daily"): // @i18n-ignore: AIHOT Chinese feed parser token
 		return OfferCatDaily
-	case strings.Contains(h, "每周") || strings.Contains(strings.ToLower(h), "weekly"):
+	case strings.Contains(h, "每周") || strings.Contains(strings.ToLower(h), "weekly"): // @i18n-ignore: AIHOT Chinese feed parser token
 		return OfferCatWeekly
-	case strings.Contains(h, "每月") || strings.Contains(strings.ToLower(h), "monthly"):
+	case strings.Contains(h, "每月") || strings.Contains(strings.ToLower(h), "monthly"): // @i18n-ignore: AIHOT Chinese feed parser token
 		return OfferCatMonthly
 	default:
 		return OfferCatOther
@@ -173,23 +175,23 @@ func applyAihotField(cur *OfferItem, line string) {
 	k := strings.TrimSpace(body[:idx])
 	v := strings.TrimSpace(body[idx+sepLen:])
 	switch k {
-	case "提供方", "Provider":
+	case "提供方", "Provider": // @i18n-ignore: AIHOT Chinese feed parser token
 		cur.Provider = v
-	case "能领多少", "额度", "Value":
+	case "能领多少", "额度", "Value": // @i18n-ignore: AIHOT Chinese feed parser token
 		cur.ValueText = v
-	case "怎么领", "领取方式", "How":
+	case "怎么领", "领取方式", "How": // @i18n-ignore: AIHOT Chinese feed parser token
 		cur.HowToClaim = v
-	case "能用在", "适用模型", "Models":
+	case "能用在", "适用模型", "Models": // @i18n-ignore: AIHOT Chinese feed parser token
 		cur.UsableModels = v
-	case "门槛", "要求", "Thresholds":
+	case "门槛", "要求", "Thresholds": // @i18n-ignore: AIHOT Chinese feed parser token
 		cur.Thresholds = splitThresholds(v)
-	case "有效期", "Validity":
+	case "有效期", "Validity": // @i18n-ignore: AIHOT Chinese feed parser token
 		cur.ValidityText = v
-	case "截止", "截止时间", "Deadline":
+	case "截止", "截止时间", "Deadline": // @i18n-ignore: AIHOT Chinese feed parser token
 		cur.DeadlineText = v
-	case "核实", "Verified":
+	case "核实", "Verified": // @i18n-ignore: AIHOT Chinese feed parser token
 		cur.VerifiedAtText = v
-	case "去领", "链接", "URL":
+	case "去领", "链接", "URL": // @i18n-ignore: AIHOT Chinese feed parser token
 		cur.ClaimURL = v
 	}
 }
@@ -224,14 +226,14 @@ func ParseAihotMarkdown(feedID, md string) (sourceUpdated string, items []OfferI
 		if line == "" {
 			continue
 		}
-		if strings.HasPrefix(line, "- 更新：") && cur == nil {
-			sourceUpdated = strings.TrimSpace(strings.TrimPrefix(line, "- 更新："))
+		if strings.HasPrefix(line, "- 更新：") && cur == nil { // @i18n-ignore: AIHOT Chinese feed parser token
+			sourceUpdated = strings.TrimSpace(strings.TrimPrefix(line, "- 更新：")) // @i18n-ignore: AIHOT Chinese feed parser token
 			continue
 		}
 		if strings.HasPrefix(line, "## ") {
 			flush()
 			sec := strings.TrimSpace(strings.TrimPrefix(line, "## "))
-			inAnswerHint = strings.Contains(sec, "回答提示")
+			inAnswerHint = strings.Contains(sec, "回答提示") // @i18n-ignore: AIHOT Chinese feed parser token
 			if !inAnswerHint {
 				currentCat = mapSectionToCategory(sec)
 			}
@@ -283,7 +285,7 @@ func ParseCustomJSONFeed(feedID string, raw []byte) (string, []OfferItem, error)
 		sourceUpdated = wrapped.UpdatedAt
 		list = wrapped.Items
 	} else if err2 := json.Unmarshal(raw, &list); err2 != nil {
-		return "", nil, fmt.Errorf("JSON 订阅源格式无效: %w", err2)
+		return "", nil, fmt.Errorf("%s: %w", i18n.T("freebies.invalidJSONFeed"), err2)
 	}
 	out := make([]OfferItem, 0, len(list))
 	for _, e := range list {

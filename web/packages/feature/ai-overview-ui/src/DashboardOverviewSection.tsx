@@ -25,6 +25,7 @@ import {
   type OverviewSnapshot,
 } from "@motehalo/ai-sdk";
 import { MoteHaloBadge, MoteHaloButton, MoteHaloIconButton } from "@motehalo/core-design-system";
+import { t, useAppLocale } from "@motehalo/core-i18n";
 
 export interface DashboardOverviewSectionProps {
   readonly overview: OverviewSnapshot;
@@ -51,7 +52,11 @@ function clientStatusBadge(client: ClientStatus | undefined): {
   readonly detail: string;
 } {
   if (!client) {
-    return { text: "未检出", tone: "neutral", detail: "本机未检测到对应客户端" };
+    return {
+      text: t("aiOverview:dashboard.statusNotDetected"),
+      tone: "neutral",
+      detail: t("aiOverview:dashboard.statusNotDetectedDetail"),
+    };
   }
   const versionSuffix =
     client.installKind === "msix"
@@ -60,23 +65,27 @@ function clientStatusBadge(client: ClientStatus | undefined): {
         ? client.clientExePath
         : "";
   if (client.syncWarning) {
-    return { text: "需同步", tone: "warning", detail: client.syncWarning };
+    return { text: t("aiOverview:dashboard.statusSyncNeeded"), tone: "warning", detail: client.syncWarning };
   }
   if (client.running) {
     return {
-      text: client.installKind === "msix" ? "MSIX 运行中" : "运行中",
+      text: client.installKind === "msix" ? t("aiOverview:dashboard.statusMsixRunning") : t("aiOverview:dashboard.statusRunning"),
       tone: "success",
-      detail: versionSuffix || "客户端运行中",
+      detail: versionSuffix || t("aiOverview:dashboard.statusRunningDetail"),
     };
   }
   if (client.diskMatched || client.detected) {
     return {
-      text: client.installKind === "msix" ? "MSIX 就绪" : "已对账",
+      text: client.installKind === "msix" ? t("aiOverview:dashboard.statusMsixReady") : t("aiOverview:dashboard.statusReconciled"),
       tone: "success",
-      detail: versionSuffix || "本机凭据已就绪",
+      detail: versionSuffix || t("aiOverview:dashboard.statusCredsReady"),
     };
   }
-  return { text: "未登录", tone: "neutral", detail: versionSuffix || "未检测到本机登录态" };
+  return {
+    text: t("aiOverview:dashboard.statusSignedOut"),
+    tone: "neutral",
+    detail: versionSuffix || t("aiOverview:dashboard.statusSignedOutDetail"),
+  };
 }
 
 const FallbackActiveProjectionBody: React.FC<{
@@ -148,7 +157,7 @@ const FallbackActiveProjectionBody: React.FC<{
           className="font-mono text-xs font-semibold tabular-nums"
           style={{ color: "var(--motehalo-text-secondary)" }}
         >
-          {projection.primaryMetric || "待刷新"}
+          {projection.primaryMetric || t("aiOverview:dashboard.pendingRefresh")}
         </div>
       )}
     </div>
@@ -173,6 +182,7 @@ export const DashboardOverviewSection: React.FC<DashboardOverviewSectionProps> =
   onOpenImport,
   onCheckinAllPlatform,
 }) => {
+  useAppLocale();
   const extraBadges = overview.platforms
     .filter((card) => Boolean(card.summary.extraBadge && card.summary.total > 0))
     .map((card) => ({
@@ -211,10 +221,10 @@ export const DashboardOverviewSection: React.FC<DashboardOverviewSectionProps> =
           }}
         >
           <div className="flex flex-wrap items-center gap-3">
-            <StatPill label="纳管账号" value={String(overview.totalAccounts)} />
-            <StatPill label="健康" value={String(overview.healthyAccounts)} tone="success" />
+            <StatPill label={t("aiOverview:toolbar.managedAccounts")} value={String(overview.totalAccounts)} />
+            <StatPill label={t("aiOverview:toolbar.healthy")} value={String(overview.healthyAccounts)} tone="success" />
             {overview.abnormalAccounts > 0 && (
-              <StatPill label="异常" value={String(overview.abnormalAccounts)} tone="danger" />
+              <StatPill label={t("aiOverview:toolbar.abnormal")} value={String(overview.abnormalAccounts)} tone="danger" />
             )}
             {extraBadges.map((item) => (
               <StatPill
@@ -238,7 +248,7 @@ export const DashboardOverviewSection: React.FC<DashboardOverviewSectionProps> =
                   icon={<CalendarCheck2 size={12} />}
                   onClick={() => onCheckinAllPlatform(btn.platform)}
                 >
-                  {btn.label} 全签 ({btn.done}/{btn.total})
+                  {t("aiOverview:toolbar.checkinAllBtn", { label: btn.label, done: btn.done, total: btn.total })}
                 </MoteHaloButton>
               ))}
             </div>
@@ -425,8 +435,8 @@ const PlatformSplitCard: React.FC<{
           {totalCount > 0 && (
             <MoteHaloIconButton
               size="sm"
-              title={`刷新全部 ${label} 配额`}
-              aria-label={`刷新 ${label} 配额`}
+              title={t("aiOverview:dashboard.refreshPlatformTitle", { name: label })}
+              aria-label={t("aiOverview:dashboard.refreshPlatformAria", { name: label })}
               disabled={refreshing}
               onClick={onRefresh}
             >
@@ -437,8 +447,8 @@ const PlatformSplitCard: React.FC<{
             <MoteHaloIconButton
               size="sm"
               data-testid={`overview-restart-${pid}`}
-              title={`重启 ${label} 客户端（将关闭当前进程并重新启动）`}
-              aria-label={`重启 ${label} 客户端`}
+              title={t("aiOverview:dashboard.restartPlatformTitle", { name: label })}
+              aria-label={t("aiOverview:dashboard.restartPlatformAria", { name: label })}
               onClick={onRestart}
             >
               <Power size={13} />
@@ -459,14 +469,14 @@ const PlatformSplitCard: React.FC<{
           className="flex items-center justify-between gap-2 text-[10px] font-semibold uppercase tracking-wide"
           style={{ color: "var(--motehalo-text-tertiary)" }}
         >
-          <span>当前本机账号</span>
+          <span>{t("aiOverview:dashboard.currentLocalAccount")}</span>
           {client?.syncWarning && (
             <span
               className="inline-flex items-center gap-1 normal-case"
               style={{ color: "var(--motehalo-warning)" }}
             >
               <AlertTriangle size={10} />
-              存在同步差异
+              {t("aiOverview:dashboard.syncDrift")}
             </span>
           )}
         </div>
@@ -476,8 +486,8 @@ const PlatformSplitCard: React.FC<{
           <div className="flex flex-1 flex-col items-start justify-center gap-2 py-2">
             <div className="text-xs" style={{ color: "var(--motehalo-text-tertiary)" }}>
               {totalCount === 0
-                ? `尚未导入 ${label} 账号`
-                : "本机当前登录态尚未匹配已纳管账号"}
+                ? t("aiOverview:dashboard.noAccountsImported", { name: label })
+                : t("aiOverview:dashboard.unmatchedLocalLogin")}
             </div>
             <div className="flex flex-wrap items-center gap-1.5">
               {client?.detected && (
@@ -494,7 +504,7 @@ const PlatformSplitCard: React.FC<{
                   }
                   onClick={onImportLocal}
                 >
-                  读取本机登录态
+                  {t("aiOverview:dashboard.readLocalLogin")}
                 </MoteHaloButton>
               )}
               <MoteHaloButton
@@ -503,7 +513,7 @@ const PlatformSplitCard: React.FC<{
                 icon={<Plus size={12} />}
                 onClick={onOpenImport}
               >
-                导入 / 添加
+                {t("aiOverview:dashboard.importOrAdd")}
               </MoteHaloButton>
             </div>
           </div>
@@ -526,13 +536,13 @@ const PlatformSplitCard: React.FC<{
             style={{ color: recommended ? "var(--motehalo-accent)" : "var(--motehalo-text-tertiary)" }}
           >
             <Sparkles size={11} />
-            推荐切换
+            {t("aiOverview:dashboard.recommendedSwitch")}
             {filterScoped && (
               <span
                 className="rounded px-1 py-0.5 text-[9px] font-medium normal-case"
                 style={{ backgroundColor: "var(--motehalo-surface)", color: "var(--motehalo-accent)" }}
               >
-                按筛选范围
+                {t("aiOverview:dashboard.scopedBadge")}
               </span>
             )}
           </span>
@@ -571,7 +581,7 @@ const PlatformSplitCard: React.FC<{
               }
               onClick={recommended.onSwitch}
             >
-              一键切换
+              {t("aiOverview:dashboard.quickSwitch")}
             </MoteHaloButton>
           </div>
         ) : (
@@ -581,10 +591,10 @@ const PlatformSplitCard: React.FC<{
           >
             <span>
               {filterScoped
-                ? "当前筛选范围内暂无更优备用账号"
+                ? t("aiOverview:dashboard.emptyFilterScoped")
                 : totalCount <= 1
-                  ? "添加更多备用账号即可启用智能推荐"
-                  : "当前账号已是可用池内最优余量"}
+                  ? t("aiOverview:dashboard.emptyFewAccounts")
+                  : t("aiOverview:dashboard.emptyAlreadyBest")}
             </span>
             <button
               type="button"
@@ -592,7 +602,7 @@ const PlatformSplitCard: React.FC<{
               className="shrink-0 font-medium cursor-pointer hover:underline"
               style={{ color: "var(--motehalo-accent)" }}
             >
-              + 添加
+              {t("aiOverview:dashboard.addInline")}
             </button>
           </div>
         )}
@@ -606,7 +616,7 @@ const PlatformSplitCard: React.FC<{
         className="motehalo-focus-ring flex items-center justify-between rounded-[9px] px-2.5 py-1.5 text-xs font-medium cursor-pointer transition-colors hover:bg-[var(--motehalo-surface-subtle)]"
         style={{ color: "var(--motehalo-text-secondary)" }}
       >
-        <span>查看全部账号、多开与自动切号</span>
+        <span>{t("aiOverview:dashboard.viewAllFooter")}</span>
         <ArrowRight size={13} style={{ color: "var(--motehalo-accent)" }} />
       </button>
     </section>

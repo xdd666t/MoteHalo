@@ -16,6 +16,7 @@ import (
 	"motehalo/backend/internal/ai/proxy"
 	"motehalo/backend/internal/ai/spi"
 	"motehalo/backend/internal/ai/store"
+	"motehalo/backend/internal/core/i18n"
 )
 
 // PluginResolver 解析已注册平台插件与多开能力接口（避免 instances 反向依赖 runtime）。
@@ -60,15 +61,15 @@ func (s *Service) ManagedRoot() string {
 
 func (s *Service) instanceCapable(platformID string) (spi.PlatformPlugin, spi.InstanceCapable, error) {
 	if s.resolver == nil {
-		return nil, nil, errors.New("未初始化平台注册表")
+		return nil, nil, errors.New(i18n.T("ai.instances.errRegistryUninit"))
 	}
 	plug, ok := s.resolver.Plugin(platformID)
 	if !ok {
-		return nil, nil, fmt.Errorf("不支持的多开平台: %s", platformID)
+		return nil, nil, fmt.Errorf("%s", i18n.T("ai.instances.errUnsupportedPlatform", i18n.Vars{"platform": platformID}))
 	}
 	ic := spi.ResolveCapabilities(plug).Instances.Lifecycle
 	if ic == nil {
-		return plug, nil, fmt.Errorf("平台 %s 未启用多开隔离能力", plug.Descriptor().DisplayName)
+		return plug, nil, fmt.Errorf("%s", i18n.T("ai.instances.errPlatformNoInstances", i18n.Vars{"name": plug.Descriptor().DisplayName}))
 	}
 	return plug, ic, nil
 }
@@ -184,7 +185,7 @@ func (s *Service) Upsert(ctx context.Context, in spi.ManagedInstanceInput) (spi.
 	}
 	name := strings.TrimSpace(in.Name)
 	if name == "" {
-		return spi.ManagedInstance{}, errors.New("实例名称不能为空")
+		return spi.ManagedInstance{}, errors.New(i18n.T("ai.instances.errNameEmpty"))
 	}
 	launchMode := "app"
 	if strings.EqualFold(strings.TrimSpace(in.LaunchMode), "cli") {
@@ -225,16 +226,16 @@ func (s *Service) updateExistingInstance(
 		return spi.ManagedInstance{}, err
 	}
 	if !ok {
-		return spi.ManagedInstance{}, fmt.Errorf("未找到多开实例: %s", in.ID)
+		return spi.ManagedInstance{}, fmt.Errorf("%s", i18n.T("ai.instances.notFound", i18n.Vars{"id": in.ID}))
 	}
 	if plat != existing.Platform {
-		return spi.ManagedInstance{}, errors.New("不能更改实例所属平台")
+		return spi.ManagedInstance{}, errors.New(i18n.T("ai.instances.errCannotChangePlatform"))
 	}
 	if s.ResolveLivePID(existing) != 0 {
-		return spi.ManagedInstance{}, errors.New("请先停止实例再修改配置")
+		return spi.ManagedInstance{}, errors.New(i18n.T("ai.instances.errStopBeforeEdit"))
 	}
 	if existing.BindAccountID != strings.TrimSpace(in.BindAccountID) && (existing.LastLaunchedAt > 0 || existing.ProfilePrepared) {
-		return spi.ManagedInstance{}, errors.New("为避免沿用旧账号会话，请先重置隔离目录或新建实例，再更换或解除绑定")
+		return spi.ManagedInstance{}, errors.New(i18n.T("ai.instances.errResetBeforeRebind"))
 	}
 	inst := existing
 	inst.Name = name
@@ -256,7 +257,7 @@ func (s *Service) updateExistingInstance(
 		inst.FingerprintID = strings.TrimSpace(in.FingerprintID)
 	}
 	if inst.FingerprintMode == spi.FingerprintModeAutoIsolated && inst.InlineFingerprint == nil {
-		fp := fingerprint.NewGeneratedProfile(name+" 独立指纹", plat)
+		fp := fingerprint.NewGeneratedProfile(i18n.T("ai.instances.isolatedFpSuffix", i18n.Vars{"name": name}), plat)
 		inst.InlineFingerprint = &fp
 	}
 	if in.DisableTelemetry != nil {
@@ -288,7 +289,7 @@ func (s *Service) createNewInstance(
 		}
 		proxyCfg = cleaned
 	}
-	fp := fingerprint.NewGeneratedProfile(name+" 独立指纹", plat)
+	fp := fingerprint.NewGeneratedProfile(i18n.T("ai.instances.isolatedFpSuffix", i18n.Vars{"name": name}), plat)
 	fpID := ""
 	if fpMode == spi.FingerprintModeBoundProfile {
 		fpID = strings.TrimSpace(in.FingerprintID)
@@ -312,7 +313,7 @@ func (s *Service) Delete(ctx context.Context, id string) error {
 		return err
 	}
 	if !ok {
-		return fmt.Errorf("未找到多开实例: %s", id)
+		return fmt.Errorf("%s", i18n.T("ai.instances.notFound", i18n.Vars{"id": id}))
 	}
 	if err = s.checkProfilePath(inst); err != nil {
 		return err
@@ -324,7 +325,7 @@ func (s *Service) Delete(ctx context.Context, id string) error {
 		return err
 	}
 	if err = os.RemoveAll(inst.ProfileDir); err != nil {
-		return fmt.Errorf("清理实例目录失败，已保留实例记录: %w", err)
+		return fmt.Errorf("%s", i18n.T("ai.instances.errCleanDirFailed", i18n.Vars{"err": err}))
 	}
 	if _, err = s.repo.DeleteInstance(ctx, id); err != nil {
 		return err
@@ -342,11 +343,11 @@ func (s *Service) Clone(ctx context.Context, sourceID, newName string) (spi.Mana
 		return spi.ManagedInstance{}, err
 	}
 	if !ok {
-		return spi.ManagedInstance{}, fmt.Errorf("未找到源实例: %s", sourceID)
+		return spi.ManagedInstance{}, fmt.Errorf("%s", i18n.T("ai.instances.srcNotFound", i18n.Vars{"id": sourceID}))
 	}
 	name := strings.TrimSpace(newName)
 	if name == "" {
-		name = src.Name + " (副本)"
+		name = i18n.T("ai.instances.cloneSuffix", i18n.Vars{"name": src.Name})
 	}
 	proxyCopy := src.Proxy
 	return s.Upsert(ctx, spi.ManagedInstanceInput{
@@ -373,10 +374,10 @@ func (s *Service) ResetProfile(ctx context.Context, instanceID string, preserveE
 		return err
 	}
 	if !ok {
-		return fmt.Errorf("未找到多开实例: %s", instanceID)
+		return fmt.Errorf("%s", i18n.T("ai.instances.notFound", i18n.Vars{"id": instanceID}))
 	}
 	if s.ResolveLivePID(inst) != 0 {
-		return errors.New("请先停止运行中的多开实例再重置隔离目录")
+		return errors.New(i18n.T("ai.instances.errStopBeforeReset"))
 	}
 	if err = s.checkProfilePath(inst); err != nil {
 		return err
@@ -529,16 +530,16 @@ func (s *Service) FocusWindow(ctx context.Context, instanceID string) (bool, err
 		return false, err
 	}
 	if !ok {
-		return false, fmt.Errorf("未找到多开实例: %s", instanceID)
+		return false, fmt.Errorf("%s", i18n.T("ai.instances.notFound", i18n.Vars{"id": instanceID}))
 	}
 	pids := s.collectLivePIDs(inst)
 	if len(pids) == 0 {
-		return false, errors.New("该多开实例当前未在运行")
+		return false, errors.New(i18n.T("ai.instances.errNotRunning"))
 	}
 	for _, pid := range pids {
 		if s.launcher().FocusWindowByPID(pid) {
 			return true, nil
 		}
 	}
-	return false, errors.New("未找到该实例的可见桌面窗口")
+	return false, errors.New(i18n.T("ai.instances.errNoVisibleWindow"))
 }

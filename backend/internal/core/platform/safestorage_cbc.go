@@ -10,6 +10,9 @@ import (
 	"fmt"
 	"path/filepath"
 	"strings"
+
+	"motehalo/backend/internal/core/i18n"
+	_ "motehalo/backend/internal/core/locales"
 )
 
 var (
@@ -31,7 +34,7 @@ func DeriveSafeStorageCBCKey(password string, iterations int) ([]byte, error) {
 // EncryptSafeStorageCBC 使用 Electron/Chromium 规范（prefix + AES-128-CBC + PKCS7 + 16 空格 IV）加密明文。
 func EncryptSafeStorageCBC(prefix []byte, key []byte, plain []byte) ([]byte, error) {
 	if len(key) != 16 {
-		return nil, fmt.Errorf("SafeStorage CBC 密钥长度异常: %d", len(key))
+		return nil, fmt.Errorf("%s", i18n.T("core.platform.safeStorageBadKeyLen", len(key)))
 	}
 	block, err := aes.NewCipher(key)
 	if err != nil {
@@ -55,14 +58,14 @@ func EncryptSafeStorageCBC(prefix []byte, key []byte, plain []byte) ([]byte, err
 // DecryptSafeStorageCBC 按 Electron/Chromium 规范解密带 v10/v11 前缀的 AES-128-CBC + PKCS7 密文。
 func DecryptSafeStorageCBC(prefix []byte, key []byte, encrypted []byte) ([]byte, error) {
 	if len(key) != 16 {
-		return nil, fmt.Errorf("SafeStorage CBC 密钥长度异常: %d", len(key))
+		return nil, fmt.Errorf("%s", i18n.T("core.platform.safeStorageBadKeyLen", len(key)))
 	}
 	if len(encrypted) <= len(prefix) || !bytes.HasPrefix(encrypted, prefix) {
-		return nil, errors.New("SafeStorage 密文前缀不匹配")
+		return nil, errors.New(i18n.T("core.platform.safeStoragePrefixMismatch"))
 	}
 	body := encrypted[len(prefix):]
 	if len(body) == 0 || len(body)%aes.BlockSize != 0 {
-		return nil, errors.New("SafeStorage 密文长度不是 AES 分组倍数")
+		return nil, errors.New(i18n.T("core.platform.safeStorageBadBlockLen"))
 	}
 	block, err := aes.NewCipher(key)
 	if err != nil {
@@ -73,11 +76,11 @@ func DecryptSafeStorageCBC(prefix []byte, key []byte, encrypted []byte) ([]byte,
 
 	padLen := int(plain[len(plain)-1])
 	if padLen == 0 || padLen > aes.BlockSize || padLen > len(plain) {
-		return nil, errors.New("SafeStorage PKCS7 填充无效（密钥可能不匹配）")
+		return nil, errors.New(i18n.T("core.platform.safeStorageInvalidPKCS7"))
 	}
 	for _, b := range plain[len(plain)-padLen:] {
 		if int(b) != padLen {
-			return nil, errors.New("SafeStorage PKCS7 填充字节校验失败（密钥可能不匹配）")
+			return nil, errors.New(i18n.T("core.platform.safeStoragePKCS7VerifyFailed"))
 		}
 	}
 	return plain[:len(plain)-padLen], nil

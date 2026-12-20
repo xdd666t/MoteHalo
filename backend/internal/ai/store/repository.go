@@ -14,6 +14,7 @@ import (
 	"motehalo/backend/internal/ai/spi"
 	"motehalo/backend/internal/ai/store/schema"
 	"motehalo/backend/internal/ai/store/usageprefs"
+	"motehalo/backend/internal/core/i18n"
 	"motehalo/backend/internal/core/logging"
 	"motehalo/backend/internal/core/persistence"
 )
@@ -53,7 +54,7 @@ func NewRepository(coreStore *persistence.Store, logger *logging.Logger, catalog
 	} else {
 		db, err = sql.Open("sqlite", "file:ai_mem_"+spi.RandomHex(6)+"?mode=memory&cache=shared&_pragma=busy_timeout(5000)")
 		if err != nil {
-			return nil, fmt.Errorf("打开内存 SQLite 失败: %w", err)
+			return nil, fmt.Errorf("%s", i18n.T("ai.store.openMemSQLiteErr", i18n.Vars{"err": err}))
 		}
 		db.SetMaxOpenConns(1)
 		db.SetMaxIdleConns(1)
@@ -269,7 +270,7 @@ func (r *Repository) GetGlobalSettings(ctx context.Context) spi.GlobalAISettings
 	defer r.mu.Unlock()
 	val, err := r.readGlobalSettingsLocked(ctx)
 	if err != nil && r.logger != nil {
-		r.logger.Warn("ai.store", "读取 AI 策略失败: %v", err)
+		r.logger.Warn("ai.store", "%s", i18n.T("ai.store.readStrategyWarn", i18n.Vars{"err": err}))
 	}
 	return val
 }

@@ -2,14 +2,15 @@ package appserver
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"strings"
 	"sync"
 	"time"
 
 	"motehalo/backend/internal/ai/spi"
+	"motehalo/backend/internal/core/i18n"
 	"motehalo/backend/internal/core/process"
+	_ "motehalo/backend/internal/feature/codex/locales"
 	"motehalo/backend/internal/feature/codex/proto"
 )
 
@@ -50,9 +51,9 @@ func (e *RPCError) Error() string {
 	}
 	if len(parts) == 0 {
 		if e.Code != 0 {
-			return fmt.Sprintf("Codex app-server 错误 (%d)", e.Code)
+			return i18n.T("codex.rpcErrorCode", e.Code)
 		}
-		return "Codex app-server 执行失败"
+		return i18n.T("codex.rpcExecFailed")
 	}
 	return strings.Join(parts, " ")
 }
@@ -231,6 +232,6 @@ func (m *Manager) UpdateDeps(deps Deps) {
 
 // ErrCLIUnavailable / ErrCLIIncompatible 供上层快速识别 CLI 缺失或版本不兼容。
 var (
-	ErrCLIUnavailable  = errors.New("未检测到本机官方 Codex CLI，请先一键安装官方 CLI")
-	ErrCLIIncompatible = errors.New("当前本机 Codex CLI 版本过低，不支持 app-server 协议，请点击「一键升级 CLI」")
+	ErrCLIUnavailable  = proto.LocalizedErr("codex.cliUnavailable")
+	ErrCLIIncompatible = proto.LocalizedErr("codex.cliIncompatible")
 )

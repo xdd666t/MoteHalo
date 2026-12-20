@@ -1,7 +1,9 @@
 import React from "react";
 import { ChevronDown, Download, FileCode2, RefreshCw, Trash2 } from "lucide-react";
 import { formatBytes } from "@motehalo/core-foundation";
+import { t, useAppLocale } from "@motehalo/core-i18n";
 import { formatWebdavDateTime, type WebdavBackupItem } from "@motehalo/domain";
+import "../locales/zh-CN";
 import { MoteHaloBadge, MoteHaloButton } from "@motehalo/core-design-system";
 
 export interface WebdavBackupListProps {
@@ -32,7 +34,9 @@ export const WebdavBackupList: React.FC<WebdavBackupListProps> = ({
   onExportDecryptor,
   onDeleteItem,
   onResetConfirmDelete,
-}) => (
+}) => {
+  useAppLocale();
+  return (
   <div
     className="overflow-hidden rounded-[12px]"
     style={{
@@ -48,7 +52,7 @@ export const WebdavBackupList: React.FC<WebdavBackupListProps> = ({
         className="flex min-w-0 flex-1 items-center gap-2 text-left text-xs font-semibold cursor-pointer"
         style={{ color: "var(--motehalo-text-primary)" }}
       >
-        <span>远端历史快照 ({backups.length})</span>
+        <span>{t("settings:webdav.backupsTitle", { count: backups.length })}</span>
       </button>
       <div className="flex shrink-0 items-center gap-3">
         <button
@@ -59,12 +63,12 @@ export const WebdavBackupList: React.FC<WebdavBackupListProps> = ({
           style={{ color: "var(--motehalo-accent)" }}
         >
           <RefreshCw size={12} className={loading ? "animate-spin" : ""} />
-          刷新列表
+          {t("settings:webdav.refreshList")}
         </button>
         <button
           type="button"
           onClick={onToggle}
-          aria-label={open ? "收起云端快照列表" : "展开云端快照列表"}
+          aria-label={open ? t("settings:webdav.collapseListAria") : t("settings:webdav.expandListAria")}
           className="rounded p-0.5 cursor-pointer"
           style={{ color: "var(--motehalo-text-secondary)" }}
         >
@@ -77,7 +81,7 @@ export const WebdavBackupList: React.FC<WebdavBackupListProps> = ({
       <div className="p-2.5" style={{ borderTop: "1px solid var(--motehalo-border)" }}>
         {backups.length === 0 ? (
           <div className="py-5 text-center text-xs" style={{ color: "var(--motehalo-text-tertiary)" }}>
-            远端目录中暂无加密快照记录
+            {t("settings:webdav.backupsEmpty")}
           </div>
         ) : (
           <div className="flex max-h-60 flex-col gap-2 overflow-y-auto pr-0.5">
@@ -114,10 +118,10 @@ export const WebdavBackupList: React.FC<WebdavBackupListProps> = ({
                       variant="ghost"
                       disabled={busy || Boolean(exportingFile)}
                       icon={<FileCode2 size={12} />}
-                      title="下载为单文件零 CDN HTML 离线解密器"
+                      title={t("settings:webdav.exportDecryptorTitle")}
                       onClick={() => onExportDecryptor(item)}
                     >
-                      {isExporting ? "生成中..." : "离线解密器"}
+                      {isExporting ? t("settings:webdav.generatingDecryptor") : t("settings:webdav.offlineDecryptor")}
                     </MoteHaloButton>
                     <MoteHaloButton
                       size="sm"
@@ -126,7 +130,7 @@ export const WebdavBackupList: React.FC<WebdavBackupListProps> = ({
                       icon={<Download size={12} />}
                       onClick={() => onRestoreItem(item)}
                     >
-                      恢复预览
+                      {t("settings:webdav.restorePreviewBtn")}
                     </MoteHaloButton>
                     <MoteHaloButton
                       size="sm"
@@ -141,7 +145,7 @@ export const WebdavBackupList: React.FC<WebdavBackupListProps> = ({
                         if (isConfirmDel) onResetConfirmDelete();
                       }}
                     >
-                      {isConfirmDel ? "确认删除" : "删除"}
+                      {isConfirmDel ? t("settings:webdav.confirmDeleteBtn") : t("settings:webdav.deleteBtn")}
                     </MoteHaloButton>
                   </div>
                 </div>
@@ -152,4 +156,5 @@ export const WebdavBackupList: React.FC<WebdavBackupListProps> = ({
       </div>
     )}
   </div>
-);
+  );
+};

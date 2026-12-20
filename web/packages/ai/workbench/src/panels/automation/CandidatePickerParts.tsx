@@ -1,5 +1,6 @@
 import React from "react";
 import { Check, RotateCcw, Search } from "lucide-react";
+import { t, useAppLocale } from "@motehalo/core-i18n";
 import { MoteHaloBadge, MoteHaloInput } from "@motehalo/core-design-system";
 import {
   maskIdentity,
@@ -89,7 +90,9 @@ export const CandidatePickerFilterBar: React.FC<CandidatePickerFilterBarProps> =
   onSelectOnlyHealthy,
   onInvertFiltered,
   onClearSelection,
-}) => (
+}) => {
+  useAppLocale();
+  return (
   <div className="flex shrink-0 flex-col gap-2">
     <div className="flex flex-wrap items-center gap-2">
       <div className="relative min-w-[200px] flex-1">
@@ -101,7 +104,7 @@ export const CandidatePickerFilterBar: React.FC<CandidatePickerFilterBarProps> =
         <MoteHaloInput
           data-testid="candidate-picker-search"
           value={searchText}
-          placeholder="搜索邮箱、名称、套餐、分组、标签或备注..."
+          placeholder={t("aiWorkbench:candidatePicker.searchPlaceholder")}
           onChange={(e) => onSearchChange(e.target.value)}
           className="pl-8"
         />
@@ -120,7 +123,7 @@ export const CandidatePickerFilterBar: React.FC<CandidatePickerFilterBarProps> =
           }}
         >
           <RotateCcw size={11} />
-          重置筛选
+          {t("aiWorkbench:candidatePicker.resetFilters")}
         </button>
       )}
     </div>
@@ -157,17 +160,17 @@ export const CandidatePickerFilterBar: React.FC<CandidatePickerFilterBarProps> =
           className="motehalo-focus-ring rounded-[6px] px-2 py-1 font-medium cursor-pointer transition-colors hover:underline"
           style={{ color: "var(--motehalo-accent)" }}
         >
-          全选当前
+          {t("aiWorkbench:candidatePicker.selectFiltered")}
         </button>
         <button
           type="button"
           data-testid="candidate-picker-select-healthy"
-          title="仅勾选健康且非 FREE 的可切换账号"
+          title={t("aiWorkbench:candidatePicker.selectHealthyTitle")}
           onClick={onSelectOnlyHealthy}
           className="motehalo-focus-ring rounded-[6px] px-2 py-1 font-medium cursor-pointer transition-colors hover:underline"
           style={{ color: "var(--motehalo-text-secondary)" }}
         >
-          仅选付费健康
+          {t("aiWorkbench:candidatePicker.selectHealthy")}
         </button>
         <button
           type="button"
@@ -176,7 +179,7 @@ export const CandidatePickerFilterBar: React.FC<CandidatePickerFilterBarProps> =
           className="motehalo-focus-ring rounded-[6px] px-2 py-1 font-medium cursor-pointer transition-colors hover:underline"
           style={{ color: "var(--motehalo-text-secondary)" }}
         >
-          反选
+          {t("aiWorkbench:candidatePicker.invert")}
         </button>
         <button
           type="button"
@@ -185,7 +188,7 @@ export const CandidatePickerFilterBar: React.FC<CandidatePickerFilterBarProps> =
           className="motehalo-focus-ring rounded-[6px] px-2 py-1 font-medium cursor-pointer transition-colors hover:underline"
           style={{ color: "var(--motehalo-text-tertiary)" }}
         >
-          清空
+          {t("aiWorkbench:candidatePicker.clear")}
         </button>
       </div>
     </div>
@@ -199,12 +202,12 @@ export const CandidatePickerFilterBar: React.FC<CandidatePickerFilterBarProps> =
         {tierOptions.length > 0 && (
           <div className="flex flex-wrap items-center gap-1.5" data-testid="candidate-picker-tier-filters">
             <span className="w-8 shrink-0 text-[11px] font-medium" style={{ color: "var(--motehalo-text-tertiary)" }}>
-              套餐
+              {t("aiWorkbench:candidatePicker.labelTier")}
             </span>
             <PickerFilterChip
               testId="candidate-picker-tier-all"
               active={tierFilters.length === 0}
-              label="全部"
+              label={t("aiWorkbench:candidatePicker.all")}
               count={totalCount}
               onClick={() => onSetTierFilters([])}
             />
@@ -224,12 +227,12 @@ export const CandidatePickerFilterBar: React.FC<CandidatePickerFilterBarProps> =
         {groupOptions.length > 0 && (
           <div className="flex flex-wrap items-center gap-1.5" data-testid="candidate-picker-group-filters">
             <span className="w-8 shrink-0 text-[11px] font-medium" style={{ color: "var(--motehalo-text-tertiary)" }}>
-              分组
+              {t("aiWorkbench:candidatePicker.labelGroup")}
             </span>
             <PickerFilterChip
               testId="candidate-picker-group-all"
               active={groupFilters.length === 0}
-              label="全部"
+              label={t("aiWorkbench:candidatePicker.all")}
               count={totalCount}
               onClick={() => onSetGroupFilters([])}
             />
@@ -247,7 +250,7 @@ export const CandidatePickerFilterBar: React.FC<CandidatePickerFilterBarProps> =
               <PickerFilterChip
                 testId="candidate-picker-group-__ungrouped__"
                 active={groupFilters.includes("__ungrouped__")}
-                label="未分组"
+                label={t("aiWorkbench:candidatePicker.ungrouped")}
                 count={ungroupedCount}
                 onClick={() => onSetGroupFilters((prev) => toggleStringFilter(prev, "__ungrouped__"))}
               />
@@ -258,12 +261,12 @@ export const CandidatePickerFilterBar: React.FC<CandidatePickerFilterBarProps> =
         {tagOptions.length > 0 && (
           <div className="flex flex-wrap items-center gap-1.5" data-testid="candidate-picker-tag-filters">
             <span className="w-8 shrink-0 text-[11px] font-medium" style={{ color: "var(--motehalo-text-tertiary)" }}>
-              标签
+              {t("aiWorkbench:candidatePicker.labelTag")}
             </span>
             <PickerFilterChip
               testId="candidate-picker-tag-all"
               active={tagFilters.length === 0}
-              label="全部"
+              label={t("aiWorkbench:candidatePicker.all")}
               onClick={() => onSetTagFilters([])}
             />
             {tagOptions.map((tg) => (
@@ -281,7 +284,8 @@ export const CandidatePickerFilterBar: React.FC<CandidatePickerFilterBarProps> =
       </div>
     )}
   </div>
-);
+  );
+};
 
 export interface CandidatePickerRowProps {
   readonly acc: PublicAccountEnvelope;
@@ -304,6 +308,7 @@ export const CandidatePickerRow: React.FC<CandidatePickerRowProps> = ({
   privacyMode,
   onToggle,
 }) => {
+  useAppLocale();
   const disabled = !acc.projection.canSwitch;
   const accGroupId = getAccountGroupId(acc);
   const accTags = getAccountTags(acc);
@@ -350,10 +355,10 @@ export const CandidatePickerRow: React.FC<CandidatePickerRowProps> = ({
             <span className="max-w-[260px] truncate text-xs font-semibold" style={{ color: "var(--motehalo-text-primary)" }}>
               {displayTitle}
             </span>
-            {isActive && <MoteHaloBadge tone="accent">当前值守</MoteHaloBadge>}
+            {isActive && <MoteHaloBadge tone="accent">{t("aiWorkbench:candidatePicker.activeBadge")}</MoteHaloBadge>}
             {rankMeta && (
               <MoteHaloBadge tone="success">
-                {rankMeta.idx === 0 ? "下一棒 #1" : `顺位 #${rankMeta.idx + 1}`}
+                {rankMeta.idx === 0 ? t("aiWorkbench:candidatePicker.rankFirst") : t("aiWorkbench:candidatePicker.rankNth", { rank: rankMeta.idx + 1 })}
               </MoteHaloBadge>
             )}
             {acc.projection.planLabel && <MoteHaloBadge tone="neutral">{acc.projection.planLabel}</MoteHaloBadge>}
@@ -423,15 +428,15 @@ export const CandidatePickerRow: React.FC<CandidatePickerRowProps> = ({
                       : "var(--motehalo-warning, #D97706)",
                 }}
               >
-                当前跳过：{skippedMeta.detail || skippedMeta.reason}
+                {t("aiWorkbench:candidatePicker.skippedPrefix", { detail: skippedMeta.detail || skippedMeta.reason })}
               </span>
             )}
             {!skippedMeta && acc.projection.statusWarning && (
               <span style={{ color: "var(--motehalo-danger, #EF4444)" }}>{acc.projection.statusWarning}</span>
             )}
-            {rankMeta?.item.reasonTag && <span>策略理由：{rankMeta.item.reasonTag}</span>}
+            {rankMeta?.item.reasonTag && <span>{t("aiWorkbench:candidatePicker.reasonPrefix", { reason: rankMeta.item.reasonTag })}</span>}
             {showSubtitle && <span>{maskIdentity(acc.projection.subtitle || "", privacyMode)}</span>}
-            {acc.notes && <span className="truncate">备注：{acc.notes}</span>}
+            {acc.notes && <span className="truncate">{t("aiWorkbench:candidatePicker.notesPrefix", { notes: acc.notes })}</span>}
           </div>
         )}
       </div>

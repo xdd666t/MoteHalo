@@ -18,6 +18,7 @@ import (
 	"sync/atomic"
 	"time"
 
+	"motehalo/backend/internal/core/i18n"
 	"motehalo/backend/internal/core/logging"
 	"motehalo/backend/internal/feature/codex/revproxy/policy"
 )
@@ -87,7 +88,7 @@ func StartObserver(
 	addr := fmt.Sprintf("127.0.0.1:%d", port)
 	ln, err := net.Listen("tcp", addr)
 	if err != nil {
-		return nil, fmt.Errorf("监听本地反代端口 %s 失败: %w", addr, err)
+		return nil, fmt.Errorf("%s: %w", i18n.T("codex.meterListenPortFailed", addr), err)
 	}
 	obs := &Observer{
 		listener: ln,

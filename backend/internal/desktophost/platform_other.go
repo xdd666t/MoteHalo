@@ -11,6 +11,7 @@ import (
 
 	"motehalo/backend/internal/core/contract"
 	"motehalo/backend/internal/core/foundation"
+	"motehalo/backend/internal/core/i18n"
 	"motehalo/backend/internal/desktophost/taskbar/overlay"
 )
 
@@ -28,14 +29,14 @@ func inspectOpenAtLoginNative() foundation.StartupStatus {
 			Enabled:        true,
 			RegisteredPath: curExe,
 			CurrentExePath: curExe,
-			Detail:         "已生效，系统登录后自动启动当前程序",
+			Detail:         i18n.T("desktophost.startup.enabled"),
 		}
 	}
 	return foundation.StartupStatus{
 		State:          foundation.StartupStateDisabled,
 		Enabled:        false,
 		CurrentExePath: curExe,
-		Detail:         "未启用开机自启",
+		Detail:         i18n.T("desktophost.startup.disabled"),
 	}
 }
 

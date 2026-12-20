@@ -4,7 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
-	"fmt"
+	"errors"
 	"maps"
 	"os"
 	"path/filepath"
@@ -13,6 +13,7 @@ import (
 
 	"motehalo/backend/internal/ai/hostenv"
 	"motehalo/backend/internal/ai/spi"
+	"motehalo/backend/internal/core/i18n"
 	"motehalo/backend/internal/core/persistence"
 	"motehalo/backend/internal/feature/codex/proto"
 	"motehalo/backend/internal/feature/codex/revproxy/gateway"
@@ -46,16 +47,16 @@ func authDirForRoot(rootDir string) string {
 
 func isEligibleForProxy(acc spi.StoredAccount, pl proto.Payload, creds proto.Credentials) (bool, string) {
 	if strings.EqualFold(pl.AuthMode, "apikey") {
-		return false, "API Key 账号不支持 OAuth 反代池"
+		return false, i18n.T("codex.proxyAPIKeyUnsupported")
 	}
 	if reauth, revoked, reason := proto.EffectiveAuthIssue(acc, pl); reauth || revoked {
-		return false, spi.NonEmptyOr(reason, "授权已失效，需重新授权")
+		return false, spi.NonEmptyOr(reason, i18n.T("codex.proxyAuthExpired"))
 	}
 	if pl.DeviceRestricted {
-		return false, spi.NonEmptyOr(pl.DeviceRestrictedReason, "触发设备限制")
+		return false, spi.NonEmptyOr(pl.DeviceRestrictedReason, i18n.T("codex.proxyDeviceLimited"))
 	}
 	if strings.TrimSpace(creds.AccessToken) == "" && strings.TrimSpace(creds.RefreshToken) == "" {
-		return false, "缺少有效 OAuth 凭据"
+		return false, i18n.T("codex.proxyMissingOAuthCreds")
 	}
 	return true, ""
 }
@@ -97,7 +98,7 @@ func (m *Manager) syncWhitelistAuthFiles(ctx context.Context, cfg Config) (map[s
 func (m *Manager) syncWhitelistAuthFilesWithOptions(ctx context.Context, cfg Config, activatingBound bool) (map[string]syncedAuthRef, int, error) {
 	root := m.store.RootDir()
 	if root == "" {
-		return nil, 0, fmt.Errorf("未配置反代数据目录")
+		return nil, 0, errors.New(i18n.T("codex.proxyDataDirNotConfigured"))
 	}
 	authDir := authDirForRoot(root)
 	if err := os.MkdirAll(authDir, 0o700); err != nil {

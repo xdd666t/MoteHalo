@@ -14,6 +14,7 @@
   "dependencies": {
     "@motehalo/core-design-system": "workspace:*",
     "@motehalo/core-foundation": "workspace:*",
+    "@motehalo/core-i18n": "workspace:*",
     "@motehalo/domain": "workspace:*",
     "dompurify": "^3.5.0",
     "lucide-react": "^0.511.0",

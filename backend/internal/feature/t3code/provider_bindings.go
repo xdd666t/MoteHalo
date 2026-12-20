@@ -15,6 +15,7 @@ import (
 
 	"motehalo/backend/internal/ai/hostenv"
 	"motehalo/backend/internal/ai/spi"
+	"motehalo/backend/internal/core/i18n"
 	"motehalo/backend/internal/core/persistence"
 )
 
@@ -45,7 +46,7 @@ func (p *Plugin) resolveStateDirForInstance(ctx context.Context, t3InstanceID st
 			}
 		}
 	}
-	return "", "", fmt.Errorf("T3 Code 实例不存在: %s", id)
+	return "", "", fmt.Errorf("%s", i18n.T("t3code.instanceNotFound", id))
 }
 
 func loadPersistedBindings(stateDir string) map[string]persistedProviderBinding {
@@ -83,11 +84,11 @@ func readT3SettingsMap(stateDir string) (map[string]any, error) {
 		if os.IsNotExist(err) {
 			return map[string]any{}, nil
 		}
-		return nil, fmt.Errorf("读取 T3 Code settings.json 失败: %w", err)
+		return nil, fmt.Errorf("%s: %w", i18n.T("t3code.readSettingsFailed"), err)
 	}
 	var doc map[string]any
 	if err := json.Unmarshal(raw, &doc); err != nil {
-		return nil, fmt.Errorf("解析 T3 Code settings.json 失败: %w", err)
+		return nil, fmt.Errorf("%s: %w", i18n.T("t3code.parseSettingsFailed"), err)
 	}
 	if doc == nil {
 		doc = map[string]any{}
@@ -118,7 +119,7 @@ func antigravityProfileDir(stateDir, instanceID string) string {
 func validateProviderInstanceID(id string) error {
 	id = strings.TrimSpace(id)
 	if id == "" || id == "." || id == ".." || strings.ContainsAny(id, `/\`) {
-		return errors.New("Provider 实例 ID 无效")
+		return errors.New(i18n.T("t3code.invalidProviderInstanceID"))
 	}
 	return nil
 }
@@ -271,7 +272,7 @@ type BindProviderReq struct {
 func (p *Plugin) BindProviderAccount(ctx context.Context, req BindProviderReq) (ProviderWorkspaceView, error) {
 	driver := strings.ToLower(strings.TrimSpace(req.Driver))
 	if driver != driverCodex && driver != driverAntigravity {
-		return ProviderWorkspaceView{}, fmt.Errorf("暂不支持的 T3 Code Provider 类型: %q（仅支持 codex / antigravity）", req.Driver)
+		return ProviderWorkspaceView{}, fmt.Errorf("%s", i18n.T("t3code.unsupportedProviderType", req.Driver))
 	}
 	instID := strings.TrimSpace(req.ProviderInstanceID)
 	if instID == "" {
@@ -281,10 +282,10 @@ func (p *Plugin) BindProviderAccount(ctx context.Context, req BindProviderReq) (
 		return ProviderWorkspaceView{}, err
 	}
 	if strings.TrimSpace(req.AccountID) == "" {
-		return ProviderWorkspaceView{}, errors.New("请选择要绑定的平台账号")
+		return ProviderWorkspaceView{}, errors.New(i18n.T("t3code.selectAccountToBind"))
 	}
 	if p.svc.Peers == nil {
-		return ProviderWorkspaceView{}, errors.New("跨平台账号目录服务未初始化")
+		return ProviderWorkspaceView{}, errors.New(i18n.T("t3code.catalogNotInit"))
 	}
 
 	resolvedT3ID, stateDir, err := p.resolveStateDirForInstance(ctx, req.T3InstanceID)
@@ -298,7 +299,7 @@ func (p *Plugin) BindProviderAccount(ctx context.Context, req BindProviderReq) (
 		return ProviderWorkspaceView{}, err
 	}
 	if !found {
-		return ProviderWorkspaceView{}, fmt.Errorf("未找到 %s 账号: %s", driver, req.AccountID)
+		return ProviderWorkspaceView{}, fmt.Errorf("%s", i18n.T("t3code.providerAccountNotFound", driver, req.AccountID))
 	}
 
 	credsMap := hostenv.UnsealJSONMap(p.svc.Host, acc.CredentialsSealed)
@@ -373,11 +374,11 @@ func writeCodexShadowAuth(stateDir, instID string, acc spi.StoredAccount, creds,
 	idTok := hostenv.FirstString(creds, "idToken", "id_token")
 	apiKey := hostenv.FirstString(creds, "apiKey", "api_key")
 	if accessTok == "" && apiKey == "" {
-		return "", errors.New("所选 Codex 账号缺少有效 OAuth Token 或 API Key")
+		return "", errors.New(i18n.T("t3code.codexMissingCred"))
 	}
 	shadowDir := codexShadowDir(stateDir, instID)
 	if err := os.MkdirAll(shadowDir, 0o700); err != nil {
-		return "", fmt.Errorf("创建 T3 Codex shadow 目录失败: %w", err)
+		return "", fmt.Errorf("%s: %w", i18n.T("t3code.createCodexShadowDirFailed"), err)
 	}
 	authPath := filepath.Join(shadowDir, "auth.json")
 	authDoc := map[string]any{}
@@ -412,7 +413,7 @@ func writeCodexShadowAuth(stateDir, instID string, acc spi.StoredAccount, creds,
 		return "", err
 	}
 	if err := persistence.AtomicWriteFile(authPath, append(raw, '\n'), 0o600); err != nil {
-		return "", fmt.Errorf("写入 T3 Codex auth.json 失败: %w", err)
+		return "", fmt.Errorf("%s: %w", i18n.T("t3code.writeCodexAuthFailed"), err)
 	}
 	return shadowDir, nil
 }
@@ -421,14 +422,14 @@ func writeAntigravityACPProfile(stateDir, instID string, acc spi.StoredAccount, 
 	refreshTok := hostenv.FirstString(creds, "refreshToken", "refresh_token")
 	accessTok := hostenv.FirstString(creds, "accessToken", "access_token")
 	if refreshTok == "" {
-		return errors.New("所选 Antigravity 账号缺少有效 refresh_token")
+		return errors.New(i18n.T("t3code.antigravityMissingRefresh"))
 	}
 	profileDir := antigravityProfileDir(stateDir, instID)
 	acpDir := filepath.Join(profileDir, "antigravity-acp")
 	tmpDir := filepath.Join(acpDir, "tmp")
 	for _, dir := range []string{profileDir, acpDir, tmpDir} {
 		if err := os.MkdirAll(dir, 0o700); err != nil {
-			return fmt.Errorf("创建 T3 Antigravity 目录失败: %w", err)
+			return fmt.Errorf("%s: %w", i18n.T("t3code.createAntigravityDirFailed"), err)
 		}
 	}
 
@@ -506,7 +507,7 @@ func writeAntigravityACPProfile(stateDir, instID string, acc spi.StoredAccount, 
 			return err
 		}
 		if err := persistence.AtomicWriteFile(f.path, append(raw, '\n'), 0o600); err != nil {
-			return fmt.Errorf("写入 %s 失败: %w", filepath.Base(f.path), err)
+			return fmt.Errorf("%s: %w", i18n.T("t3code.writeFileFailed", filepath.Base(f.path)), err)
 		}
 	}
 	return nil

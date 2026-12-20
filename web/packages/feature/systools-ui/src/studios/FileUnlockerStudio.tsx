@@ -1,7 +1,9 @@
+import "../locales/zh-CN";
 import React, { useCallback, useEffect, useState } from "react";
 import { ExternalLink, MousePointerClick, Wrench } from "lucide-react";
 import { useAppEnvironment, useTraceString } from "@motehalo/app-desktop-ipc";
 import { MoteHaloBadge, MoteHaloButton, MoteHaloCard, MoteHaloSwitch, showMoteHaloToast } from "@motehalo/core-design-system";
+import { t, useAppLocale } from "@motehalo/core-i18n";
 import { SysToolsTraceKeys } from "../generated/traceKeys";
 import type { ContextMenuStatus } from "../types";
 import { FileUnlockerCore } from "./FileUnlockerCore";
@@ -11,6 +13,7 @@ export interface FileUnlockerStudioProps {
 }
 
 export const FileUnlockerStudio: React.FC<FileUnlockerStudioProps> = ({ initialPath }) => {
+  useAppLocale();
   const env = useAppEnvironment();
   const [savedPath, setSavedPath] = useTraceString(SysToolsTraceKeys.systoolsUnlockerLastPath);
   const [ctxStatus, setCtxStatus] = useState<ContextMenuStatus | null>(null);
@@ -43,12 +46,10 @@ export const FileUnlockerStudio: React.FC<FileUnlockerStudioProps> = ({ initialP
       const res = await env.backend.call("systools.setContextMenu", { enabled });
       setCtxStatus(res);
       showMoteHaloToast(
-        enabled
-          ? "已免管理员写入当前用户文件/文件夹右键菜单（Win11 按 Shift+右键 或「显示更多选项」可见）"
-          : "已彻底清理资源管理器右键菜单项",
+        t(enabled ? "systools:unlocker.ctxEnabledToast" : "systools:unlocker.ctxDisabledToast"),
       );
     } catch (err) {
-      showMoteHaloToast(err instanceof Error ? err.message : "更新右键菜单失败");
+      showMoteHaloToast(err instanceof Error ? err.message : t("systools:unlocker.ctxFailedToast"));
     } finally {
       setTogglingCtx(false);
     }
@@ -67,19 +68,19 @@ export const FileUnlockerStudio: React.FC<FileUnlockerStudioProps> = ({ initialP
           </div>
           <div className="flex min-w-0 flex-col gap-0.5">
             <div className="flex flex-wrap items-center gap-2">
-              <span className="text-[13px] font-semibold">文件 / 文件夹右键菜单集成</span>
+              <span className="text-[13px] font-semibold">{t("systools:unlocker.ctxTitle")}</span>
               {ctxStatus?.registered ? (
                 ctxStatus.pathMatches ? (
-                  <MoteHaloBadge tone="success">已注册 · 零管理员 HKCU</MoteHaloBadge>
+                  <MoteHaloBadge tone="success">{t("systools:unlocker.ctxRegistered")}</MoteHaloBadge>
                 ) : (
-                  <MoteHaloBadge tone="warning">程序路径已变更 · 建议一键修复</MoteHaloBadge>
+                  <MoteHaloBadge tone="warning">{t("systools:unlocker.ctxMismatch")}</MoteHaloBadge>
                 )
               ) : (
-                <MoteHaloBadge tone="neutral">未开启</MoteHaloBadge>
+                <MoteHaloBadge tone="neutral">{t("systools:unlocker.ctxDisabled")}</MoteHaloBadge>
               )}
             </div>
             <span className="truncate text-[11px]" style={{ color: "var(--motehalo-text-tertiary)" }}>
-              {ctxStatus?.win11Hint || "无需管理员权限即可向当前用户文件与文件夹右键添加「使用 MoteHalo 解除占用 / 强制删除」"}
+              {ctxStatus?.win11Hint || t("systools:unlocker.ctxHintFallback")}
             </span>
           </div>
         </div>
@@ -93,7 +94,7 @@ export const FileUnlockerStudio: React.FC<FileUnlockerStudioProps> = ({ initialP
               disabled={togglingCtx}
               onClick={() => void toggleContextMenu(true)}
             >
-              修复路径
+              {t("systools:unlocker.fixPath")}
             </MoteHaloButton>
           )}
           <MoteHaloButton
@@ -106,12 +107,12 @@ export const FileUnlockerStudio: React.FC<FileUnlockerStudioProps> = ({ initialP
                 .catch(() => {})
             }
           >
-            独立小窗打开
+            {t("systools:unlocker.openWindow")}
           </MoteHaloButton>
           <MoteHaloSwitch
             checked={Boolean(ctxStatus?.registered)}
             disabled={togglingCtx || ctxStatus?.supported === false}
-            ariaLabel="开启文件右键解除占用菜单"
+            ariaLabel={t("systools:unlocker.ctxAria")}
             onChange={(checked) => void toggleContextMenu(checked)}
           />
         </div>

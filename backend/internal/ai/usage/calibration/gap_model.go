@@ -4,6 +4,8 @@ import (
 	"math"
 	"sort"
 	"strings"
+
+	"motehalo/backend/internal/core/i18n"
 )
 
 const (
@@ -68,19 +70,19 @@ func blendShortWithCrossWindow(in QuotaBucketInput, selfUsd, selfWeight, prior f
 func PresetShortLabel(preset string) string {
 	switch strings.TrimSpace(preset) {
 	case "today":
-		return "今日"
+		return i18n.T("ai.usage.presetToday")
 	case "24h":
 		return "24h"
 	case "yesterday":
-		return "昨日"
+		return i18n.T("ai.usage.presetYesterday")
 	case "week":
-		return "本周"
+		return i18n.T("ai.usage.presetWeek")
 	case "30d":
-		return "30天"
+		return i18n.T("ai.usage.preset30d")
 	case "all":
-		return "累计"
+		return i18n.T("ai.usage.presetAll")
 	default:
-		return "本轮"
+		return i18n.T("ai.usage.presetCurrent")
 	}
 }
 

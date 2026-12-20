@@ -3,6 +3,8 @@ package persistence
 import (
 	"context"
 	"fmt"
+
+	"motehalo/backend/internal/core/i18n"
 )
 
 // DefaultOperationTraceValues 定义平台壳与核心底座的轻量现场记忆键表。
@@ -18,6 +20,7 @@ var DefaultOperationTraceValues = map[string]string{
 	"shell.last_save_dir":  "",
 	"toolbox.search_query": "",
 
+	"settings.locale":         "zh-CN",
 	"settings.theme_mode":     "system",
 	"settings.accent_color":   "#2563EB",
 	"settings.font_size":      "14",
@@ -93,14 +96,14 @@ func (s *Store) MigrateLegacyTraceKeys(
 				continue
 			}
 			if _, execErr := stmt.ExecContext(ctx, k, v, nowUnixMs); execErr != nil {
-				return fmt.Errorf("迁移写入 OperationTrace 键 %q 失败: %w", k, execErr)
+				return fmt.Errorf("%s: %w", i18n.T("core.persistence.migrateTraceKeyFailed", k), execErr)
 			}
 			validWrites[k] = v
 		}
 	}
 	for _, k := range deletes {
 		if _, execErr := tx.ExecContext(ctx, `DELETE FROM operation_trace WHERE key = ?`, k); execErr != nil {
-			return fmt.Errorf("清理旧 OperationTrace 键 %q 失败: %w", k, execErr)
+			return fmt.Errorf("%s: %w", i18n.T("core.persistence.deleteLegacyTraceKeyFailed", k), execErr)
 		}
 	}
 	if err = tx.Commit(); err != nil {

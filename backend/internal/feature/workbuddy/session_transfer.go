@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"motehalo/backend/internal/ai/hostenv"
+	"motehalo/backend/internal/core/i18n"
 	"motehalo/backend/internal/core/process"
 )
 
@@ -122,13 +123,13 @@ func (p *Plugin) maybeTransferSessionsOnSwitch(ctx context.Context, sourceUID, s
 	}
 	rep, err := TransferLocalSessions(configDir, electronDir, extDirs, sourceUID, sourceEnt, targetUID, target.EnterpriseID, backupRoot)
 	if err != nil {
-		return "", "会话共享失败（未影响切号）: " + err.Error()
+		return "", i18n.T("workbuddy.sessionShareFailedPrefix") + err.Error()
 	}
 	total := rep.AddedConversations + rep.ReplacedConversations + rep.UpdatedSessionRows + rep.AddedPins
 	if total == 0 {
 		return "", ""
 	}
-	return fmt.Sprintf("会话共享(新增%d/更新DB %d/置顶%d)", rep.AddedConversations, rep.UpdatedSessionRows, rep.AddedPins), ""
+	return i18n.T("workbuddy.sessionShareNote", rep.AddedConversations, rep.UpdatedSessionRows, rep.AddedPins), ""
 }
 
 func (p *Plugin) resolvePrevDiskUID(ctx context.Context, partition, targetUID string) (string, string) {
@@ -186,7 +187,7 @@ func (p *Plugin) getOfficialKeyFor(ctx context.Context, partition string) (*wbOf
 	spec := specForPartition(partition)
 	exe := p.resolveExecutableForPartition(customPaths, partition).ExePath
 	if exe == "" {
-		msg := fmt.Sprintf("未找到本机 %s 可执行程序，%s（%s）以解密 5.6+ 登录态", spec.DisplayName, hostenv.ClientPathSettingsHint, spec.ExeNames[0])
+		msg := i18n.T("workbuddy.exeNotFoundForDecrypt", spec.DisplayName, hostenv.ClientPathSettingsHint(), spec.ExeNames[0])
 		cache.FailedAt, cache.LastErrMsg = time.Now(), msg
 		return nil, errors.New(msg)
 	}
@@ -200,20 +201,21 @@ func (p *Plugin) getOfficialKeyFor(ctx context.Context, partition string) (*wbOf
 		}
 	}()
 	if exitCode == wbBindingMissingExit {
-		msg := "当前 WorkBuddy 客户端版本不支持后台读取加密密钥，请升级至 5.12.0 或以上版本"
+		msg := i18n.T("workbuddy.keyVersionUnsupported")
 		cache.FailedAt, cache.LastErrMsg = time.Now(), msg
 		return nil, errors.New(msg)
 	}
 	if err != nil {
-		msg := fmt.Sprintf("读取 %s 官方加密密钥失败 (%s): %v", spec.DisplayName, nodeExe, err)
+		msg := i18n.T("workbuddy.readOfficialKeyFailed", spec.DisplayName, nodeExe, err)
 		cache.FailedAt, cache.LastErrMsg = time.Now(), msg
 		return nil, errors.New(msg)
 	}
 	encoded := strings.TrimSpace(string(stdout))
 	decoded, decErr := decodeStrictBase64(encoded)
 	if len(encoded) != 44 || decErr != nil || len(decoded) != 32 {
-		cache.FailedAt, cache.LastErrMsg = time.Now(), wbCryptoInvalidMsg
-		return nil, errors.New(wbCryptoInvalidMsg)
+		invalidMsg := wbCryptoInvalidMsg()
+		cache.FailedAt, cache.LastErrMsg = time.Now(), invalidMsg
+		return nil, errors.New(invalidMsg)
 	}
 	var raw [32]byte
 	copy(raw[:], decoded)

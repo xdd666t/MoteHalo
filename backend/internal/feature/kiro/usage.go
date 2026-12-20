@@ -14,6 +14,7 @@ import (
 
 	"motehalo/backend/internal/ai/spi"
 	"motehalo/backend/internal/ai/usage"
+	"motehalo/backend/internal/core/i18n"
 	"motehalo/backend/internal/core/persistence"
 )
 
@@ -176,10 +177,10 @@ func (l *kiroCreditsLedger) BurnStats(accountID string, q *Quota, nowMs int64) (
 
 func (p *Plugin) UsageCapabilities() spi.UsageCapabilities {
 	return spi.UsageCapabilities{
-		Platform: PlatformID, Mode: "credits_snapshot", SourceKind: "cloud", SourceLabel: "Kiro Prompt Credits 账本",
+		Platform: PlatformID, Mode: "credits_snapshot", SourceKind: "cloud", SourceLabel: i18n.T("kiro.ledgerTitle"),
 		CanManualSync: true,
-		DataSourceHint: "基于官方 Get-Usage-Limits 刷新快照持续记录 Prompt Credits 消耗增量并推算日均消耗与续航天数",
-		LimitationNotice: "Kiro 官方暂未公开逐请求 Token 明细接口，本页展示官方积分余额、快照增量账本与续航预测",
+		DataSourceHint: i18n.T("kiro.ledgerDesc"),
+		LimitationNotice: i18n.T("kiro.ledgerNotice"),
 	}
 }
 
@@ -209,8 +210,8 @@ func (p *Plugin) BuildAccountUsageSummary(_ context.Context, acc spi.StoredAccou
 	sum := spi.AccountUsageSummary{
 		AccountID: acc.ID, AccountKey: key, Email: spi.NonEmptyOr(acc.Identity, decodePayload(acc).UserID),
 		Tier: strings.ToUpper(tier), WindowStatus: win.Status, WindowStartMs: win.StartMs, WindowResetMs: win.ResetMs,
-		MetricMode: "credits_ledger", PeriodLabel: "积分", SyncStatus: "ready",
-		SyncHint: "Kiro 官方未暴露单次 Token 与缓存明细，基于刷新快照追踪 Credits 燃尽趋势",
+		MetricMode: "credits_ledger", PeriodLabel: i18n.T("kiro.labelCredits"), SyncStatus: "ready",
+		SyncHint: i18n.T("kiro.ledgerFootnote"),
 	}
 	if p.ledger != nil {
 		sum.RequestCount = len(p.ledger.Query(acc.ID, win.StartMs, nowMs))

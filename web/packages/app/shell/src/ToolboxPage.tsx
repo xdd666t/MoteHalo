@@ -1,6 +1,8 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { Pin, PinOff, Search, X } from "lucide-react";
+import { t, useAppLocale } from "@motehalo/core-i18n";
 import { ensurePinyinLoaded, toPinyinTokensSync } from "./lazyPinyin";
+import "./locales/zh-CN";
 import {
   getRegisteredToolboxExtensions,
   useFeatureRegistryRevision,
@@ -117,7 +119,7 @@ const ToolboxCard: React.FC<{
           className="text-[11px] font-medium"
           style={{ color: pinned ? "var(--motehalo-accent)" : "var(--motehalo-text-tertiary)" }}
         >
-          {pinned ? "已固定在侧栏" : "未固定"}
+          {pinned ? t("shell:toolbox.pinned") : t("shell:toolbox.unpinned")}
         </span>
 
         <button
@@ -149,7 +151,7 @@ const ToolboxCard: React.FC<{
           }
         >
           {pinned ? <PinOff size={12} strokeWidth={2} /> : <Pin size={12} strokeWidth={2} />}
-          <span>{pinned ? "移除" : "添加到侧边栏"}</span>
+          <span>{pinned ? t("shell:toolbox.remove") : t("shell:toolbox.addToSidebar")}</span>
         </button>
       </div>
     </div>
@@ -163,6 +165,7 @@ export const ToolboxPage: React.FC<ToolboxPageProps> = ({
   onTogglePin,
   onOpenRoute,
 }) => {
+  const locale = useAppLocale();
   const registryRev = useFeatureRegistryRevision();
   const [pinyinReady, setPinyinReady] = useState(false);
   useEffect(() => {
@@ -177,7 +180,7 @@ export const ToolboxPage: React.FC<ToolboxPageProps> = ({
   }, [pinyinReady]);
   const visibleRoutes = useMemo(
     () => filterToolboxRoutes(searchQuery, getToolboxRouteMetas()),
-    [searchQuery, registryRev, pinyinReady],
+    [searchQuery, registryRev, pinyinReady, locale],
   );
   const toolboxExtensions = useMemo(() => getRegisteredToolboxExtensions(), [registryRev]);
   const pinnedSet = useMemo(() => new Set<MainRouteId>(pinnedRouteIds), [pinnedRouteIds]);
@@ -193,10 +196,10 @@ export const ToolboxPage: React.FC<ToolboxPageProps> = ({
             className="text-[20px] font-bold tracking-tight"
             style={{ color: "var(--motehalo-text-primary)" }}
           >
-            百宝箱
+            {t("shell:toolbox.title")}
           </h1>
           <p className="mt-0.5 text-[12px]" style={{ color: "var(--motehalo-text-secondary)" }}>
-            自定义侧边栏固定功能与排序，点击任意卡片可立即进入
+            {t("shell:toolbox.subtitle")}
           </p>
         </div>
 
@@ -213,15 +216,15 @@ export const ToolboxPage: React.FC<ToolboxPageProps> = ({
             type="text"
             value={searchQuery}
             onChange={(e) => onSearchQueryChange(e.target.value)}
-            placeholder="搜索功能（支持拼音）"
-            aria-label="搜索功能"
+            placeholder={t("shell:toolbox.searchPlaceholder")}
+            aria-label={t("shell:toolbox.searchAria")}
             className="min-w-0 flex-1 bg-transparent text-[13px] outline-none"
             style={{ color: "var(--motehalo-text-primary)" }}
           />
           {searchQuery && (
             <button
               type="button"
-              aria-label="清空搜索"
+              aria-label={t("shell:toolbox.clearSearchAria")}
               onClick={() => onSearchQueryChange("")}
               className="inline-flex h-5 w-5 items-center justify-center rounded cursor-pointer hover:bg-[var(--motehalo-surface-subtle)]"
               style={{ color: "var(--motehalo-text-tertiary)" }}
@@ -246,7 +249,7 @@ export const ToolboxPage: React.FC<ToolboxPageProps> = ({
             className="flex h-48 items-center justify-center text-[13px]"
             style={{ color: "var(--motehalo-text-tertiary)" }}
           >
-            未找到匹配功能
+            {t("shell:toolbox.empty")}
           </div>
         ) : (
           <div

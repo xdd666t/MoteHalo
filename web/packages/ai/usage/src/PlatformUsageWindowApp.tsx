@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useState } from "react";
 import { useAppEnvironment } from "@motehalo/app-desktop-ipc";
 import { useScopedStore, useStore } from "@motehalo/core-foundation";
+import { t, useAppLocale } from "@motehalo/core-i18n";
 import {
   DefaultGlobalAISettings,
   createAIStore,
@@ -59,6 +60,7 @@ export interface PlatformUsageWindowAppProps {
 export const PlatformUsageWindowApp: React.FC<PlatformUsageWindowAppProps> = ({
   renderSettingsDialog,
 }) => {
+  const locale = useAppLocale();
   const env = useAppEnvironment();
   const store = useScopedStore(() => createAIStore(env.backend));
   const overview = useStore(store, (s) => s.overview);
@@ -112,9 +114,9 @@ export const PlatformUsageWindowApp: React.FC<PlatformUsageWindowAppProps> = ({
   useEffect(() => {
     const label = getAIPlatformPlugin(effectivePlatform)?.displayName ?? effectivePlatform;
     if (label) {
-      document.title = `${label} 用量统计 - MoteHalo`;
+      document.title = t("aiUsage:view.windowTitle", { name: label });
     }
-  }, [effectivePlatform]);
+  }, [effectivePlatform, locale]);
 
   useEffect(() => {
     const unsub = env.backend.subscribe("ai.usageWindowTarget", (payload) => {
@@ -169,7 +171,7 @@ export const PlatformUsageWindowApp: React.FC<PlatformUsageWindowAppProps> = ({
         />
       ) : (
         <div className="flex h-full items-center justify-center text-xs" style={{ color: "var(--motehalo-text-tertiary)" }}>
-          正在加载平台目录...
+          {t("aiUsage:view.loadingCatalog")}
         </div>
       )}
 

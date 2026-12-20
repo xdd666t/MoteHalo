@@ -11,6 +11,7 @@ import (
 	"strings"
 	"time"
 
+	"motehalo/backend/internal/core/i18n"
 	"motehalo/backend/internal/core/logging"
 	"motehalo/backend/internal/core/process"
 )
@@ -44,7 +45,7 @@ func Check(ctx context.Context, port int, key, model string) (Result, error) {
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode != 200 {
-		return Result{}, fmt.Errorf("本地网关 %s 返回 HTTP %d", path, resp.StatusCode)
+		return Result{}, errors.New(i18n.T("codex.gwLocalGatewayHTTP", path, resp.StatusCode))
 	}
 	var data struct {
 		Data   []struct{ ID string }
@@ -55,7 +56,7 @@ func Check(ctx context.Context, port int, key, model string) (Result, error) {
 		return Result{}, err
 	}
 	if data.Status == "failed" || len(data.Error) > 0 && string(data.Error) != "null" {
-		return Result{}, fmt.Errorf("模型测试失败")
+		return Result{}, errors.New(i18n.T("codex.gwModelTestFailed"))
 	}
 	out := Result{Models: []string{}, Latency: time.Since(start).Milliseconds()}
 	for _, m := range data.Data {
@@ -76,7 +77,7 @@ func AwaitModels(ctx context.Context, port int, key string) error {
 		}
 		select {
 		case <-ctx.Done():
-			return fmt.Errorf("模型接口未就绪: %w", err)
+			return fmt.Errorf("%s: %w", i18n.T("codex.gwModelEndpointNotReady"), err)
 		case <-time.After(180 * time.Millisecond):
 		}
 	}
@@ -99,7 +100,7 @@ func WaitInternalReady(ctx context.Context, port int, mp *process.ManagedProcess
 			return ctx.Err()
 		}
 		if !mp.IsRunning() {
-			return fmt.Errorf("CLIProxyAPI 启动后立即退出: %s", logging.RedactSecrets(mp.RecentLogs()))
+			return errors.New(i18n.T("codex.gwStartedExited", logging.RedactSecrets(mp.RecentLogs())))
 		}
 		conn, err := net.DialTimeout("tcp", addr, 250*time.Millisecond)
 		if err == nil {
@@ -108,5 +109,5 @@ func WaitInternalReady(ctx context.Context, port int, mp *process.ManagedProcess
 		}
 		time.Sleep(150 * time.Millisecond)
 	}
-	return errors.New("等待 CLIProxyAPI 启动就绪超时")
+	return errors.New(i18n.T("codex.gwStartReadyTimeout"))
 }

@@ -8,6 +8,7 @@ import (
 
 	"motehalo/backend/internal/ai/hostenv"
 	"motehalo/backend/internal/ai/spi"
+	"motehalo/backend/internal/core/i18n"
 	"motehalo/backend/internal/core/logging"
 	"motehalo/backend/internal/feature/codex/appserver"
 	"motehalo/backend/internal/feature/codex/proto"
@@ -153,10 +154,10 @@ func isUnauthorizedRPCError(err error) bool {
 
 func validateAppServerIdentity(pl Payload, respAccID, respUserID string) error {
 	if respAccID != "" && pl.AccountID != "" && !strings.EqualFold(respAccID, pl.AccountID) {
-		return proto.IdentityMismatchError{Message: "Codex 配额响应 account_id 与目标账号不匹配，请重新 OAuth 授权"}
+		return proto.IdentityMismatchError{Message: i18n.T("codex.quotaAccountIDMismatch")}
 	}
 	if proto.UserIDsConflict(respUserID, pl.UserID) {
-		return proto.IdentityMismatchError{Message: "Codex 配额响应 user_id 与目标账号不匹配，请重新 OAuth 授权"}
+		return proto.IdentityMismatchError{Message: i18n.T("codex.quotaUserIDMismatch")}
 	}
 	return nil
 }
@@ -255,18 +256,19 @@ func (p *Plugin) handleQuotaAppServerError(ctx context.Context, acc spi.StoredAc
 	var rpcErr *appserver.RPCError
 	isRPC := errors.As(err, &rpcErr)
 	if (isRPC && rpcErr.IsDeviceLimited) || proto.IsDeviceLimitMessage([]byte(err.Error())) {
+		msg := proto.DeviceLimitMsg()
 		pl.DeviceRestricted = true
-		pl.DeviceRestrictedReason = codexDeviceLimitMsg
+		pl.DeviceRestrictedReason = msg
 		return spi.AccountMutation{
 			Payload:    hostenv.MustMarshalJSON(pl),
-			QuotaError: hostenv.StrPtr(codexDeviceLimitMsg),
+			QuotaError: hostenv.StrPtr(msg),
 		}, proto.ErrDeviceRestricted
 	}
 	if isRPC && rpcErr.IsRateLimited && p.svc.Host != nil {
 		p.svc.Host.RecordRateLimit(PlatformID, acc.ID, 0, "codex_429", true)
 	}
 	if isRPC && rpcErr.IsMethodNotFound {
-		msg := "当前本机 Codex CLI 版本过低，不支持 app-server 查额度，请点击「一键升级 CLI」"
+		msg := i18n.T("codex.quotaCliTooLow")
 		return spi.AccountMutation{QuotaError: &msg, TouchedRefreshed: true}, errors.New(msg)
 	}
 	_, reauth, revoked, friendly := proto.ClassifyAuthError(extractAuthErrCodeFromErr(err), err.Error())

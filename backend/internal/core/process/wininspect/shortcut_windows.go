@@ -15,6 +15,8 @@ import (
 	"unsafe"
 
 	"golang.org/x/sys/windows"
+	"motehalo/backend/internal/core/i18n"
+	_ "motehalo/backend/internal/core/locales"
 )
 
 const (
@@ -62,11 +64,11 @@ func LaunchDetached(exe string, args []string, workDir string, customEnv []strin
 	cmdLine := windows.ComposeCommandLine(append([]string{cleanExe}, args...))
 	appPtr, err := windows.UTF16PtrFromString(cleanExe)
 	if err != nil {
-		return 0, true, fmt.Errorf("解析可执行文件路径失败: %w", err)
+		return 0, true, fmt.Errorf("%s: %w", i18n.T("core.process.resolveExePathFailed"), err)
 	}
 	cmdPtr, err := windows.UTF16PtrFromString(cmdLine)
 	if err != nil {
-		return 0, true, fmt.Errorf("构建命令行失败: %w", err)
+		return 0, true, fmt.Errorf("%s: %w", i18n.T("core.process.buildCmdLineFailed"), err)
 	}
 
 	workDir = strings.TrimSpace(workDir)
@@ -103,7 +105,7 @@ func LaunchDetached(exe string, args []string, workDir string, customEnv []strin
 
 	var pi windows.ProcessInformation
 	if err = windows.CreateProcess(appPtr, cmdPtr, nil, nil, false, flags, envPtr, dirPtr, &si, &pi); err != nil {
-		return 0, true, fmt.Errorf("启动应用失败: %w", err)
+		return 0, true, fmt.Errorf("%s: %w", i18n.T("core.process.launchAppFailed"), err)
 	}
 	_ = windows.CloseHandle(pi.Thread)
 	_ = windows.CloseHandle(pi.Process)
@@ -113,7 +115,7 @@ func LaunchDetached(exe string, args []string, workDir string, customEnv []strin
 func launchViaExplorerShortcut(shortcutPath string) error {
 	clean := strings.TrimSpace(shortcutPath)
 	if clean == "" {
-		return fmt.Errorf("快捷方式路径为空")
+		return fmt.Errorf("%s", i18n.T("core.process.emptyShortcutPath"))
 	}
 	winDir := strings.TrimSpace(os.Getenv("SystemRoot"))
 	if winDir == "" {
@@ -121,7 +123,7 @@ func launchViaExplorerShortcut(shortcutPath string) error {
 	}
 	explorerExe := filepath.Join(winDir, "explorer.exe")
 	if st, err := os.Stat(explorerExe); err != nil || st.IsDir() {
-		return fmt.Errorf("未找到 explorer.exe")
+		return fmt.Errorf("%s", i18n.T("core.process.explorerNotFound"))
 	}
 	appPtr, err := windows.UTF16PtrFromString(explorerExe)
 	if err != nil {

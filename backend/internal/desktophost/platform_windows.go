@@ -16,6 +16,7 @@ import (
 
 	"motehalo/backend/internal/core/contract"
 	"motehalo/backend/internal/core/foundation"
+	"motehalo/backend/internal/core/i18n"
 	"motehalo/backend/internal/desktophost/taskbar/overlay"
 )
 
@@ -84,7 +85,7 @@ func inspectOpenAtLoginNative() foundation.StartupStatus {
 				Enabled:        false,
 				RegisteredPath: regPath,
 				CurrentExePath: curExe,
-				Detail:         "开机自启已被 Windows 任务管理器或系统启动设置禁用",
+				Detail:         i18n.T("desktophost.startup.blocked"),
 			}
 		}
 		expected := buildExpectedRunCommand(curExe)
@@ -94,7 +95,7 @@ func inspectOpenAtLoginNative() foundation.StartupStatus {
 				Enabled:        false,
 				RegisteredPath: regPath,
 				CurrentExePath: curExe,
-				Detail:         "系统自启项指向旧安装路径，点击修复即可同步到当前程序",
+				Detail:         i18n.T("desktophost.startup.stale"),
 			}
 		}
 		return foundation.StartupStatus{
@@ -102,14 +103,14 @@ func inspectOpenAtLoginNative() foundation.StartupStatus {
 			Enabled:        true,
 			RegisteredPath: regPath,
 			CurrentExePath: curExe,
-			Detail:         "已生效，系统登录后自动启动当前程序",
+			Detail:         i18n.T("desktophost.startup.enabled"),
 		}
 	}
 	return foundation.StartupStatus{
 		State:          foundation.StartupStateDisabled,
 		Enabled:        false,
 		CurrentExePath: curExe,
-		Detail:         "未启用开机自启",
+		Detail:         i18n.T("desktophost.startup.disabled"),
 	}
 }
 

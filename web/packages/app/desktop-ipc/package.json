@@ -13,6 +13,7 @@
   },
   "dependencies": {
     "@motehalo/core-foundation": "workspace:*",
+    "@motehalo/core-i18n": "workspace:*",
     "@motehalo/core-persistence": "workspace:*",
     "@tanstack/react-query": "^5.76.0"
   },

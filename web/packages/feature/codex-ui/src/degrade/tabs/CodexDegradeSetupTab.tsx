@@ -1,7 +1,9 @@
+import "../../locales/zh-CN";
 import React, { useMemo, useState } from "react";
 import { AlertTriangle, ChevronDown, RefreshCw } from "lucide-react";
 import { useTraceBool, useTraceString } from "@motehalo/app-desktop-ipc";
 import { MoteHaloBadge, MoteHaloInput, MoteHaloSwitch } from "@motehalo/core-design-system";
+import { t, useAppLocale } from "@motehalo/core-i18n";
 import type { PublicAccountEnvelope } from "@motehalo/ai-sdk";
 import { CodexCliBanner } from "../../cli/CodexCliBanner";
 import { isCodexWakeupEligible } from "../../wakeup/CodexWakeupDialog";
@@ -26,12 +28,12 @@ import { hasCodexDegradeTag } from "../engine/degradeTagHelper";
 type CodexAccount = PublicAccountEnvelope<CodexPayload, CodexQuota>;
 
 const EFFORT_LABELS: Record<string, string> = {
-  low: "低 (low)",
-  medium: "中 (medium)",
-  high: "高 (high)",
-  xhigh: "超高 (xhigh)",
-  max: "最大 (max)",
-  ultra: "极致 (ultra)",
+  get low() { return t("codex:wakeup.effortLow"); },
+  get medium() { return t("codex:wakeup.effortMedium"); },
+  get high() { return t("codex:wakeup.effortHigh"); },
+  get xhigh() { return t("codex:wakeup.effortXhigh"); },
+  get max() { return t("codex:wakeup.effortMax"); },
+  get ultra() { return t("codex:wakeup.effortUltra"); },
 };
 
 export function resolveDegradeSelection(models: readonly CodexModelOption[], modelRaw: string, effortRaw: string) {
@@ -45,11 +47,11 @@ export function resolveDegradeSelection(models: readonly CodexModelOption[], mod
 }
 
 const CATEGORY_TABS: readonly { id: "all" | DegradeBenchmarkCategory; label: string }[] = [
-  { id: "all", label: "全部题库" },
-  { id: "visual", label: "视觉动画" },
-  { id: "fingerprint", label: "数字指纹" },
-  { id: "reasoning", label: "逻辑与代码" },
-  { id: "custom", label: "自定义" },
+  { id: "all", get label() { return t("codex:degrade.setup.catAll"); } },
+  { id: "visual", get label() { return t("codex:degrade.setup.catVisual"); } },
+  { id: "fingerprint", get label() { return t("codex:degrade.setup.catFingerprint"); } },
+  { id: "reasoning", get label() { return t("codex:degrade.setup.catReasoning"); } },
+  { id: "custom", get label() { return t("codex:degrade.setup.catCustom"); } },
 ];
 
 export interface CodexDegradeSetupTabProps {
@@ -93,6 +95,7 @@ export const CodexDegradeSetupTab: React.FC<CodexDegradeSetupTabProps> = ({
   onCancelInstallCli,
   onCheckCliUpdate,
 }) => {
+  useAppLocale();
   const [benchmarkIdRaw, setBenchmarkIdRaw] = useTraceString(CODEXTraceKeys.codexDegradeBenchmarkId);
   const [modelRaw, setModelRaw] = useTraceString(CODEXTraceKeys.codexDegradeModel);
   const [effortRaw, setEffortRaw] = useTraceString(CODEXTraceKeys.codexDegradeReasoningEffort);
@@ -168,8 +171,8 @@ export const CodexDegradeSetupTab: React.FC<CodexDegradeSetupTabProps> = ({
         checkingCli={checkingCli}
         checkingUpdate={checkingUpdate}
         cliStatus={cliStatus}
-        readyTitle="纯官方 Codex CLI app-server 只读沙盒隔离"
-        readyHint="同进程复用 · 实时流式状态 · Token 自动回采"
+        readyTitle={t("codex:degrade.setup.cliReadyTitle")}
+        readyHint={t("codex:degrade.setup.cliReadyHint")}
         onProbeCli={onProbeCli}
         onInstallCli={onInstallCli}
         onCancelInstallCli={onCancelInstallCli}
@@ -180,7 +183,7 @@ export const CodexDegradeSetupTab: React.FC<CodexDegradeSetupTabProps> = ({
         <div className="flex min-h-0 flex-col gap-2.5 overflow-y-auto pr-0.5">
           <div className="flex flex-wrap items-center justify-between gap-1.5">
             <span className="text-[11px] font-semibold" style={{ color: "var(--motehalo-text-secondary)" }}>
-              检测题库（融合 Magpie 指纹与 Cockpit 基准）
+              {t("codex:degrade.setup.bankLabel")}
             </span>
             <div className="flex flex-wrap items-center gap-1">
               {CATEGORY_TABS.map((cat) => {
@@ -245,7 +248,7 @@ export const CodexDegradeSetupTab: React.FC<CodexDegradeSetupTabProps> = ({
           <div className="flex flex-col gap-1">
             <div className="flex items-center justify-between gap-2">
               <span className="text-[11px] font-medium" style={{ color: "var(--motehalo-text-secondary)" }}>
-                发送提示词{activeBenchmark.editablePrompt ? "（可编辑）" : "（基准题锁定原文，保障判题一致）"}
+                {t("codex:degrade.setup.promptLabel")}{activeBenchmark.editablePrompt ? t("codex:degrade.setup.promptEditable") : t("codex:degrade.setup.promptLocked")}
               </span>
               <span className="text-[10px]" style={{ color: "var(--motehalo-text-tertiary)" }}>{activeBenchmark.shortBadge}</span>
             </div>
@@ -259,7 +262,7 @@ export const CodexDegradeSetupTab: React.FC<CodexDegradeSetupTabProps> = ({
                 if (activeBenchmark.id === "animation") setAnimationEdited(true);
                 onChangeCustomPrompt(e.target.value);
               }}
-              placeholder="输入需要对比多个 Codex 账号表现的提示词..."
+              placeholder={t("codex:degrade.setup.promptPlaceholder")}
               className="w-full resize-y rounded-[9px] px-2.5 py-2 font-mono text-[11px] leading-relaxed outline-none"
               style={{
                 backgroundColor: activeBenchmark.editablePrompt ? "var(--motehalo-surface)" : "var(--motehalo-surface-subtle)",
@@ -274,13 +277,13 @@ export const CodexDegradeSetupTab: React.FC<CodexDegradeSetupTabProps> = ({
           {(activeBenchmark.reference || activeBenchmark.guidance || activeBenchmark.licenseNote) && (
             <details className="rounded-[9px] px-2.5 py-1.5 text-[11px]" style={{ backgroundColor: "var(--motehalo-surface-subtle)", border: "1px solid var(--motehalo-border)" }}>
               <summary className="flex cursor-pointer list-none items-center justify-between font-medium" style={{ color: "var(--motehalo-text-secondary)" }}>
-                <span>参考解法与评估边界（绝不发送给模型）</span>
+                <span>{t("codex:degrade.setup.refSummary")}</span>
                 <ChevronDown size={13} />
               </summary>
               <div className="mt-1.5 flex flex-col gap-1 text-[10.5px] leading-4" style={{ color: "var(--motehalo-text-tertiary)" }}>
-                {activeBenchmark.reference && <div>参考答案：{activeBenchmark.reference}</div>}
-                {activeBenchmark.guidance && <div>评估说明：{activeBenchmark.guidance}</div>}
-                {activeBenchmark.licenseNote && <div>来源许可：{activeBenchmark.licenseNote}</div>}
+                {activeBenchmark.reference && <div>{t("codex:degrade.setup.refAnswer", { text: activeBenchmark.reference })}</div>}
+                {activeBenchmark.guidance && <div>{t("codex:degrade.setup.refGuidance", { text: activeBenchmark.guidance })}</div>}
+                {activeBenchmark.licenseNote && <div>{t("codex:degrade.setup.refLicense", { text: activeBenchmark.licenseNote })}</div>}
               </div>
             </details>
           )}
@@ -288,28 +291,28 @@ export const CodexDegradeSetupTab: React.FC<CodexDegradeSetupTabProps> = ({
           <div className="flex flex-col gap-2 rounded-[10px] p-2.5 sm:flex-row sm:flex-wrap" style={{ backgroundColor: "var(--motehalo-surface-subtle)", border: "1px solid var(--motehalo-border)" }}>
             <label className="flex flex-col gap-1 sm:min-w-[7rem] sm:flex-1">
               <div className="flex items-center justify-between gap-1">
-                <span className="text-[11px] font-medium" style={{ color: "var(--motehalo-text-secondary)" }}>测试模型</span>
+                <span className="text-[11px] font-medium" style={{ color: "var(--motehalo-text-secondary)" }}>{t("codex:degrade.setup.modelLabel")}</span>
                 <div className="flex items-center gap-2">
                   {!customModelMode && (
                     <button
                       type="button"
                       disabled={loadingModels || starting}
                       onClick={onRefreshModels}
-                      title="从官方 Codex CLI 刷新最新可用模型列表"
+                      title={t("codex:degrade.setup.refreshModelsTitle")}
                       className="inline-flex cursor-pointer items-center gap-0.5 text-[10px] hover:underline disabled:opacity-50"
                       style={{ color: "var(--motehalo-text-secondary)" }}
                     >
                       <RefreshCw size={9} className={loadingModels ? "animate-spin" : ""} />
-                      刷新
+                      {t("codex:degrade.setup.refreshBtn")}
                     </button>
                   )}
                   <button type="button" onClick={() => setCustomModelMode((v) => !v)} className="cursor-pointer text-[10px] underline" style={{ color: "var(--motehalo-accent)" }}>
-                    {customModelMode ? "用列表" : "手填"}
+                    {customModelMode ? t("codex:degrade.setup.useList") : t("codex:degrade.setup.manualInput")}
                   </button>
                 </div>
               </div>
               {customModelMode ? (
-                <MoteHaloInput data-testid="codex-degrade-model-input" value={model} disabled={starting} onChange={(e) => setModelRaw(e.target.value)} placeholder="例如 gpt-6.3-astra" />
+                <MoteHaloInput data-testid="codex-degrade-model-input" value={model} disabled={starting} onChange={(e) => setModelRaw(e.target.value)} placeholder={t("codex:degrade.setup.modelPlaceholder")} />
               ) : (
                 <select
                   data-testid="codex-degrade-model-select"
@@ -330,7 +333,7 @@ export const CodexDegradeSetupTab: React.FC<CodexDegradeSetupTabProps> = ({
             </label>
 
             <label className="flex flex-col gap-1 sm:min-w-[7rem] sm:flex-1">
-              <span className="text-[11px] font-medium" style={{ color: "var(--motehalo-text-secondary)" }}>思考强度</span>
+              <span className="text-[11px] font-medium" style={{ color: "var(--motehalo-text-secondary)" }}>{t("codex:degrade.setup.effortLabel")}</span>
               <select
                 data-testid="codex-degrade-effort-select"
                 value={effort}
@@ -344,7 +347,7 @@ export const CodexDegradeSetupTab: React.FC<CodexDegradeSetupTabProps> = ({
             </label>
 
             <label className="flex flex-col gap-1 sm:min-w-max sm:flex-1">
-              <span className="text-[11px] font-medium" style={{ color: "var(--motehalo-text-secondary)" }}>同时检测账号数</span>
+              <span className="text-[11px] font-medium" style={{ color: "var(--motehalo-text-secondary)" }}>{t("codex:degrade.setup.concurrencyLabel")}</span>
               <select
                 data-testid="codex-degrade-concurrency-select"
                 value={String(concurrency)}
@@ -362,13 +365,13 @@ export const CodexDegradeSetupTab: React.FC<CodexDegradeSetupTabProps> = ({
 
           <div className="flex flex-wrap items-center justify-between gap-2 px-0.5">
             <div className="flex items-center gap-2">
-              <MoteHaloSwitch checked={refreshAfter} onChange={setRefreshAfter} ariaLabel="检测完成后自动刷新选中账号 5h/7d 配额" />
-              <span className="text-[11px]" style={{ color: "var(--motehalo-text-secondary)" }}>完成后自动刷新账号配额（统计消耗 %）</span>
+              <MoteHaloSwitch checked={refreshAfter} onChange={setRefreshAfter} ariaLabel={t("codex:degrade.setup.refreshAfterAria")} />
+              <span className="text-[11px]" style={{ color: "var(--motehalo-text-secondary)" }}>{t("codex:degrade.setup.refreshAfterLabel")}</span>
             </div>
             {concurrency > 1 && (
               <span className="inline-flex items-center gap-1 text-[10.5px]" style={{ color: "var(--motehalo-warning)" }}>
                 <AlertTriangle size={11} />
-                多个账号共用同一出口 IP 时，建议每次检测 1 个账号或绑定独立代理
+                {t("codex:degrade.setup.sameIpWarn")}
               </span>
             )}
           </div>

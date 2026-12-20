@@ -19,6 +19,7 @@ import (
 
 	"motehalo/backend/internal/ai/hostenv"
 	"motehalo/backend/internal/ai/spi"
+	"motehalo/backend/internal/core/i18n"
 	"motehalo/backend/internal/feature/codex/proto"
 )
 
@@ -27,7 +28,7 @@ func (m *Manager) downloadCodexArchiveWithResume(ctx context.Context, client *ht
 	for attempt := 1; attempt <= codexDownloadMaxRetries; attempt++ {
 		if ctx.Err() != nil {
 			if errors.Is(ctx.Err(), context.DeadlineExceeded) {
-				return "下载 Codex CLI 超时，请检查网络代理后重试", false
+				return i18n.T("codex.cliDownloadTimeout"), false
 			}
 			return "", true
 		}
@@ -44,7 +45,7 @@ func (m *Manager) downloadCodexArchiveWithResume(ctx context.Context, client *ht
 			return "", true
 		}
 	}
-	return spi.NonEmptyOr(lastErr, "下载官方 Codex CLI 失败，请检查网络代理后重试"), false
+	return spi.NonEmptyOr(lastErr, i18n.T("codex.cliDownloadFailed")), false
 }
 
 func waitCodexRetryDelay(ctx context.Context, d time.Duration) bool {
@@ -108,7 +109,7 @@ func openCodexDownloadFile(destPath string, offset int64, resp *http.Response) (
 		}
 		return f, 0, max(int64(0), resp.ContentLength), ""
 	default:
-		return nil, 0, 0, fmt.Sprintf("下载服务返回 HTTP %d", resp.StatusCode)
+		return nil, 0, 0, i18n.T("codex.cliDownloadHTTP", resp.StatusCode)
 	}
 }
 
@@ -129,12 +130,12 @@ func readCodexChunkIdle(ctx context.Context, body io.ReadCloser, buf []byte) (in
 	case <-ctx.Done():
 		_ = body.Close()
 		if errors.Is(ctx.Err(), context.DeadlineExceeded) {
-			return 0, "下载总耗时超时", false, nil
+			return 0, i18n.T("codex.cliDownloadTotalTimeout"), false, nil
 		}
 		return 0, "", true, nil
 	case <-idleTimer.C:
 		_ = body.Close()
-		return 0, "下载连接长时间无响应（已自动准备断点续传重试）", false, nil
+		return 0, i18n.T("codex.cliDownloadIdleTimeout"), false, nil
 	case res := <-readCh:
 		return res.n, "", false, res.err
 	}
@@ -195,7 +196,7 @@ func verifyCodexArchiveIntegrity(path, expectedSHA512Hex, expectedSHA1Hex string
 			return err
 		}
 		if !strings.EqualFold(hex.EncodeToString(h.Sum(nil)), expectedSHA512Hex) {
-			return errors.New("下载包 SHA-512 完整性校验失败，已自动丢弃")
+			return errors.New(i18n.T("codex.cliSHA512Mismatch"))
 		}
 		return nil
 	}
@@ -204,7 +205,7 @@ func verifyCodexArchiveIntegrity(path, expectedSHA512Hex, expectedSHA1Hex string
 		return err
 	}
 	if !strings.EqualFold(hex.EncodeToString(h.Sum(nil)), expectedSHA1Hex) {
-		return errors.New("下载包 SHA-1 完整性校验失败，已自动丢弃")
+		return errors.New(i18n.T("codex.cliSHA1Mismatch"))
 	}
 	return nil
 }
@@ -226,7 +227,7 @@ func extractCodexFromTarGz(archivePath, destPath string) error {
 	defer f.Close()
 	gz, err := gzip.NewReader(f)
 	if err != nil {
-		return fmt.Errorf("解压 gzip 失败: %w", err)
+		return fmt.Errorf("%s: %w", i18n.T("codex.cliGunzipFailed"), err)
 	}
 	defer gz.Close()
 	tr := tar.NewReader(gz)
@@ -236,18 +237,18 @@ func extractCodexFromTarGz(archivePath, destPath string) error {
 			break
 		}
 		if err != nil {
-			return fmt.Errorf("读取 tar 包失败: %w", err)
+			return fmt.Errorf("%s: %w", i18n.T("codex.cliReadTarFailed"), err)
 		}
 		cleaned := filepath.Clean(strings.ReplaceAll(hdr.Name, "\\", "/"))
 		if strings.HasPrefix(cleaned, "..") || filepath.IsAbs(cleaned) || strings.Contains(cleaned, "../") {
-			return errors.New("压缩包包含非法路径穿越项")
+			return errors.New(i18n.T("codex.cliArchivePathTraversal"))
 		}
 		if hdr.Typeflag != tar.TypeReg || !isCodexArchiveBinaryName(hdr.Name) {
 			continue
 		}
 		return writeCodexExtractedFile(tr, destPath)
 	}
-	return errors.New("安装包内未找到 codex 可执行文件")
+	return errors.New(i18n.T("codex.cliBinaryMissingInArchive"))
 }
 
 func writeCodexExtractedFile(r io.Reader, destPath string) error {

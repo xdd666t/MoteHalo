@@ -11,19 +11,20 @@ import (
 	"sync/atomic"
 	"time"
 
+	"motehalo/backend/internal/core/i18n"
 	"motehalo/backend/internal/feature/freebies/feedparse"
 )
 
 func (rt *Runtime) UpsertVaultKey(ctx context.Context, in VaultKeyUpsertInput) (VaultKeyView, error) {
 	if strings.TrimSpace(in.Name) == "" {
-		return VaultKeyView{}, fmt.Errorf("条目名称不能为空")
+		return VaultKeyView{}, fmt.Errorf("%s", i18n.T("freebies.emptyEntryName"))
 	}
 	if strings.TrimSpace(in.BaseURL) == "" {
-		return VaultKeyView{}, fmt.Errorf("Base URL 不能为空")
+		return VaultKeyView{}, fmt.Errorf("%s", i18n.T("freebies.emptyBaseURL"))
 	}
 	parsed, err := url.Parse(strings.TrimSpace(in.BaseURL))
 	if err != nil || (parsed.Scheme != "http" && parsed.Scheme != "https") || parsed.Host == "" {
-		return VaultKeyView{}, fmt.Errorf("Base URL 必须为有效的 http:// 或 https:// 地址")
+		return VaultKeyView{}, fmt.Errorf("%s", i18n.T("freebies.invalidBaseURL"))
 	}
 
 	rec := VaultKeyRecord{
@@ -90,19 +91,19 @@ func (rt *Runtime) probeVaultKeyInternal(ctx context.Context, id string, notify 
 		return VaultKeyView{}, err
 	}
 	if !ok {
-		return VaultKeyView{}, fmt.Errorf("未找到目标 API Key 记录")
+		return VaultKeyView{}, fmt.Errorf("%s", i18n.T("freebies.apiKeyNotFound"))
 	}
 	nowMs := time.Now().UnixMilli()
 	if rec.ExpiresAt > 0 && rec.ExpiresAt <= nowMs {
 		rec.Status = "expired"
 		rec.LastProbeAt = nowMs
-		rec.LastError = "该免费额度已过设定到期时间"
+		rec.LastError = i18n.T("freebies.quotaExpired")
 		return rt.saveVaultProbeState(ctx, rec, notify)
 	}
 
 	apiKey, err := openString(rt.vault, rec.KeySealed)
 	if err != nil {
-		return toVaultKeyView(rec), fmt.Errorf("解密 API Key 失败: %w", err)
+		return toVaultKeyView(rec), fmt.Errorf("%s: %w", i18n.T("freebies.decryptAPIKeyFailed"), err)
 	}
 	client, err := rt.buildHTTPClientForProxy(ctx, rec.ProxyID, 12*time.Second)
 	if err != nil {
@@ -207,7 +208,7 @@ func applyVaultProbeMetadata(rec *VaultKeyRecord, raw []byte) {
 		}
 		if obj, okObj := dataVal.(map[string]any); okObj {
 			if lim, okL := asFloat64(obj["limit_remaining"]); okL {
-				rec.LastBalanceText = fmt.Sprintf("剩余 $%.2f", lim)
+				rec.LastBalanceText = i18n.T("freebies.remainingUSD", lim)
 			} else if quota, okQ := asFloat64(obj["quota"]); okQ {
 				rec.LastBalanceText = fmt.Sprintf("$%.2f", quota/500000.0)
 			}
@@ -228,7 +229,7 @@ func applyVaultProbeMetadata(rec *VaultKeyRecord, raw []byte) {
 func (rt *Runtime) SmartImportVaultKey(ctx context.Context, in SmartVaultImportInput) (SmartVaultImportResult, error) {
 	parsed := ParseSmartVaultInput(in.Raw)
 	if parsed.APIKey == "" {
-		return SmartVaultImportResult{}, fmt.Errorf("未识别到有效的 API Key，请直接粘贴 Key、.env 或 curl 配置")
+		return SmartVaultImportResult{}, fmt.Errorf("%s", i18n.T("freebies.smartVaultNoKey"))
 	}
 	baseURL := feedparse.NormalizeVaultBaseURL(firstNonEmpty(in.OverrideBaseURL, parsed.BaseURL))
 	if baseURL == "" {
@@ -236,7 +237,7 @@ func (rt *Runtime) SmartImportVaultKey(ctx context.Context, in SmartVaultImportI
 			Status:             "needs_base_url",
 			DetectedKeyMask:    maskSecretKey(parsed.APIKey),
 			DetectedStyle:      parsed.APIStyle,
-			Message:            "已识别到 API Key，请点选所属平台或补一下网站地址即可完成收纳",
+			Message:            i18n.T("freebies.smartVaultNeedProvider"),
 			SuggestedProviders: append([]VaultProviderHint(nil), feedparse.CommonVaultProviderHints...),
 		}, nil
 	}
@@ -284,14 +285,14 @@ func (rt *Runtime) findExistingVaultKeyID(ctx context.Context, baseURL, mask str
 func formatSmartVaultImportMsg(saved VaultKeyView) string {
 	if saved.Status == "healthy" || saved.Status == "expiring" {
 		if saved.LastModelsCount > 0 {
-			return fmt.Sprintf("已收纳「%s」，自动探测到 %d 个可用模型 (%dms)", saved.Name, saved.LastModelsCount, saved.LastLatencyMs)
+			return i18n.T("freebies.storedWithModels", saved.Name, saved.LastModelsCount, saved.LastLatencyMs)
 		}
-		return fmt.Sprintf("已收纳「%s」，探活正常 (%dms)", saved.Name, saved.LastLatencyMs)
+		return i18n.T("freebies.storedLiveOK", saved.Name, saved.LastLatencyMs)
 	}
 	if saved.LastError != "" {
-		return fmt.Sprintf("已加密收纳「%s」（探活提示：%s）", saved.Name, saved.LastError)
+		return i18n.T("freebies.storedWithHint", saved.Name, saved.LastError)
 	}
-	return fmt.Sprintf("已加密收纳「%s」", saved.Name)
+	return i18n.T("freebies.storedEncrypted", saved.Name)
 }
 
 func (rt *Runtime) ProbeAllVaultKeys(ctx context.Context) (int, int, error) {
@@ -343,11 +344,11 @@ func (rt *Runtime) BuildVaultSnippet(ctx context.Context, id string, format stri
 		return "", err
 	}
 	if !ok {
-		return "", fmt.Errorf("未找到目标 API Key 记录")
+		return "", fmt.Errorf("%s", i18n.T("freebies.apiKeyNotFound"))
 	}
 	apiKey, err := openString(rt.vault, rec.KeySealed)
 	if err != nil {
-		return "", fmt.Errorf("解密 API Key 失败: %w", err)
+		return "", fmt.Errorf("%s: %w", i18n.T("freebies.decryptAPIKeyFailed"), err)
 	}
 	model := "gpt-4o-mini"
 	if len(rec.FreeModels) > 0 && strings.TrimSpace(rec.FreeModels[0]) != "" {

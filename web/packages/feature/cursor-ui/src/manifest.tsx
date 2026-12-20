@@ -1,4 +1,6 @@
+import "./locales/zh-CN";
 import { defineStandardPlatformFeature } from "@motehalo/ai-workbench";
+import { t } from "@motehalo/core-i18n";
 import { CursorIcon } from "./CursorIcon";
 
 const feature = defineStandardPlatformFeature({
@@ -6,8 +8,11 @@ const feature = defineStandardPlatformFeature({
   order: 24,
   defaultPinned: false,
   label: "Cursor",
-  description: "订阅周期窗口、Auto / API 配额、统一计费钱包透视与独立 Profile 多开隔离",
-  keywords: ["cursor", "anysphere", "ide", "billing", "钱包"],
+  get description() {
+    return t("cursor:manifest.description");
+  },
+  // @i18n-ignore: bilingual command palette search keywords
+  keywords: ["cursor", "anysphere", "ide", "billing", "钱包", "wallet"],
   icon: ({ size }) => <CursorIcon size={size} />,
 });
 

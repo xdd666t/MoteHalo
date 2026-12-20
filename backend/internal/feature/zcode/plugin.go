@@ -11,6 +11,8 @@ import (
 	"motehalo/backend/internal/ai/hostenv"
 	"motehalo/backend/internal/ai/spi"
 	"motehalo/backend/internal/core/contract"
+	"motehalo/backend/internal/core/i18n"
+	_ "motehalo/backend/internal/feature/zcode/locales"
 )
 
 type Plugin struct {
@@ -112,18 +114,18 @@ func (p *Plugin) Descriptor() spi.PlatformDescriptor {
 		GlyphKind:       "zcode",
 		GlyphLayers:     []contract.GlyphLayerSpec{{Path: zcodeBrandSVG, Opacity: 1.0}},
 		GlyphScale:      2.15,
-		Subtitle:        "智谱 ZCode (BigModel 国内 / Z.ai 国际) AES-256-GCM 凭据加密、OAuth/API Key 双模与隔离多开",
+		Subtitle:        i18n.T("zcode.manifestDescription"),
 		Order:           105,
 		DefaultPinned:   false,
 		SupportsOAuth:   true,
 		SupportsMulti:   true,
 		DefaultCurrency: "CNY",
 		Partitions: []spi.PathKeySpec{
-			{Key: PartitionBigModel, Label: "BigModel（智谱国内）"},
-			{Key: PartitionZai, Label: "Z.ai（国际版）"},
+			{Key: PartitionBigModel, Label: i18n.T("zcode.regionBigModel")},
+			{Key: PartitionZai, Label: i18n.T("zcode.regionZai")},
 		},
 		PathKeys: []spi.PathKeySpec{
-			{Key: PlatformID, Label: "ZCode 客户端路径"},
+			{Key: PlatformID, Label: i18n.T("zcode.clientPathLabel")},
 		},
 	}
 }
@@ -216,7 +218,7 @@ func (p *Plugin) ProjectAccount(acc spi.StoredAccount, nowMs int64) spi.AccountP
 	}
 	if acc.RequiresReauth {
 		proj.Health, proj.Score = "abnormal", -100
-		proj.StatusWarning = spi.NonEmptyOr(acc.ReauthReason, "ZCode 登录态已过期，请重新授权")
+		proj.StatusWarning = spi.NonEmptyOr(acc.ReauthReason, i18n.T("zcode.loginExpiredReauth"))
 	} else if acc.QuotaError != "" {
 		proj.StatusWarning = acc.QuotaError
 	}
@@ -304,7 +306,7 @@ func (p *Plugin) LaunchClient(ctx context.Context, _ string) error {
 	}
 	exe := p.ResolveExecutable(custom)
 	if exe.ExePath == "" {
-		return hostenv.MissingClientPathError("ZCode 客户端")
+		return hostenv.MissingClientPathError(i18n.T("zcode.clientLabel"))
 	}
 	_, err := p.svc.Host.Launcher().LaunchDetachedWithEnv(exe.ExePath, nil, nil, "")
 	return err

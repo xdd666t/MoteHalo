@@ -8,6 +8,7 @@ import (
 	"strings"
 	"time"
 
+	"motehalo/backend/internal/core/i18n"
 	"motehalo/backend/internal/core/persistence"
 )
 
@@ -24,7 +25,7 @@ type repository struct {
 
 func newRepository(store *persistence.Store) (*repository, error) {
 	if store == nil || store.DB() == nil {
-		return nil, fmt.Errorf("持久化存储未初始化")
+		return nil, fmt.Errorf("%s", i18n.T("freebies.storeNotInit"))
 	}
 	r := &repository{store: store, db: store.DB()}
 	if err := r.initSchema(); err != nil {
@@ -130,7 +131,7 @@ func (r *repository) initSchema() error {
 	}
 	for _, s := range stmts {
 		if _, err := r.db.Exec(s); err != nil {
-			return fmt.Errorf("初始化羊毛雷达 SQLite 表结构失败: %w", err)
+			return fmt.Errorf("%s: %w", i18n.T("freebies.initSchemaFailed"), err)
 		}
 	}
 	return nil
@@ -257,7 +258,7 @@ func (r *repository) upsertFeed(ctx context.Context, f FeedSource) (FeedSource, 
 
 func (r *repository) deleteFeed(ctx context.Context, id string) error {
 	if id == DefaultAihotFeedID {
-		return fmt.Errorf("内置官方情报源不可删除，可通过开关停用")
+		return fmt.Errorf("%s", i18n.T("freebies.builtinFeedProtected"))
 	}
 	tx, err := r.db.BeginTx(ctx, nil)
 	if err != nil {

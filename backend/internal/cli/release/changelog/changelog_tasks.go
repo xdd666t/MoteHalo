@@ -6,18 +6,21 @@ import (
 	"path/filepath"
 	"strings"
 	"time"
+
+	_ "motehalo/backend/internal/cli/release/locales"
+	"motehalo/backend/internal/core/i18n"
 )
 
 // PrintNextVersion 输出基于当前 version.properties 计算出的下一版本号。
 func PrintNextVersion(repoRoot string) int {
 	current, err := ReadVersionName(repoRoot)
 	if err != nil {
-		fmt.Fprintf(os.Stderr, "[changelog] 读取当前版本失败: %v\n", err)
+		fmt.Fprint(os.Stderr, i18n.T("cliRelease.changelog.readCurrentFailed", err))
 		return 1
 	}
 	nextVer, err := IncrementReleaseVersion(current)
 	if err != nil {
-		fmt.Fprintf(os.Stderr, "[changelog] 计算下一版本失败: %v\n", err)
+		fmt.Fprint(os.Stderr, i18n.T("cliRelease.changelog.calcNextFailed", err))
 		return 1
 	}
 	fmt.Println(nextVer)
@@ -128,6 +131,7 @@ func ExtractChangelogNotesForVersion(repoRoot string, version string) string {
 	if body, ok := FindChangelogSectionBody(repoRoot, version); ok {
 		return body
 	}
+	// @i18n-ignore: CHANGELOG.md body stays Chinese
 	return "- 常规体验优化与问题修复"
 }
 
@@ -141,7 +145,7 @@ func RecordChangelogEntry(repoRoot string, entryText string) int {
 func RecordChangelogEntries(repoRoot string, rawEntries []string) int {
 	bullets := normalizeChangelogBullets(rawEntries)
 	if len(bullets) == 0 {
-		fmt.Fprintln(os.Stderr, "[changelog] 变更说明不能为空")
+		fmt.Fprintln(os.Stderr, i18n.T("cliRelease.changelog.emptyNotes"))
 		return 1
 	}
 	current, err := ReadVersionName(repoRoot)
@@ -184,18 +188,18 @@ func RecordChangelogEntries(repoRoot string, rawEntries []string) int {
 	}
 
 	if err := os.MkdirAll(filepath.Dir(changelogPath), 0o755); err != nil {
-		fmt.Fprintf(os.Stderr, "[changelog] 创建目录失败: %v\n", err)
+		fmt.Fprint(os.Stderr, i18n.T("cliRelease.changelog.mkdirFailed", err))
 		return 1
 	}
 	if err := writeChangelogSections(changelogPath, preamble, sections); err != nil {
-		fmt.Fprintf(os.Stderr, "[changelog] 写入 %s 失败: %v\n", ActiveChangelogRelPath, err)
+		fmt.Fprint(os.Stderr, i18n.T("cliRelease.changelog.writeFileFailed", ActiveChangelogRelPath, err))
 		return 1
 	}
 	if err := NormalizeAndArchiveRootChangelog(repoRoot); err != nil {
-		fmt.Fprintf(os.Stderr, "[changelog] 归档整理失败: %v\n", err)
+		fmt.Fprint(os.Stderr, i18n.T("cliRelease.changelog.archiveFailed", err))
 		return 1
 	}
-	fmt.Printf("[changelog] 已向待发版本 v%s 追加 %d 条更新说明（当前版本 %s 保持不变，发版时统一封版推进）\n", nextVer, addedCount, current)
+	fmt.Print(i18n.T("cliRelease.changelog.addedEntries", nextVer, addedCount, current))
 	return 0
 }
 
@@ -217,6 +221,7 @@ func BumpReleaseVersion(repoRoot string, extraNotes string) (string, int) {
 	extraBullets := normalizeChangelogBullets([]string{extraNotes})
 	_, hasPending := FindChangelogSectionBody(repoRoot, nextVer)
 	if !hasPending && len(extraBullets) == 0 {
+		// @i18n-ignore: CHANGELOG.md body stays Chinese
 		extraBullets = []string{"- 常规体验优化与问题修复"}
 	}
 
@@ -247,22 +252,22 @@ func BumpReleaseVersion(repoRoot string, extraNotes string) (string, int) {
 	}
 
 	if err := os.MkdirAll(filepath.Dir(changelogPath), 0o755); err != nil {
-		fmt.Fprintf(os.Stderr, "[changelog] 创建目录失败: %v\n", err)
+		fmt.Fprint(os.Stderr, i18n.T("cliRelease.changelog.mkdirFailed", err))
 		return "", 1
 	}
 	if err := writeChangelogSections(changelogPath, preamble, sections); err != nil {
-		fmt.Fprintf(os.Stderr, "[changelog] 写入 %s 失败: %v\n", ActiveChangelogRelPath, err)
+		fmt.Fprint(os.Stderr, i18n.T("cliRelease.changelog.writeFileFailed", ActiveChangelogRelPath, err))
 		return "", 1
 	}
 	if err := WriteVersionName(repoRoot, nextVer); err != nil {
-		fmt.Fprintf(os.Stderr, "[changelog] 写入 version.properties 失败: %v\n", err)
+		fmt.Fprint(os.Stderr, i18n.T("cliRelease.changelog.writeVersionFailed", err))
 		return "", 1
 	}
 	if err := NormalizeAndArchiveRootChangelog(repoRoot); err != nil {
-		fmt.Fprintf(os.Stderr, "[changelog] 归档整理失败: %v\n", err)
+		fmt.Fprint(os.Stderr, i18n.T("cliRelease.changelog.archiveFailed", err))
 		return "", 1
 	}
-	fmt.Printf("[changelog] 已封版推进版本 %s -> %s 并同步 version.properties / mygo.config.ts / web/package.json / %s\n", current, nextVer, ActiveChangelogRelPath)
+	fmt.Print(i18n.T("cliRelease.changelog.bumped", current, nextVer, ActiveChangelogRelPath))
 	return nextVer, 0
 }
 
@@ -275,27 +280,27 @@ func ValidateChangelogConsistency(repoRoot string) int {
 		return 1
 	}
 	if strings.Contains(ver, "4") {
-		fmt.Fprintf(os.Stderr, "[changelog] version.properties 版本号包含禁用数字 4: %s\n", ver)
+		fmt.Fprint(os.Stderr, i18n.T("cliRelease.changelog.forbiddenDigit4", ver))
 		return 1
 	}
 	nextVer, err := IncrementReleaseVersion(ver)
 	if err != nil {
-		fmt.Fprintf(os.Stderr, "[changelog] 计算下一版本失败: %v\n", err)
+		fmt.Fprint(os.Stderr, i18n.T("cliRelease.changelog.calcNextFailed", err))
 		return 1
 	}
 	changelogPath := ActiveChangelogPath(repoRoot)
 	rawBytes, err := os.ReadFile(changelogPath)
 	if err != nil {
-		fmt.Fprintf(os.Stderr, "[changelog] 读取 %s 失败: %v\n", ActiveChangelogRelPath, err)
+		fmt.Fprint(os.Stderr, i18n.T("cliRelease.changelog.readFileFailed", ActiveChangelogRelPath, err))
 		return 1
 	}
 	_, sections := SplitChangelogSections(string(rawBytes))
 	if len(sections) == 0 {
-		fmt.Fprintf(os.Stderr, "[changelog] %s 未找到任何版本章节\n", ActiveChangelogRelPath)
+		fmt.Fprint(os.Stderr, i18n.T("cliRelease.changelog.noSections", ActiveChangelogRelPath))
 		return 1
 	}
 	if len(sections) > rootChangelogMaxSections {
-		fmt.Fprintf(os.Stderr, "[changelog] %s 版本章节数 (%d) 超过上限 %d\n", ActiveChangelogRelPath, len(sections), rootChangelogMaxSections)
+		fmt.Fprint(os.Stderr, i18n.T("cliRelease.changelog.tooManySections", ActiveChangelogRelPath, len(sections), rootChangelogMaxSections))
 		return 1
 	}
 
@@ -303,16 +308,16 @@ func ValidateChangelogConsistency(repoRoot string) int {
 	for i, sec := range sections {
 		secVer := sec.Version.String()
 		if strings.Contains(secVer, "4") {
-			fmt.Fprintf(os.Stderr, "[changelog] CHANGELOG.md 包含禁用数字 4 的版本章节: v%s\n", secVer)
+			fmt.Fprint(os.Stderr, i18n.T("cliRelease.changelog.sectionDigit4", secVer))
 			return 1
 		}
 		if _, dup := seen[secVer]; dup {
-			fmt.Fprintf(os.Stderr, "[changelog] CHANGELOG.md 存在重复版本章节: v%s\n", secVer)
+			fmt.Fprint(os.Stderr, i18n.T("cliRelease.changelog.duplicateSection", secVer))
 			return 1
 		}
 		seen[secVer] = struct{}{}
 		if i > 0 && sections[i-1].Version.Compare(sec.Version) <= 0 {
-			fmt.Fprintf(os.Stderr, "[changelog] CHANGELOG.md 版本章节未按严格降序排列: v%s 位于 v%s 之前\n", sections[i-1].Version.String(), secVer)
+			fmt.Fprint(os.Stderr, i18n.T("cliRelease.changelog.unsortedSection", sections[i-1].Version.String(), secVer))
 			return 1
 		}
 		lines := strings.Split(sec.RawText, "\n")
@@ -321,14 +326,14 @@ func ValidateChangelogConsistency(repoRoot string) int {
 			body = strings.TrimSpace(strings.Join(lines[1:], "\n"))
 		}
 		if body == "" {
-			fmt.Fprintf(os.Stderr, "[changelog] CHANGELOG.md 版本章节 v%s 内容为空\n", secVer)
+			fmt.Fprint(os.Stderr, i18n.T("cliRelease.changelog.emptySection", secVer))
 			return 1
 		}
 	}
 
 	topVer := sections[0].Version.String()
 	if topVer != ver && topVer != nextVer {
-		fmt.Fprintf(os.Stderr, "[changelog] 顶部版本不一致: CHANGELOG.md 为 v%s, 期望为当前版本 v%s 或待发版本 v%s\n", topVer, ver, nextVer)
+		fmt.Fprint(os.Stderr, i18n.T("cliRelease.changelog.topVersionMismatch", topVer, ver, nextVer))
 		return 1
 	}
 	if err := validateSecondaryVersionFiles(repoRoot, ver); err != nil {
@@ -336,9 +341,9 @@ func ValidateChangelogConsistency(repoRoot string) int {
 		return 1
 	}
 	if topVer == nextVer {
-		fmt.Printf("[changelog] 校验通过: 当前版本 v%s，待发章节 v%s 累积中 (CHANGELOG 共 %d 个版本章节)\n", ver, nextVer, len(sections))
+		fmt.Print(i18n.T("cliRelease.changelog.checkOkPending", ver, nextVer, len(sections)))
 	} else {
-		fmt.Printf("[changelog] 校验通过: 当前版本 v%s (CHANGELOG 共 %d 个版本章节)\n", ver, len(sections))
+		fmt.Print(i18n.T("cliRelease.changelog.checkOk", ver, len(sections)))
 	}
 	return 0
 }
@@ -349,7 +354,7 @@ func validateSecondaryVersionFiles(repoRoot string, expected string) error {
 		if m := mygoVersionRegex.FindString(string(raw)); m != "" {
 			want := fmt.Sprintf(`version: "%s"`, expected)
 			if m != want {
-				return fmt.Errorf("mygo.config.ts 版本号不一致: 发现 %s, 期望 %s", m, want)
+				return fmt.Errorf("%s", i18n.T("cliRelease.changelog.mygoVersionMismatch", m, want))
 			}
 		}
 	}
@@ -359,7 +364,7 @@ func validateSecondaryVersionFiles(repoRoot string, expected string) error {
 			got := string(raw[loc[0]:loc[1]])
 			want := fmt.Sprintf(`"version": "%s"`, expected)
 			if got != want {
-				return fmt.Errorf("web/package.json 顶层版本号不一致: 发现 %s, 期望 %s", got, want)
+				return fmt.Errorf("%s", i18n.T("cliRelease.changelog.webPkgVersionMismatch", got, want))
 			}
 		}
 	}
@@ -369,9 +374,9 @@ func validateSecondaryVersionFiles(repoRoot string, expected string) error {
 // NormalizeChangelogCommand 执行 CHANGELOG.md 整理与归档。
 func NormalizeChangelogCommand(repoRoot string) int {
 	if err := NormalizeAndArchiveRootChangelog(repoRoot); err != nil {
-		fmt.Fprintf(os.Stderr, "[changelog] normalize 失败: %v\n", err)
+		fmt.Fprint(os.Stderr, i18n.T("cliRelease.changelog.normalizeFailed", err))
 		return 1
 	}
-	fmt.Println("[changelog] 整理与归档完成")
+	fmt.Println(i18n.T("cliRelease.changelog.normalizeDone"))
 	return 0
 }

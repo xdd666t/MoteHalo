@@ -1,3 +1,4 @@
+import "../locales/zh-CN";
 import React from "react";
 import {
   CheckCircle2,
@@ -17,6 +18,7 @@ import {
   X,
 } from "lucide-react";
 import { MoteHaloBadge, MoteHaloButton, MoteHaloIconButton, MoteHaloInput } from "@motehalo/core-design-system";
+import { t, useAppLocale } from "@motehalo/core-i18n";
 import { extractBaseName, formatFileSize } from "../formatters";
 import type { LockingProcessInfo, UnlockerScanResult } from "../types";
 
@@ -76,7 +78,9 @@ export const UnlockerTargetHeader: React.FC<{
   onChangeRenameDraft,
   onConfirmRename,
   onCloseRename,
-}) => (
+}) => {
+  useAppLocale();
+  return (
   <div
     className="flex flex-col gap-2.5 rounded-[12px] p-3 transition-all"
     style={{ backgroundColor: "var(--motehalo-surface)", border: dragActive ? "1.5px dashed var(--motehalo-accent)" : "1px solid var(--motehalo-border)" }}
@@ -89,7 +93,7 @@ export const UnlockerTargetHeader: React.FC<{
         value={draftPath}
         onChange={(e) => onChangeDraftPath(e.target.value)}
         onKeyDown={(e) => { if (e.key === "Enter") onScanDraft(); }}
-        placeholder="拖入文件 / 文件夹，或粘贴本机路径后按 Enter 扫描..."
+        placeholder={t("systools:unlocker.pathPlaceholder")}
         className="h-9 flex-1 font-mono text-xs"
       />
       <MoteHaloButton
@@ -97,12 +101,12 @@ export const UnlockerTargetHeader: React.FC<{
         variant="secondary"
         className="h-9 shrink-0"
         icon={<FolderOpen size={13} />}
-        title="选择需要解除占用或删除的文件或文件夹"
+        title={t("systools:unlocker.pickBtnTitle")}
         onClick={onPickTarget}
       >
-        浏览
+        {t("systools:unlocker.browse")}
       </MoteHaloButton>
-      <MoteHaloIconButton title="重新扫描占用" disabled={!hasTarget || scanning} onClick={onScanDraft} className="h-9 w-9 shrink-0">
+      <MoteHaloIconButton title={t("systools:unlocker.rescanTitle")} disabled={!hasTarget || scanning} onClick={onScanDraft} className="h-9 w-9 shrink-0">
         <RefreshCw size={14} className={scanning ? "animate-spin" : ""} />
       </MoteHaloIconButton>
     </div>
@@ -110,15 +114,15 @@ export const UnlockerTargetHeader: React.FC<{
     <div className="flex flex-wrap items-center justify-between gap-2">
       <div className="flex flex-wrap items-center gap-2">
         <MoteHaloButton size="sm" variant="primary" className="h-8" icon={<Unlock size={13} />} disabled={!hasTarget || !hasLocks || busyAction !== null} onClick={onUnlock}>
-          {busyAction === "unlock" ? "解除中..." : "解除占用"}
+          {t(busyAction === "unlock" ? "systools:unlocker.unlocking" : "systools:unlocker.unlock")}
         </MoteHaloButton>
         <MoteHaloButton size="sm" variant="danger" className="h-8" icon={<Trash2 size={13} />} disabled={!canDelete || busyAction !== null} onClick={onDeleteTrash}>
-          {busyAction === "delete-trash" ? "删除中..." : "移至回收站"}
+          {t(busyAction === "delete-trash" ? "systools:unlocker.deleting" : "systools:unlocker.moveToTrash")}
         </MoteHaloButton>
 
         <div className="relative" ref={moreRef}>
           <MoteHaloButton size="sm" variant="secondary" className="h-8" disabled={!hasTarget || busyAction !== null} onClick={onToggleMore}>
-            <span>更多操作</span>
+            <span>{t("systools:unlocker.moreActions")}</span>
             <ChevronDown size={13} />
           </MoteHaloButton>
 
@@ -126,20 +130,20 @@ export const UnlockerTargetHeader: React.FC<{
             <div className="absolute left-0 top-9 z-40 flex w-[236px] flex-col rounded-[11px] p-1.5 shadow-xl" style={{ backgroundColor: "var(--motehalo-surface)", border: "1px solid var(--motehalo-border)" }}>
               <button type="button" disabled={!canDelete} onClick={onRequestPermanentDelete} className="flex h-8 items-center gap-2 rounded-[8px] px-2.5 text-left text-xs font-medium cursor-pointer transition-colors hover:bg-[var(--motehalo-danger-soft)] disabled:opacity-40" style={{ color: "var(--motehalo-danger)" }}>
                 <Skull size={13} />
-                <span>彻底粉碎删除（绕过回收站）</span>
+                <span>{t("systools:unlocker.shredDelete")}</span>
               </button>
               <button type="button" disabled={!canDelete} onClick={onOpenRename} className="flex h-8 items-center gap-2 rounded-[8px] px-2.5 text-left text-xs font-medium cursor-pointer transition-colors hover:bg-[var(--motehalo-surface-subtle)] disabled:opacity-40">
                 <Edit3 size={13} />
-                <span>解除占用并重命名</span>
+                <span>{t("systools:unlocker.unlockAndRename")}</span>
               </button>
               <button type="button" disabled={!canDelete} onClick={onDeleteOnReboot} className="flex h-8 items-center gap-2 rounded-[8px] px-2.5 text-left text-xs font-medium cursor-pointer transition-colors hover:bg-[var(--motehalo-surface-subtle)] disabled:opacity-40">
                 <Clock size={13} />
-                <span>登记为下次重启时删除</span>
+                <span>{t("systools:unlocker.deleteOnReboot")}</span>
               </button>
               <div className="my-1 h-px" style={{ backgroundColor: "var(--motehalo-border)" }} />
               <button type="button" onClick={onRevealTarget} className="flex h-8 items-center gap-2 rounded-[8px] px-2.5 text-left text-xs font-medium cursor-pointer transition-colors hover:bg-[var(--motehalo-surface-subtle)]">
                 <FolderOpen size={13} />
-                <span>在资源管理器中定位</span>
+                <span>{t("systools:unlocker.revealInExplorer")}</span>
               </button>
             </div>
           )}
@@ -147,16 +151,16 @@ export const UnlockerTargetHeader: React.FC<{
       </div>
 
       <div className="flex items-center gap-2 text-[11px]">
-        {draftDirty && <MoteHaloBadge tone="warning">路径已变更 · 按 Enter 重新扫描</MoteHaloBadge>}
+        {draftDirty && <MoteHaloBadge tone="warning">{t("systools:unlocker.pathDirtyBadge")}</MoteHaloBadge>}
         {isDraftSynced && scan && (
           <>
             <MoteHaloBadge tone={scan.isElevated ? "success" : "neutral"}>
-              {scan.isElevated ? "管理员增强态" : "普通用户模式"}
+              {t(scan.isElevated ? "systools:unlocker.elevatedBadge" : "systools:unlocker.standardUserBadge")}
             </MoteHaloBadge>
             {scan.exists && (
               <span className="font-mono tabular-nums" style={{ color: "var(--motehalo-text-tertiary)" }}>
-                {scan.isDir ? "文件夹" : formatFileSize(scan.sizeBytes)}
-                {scan.isReadOnly ? " · 只读" : ""}
+                {scan.isDir ? t("systools:unlocker.folder") : formatFileSize(scan.sizeBytes)}
+                {scan.isReadOnly ? t("systools:unlocker.readOnlySuffix") : ""}
                 {` · ${scan.scanDurationMs}ms`}
               </span>
             )}
@@ -171,17 +175,18 @@ export const UnlockerTargetHeader: React.FC<{
           value={renameDraft}
           onChange={(e) => onChangeRenameDraft(e.target.value)}
           onKeyDown={(e) => { if (e.key === "Enter" && renameDraft.trim()) onConfirmRename(); }}
-          placeholder={`输入 ${extractBaseName(draftPath) || "目标"} 的新名称...`}
+          placeholder={t("systools:unlocker.renamePlaceholder", { name: extractBaseName(draftPath) || t("systools:unlocker.defaultTarget") })}
           className="h-8 flex-1 font-mono text-xs"
         />
         <MoteHaloButton size="sm" variant="primary" className="h-8" disabled={!renameDraft.trim() || busyAction !== null} onClick={onConfirmRename}>
-          确认重命名
+          {t("systools:unlocker.confirmRename")}
         </MoteHaloButton>
-        <MoteHaloIconButton size="sm" onClick={onCloseRename} title="取消"><X size={13} /></MoteHaloIconButton>
+        <MoteHaloIconButton size="sm" onClick={onCloseRename} title={t("systools:unlocker.cancel")}><X size={13} /></MoteHaloIconButton>
       </div>
     )}
   </div>
-);
+  );
+};
 
 export const UnlockerProcessCanvas: React.FC<{
   readonly hasTarget: boolean;
@@ -213,18 +218,20 @@ export const UnlockerProcessCanvas: React.FC<{
   onUnlockPid,
   onRequestKillProc,
   onRevealExe,
-}) => (
+}) => {
+  useAppLocale();
+  return (
   <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-[12px]" style={{ backgroundColor: "var(--motehalo-surface)", border: "1px solid var(--motehalo-border)" }}>
     <div className="flex items-center justify-between px-3.5 py-2 text-xs" style={{ backgroundColor: "var(--motehalo-surface-subtle)", borderBottom: "1px solid var(--motehalo-border)" }}>
       <div className="flex items-center gap-2 font-semibold">
         <Lock size={12} style={{ color: hasLocks ? "var(--motehalo-danger)" : "var(--motehalo-text-tertiary)" }} />
-        <span>占用进程列表</span>
+        <span>{t("systools:unlocker.lockListTitle")}</span>
         <MoteHaloBadge tone={hasLocks ? "danger" : "neutral"}>{processes.length}</MoteHaloBadge>
       </div>
       {hasLocks && (
         <button type="button" onClick={onToggleDetails} className="inline-flex items-center gap-1 text-[11px] font-medium cursor-pointer transition-colors hover:opacity-80" style={{ color: "var(--motehalo-text-secondary)" }}>
           {showDetails ? <ChevronDown size={12} /> : <ChevronRight size={12} />}
-          <span>{showDetails ? "收起句柄详情" : "显示句柄与路径详情"}</span>
+          <span>{t(showDetails ? "systools:unlocker.hideDetails" : "systools:unlocker.showDetails")}</span>
         </button>
       )}
     </div>
@@ -235,36 +242,36 @@ export const UnlockerProcessCanvas: React.FC<{
           <div className="flex h-11 w-11 items-center justify-center rounded-[12px]" style={{ backgroundColor: "var(--motehalo-accent-soft)", color: "var(--motehalo-accent)" }}>
             <Unlock size={20} />
           </div>
-          <div className="text-xs font-semibold">拖入或选择无法删除的文件 / 文件夹</div>
+          <div className="text-xs font-semibold">{t("systools:unlocker.emptyTitle")}</div>
           <div className="max-w-[360px] text-[11.5px] leading-5" style={{ color: "var(--motehalo-text-tertiary)" }}>
-            普通用户权限即可扫描并温和释放本用户进程的文件句柄与终端工作目录占用，无需强制杀死整个应用。
+            {t("systools:unlocker.emptyDesc")}
           </div>
         </div>
       )}
 
       {draftDirty && (
         <div className="flex h-full min-h-[160px] flex-col items-center justify-center gap-2 text-center">
-          <div className="text-xs font-semibold">路径已修改，尚未扫描</div>
+          <div className="text-xs font-semibold">{t("systools:unlocker.dirtyTitle")}</div>
           <div className="text-[11.5px]" style={{ color: "var(--motehalo-text-tertiary)" }}>
-            请按 Enter 或点击右侧刷新按钮重新扫描目标占用，确认后再执行解锁或删除操作。
+            {t("systools:unlocker.dirtyDesc")}
           </div>
-          <MoteHaloButton size="sm" variant="primary" onClick={onScanDraft}>立即扫描当前路径</MoteHaloButton>
+          <MoteHaloButton size="sm" variant="primary" onClick={onScanDraft}>{t("systools:unlocker.scanNow")}</MoteHaloButton>
         </div>
       )}
 
       {hasTarget && scanning && !isDraftSynced && (
         <div className="flex h-full min-h-[160px] items-center justify-center gap-2 text-xs" style={{ color: "var(--motehalo-text-tertiary)" }}>
           <RefreshCw size={14} className="animate-spin" />
-          <span>正在通过 Restart Manager 与 NT 句柄双引擎扫描占用进程...</span>
+          <span>{t("systools:unlocker.scanningHint")}</span>
         </div>
       )}
 
       {isDraftSynced && scan && !scan.exists && (
         <div className="flex h-full min-h-[160px] flex-col items-center justify-center gap-2 text-center">
           <CheckCircle2 size={28} style={{ color: "var(--motehalo-success)" }} />
-          <div className="text-xs font-semibold">目标文件或文件夹已不存在</div>
+          <div className="text-xs font-semibold">{t("systools:unlocker.notExistsTitle")}</div>
           <div className="text-[11.5px]" style={{ color: "var(--motehalo-text-tertiary)" }}>
-            {scan.notice || "该目标可能已成功删除或移入回收站。"}
+            {scan.notice || t("systools:unlocker.notExistsFallback")}
           </div>
         </div>
       )}
@@ -274,10 +281,10 @@ export const UnlockerProcessCanvas: React.FC<{
           <div className="flex h-12 w-12 items-center justify-center rounded-full" style={{ backgroundColor: "rgba(16, 185, 129, 0.12)", color: "#10B981" }}>
             <ShieldCheck size={24} />
           </div>
-          <div className="text-[13px] font-semibold">未发现任何进程占用此目标</div>
+          <div className="text-[13px] font-semibold">{t("systools:unlocker.noLocksTitle")}</div>
           <div className="max-w-[380px] text-[11.5px] leading-5" style={{ color: "var(--motehalo-text-tertiary)" }}>
-            可直接点击上方「移至回收站」、重命名或彻底粉碎删除。
-            {scan.isReadOnly ? "（检测到只读属性，执行删除时会自动清除只读标记）" : ""}
+            {t("systools:unlocker.noLocksDesc")}
+            {scan.isReadOnly ? t("systools:unlocker.readOnlyNote") : ""}
           </div>
         </div>
       )}
@@ -303,15 +310,15 @@ export const UnlockerProcessCanvas: React.FC<{
                       <span className="rounded px-1.5 py-0.5 font-mono text-[10px] tabular-nums" style={{ backgroundColor: "var(--motehalo-surface)", color: "var(--motehalo-text-secondary)" }}>
                         PID {proc.pid}
                       </span>
-                      {proc.handleCount > 0 && <MoteHaloBadge tone="accent">{proc.handleCount} 个句柄</MoteHaloBadge>}
+                      {proc.handleCount > 0 && <MoteHaloBadge tone="accent">{t("systools:unlocker.handlesCount", { count: proc.handleCount })}</MoteHaloBadge>}
                       {proc.isCriticalSystem ? (
-                        <MoteHaloBadge tone="neutral">系统核心保护</MoteHaloBadge>
+                        <MoteHaloBadge tone="neutral">{t("systools:unlocker.badgeCritical")}</MoteHaloBadge>
                       ) : proc.isExplorer ? (
-                        <MoteHaloBadge tone="warning">桌面外壳 · 禁杀</MoteHaloBadge>
+                        <MoteHaloBadge tone="warning">{t("systools:unlocker.badgeExplorer")}</MoteHaloBadge>
                       ) : proc.requiresAdmin ? (
-                        <MoteHaloBadge tone="warning">需管理员权限</MoteHaloBadge>
+                        <MoteHaloBadge tone="warning">{t("systools:unlocker.badgeAdmin")}</MoteHaloBadge>
                       ) : (
-                        <MoteHaloBadge tone="success">可直接解锁</MoteHaloBadge>
+                        <MoteHaloBadge tone="success">{t("systools:unlocker.badgeDirect")}</MoteHaloBadge>
                       )}
                     </div>
                     {proc.displayName && proc.displayName !== proc.name && (
@@ -323,16 +330,16 @@ export const UnlockerProcessCanvas: React.FC<{
                 <div className="flex shrink-0 items-center gap-1.5">
                   {!proc.isCriticalSystem && proc.handleCount > 0 && proc.canUnlockWithoutAdmin && (
                     <MoteHaloButton size="sm" variant="soft" className="h-7" disabled={busyAction !== null} onClick={() => onUnlockPid(proc.pid)}>
-                      释放句柄
+                      {t("systools:unlocker.releaseHandles")}
                     </MoteHaloButton>
                   )}
                   {!proc.isCriticalSystem && !proc.isExplorer && (
                     <MoteHaloButton size="sm" variant="danger" className="h-7" disabled={busyAction !== null} onClick={() => onRequestKillProc(proc)}>
-                      结束进程
+                      {t("systools:unlocker.killProcess")}
                     </MoteHaloButton>
                   )}
                   {proc.exePath && (
-                    <MoteHaloIconButton size="sm" title="定位程序所在目录" onClick={() => onRevealExe(proc.exePath!)}>
+                    <MoteHaloIconButton size="sm" title={t("systools:unlocker.revealExeTitle")} onClick={() => onRevealExe(proc.exePath!)}>
                       <FolderOpen size={12} />
                     </MoteHaloIconButton>
                   )}
@@ -341,14 +348,14 @@ export const UnlockerProcessCanvas: React.FC<{
 
               {showDetails && (
                 <div className="flex flex-col gap-1 rounded-[8px] px-2.5 py-2 font-mono text-[10.5px]" style={{ backgroundColor: "var(--motehalo-surface)", color: "var(--motehalo-text-secondary)" }}>
-                  {proc.exePath && <div className="truncate">程序：{proc.exePath}</div>}
+                  {proc.exePath && <div className="truncate">{t("systools:unlocker.programPrefix", { path: proc.exePath })}</div>}
                   {(proc.handles ?? []).slice(0, 6).map((h) => (
                     <div key={`${proc.pid}-${h.handleValue}`} className="truncate">
-                      句柄 0x{h.handleValue.toString(16).toUpperCase()} · {h.objectPath}
+                      {t("systools:unlocker.handlePrefix", { hex: h.handleValue.toString(16).toUpperCase(), path: h.objectPath })}
                     </div>
                   ))}
                   {(proc.handles ?? []).length > 6 && (
-                    <div style={{ color: "var(--motehalo-text-tertiary)" }}>... 其余 {(proc.handles ?? []).length - 6} 个占用句柄</div>
+                    <div style={{ color: "var(--motehalo-text-tertiary)" }}>{t("systools:unlocker.moreHandles", { count: (proc.handles ?? []).length - 6 })}</div>
                   )}
                 </div>
               )}
@@ -358,4 +365,5 @@ export const UnlockerProcessCanvas: React.FC<{
       )}
     </div>
   </div>
-);
+  );
+};

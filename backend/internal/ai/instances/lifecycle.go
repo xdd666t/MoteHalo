@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"motehalo/backend/internal/ai/spi"
+	"motehalo/backend/internal/core/i18n"
 	"motehalo/backend/internal/core/process"
 )
 
@@ -51,14 +52,14 @@ func (s *Service) confirmLaunch(inst *spi.ManagedInstance, spec spi.InstanceLaun
 		}
 		time.Sleep(100 * time.Millisecond)
 	}
-	return errors.New("未检测到持续运行的实例，请检查启动路径、参数和终端输出")
+	return errors.New(i18n.T("ai.instances.errLaunchUnconfirmed"))
 }
 
 func (s *Service) checkProfilePath(inst spi.ManagedInstance) error {
 	root := s.ManagedRoot()
 	target := filepath.Clean(inst.ProfileDir)
 	if inst.ID == "" || inst.ID == "." || inst.Platform == "" || inst.Platform == "." || !IsPathInsideDir(target, root) || target != filepath.Join(root, inst.Platform, inst.ID) || filepath.Base(inst.ID) != inst.ID || filepath.Base(inst.Platform) != inst.Platform {
-		return errors.New("实例路径不在预期的受管目录中")
+		return errors.New(i18n.T("ai.instances.errPathOutsideRoot"))
 	}
 	for _, dir := range []string{root, filepath.Dir(target), target} {
 		st, err := os.Lstat(dir)
@@ -69,7 +70,7 @@ func (s *Service) checkProfilePath(inst spi.ManagedInstance) error {
 			return err
 		}
 		if !st.IsDir() || st.Mode()&os.ModeSymlink != 0 {
-			return errors.New("实例目录不能使用链接或普通文件")
+			return errors.New(i18n.T("ai.instances.errPathSymlinkOrFile"))
 		}
 	}
 	return nil

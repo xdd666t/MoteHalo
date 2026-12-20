@@ -1,6 +1,8 @@
+import "./locales/zh-CN";
 import React from "react";
 import { AlertTriangle, CalendarCheck2, Clock } from "lucide-react";
 import { MoteHaloBadge, MoteHaloProgressBar } from "@motehalo/core-design-system";
+import { t, useAppLocale } from "@motehalo/core-i18n";
 import {
   formatRemainingDuration,
   maskIdentity,
@@ -20,6 +22,7 @@ import {
 export const CodeBuddyAccountCard: React.FC<{
   readonly ctx: PlatformCardRenderContext<CodeBuddyPayload, CodeBuddyQuota>;
 }> = ({ ctx }) => {
+  useAppLocale();
   const { account } = ctx;
   const p = account.payload ?? { partition: account.partitionKey || "codebuddy_cn" };
   const q = account.quota;
@@ -66,7 +69,7 @@ export const CodeBuddyAccountCard: React.FC<{
         platform="codebuddy"
         title={displayTitle}
         subtitle={subtitle || (isCN ? "CodeBuddy CN" : "CodeBuddy Global")}
-        copyLabel="复制 CodeBuddy 账号"
+        copyLabel={t("codebuddy:card.copyLabel")}
         errorReason={alertMessage && !hasReauthAction ? alertMessage : undefined}
         errorTestId={`codebuddy-error-icon-${account.id}`}
         groupName={ctx.groupName}
@@ -78,11 +81,13 @@ export const CodeBuddyAccountCard: React.FC<{
             <MoteHaloBadge tone="neutral">{partLabel}</MoteHaloBadge>
             <MoteHaloBadge tone={planBadgeTone(planBadge)}>{planBadge}</MoteHaloBadge>
             {q?.expiring24h && q.expiring24h > 0 ? (
-              <MoteHaloBadge tone="warning">24h临期 {Math.round(q.expiring24h)}</MoteHaloBadge>
+              <MoteHaloBadge tone="warning">
+                {t("codebuddy:card.expiring24h", { value: Math.round(q.expiring24h) })}
+              </MoteHaloBadge>
             ) : null}
             {ctx.isActive && (
               <MoteHaloBadge tone="success" dot>
-                当前
+                {t("codebuddy:card.active")}
               </MoteHaloBadge>
             )}
           </>
@@ -95,14 +100,14 @@ export const CodeBuddyAccountCard: React.FC<{
       >
         <div className="flex items-center justify-between gap-2 text-[11px]">
           <span style={{ color: "var(--motehalo-text-tertiary)" }}>
-            {q?.isEnterprise ? "企业周期积分" : "资源包积分"}
+            {q?.isEnterprise ? t("codebuddy:card.enterpriseCredits") : t("codebuddy:card.packageCredits")}
           </span>
           <span className="font-mono font-semibold tabular-nums" style={{ color: "var(--motehalo-text-primary)" }}>
             {q?.isUnlimited
-              ? "无限制"
+              ? t("codebuddy:card.unlimited")
               : q?.hasUsage
                 ? `${Math.round(q.remainingCredits)} / ${Math.round(q.totalCredits)} (${pct}%)`
-                : "待刷新"}
+                : t("codebuddy:card.pendingRefresh")}
           </span>
         </div>
         {q?.hasUsage || q?.isUnlimited ? <MoteHaloProgressBar percent={pct} tone={tone} height={5} /> : null}
@@ -111,16 +116,16 @@ export const CodeBuddyAccountCard: React.FC<{
             <span className="flex items-center gap-1">
               <CalendarCheck2 size={10} />
               {p.checkin?.checkedInToday
-                ? `今日已签${p.checkin.streakDays ? ` · 连签 ${p.checkin.streakDays} 天` : ""}`
-                : "CN 今日未签"}
+                ? `${t("codebuddy:card.checkedInToday")}${p.checkin.streakDays ? t("codebuddy:card.streakDays", { days: p.checkin.streakDays }) : ""}`
+                : t("codebuddy:card.notCheckedInCN")}
             </span>
           ) : (
-            <span>国际版独立隔离</span>
+            <span>{t("codebuddy:card.globalIsolated")}</span>
           )}
           {q?.resetAtMs && q.resetAtMs > nowMs ? (
             <span className="flex items-center gap-1 font-mono tabular-nums">
               <Clock size={9} />
-              {formatRemainingDuration(q.resetAtMs, nowMs)}后重置
+              {t("codebuddy:card.resetIn", { duration: formatRemainingDuration(q.resetAtMs, nowMs) })}
             </span>
           ) : null}
         </div>
@@ -148,7 +153,7 @@ export const CodeBuddyAccountCard: React.FC<{
               onClick={ctx.onReauth}
               className="shrink-0 font-semibold underline cursor-pointer"
             >
-              重新授权
+              {t("codebuddy:card.reauth")}
             </button>
           }
         />
@@ -158,7 +163,7 @@ export const CodeBuddyAccountCard: React.FC<{
         isActive={ctx.isActive}
         isSwitching={isSwitching}
         isRefreshing={isRefreshing}
-        switchTitle={`切到此 ${partLabel} 账号并重启客户端`}
+        switchTitle={t("codebuddy:card.switchTitle", { partLabel })}
         switchDisabled={isSwitching}
         onSwitch={ctx.onSwitch}
         onOpenLaunchOptions={() => ctx.onOpenLaunch(rawIdentity)}

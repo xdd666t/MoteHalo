@@ -1,3 +1,5 @@
+import "./locales/zh-CN";
+import { t } from "@motehalo/core-i18n";
 import type { TaskbarSpeedUnit } from "./types";
 
 export function formatSpeed(bytesPerSec: number, unit: TaskbarSpeedUnit): string {
@@ -53,9 +55,9 @@ export function formatUptime(sec: number): string {
   const days = Math.floor(totalMin / (60 * 24));
   const hours = Math.floor((totalMin % (60 * 24)) / 60);
   const mins = totalMin % 60;
-  if (days > 0) return `${days}天 ${hours}时`;
-  if (hours > 0) return `${hours}时 ${mins}分`;
-  return `${Math.max(1, mins)}分`;
+  if (days > 0) return t("systools:fmt.uptimeDays", { days, hours });
+  if (hours > 0) return t("systools:fmt.uptimeHours", { hours, mins });
+  return t("systools:fmt.uptimeMins", { mins: Math.max(1, mins) });
 }
 
 export function extractBaseName(fullPath: string): string {

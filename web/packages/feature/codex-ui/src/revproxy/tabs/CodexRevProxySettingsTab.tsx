@@ -1,3 +1,4 @@
+import "../../locales/zh-CN";
 import React, { useEffect, useState } from "react";
 import { Copy, Download, KeyRound, Loader2, RefreshCw, RotateCcw, Server, Terminal, Trash2 } from "lucide-react";
 import {
@@ -9,6 +10,7 @@ import {
   MoteHaloSwitch,
   showMoteHaloToast,
 } from "@motehalo/core-design-system";
+import { t, useAppLocale } from "@motehalo/core-i18n";
 import { CodexOAuthBindingRow } from "../../components/CodexOAuthBindingPicker";
 import type { RevProxyConfigPatch } from "../useCodexRevProxy";
 import type { CodexRevProxyEngineInfo, CodexRevProxySnapshot } from "../types";
@@ -35,6 +37,7 @@ const UninstallEngineConfirmModal: React.FC<{
   readonly onCancel: () => void;
   readonly onConfirm: () => void;
 }> = ({ open, runningOrActive, engine, busy, onCancel, onConfirm }) => {
+  useAppLocale();
   const isCustom = engine.source === "custom";
   return (
     <MoteHaloDialogFrame
@@ -44,8 +47,8 @@ const UninstallEngineConfirmModal: React.FC<{
       size="sm"
       maxWidth="440px"
       testId="codex-revproxy-uninstall-modal"
-      title="确认卸载反代引擎"
-      subtitle={isCustom ? "解除自定义本地引擎路径绑定" : "移除本机托管的 CLIProxyAPI 二进制文件"}
+      title={t("codex:revproxy.tabs.settings.uninstallTitle")}
+      subtitle={isCustom ? t("codex:revproxy.tabs.settings.uninstallCustomSub") : t("codex:revproxy.tabs.settings.uninstallManagedSub")}
       icon={
         <span
           className="flex h-8 w-8 items-center justify-center rounded-[10px]"
@@ -60,7 +63,7 @@ const UninstallEngineConfirmModal: React.FC<{
       footer={
         <div className="flex items-center justify-end gap-2">
           <MoteHaloButton size="sm" variant="secondary" disabled={busy} onClick={onCancel}>
-            取消
+            {t("codex:revproxy.tabs.settings.cancel")}
           </MoteHaloButton>
           <MoteHaloButton
             size="sm"
@@ -70,7 +73,7 @@ const UninstallEngineConfirmModal: React.FC<{
             icon={busy ? <Loader2 size={12} className="animate-spin" /> : <Trash2 size={12} />}
             onClick={onConfirm}
           >
-            {busy ? "卸载中..." : "确认卸载"}
+            {busy ? t("codex:revproxy.tabs.settings.uninstalling") : t("codex:revproxy.tabs.settings.uninstallConfirm")}
           </MoteHaloButton>
         </div>
       }
@@ -85,16 +88,16 @@ const UninstallEngineConfirmModal: React.FC<{
               color: "var(--motehalo-danger)",
             }}
           >
-            当前反代正在运行或接管本机 Codex，卸载前将自动停止反代并恢复官方直连配置。
+            {t("codex:revproxy.tabs.settings.uninstallActiveWarn")}
           </div>
         )}
         <p>
           {isCustom
-            ? "卸载将清空当前自定义的本地可执行文件路径（不会删除你硬盘上的外部文件），并同步清理托管引擎目录（如有）。"
-            : "卸载将删除本机托管的 CLIProxyAPI 引擎目录与版本元数据，之后可随时再次一键下载。"}
+            ? t("codex:revproxy.tabs.settings.uninstallCustomDesc")
+            : t("codex:revproxy.tabs.settings.uninstallManagedDesc")}
         </p>
         <p className="text-[11px]" style={{ color: "var(--motehalo-text-tertiary)" }}>
-          你的监听端口、白名单号池与历史请求日志均会保留。
+          {t("codex:revproxy.tabs.settings.uninstallKeepNote")}
         </p>
       </div>
     </MoteHaloDialogFrame>
@@ -114,6 +117,7 @@ export const CodexRevProxySettingsTab: React.FC<CodexRevProxySettingsTabProps> =
   onCopyEndpoint,
   onCopyApiKey,
 }) => {
+  useAppLocale();
   const { config, engine } = snapshot;
   const processLogs = Array.isArray(snapshot.recentProcessLogs) ? snapshot.recentProcessLogs : [];
   // @ephemeral-state: 表单草稿输入与卸载二次确认弹窗开关，禁止持久化
@@ -129,7 +133,7 @@ export const CodexRevProxySettingsTab: React.FC<CodexRevProxySettingsTabProps> =
   const handleSavePort = () => {
     const parsed = Number.parseInt(portText, 10);
     if (!Number.isFinite(parsed) || parsed < 1024 || parsed > 65535) {
-      showMoteHaloToast("端口必须在 1024 - 65535 之间");
+      showMoteHaloToast(t("codex:revproxy.tabs.settings.portInvalid"));
       return;
     }
     void onUpdateConfig({ port: parsed });
@@ -138,7 +142,7 @@ export const CodexRevProxySettingsTab: React.FC<CodexRevProxySettingsTabProps> =
   const handleCopyEnvSnippet = () => {
     const snippet = `OPENAI_BASE_URL=${snapshot.baseUrl}`;
     void navigator.clipboard?.writeText(snippet).catch(() => {});
-    showMoteHaloToast("已复制环境变量片段（API Key 请点右侧复制按钮）");
+    showMoteHaloToast(t("codex:revproxy.tabs.settings.envCopied"));
   };
 
   const handleConfirmUninstall = async () => {
@@ -160,14 +164,14 @@ export const CodexRevProxySettingsTab: React.FC<CodexRevProxySettingsTabProps> =
             style={{ color: "var(--motehalo-text-primary)" }}
           >
             <Server size={13} className="text-accent-ink" />
-            本机回环网关配置
+            {t("codex:revproxy.tabs.settings.gatewayTitle")}
           </span>
-          <MoteHaloBadge tone="success">仅 127.0.0.1</MoteHaloBadge>
+          <MoteHaloBadge tone="success">{t("codex:revproxy.tabs.settings.loopbackOnly")}</MoteHaloBadge>
         </div>
 
         <div className="flex flex-col gap-1.5">
           <span className="text-[11px] font-medium" style={{ color: "var(--motehalo-text-secondary)" }}>
-            监听端口（修改后若运行中将自动平滑重启）
+            {t("codex:revproxy.tabs.settings.portLabel")}
           </span>
           <div className="flex items-center gap-2">
             <MoteHaloInput type="number" value={portText} onChange={(e) => setPortText(e.target.value)} className="font-mono" />
@@ -177,14 +181,14 @@ export const CodexRevProxySettingsTab: React.FC<CodexRevProxySettingsTabProps> =
               disabled={busyAction !== null || portText === String(config.port)}
               onClick={handleSavePort}
             >
-              保存端口
+              {t("codex:revproxy.tabs.settings.savePort")}
             </MoteHaloButton>
           </div>
         </div>
 
         <div className="flex flex-col gap-1.5">
           <span className="text-[11px] font-medium" style={{ color: "var(--motehalo-text-secondary)" }}>
-            双轨 OAuth 登录身份（保持 Codex 客户端官方登录态，避免 401）
+            {t("codex:revproxy.tabs.settings.oauthLabel")}
           </span>
           <CodexOAuthBindingRow
             boundEmail={snapshot.boundOAuth?.email}
@@ -209,14 +213,14 @@ export const CodexRevProxySettingsTab: React.FC<CodexRevProxySettingsTabProps> =
             snapshot.boundOAuth.suggestedAccountId &&
             onQuickRebindOAuth && (
               <div className="flex items-center justify-between gap-2 rounded-[8px] px-2.5 py-1.5 text-[11px]" style={{ backgroundColor: "var(--motehalo-warning-soft)", color: "var(--motehalo-warning)" }}>
-                <span className="truncate">{snapshot.boundOAuth.statusDetail || "当前绑定 OAuth 存在风险"}</span>
+                <span className="truncate">{snapshot.boundOAuth.statusDetail || t("codex:revproxy.tabs.settings.oauthRiskFallback")}</span>
                 <MoteHaloButton
                   size="sm"
                   variant="secondary"
                   disabled={busyAction !== null}
                   onClick={() => void onQuickRebindOAuth(snapshot.boundOAuth!.suggestedAccountId!)}
                 >
-                  一键切绑健康号
+                  {t("codex:revproxy.tabs.settings.quickRebind")}
                 </MoteHaloButton>
               </div>
             )}
@@ -229,7 +233,7 @@ export const CodexRevProxySettingsTab: React.FC<CodexRevProxySettingsTabProps> =
           <div className="flex items-center justify-between gap-2 text-[11px]">
             <span className="inline-flex items-center gap-1 font-medium" style={{ color: "var(--motehalo-text-secondary)" }}>
               <KeyRound size={12} />
-              本地 API Key
+              {t("codex:revproxy.tabs.settings.localKeyTitle")}
             </span>
             <code className="font-mono text-[11px]" style={{ color: "var(--motehalo-text-primary)" }}>
               {config.apiKeyMasked}
@@ -237,13 +241,13 @@ export const CodexRevProxySettingsTab: React.FC<CodexRevProxySettingsTabProps> =
           </div>
           <div className="flex flex-wrap items-center gap-1.5">
             <MoteHaloButton size="sm" variant="secondary" icon={<Copy size={11} />} onClick={() => void onCopyEndpoint()}>
-              复制端点
+              {t("codex:revproxy.tabs.settings.copyEndpoint")}
             </MoteHaloButton>
             <MoteHaloButton size="sm" variant="secondary" icon={<KeyRound size={11} />} onClick={() => void onCopyApiKey()}>
-              复制 Key
+              {t("codex:revproxy.tabs.settings.copyKey")}
             </MoteHaloButton>
             <MoteHaloButton size="sm" variant="secondary" icon={<Terminal size={11} />} onClick={handleCopyEnvSnippet}>
-              复制 ENV
+              {t("codex:revproxy.tabs.settings.copyEnv")}
             </MoteHaloButton>
             <MoteHaloButton
               size="sm"
@@ -252,7 +256,7 @@ export const CodexRevProxySettingsTab: React.FC<CodexRevProxySettingsTabProps> =
               disabled={busyAction !== null}
               onClick={() => void onUpdateConfig({ regenerateApiKey: true })}
             >
-              轮换 Key
+              {t("codex:revproxy.tabs.settings.rotateKey")}
             </MoteHaloButton>
           </div>
         </div>
@@ -261,30 +265,30 @@ export const CodexRevProxySettingsTab: React.FC<CodexRevProxySettingsTabProps> =
           <div className="flex items-center justify-between gap-2 text-xs">
             <div>
               <div className="font-medium" style={{ color: "var(--motehalo-text-primary)" }}>
-                切换反代时自动重启 Codex 客户端
+                {t("codex:revproxy.tabs.settings.autoRestartTitle")}
               </div>
               <div className="text-[10.5px]" style={{ color: "var(--motehalo-text-tertiary)" }}>
-                让 Codex 立即加载新的本机反代地址与密钥
+                {t("codex:revproxy.tabs.settings.autoRestartHint")}
               </div>
             </div>
             <MoteHaloSwitch
               checked={config.autoRestartCodex}
-              ariaLabel="切换反代时自动重启 Codex 客户端"
+              ariaLabel={t("codex:revproxy.tabs.settings.autoRestartAria")}
               onChange={(v) => void onUpdateConfig({ autoRestartCodex: v })}
             />
           </div>
           <div className="flex items-center justify-between gap-2 text-xs">
             <div>
               <div className="font-medium" style={{ color: "var(--motehalo-text-primary)" }}>
-                同步写入 WSL Codex 配置目录
+                {t("codex:revproxy.tabs.settings.syncWslTitle")}
               </div>
               <div className="text-[10.5px]" style={{ color: "var(--motehalo-text-tertiary)" }}>
-                复用 Codex 设置中已配置的 WSL 目录路径
+                {t("codex:revproxy.tabs.settings.syncWslHint")}
               </div>
             </div>
             <MoteHaloSwitch
               checked={config.syncWsl}
-              ariaLabel="同步写入 WSL Codex 配置目录"
+              ariaLabel={t("codex:revproxy.tabs.settings.syncWslAria")}
               onChange={(v) => void onUpdateConfig({ syncWsl: v })}
             />
           </div>
@@ -301,23 +305,23 @@ export const CodexRevProxySettingsTab: React.FC<CodexRevProxySettingsTabProps> =
             style={{ color: "var(--motehalo-text-primary)" }}
           >
             <Download size={13} style={{ color: "var(--motehalo-accent)" }} />
-            CLIProxyAPI 开源引擎（MIT）
+            {t("codex:revproxy.tabs.settings.engineTitle")}
           </span>
           <MoteHaloBadge tone={engine.installed ? "success" : "warning"}>
-            {engine.installed ? engine.version || "已就绪" : "未安装"}
+            {engine.installed ? engine.version || t("codex:revproxy.tabs.settings.engineReady") : t("codex:revproxy.tabs.settings.engineMissing")}
           </MoteHaloBadge>
         </div>
 
         <div className="flex flex-col gap-1 text-[11px]" style={{ color: "var(--motehalo-text-secondary)" }}>
-          <div>来源：router-for-me/CLIProxyAPI（按需托管独立子进程，MoteHalo 主包零增重）</div>
-          {engine.latestVersion && <div>最新上游版本：{engine.latestVersion}</div>}
+          <div>{t("codex:revproxy.tabs.settings.engineSource")}</div>
+          {engine.latestVersion && <div>{t("codex:revproxy.tabs.settings.engineLatest", { version: engine.latestVersion })}</div>}
           {engine.binaryPath && (
             <div
               className="truncate font-mono text-[10.5px]"
               style={{ color: "var(--motehalo-text-tertiary)" }}
               title={engine.binaryPath}
             >
-              路径：{engine.binaryPath}
+              {t("codex:revproxy.tabs.settings.enginePath", { path: engine.binaryPath })}
             </div>
           )}
         </div>
@@ -328,7 +332,7 @@ export const CodexRevProxySettingsTab: React.FC<CodexRevProxySettingsTabProps> =
             style={{ backgroundColor: "var(--motehalo-surface)", border: "1px solid var(--motehalo-border)" }}
           >
             <div className="flex items-center justify-between text-[11px]">
-              <span style={{ color: "var(--motehalo-text-primary)" }}>{engine.downloadStage || "正在下载..."}</span>
+              <span style={{ color: "var(--motehalo-text-primary)" }}>{engine.downloadStage || t("codex:revproxy.tabs.settings.downloading")}</span>
               <span className="font-mono font-semibold">{engine.downloadPercent}%</span>
             </div>
             <MoteHaloProgressBar percent={engine.downloadPercent} tone="accent" height={4} />
@@ -362,7 +366,7 @@ export const CodexRevProxySettingsTab: React.FC<CodexRevProxySettingsTabProps> =
             disabled={engine.downloading || busyAction !== null}
             onClick={() => void onDownloadEngine()}
           >
-            {engine.installed ? (engine.updateAvailable ? "升级到最新版" : "重新下载引擎") : "一键下载引擎"}
+            {engine.installed ? (engine.updateAvailable ? t("codex:revproxy.tabs.settings.engineUpgrade") : t("codex:revproxy.tabs.settings.engineRedownload")) : t("codex:revproxy.tabs.settings.engineDownload")}
           </MoteHaloButton>
           <MoteHaloButton
             size="sm"
@@ -371,7 +375,7 @@ export const CodexRevProxySettingsTab: React.FC<CodexRevProxySettingsTabProps> =
             disabled={engine.downloading || busyAction === "checkEngine"}
             onClick={() => void onCheckEngine()}
           >
-            检查更新
+            {t("codex:revproxy.tabs.settings.checkUpdate")}
           </MoteHaloButton>
           {engine.installed && (
             <MoteHaloButton
@@ -382,19 +386,19 @@ export const CodexRevProxySettingsTab: React.FC<CodexRevProxySettingsTabProps> =
               disabled={engine.downloading || busyAction !== null}
               onClick={() => setConfirmUninstallOpen(true)}
             >
-              卸载引擎
+              {t("codex:revproxy.tabs.settings.uninstallBtn")}
             </MoteHaloButton>
           )}
         </div>
 
         <div className="flex flex-col gap-1.5">
           <span className="text-[11px] font-medium" style={{ color: "var(--motehalo-text-secondary)" }}>
-            自定义本地二进制路径（可选离线兜底，留空使用托管版）
+            {t("codex:revproxy.tabs.settings.customBinaryLabel")}
           </span>
           <div className="flex items-center gap-2">
             <MoteHaloInput
               value={binaryDraft}
-              placeholder="例如 D:\Tools\cli-proxy-api.exe"
+              placeholder={t("codex:revproxy.tabs.settings.customBinaryPlaceholder")}
               onChange={(e) => setBinaryDraft(e.target.value)}
               className="font-mono text-[11px]"
             />
@@ -404,14 +408,14 @@ export const CodexRevProxySettingsTab: React.FC<CodexRevProxySettingsTabProps> =
               disabled={busyAction !== null || binaryDraft.trim() === (config.customBinaryPath ?? "")}
               onClick={() => void onUpdateConfig({ customBinaryPath: binaryDraft.trim() })}
             >
-              应用
+              {t("codex:revproxy.tabs.settings.apply")}
             </MoteHaloButton>
           </div>
         </div>
 
         <div className="flex min-h-0 flex-1 flex-col gap-1">
           <span className="text-[11px] font-medium" style={{ color: "var(--motehalo-text-secondary)" }}>
-            进程输出尾日志（脱敏）
+            {t("codex:revproxy.tabs.settings.logsTitle")}
           </span>
           <div
             className="max-h-[120px] overflow-y-auto rounded-[9px] p-2 font-mono text-[10px] leading-relaxed"
@@ -421,7 +425,7 @@ export const CodexRevProxySettingsTab: React.FC<CodexRevProxySettingsTabProps> =
               color: "var(--motehalo-text-tertiary)",
             }}
           >
-            {processLogs.length > 0 ? processLogs.slice(-15).join("\n") : "引擎尚未启动或暂无控制台输出"}
+            {processLogs.length > 0 ? processLogs.slice(-15).join("\n") : t("codex:revproxy.tabs.settings.logsEmpty")}
           </div>
         </div>
       </div>

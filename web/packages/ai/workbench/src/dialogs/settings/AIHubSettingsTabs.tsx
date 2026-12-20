@@ -1,6 +1,7 @@
 import React from "react";
 import { CalendarCheck2, FolderOpen, RotateCcw, SlidersHorizontal, Trash2 } from "lucide-react";
 import { MoteHaloBadge, MoteHaloButton, MoteHaloInput, MoteHaloSwitch } from "@motehalo/core-design-system";
+import { t, useAppLocale } from "@motehalo/core-i18n";
 import { formatShortDateTime, type CheckinLogRecord, type ClientStatus } from "@motehalo/ai-sdk";
 
 export interface AutoCheckinDraft {
@@ -42,7 +43,7 @@ function resolveDetectedClientPath(
   }
   if (item.key !== item.platformId) return "";
   if (client.installKind === "msix") {
-    return `已自动识别 Store MSIX (${client.storeAppId || "WindowsApps"})`;
+    return t("aiWorkbench:aiHubSettings.msixDetected", { appId: client.storeAppId || "WindowsApps" });
   }
   return client.clientExePath || "";
 }
@@ -56,7 +57,9 @@ export const SettingsGeneralTab: React.FC<SettingsGeneralTabProps> = ({
   onChangePath,
   onPickClientExe,
   onOpenRefreshStrategy,
-}) => (
+}) => {
+  useAppLocale();
+  return (
   <div className="flex flex-col gap-3.5">
     {onOpenRefreshStrategy && (
       <div
@@ -67,15 +70,15 @@ export const SettingsGeneralTab: React.FC<SettingsGeneralTabProps> = ({
           <SlidersHorizontal size={14} className="mt-0.5 shrink-0" style={{ color: "var(--motehalo-accent)" }} />
           <div>
             <div className="text-xs font-semibold" style={{ color: "var(--motehalo-text-primary)" }}>
-              全平台额度刷新与本地计算策略已统一收纳
+              {t("aiWorkbench:aiHubSettings.strategyBannerTitle")}
             </div>
             <div className="text-[11px]" style={{ color: "var(--motehalo-text-secondary)" }}>
-              后台巡检、静默时段、全平台独立刷新开关、本地消费实时推算、调试日志与消费触发刷新均在专属策略弹窗内配置
+              {t("aiWorkbench:aiHubSettings.strategyBannerDesc")}
             </div>
           </div>
         </div>
         <MoteHaloButton size="sm" variant="secondary" data-testid="settings-open-refresh-strategy" onClick={onOpenRefreshStrategy}>
-          打开刷新策略
+          {t("aiWorkbench:aiHubSettings.openRefreshStrategy")}
         </MoteHaloButton>
       </div>
     )}
@@ -86,28 +89,28 @@ export const SettingsGeneralTab: React.FC<SettingsGeneralTabProps> = ({
     >
       <div className="flex items-center justify-between gap-3">
         <div>
-          <div className="text-xs font-semibold" style={{ color: "var(--motehalo-text-primary)" }}>隐私脱敏模式</div>
+          <div className="text-xs font-semibold" style={{ color: "var(--motehalo-text-primary)" }}>{t("aiWorkbench:aiHubSettings.privacyTitle")}</div>
           <div className="text-[11px]" style={{ color: "var(--motehalo-text-tertiary)" }}>
-            隐藏卡片和列表中的完整邮箱与账号 UID
+            {t("aiWorkbench:aiHubSettings.privacyDesc")}
           </div>
         </div>
-        <MoteHaloSwitch checked={privacyMode} onChange={onChangePrivacyMode} ariaLabel="隐私脱敏模式" />
+        <MoteHaloSwitch checked={privacyMode} onChange={onChangePrivacyMode} ariaLabel={t("aiWorkbench:aiHubSettings.privacyTitle")} />
       </div>
     </div>
 
     <div className="flex flex-col gap-2">
       <div>
         <div className="text-xs font-semibold" style={{ color: "var(--motehalo-text-primary)" }}>
-          客户端可执行文件路径（留空自动探测）
+          {t("aiWorkbench:aiHubSettings.pathsTitle")}
         </div>
         <div className="text-[11px]" style={{ color: "var(--motehalo-text-tertiary)" }}>
-          自动探测默认目录及自定义安装路径（注册表 / 快捷方式 / PATH / 运行中进程），仅需在未能识别时手动指定
+          {t("aiWorkbench:aiHubSettings.pathsDesc")}
         </div>
       </div>
       {pathEntries.map((item) => {
         const detectedExe = resolveDetectedClientPath(item, clients);
         const val = paths[item.key] ?? "";
-        const placeholder = detectedExe || `自动探测 ${item.label}`;
+        const placeholder = detectedExe || t("aiWorkbench:aiHubSettings.autoDetectPlaceholder", { label: item.label });
         return (
           <div key={item.key} className="flex items-center gap-1.5">
             <span
@@ -128,7 +131,7 @@ export const SettingsGeneralTab: React.FC<SettingsGeneralTabProps> = ({
               icon={<FolderOpen size={12} />}
               onClick={() => void onPickClientExe(item.label).then((p) => { if (p) onChangePath(item.key, p); })}
             >
-              选择
+              {t("aiWorkbench:aiHubSettings.pickBtn")}
             </MoteHaloButton>
             {val && (
               <MoteHaloButton size="sm" variant="ghost" icon={<RotateCcw size={12} />} onClick={() => onChangePath(item.key, "")} />
@@ -138,7 +141,8 @@ export const SettingsGeneralTab: React.FC<SettingsGeneralTabProps> = ({
       })}
     </div>
   </div>
-);
+  );
+};
 
 export interface SettingsCheckinTabProps {
   readonly checkinPlatforms: readonly { readonly id: string; readonly label: string }[];
@@ -161,10 +165,11 @@ export const SettingsCheckinTab: React.FC<SettingsCheckinTabProps> = ({
   onCheckinAll,
   onClearLogs,
 }) => {
+  useAppLocale();
   if (checkinPlatforms.length === 0) {
     return (
       <div className="py-10 text-center text-xs" style={{ color: "var(--motehalo-text-tertiary)" }}>
-        暂无支持每日签到的平台
+        {t("aiWorkbench:aiHubSettings.noCheckinPlatforms")}
       </div>
     );
   }
@@ -199,21 +204,21 @@ export const SettingsCheckinTab: React.FC<SettingsCheckinTabProps> = ({
         <div className="flex items-center justify-between gap-3">
           <div>
             <div className="text-xs font-semibold" style={{ color: "var(--motehalo-text-primary)" }}>
-              {activePlat.label} 每日错峰自动签到
+              {t("aiWorkbench:aiHubSettings.autoCheckinTitle", { label: activePlat.label })}
             </div>
             <div className="text-[11px]" style={{ color: "var(--motehalo-text-tertiary)" }}>
-              在时间窗口内为每个账号随机分配独立分钟执行签到，避免集中请求
+              {t("aiWorkbench:aiHubSettings.autoCheckinDesc")}
             </div>
           </div>
           <MoteHaloSwitch
             checked={draft.enabled}
             onChange={(checked) => onUpdateCheckinDraft(activePlat.id, { enabled: checked })}
-            ariaLabel={`开启 ${activePlat.label} 错峰自动签到`}
+            ariaLabel={t("aiWorkbench:aiHubSettings.autoCheckinAria", { label: activePlat.label })}
           />
         </div>
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2 text-xs">
-            <span style={{ color: "var(--motehalo-text-secondary)" }}>窗口：</span>
+            <span style={{ color: "var(--motehalo-text-secondary)" }}>{t("aiWorkbench:aiHubSettings.windowLabel")}</span>
             <div className="w-[96px]">
               <MoteHaloInput
                 type="time"
@@ -221,7 +226,7 @@ export const SettingsCheckinTab: React.FC<SettingsCheckinTabProps> = ({
                 onChange={(e) => onUpdateCheckinDraft(activePlat.id, { startTime: e.target.value })}
               />
             </div>
-            <span style={{ color: "var(--motehalo-text-tertiary)" }}>至</span>
+            <span style={{ color: "var(--motehalo-text-tertiary)" }}>{t("aiWorkbench:aiHubSettings.toLabel")}</span>
             <div className="w-[96px]">
               <MoteHaloInput
                 type="time"
@@ -232,11 +237,11 @@ export const SettingsCheckinTab: React.FC<SettingsCheckinTabProps> = ({
           </div>
           <div className="flex items-center gap-1.5">
             <MoteHaloButton size="sm" variant="secondary" icon={<CalendarCheck2 size={12} />} onClick={() => onCheckinAll(activePlat.id)}>
-              立即全签
+              {t("aiWorkbench:aiHubSettings.checkinNow")}
             </MoteHaloButton>
             {checkinLogs.length > 0 && (
               <MoteHaloButton size="sm" variant="ghost" icon={<Trash2 size={12} />} onClick={() => onClearLogs(activePlat.id)}>
-                清空日志
+                {t("aiWorkbench:aiHubSettings.clearLogs")}
               </MoteHaloButton>
             )}
           </div>
@@ -244,12 +249,12 @@ export const SettingsCheckinTab: React.FC<SettingsCheckinTabProps> = ({
       </div>
 
       <div className="text-xs font-semibold" style={{ color: "var(--motehalo-text-primary)" }}>
-        近 30 天签到执行记录 ({checkinLogs.length})
+        {t("aiWorkbench:aiHubSettings.logsTitle", { count: checkinLogs.length })}
       </div>
       <div className="flex max-h-[210px] flex-col gap-1.5 overflow-y-auto pr-1">
         {checkinLogs.length === 0 ? (
           <div className="py-8 text-center text-xs" style={{ color: "var(--motehalo-text-tertiary)" }}>
-            暂无签到日志
+            {t("aiWorkbench:aiHubSettings.logsEmpty")}
           </div>
         ) : (
           checkinLogs.map((log, idx) => {
@@ -269,15 +274,15 @@ export const SettingsCheckinTab: React.FC<SettingsCheckinTabProps> = ({
                   <div className="flex items-center gap-1.5">
                     <span className="font-mono font-semibold">{dateStr}</span>
                     <MoteHaloBadge tone={log.trigger === "auto" ? "accent" : "neutral"}>
-                      {log.trigger === "auto" ? "自动" : "手动"}
+                      {log.trigger === "auto" ? t("aiWorkbench:aiHubSettings.triggerAuto") : t("aiWorkbench:aiHubSettings.triggerManual")}
                     </MoteHaloBadge>
                   </div>
                   <span className="font-mono text-[11px] tabular-nums" style={{ color: "var(--motehalo-text-secondary)" }}>
-                    新签 {log.successCount} · 已签 {log.alreadyCheckedCount} · 失败 {log.failedCount}
+                    {t("aiWorkbench:aiHubSettings.logCounts", { ok: log.successCount, already: log.alreadyCheckedCount, failed: log.failedCount })}
                   </span>
                 </div>
                 <div className="text-[10px] font-mono" style={{ color: "var(--motehalo-text-tertiary)" }}>
-                  执行于 {formatShortDateTime(ts)} · 共 {totalCount} 个账号
+                  {t("aiWorkbench:aiHubSettings.logFooter", { time: formatShortDateTime(ts), total: totalCount })}
                 </div>
               </div>
             );

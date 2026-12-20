@@ -1,6 +1,8 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Eraser, FolderPlus, Plus, RotateCcw, Tags, X } from "lucide-react";
 import { MoteHaloBadge, MoteHaloButton, MoteHaloDialogFrame, MoteHaloInput, showMoteHaloToast } from "@motehalo/core-design-system";
+import { t, useAppLocale } from "@motehalo/core-i18n";
+import "../../locales/zh-CN";
 import {
   PlatformBrandIcon,
   getAIPlatformPlugin,
@@ -149,7 +151,7 @@ const MetaDialogHeader: React.FC<{
       <button
         type="button"
         onClick={onClose}
-        aria-label="关闭弹窗"
+        aria-label={t("aiWorkbench:meta.closeAria")}
         data-testid="meta-dialog-close"
         className="motehalo-focus-ring inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-[9px] transition-colors cursor-pointer"
         style={{ color: "var(--motehalo-text-tertiary)" }}
@@ -192,7 +194,7 @@ const GroupField: React.FC<{
     <div>
       <div className="mb-1 flex items-center justify-between gap-2">
         <label htmlFor="meta-group-select" className="text-[11px] font-medium" style={{ color: "var(--motehalo-text-secondary)" }}>
-          所属分组
+          {t("aiWorkbench:meta.groupLabel")}
         </label>
         {onCreateGroup && (
           <button
@@ -204,20 +206,20 @@ const GroupField: React.FC<{
             style={{ color: "var(--motehalo-accent)" }}
           >
             <FolderPlus size={11} />
-            <span>{adding ? "收起" : "新建分组"}</span>
+            <span>{adding ? t("aiWorkbench:meta.collapse") : t("aiWorkbench:meta.newGroup")}</span>
           </button>
         )}
       </div>
       <select
         id="meta-group-select"
-        aria-label="所属分组"
+        aria-label={t("aiWorkbench:meta.groupLabel")}
         disabled={disabled}
         value={groupId}
         onChange={(e) => onChangeGroupId(e.target.value)}
         className="motehalo-focus-ring h-8 w-full rounded-[8px] px-2.5 text-xs outline-none"
         style={selectStyle}
       >
-        <option value="">未分组</option>
+        <option value="">{t("aiWorkbench:meta.ungrouped")}</option>
         {scopedGroups.map((g) => (
           <option key={g.id} value={g.id}>
             {g.name}
@@ -232,7 +234,7 @@ const GroupField: React.FC<{
               data-testid="meta-new-group-input"
               value={draftName}
               disabled={disabled || creating}
-              placeholder="输入分组名，回车创建并选中"
+              placeholder={t("aiWorkbench:meta.newGroupPlaceholder")}
               onChange={(e) => setDraftName(e.target.value)}
               onKeyDown={(e) => {
                 if (e.key === "Escape") {
@@ -256,7 +258,7 @@ const GroupField: React.FC<{
             icon={<Plus size={12} />}
             onClick={() => void handleCreate()}
           >
-            创建
+            {t("aiWorkbench:meta.createBtn")}
           </MoteHaloButton>
         </div>
       )}
@@ -287,6 +289,7 @@ export const AccountMetaDialog: React.FC<AccountMetaDialogProps> = ({
   onOpenProxyPool,
   onOpenFingerprintVault,
 }) => {
+  useAppLocale();
   const isOpen = Boolean((open ?? Boolean(account)) && account);
   const accountKey = account ? `${account.platform}:${account.id}` : "";
   const [notes, setNotes] = useState("");
@@ -417,7 +420,7 @@ export const AccountMetaDialog: React.FC<AccountMetaDialogProps> = ({
     }
   };
 
-  const title = customTitle || "编辑账号资料与隔离配置";
+  const title = customTitle || t("aiWorkbench:meta.defaultTitle");
   const label = account ? account.projection.title || account.identity || account.id : "";
 
   return (
@@ -454,7 +457,7 @@ export const AccountMetaDialog: React.FC<AccountMetaDialogProps> = ({
         <div className="flex w-full items-center justify-between gap-3">
           <div className="flex min-w-0 items-center gap-2 text-[11px]" style={{ color: "var(--motehalo-text-tertiary)" }}>
             <span data-testid="meta-dirty-hint">
-              {dirtyCount > 0 ? `有 ${dirtyCount} 项未保存更改 · Ctrl+Enter 保存` : "Ctrl+Enter 保存"}
+              {dirtyCount > 0 ? t("aiWorkbench:meta.dirtyHint", { count: dirtyCount }) : t("aiWorkbench:meta.cleanHint")}
             </span>
             {dirtyCount > 0 && (
               <button
@@ -466,13 +469,13 @@ export const AccountMetaDialog: React.FC<AccountMetaDialogProps> = ({
                 style={{ color: "var(--motehalo-text-secondary)" }}
               >
                 <RotateCcw size={11} />
-                <span>重置</span>
+                <span>{t("aiWorkbench:meta.resetBtn")}</span>
               </button>
             )}
           </div>
           <div className="flex shrink-0 items-center gap-2">
             <MoteHaloButton variant="secondary" onClick={onClose}>
-              取消
+              {t("aiWorkbench:meta.cancel")}
             </MoteHaloButton>
             <MoteHaloButton
               variant="primary"
@@ -480,7 +483,7 @@ export const AccountMetaDialog: React.FC<AccountMetaDialogProps> = ({
               disabled={!canSubmit}
               onClick={() => void handleSubmit()}
             >
-              保存
+              {t("aiWorkbench:meta.saveBtn")}
             </MoteHaloButton>
           </div>
         </div>
@@ -520,7 +523,7 @@ export const AccountMetaDialog: React.FC<AccountMetaDialogProps> = ({
           <div>
             <div className="mb-1 flex items-center justify-between gap-2">
               <label htmlFor="meta-notes-input" className="text-[11px] font-medium" style={{ color: "var(--motehalo-text-secondary)" }}>
-                备注
+                {t("aiWorkbench:meta.notesLabel")}
               </label>
               {notes && (
                 <button
@@ -532,19 +535,19 @@ export const AccountMetaDialog: React.FC<AccountMetaDialogProps> = ({
                   style={{ color: "var(--motehalo-text-tertiary)" }}
                 >
                   <Eraser size={10} />
-                  <span>清空</span>
+                  <span>{t("aiWorkbench:meta.clearBtn")}</span>
                 </button>
               )}
             </div>
             <textarea
               id="meta-notes-input"
-              aria-label="备注"
+              aria-label={t("aiWorkbench:meta.notesLabel")}
               data-testid="meta-notes-input"
               rows={3}
               disabled={saving}
               value={notes}
               onChange={(e) => setNotes(e.target.value)}
-              placeholder="如：主力工作号 / 购买渠道 / 到期日期 / 风控说明"
+              placeholder={t("aiWorkbench:meta.notesPlaceholder")}
               className="motehalo-focus-ring w-full resize-none rounded-[8px] px-2.5 py-2 text-xs leading-5 outline-none"
               style={selectStyle}
             />
@@ -552,7 +555,7 @@ export const AccountMetaDialog: React.FC<AccountMetaDialogProps> = ({
           <div>
             <div className="mb-1.5 flex items-center justify-between gap-2">
               <label className="text-[11px] font-medium" style={{ color: "var(--motehalo-text-secondary)" }}>
-                自定义标签（直接点选或新建）
+                {t("aiWorkbench:meta.tagsLabel")}
               </label>
               {onOpenTagManager && (
                 <button
@@ -563,7 +566,7 @@ export const AccountMetaDialog: React.FC<AccountMetaDialogProps> = ({
                   style={{ color: "var(--motehalo-accent)" }}
                 >
                   <Tags size={11} />
-                  <span>管理标签</span>
+                  <span>{t("aiWorkbench:meta.manageTags")}</span>
                 </button>
               )}
             </div>

@@ -13,6 +13,8 @@ import (
 	"motehalo/backend/internal/ai/hostenv"
 	"motehalo/backend/internal/ai/spi"
 	"motehalo/backend/internal/core/contract"
+	"motehalo/backend/internal/core/i18n"
+	_ "motehalo/backend/internal/feature/copilot/locales"
 )
 
 type Plugin struct {
@@ -238,7 +240,7 @@ func (p *Plugin) LaunchClient(ctx context.Context, _ string) error {
 	}
 	exe := p.ResolveExecutable(custom)
 	if exe.ExePath == "" {
-		return hostenv.MissingClientPathError("VS Code 客户端")
+		return hostenv.MissingClientPathError(i18n.T("copilot.clientLabel"))
 	}
 	_, err := p.svc.Host.Launcher().LaunchDetachedWithEnv(exe.ExePath, nil, nil, "")
 	return err
@@ -279,7 +281,7 @@ func (p *Plugin) ReconcileClient(ctx context.Context, accs []spi.StoredAccount, 
 			}
 		}
 		if !st.DiskMatched {
-			st.SyncWarning = "本机 VS Code 当前登录的 GitHub 账号 (" + diskLogin + ") 尚未导入 MoteHalo"
+			st.SyncWarning = i18n.T("copilot.localAccountNotImportedPrefix") + diskLogin + i18n.T("copilot.localAccountNotImportedSuffix")
 		}
 	}
 	return st, activeID

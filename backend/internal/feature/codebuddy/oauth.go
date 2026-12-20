@@ -14,6 +14,7 @@ import (
 
 	"motehalo/backend/internal/ai/hostenv"
 	"motehalo/backend/internal/ai/spi"
+	"motehalo/backend/internal/core/i18n"
 )
 
 type pendingOAuth struct {
@@ -79,18 +80,18 @@ func (p *Plugin) StartOAuth(ctx context.Context, req spi.StartOAuthReq) (spi.OAu
 
 	resp, err := p.httpClient().Do(httpReq)
 	if err != nil {
-		return spi.OAuthSessionView{}, fmt.Errorf("请求 %s auth/state 失败: %w", spec.DisplayName, err)
+		return spi.OAuthSessionView{}, fmt.Errorf("%s: %w", i18n.T("codebuddy.requestAuthStateFailed", spec.DisplayName), err)
 	}
 	defer resp.Body.Close()
 	body, _ := io.ReadAll(io.LimitReader(resp.Body, 256*1024))
 	var parsed map[string]any
 	if err = json.Unmarshal(body, &parsed); err != nil {
-		return spi.OAuthSessionView{}, fmt.Errorf("解析 %s auth/state 响应失败: %w", spec.DisplayName, err)
+		return spi.OAuthSessionView{}, fmt.Errorf("%s: %w", i18n.T("codebuddy.parseAuthStateFailed", spec.DisplayName), err)
 	}
 	data, _ := parsed["data"].(map[string]any)
 	state := hostenv.FirstString(data, "state")
 	if state == "" {
-		return spi.OAuthSessionView{}, fmt.Errorf("%s auth/state 响应缺少 state", spec.DisplayName)
+		return spi.OAuthSessionView{}, errors.New(i18n.T("codebuddy.authStateMissingState", spec.DisplayName))
 	}
 	authURL := hostenv.FirstString(data, "authUrl", "auth_url", "url")
 	if authURL == "" {
@@ -109,7 +110,7 @@ func (p *Plugin) StartOAuth(ctx context.Context, req spi.StartOAuthReq) (spi.OAu
 		Mode:            "browser",
 		LoginID:         loginID,
 		AuthURL:         authURL,
-		CallbackHint:    fmt.Sprintf("请在浏览器完成 %s 登录授权，MoteHalo 将自动轮询获取令牌并同步配额。", spec.DisplayName),
+		CallbackHint:    i18n.T("codebuddy.oauthCallbackHint", spec.DisplayName),
 		ReauthAccountID: strings.TrimSpace(req.ReauthAccountID),
 		Status:          "pending",
 		ExpiresAt:       expiresAt,
@@ -143,7 +144,7 @@ func (p *Plugin) ClearPendingOAuth() {
 func (p *Plugin) SubmitOAuthCallback(ctx context.Context, loginID, callbackInput string) error {
 	raw := strings.TrimSpace(callbackInput)
 	if raw == "" {
-		return errors.New("请粘贴 CodeBuddy Access Token 或导出 JSON")
+		return errors.New(i18n.T("codebuddy.pasteTokenOrJSON"))
 	}
 	partition := PartitionCN
 	p.oauthMu.Lock()
@@ -157,7 +158,7 @@ func (p *Plugin) SubmitOAuthCallback(ctx context.Context, loginID, callbackInput
 		return err
 	}
 	if added+updated == 0 {
-		return errors.New("未能从输入内容解析出 CodeBuddy 账号")
+		return errors.New(i18n.T("codebuddy.parseAccountFromInputFailed"))
 	}
 	p.ClearPendingOAuth()
 	if loginID != "" {
@@ -173,7 +174,7 @@ func (p *Plugin) pollAuthToken(ctx context.Context, pend *pendingOAuth) {
 	defer ticker.Stop()
 	for {
 		if time.Now().UnixMilli() >= pend.ExpiresAt {
-			p.svc.OAuth.Finish(pend.LoginID, "expired", "CodeBuddy 登录已超时")
+			p.svc.OAuth.Finish(pend.LoginID, "expired", i18n.T("codebuddy.oauthTimedOut"))
 			p.ClearPendingOAuth()
 			return
 		}
@@ -339,7 +340,7 @@ func (p *Plugin) fetchAccountsByToken(ctx context.Context, partition, accessToke
 
 func (p *Plugin) refreshAccessToken(ctx context.Context, partition, accessToken, refreshToken, domain string) (string, string, int64, string, error) {
 	if strings.TrimSpace(refreshToken) == "" {
-		return "", "", 0, "", errors.New("缺少 refresh_token")
+		return "", "", 0, "", errors.New(i18n.T("codebuddy.missingRefreshToken"))
 	}
 	base := p.apiBase(partition)
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, base+codebuddyAPIPrefix+"/auth/token/refresh", nil)
@@ -364,12 +365,12 @@ func (p *Plugin) refreshAccessToken(ctx context.Context, partition, accessToken,
 	}
 	code, _ := hostenv.JSONInt64Field(parsed, "code")
 	if code != 0 && code != 200 {
-		return "", "", 0, "", fmt.Errorf("刷新令牌失败 (code=%d)", code)
+		return "", "", 0, "", errors.New(i18n.T("codebuddy.refreshTokenFailed", code))
 	}
 	data, _ := parsed["data"].(map[string]any)
 	newAT := hostenv.FirstString(data, "accessToken", "access_token")
 	if newAT == "" {
-		return "", "", 0, "", errors.New("刷新令牌响应缺少 accessToken")
+		return "", "", 0, "", errors.New(i18n.T("codebuddy.refreshTokenMissingAccessToken"))
 	}
 	return newAT, hostenv.FirstString(data, "refreshToken", "refresh_token"), parseTokenExpiryMs(data), hostenv.FirstString(data, "domain"), nil
 }

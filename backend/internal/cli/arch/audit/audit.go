@@ -12,6 +12,7 @@ import (
 
 	"motehalo/backend/internal/cli/arch/quality"
 	"motehalo/backend/internal/cli/arch/report"
+	"motehalo/backend/internal/core/i18n"
 )
 
 // Options 控制原生只读架构热点体检的扫描窗口与展示数量。
@@ -320,32 +321,32 @@ func classifyDirectoryRisks(all map[string]quality.PkgBudget) (pkgViolations, du
 
 func printHumanReport(rep Report) {
 	s := rep.Summary
-	win := "不可用（降级静态画像）"
+	win := i18n.T("cliArch.audit.gitUnavailable")
 	if s.GitAvailable {
-		win = fmt.Sprintf("近 %d 天", rep.Options.Days)
+		win = i18n.T("cliArch.audit.recentDays", rep.Options.Days)
 	}
-	fmt.Println("=== MoteHalo 原生架构热点与腐化体检报告（只读诊断） ===")
-	fmt.Printf("生产源码: %d 文件 (%d 行) | Git 窗口: %s\n", s.ProdFileCount, s.ProdLines, win)
-	fmt.Printf("风险摘要: 热点 %d | 膨胀包 %d | 垃圾袋目录 %d | Web循环依赖 %d | 深嵌套(>4层) %d\n",
-		s.HotspotCount, s.OverBudgetPkgCount, s.DumpingGroundCount, s.WebCycleCount, s.HardNestingCount)
+	fmt.Println(i18n.T("cliArch.audit.title"))
+	fmt.Print(i18n.T("cliArch.audit.sourceSummary", s.ProdFileCount, s.ProdLines, win))
+	fmt.Print(i18n.T("cliArch.audit.riskSummary",
+		s.HotspotCount, s.OverBudgetPkgCount, s.DumpingGroundCount, s.WebCycleCount, s.HardNestingCount))
 	g := s.QualityGates
-	fmt.Printf("硬门禁越线: Go长函数=%d | Go深嵌套=%d | Web长组件=%d | Web长函数=%d | Web深嵌套=%d | Web强转=%d | 超限目录=%d\n",
-		g.GoLongFuncs, g.GoDeepNesting, g.WebLongComps, g.WebLongFuncs, g.WebDeepNesting, g.WebAsUnknown, g.OverBudgetPkgs)
+	fmt.Print(i18n.T("cliArch.audit.gateSummary",
+		g.GoLongFuncs, g.GoDeepNesting, g.WebLongComps, g.WebLongFuncs, g.WebDeepNesting, g.WebAsUnknown, g.OverBudgetPkgs))
 
 	if len(rep.Hotspots) > 0 {
-		fmt.Printf("\n[高变更 × 高体量风险热点 Top %d]\n", len(rep.Hotspots))
+		fmt.Print(i18n.T("cliArch.audit.hotspotsHeader", len(rep.Hotspots)))
 		for _, h := range rep.Hotspots {
 			nestTag := ""
 			if h.MaxNesting > 0 {
-				nestTag = fmt.Sprintf(" | 嵌套 %d 层", h.MaxNesting)
+				nestTag = i18n.T("cliArch.audit.nestingSuffix", h.MaxNesting)
 			}
-			fmt.Printf("  - 风险分 %5.1f | 变更 %2d 次 | %4d 行%s  %s\n", h.RiskScore, h.Churn, h.Lines, nestTag, h.Path)
+			fmt.Print(i18n.T("cliArch.audit.hotspotRow", h.RiskScore, h.Churn, h.Lines, nestTag, h.Path))
 		}
 	}
 	if len(rep.DumpingGrounds) > 0 {
-		fmt.Println("\n[疑似垃圾袋目录 (utils/helpers/common)]")
+		fmt.Println(i18n.T("cliArch.audit.dumpDirsHeader"))
 		for _, dg := range rep.DumpingGrounds {
-			fmt.Printf("  - %3d 文件 | %5d 行  %s\n", dg.Files, dg.Lines, dg.Dir)
+			fmt.Print(i18n.T("cliArch.audit.dirRow", dg.Files, dg.Lines, dg.Dir))
 		}
 	}
 	if len(rep.PkgViolations) > 0 {
@@ -353,24 +354,24 @@ func printHumanReport(rep Report) {
 		if limit > rep.Options.Top {
 			limit = rep.Options.Top
 		}
-		fmt.Printf("\n[膨胀目录/包 Top %d / 共 %d]\n", limit, len(rep.PkgViolations))
+		fmt.Print(i18n.T("cliArch.audit.bloatedDirsHeader", limit, len(rep.PkgViolations)))
 		for _, p := range rep.PkgViolations[:limit] {
-			fmt.Printf("  - %3d 文件 | %5d 行  %s\n", p.Files, p.Lines, p.Dir)
+			fmt.Print(i18n.T("cliArch.audit.dirRow", p.Files, p.Lines, p.Dir))
 		}
 	}
 	if len(rep.WebCycles) > 0 {
-		fmt.Printf("\n[Web 文件级运行时循环依赖 (%d 组)]\n", len(rep.WebCycles))
+		fmt.Print(i18n.T("cliArch.audit.webCyclesHeader", len(rep.WebCycles)))
 		for _, c := range rep.WebCycles {
 			fmt.Printf("  - %s:%d  %s\n", c.EntryFile, c.Line, strings.Join(c.Nodes, " -> "))
 		}
 	}
 	if len(rep.DeepNesting) > 0 {
-		fmt.Printf("\n[高控制流嵌套函数 Top %d (>=4层)]\n", len(rep.DeepNesting))
+		fmt.Print(i18n.T("cliArch.audit.deepNestingHeader", len(rep.DeepNesting)))
 		for _, n := range rep.DeepNesting {
-			fmt.Printf("  - %2d 层 (%3d 行)  %s:%d  (%s)\n", n.Depth, n.Lines, n.File, n.Line, n.Name)
+			fmt.Print(i18n.T("cliArch.audit.deepNestingRow", n.Depth, n.Lines, n.File, n.Line, n.Name))
 		}
 	}
-	fmt.Println("\n[园丁清淤建议]")
-	fmt.Println("  1. 优先聚焦 Top 3 高风险热点，逐域做「深浅模块与删除测试」诊断；")
-	fmt.Println("  2. 拆解完成后执行 `go -C backend run ./cmd/motehalo-cli arch check` 验证零豁免硬门禁全部通过。")
+	fmt.Println(i18n.T("cliArch.audit.gardenerHeader"))
+	fmt.Println(i18n.T("cliArch.audit.gardenerTip1"))
+	fmt.Println(i18n.T("cliArch.audit.gardenerTip2"))
 }

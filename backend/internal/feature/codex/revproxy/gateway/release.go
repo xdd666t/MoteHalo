@@ -14,6 +14,8 @@ import (
 	"runtime"
 	"strings"
 	"time"
+
+	"motehalo/backend/internal/core/i18n"
 )
 
 const (
@@ -66,7 +68,7 @@ func InspectInstalledEngine(base EngineInfo, rootDir, customPath string) EngineI
 			return info
 		}
 		info.Installed, info.BinaryPath, info.Source = false, custom, "missing"
-		info.DownloadError = "指定的本地 CLIProxyAPI 可执行文件不存在"
+		info.DownloadError = i18n.T("codex.gwCustomBinMissing")
 		return info
 	}
 	dir := ManagedEngineDir(rootDir)
@@ -95,11 +97,11 @@ func FetchLatestRelease(ctx context.Context, client *http.Client, url string) (R
 	req.Header.Set("User-Agent", "motehalo-codex-revproxy")
 	resp, err := client.Do(req)
 	if err != nil {
-		return Release{}, fmt.Errorf("检查 CLIProxyAPI 最新版本失败: %w", err)
+		return Release{}, fmt.Errorf("%s: %w", i18n.T("codex.gwCheckLatestFailed"), err)
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
-		return Release{}, fmt.Errorf("GitHub Release 接口返回 HTTP %d", resp.StatusCode)
+		return Release{}, errors.New(i18n.T("codex.gwGitHubHTTP", resp.StatusCode))
 	}
 	raw, err := io.ReadAll(io.LimitReader(resp.Body, MaxReleaseJSONBytes))
 	if err != nil {
@@ -107,10 +109,10 @@ func FetchLatestRelease(ctx context.Context, client *http.Client, url string) (R
 	}
 	var rel Release
 	if err := json.Unmarshal(raw, &rel); err != nil {
-		return Release{}, fmt.Errorf("解析 CLIProxyAPI 发布信息失败: %w", err)
+		return Release{}, fmt.Errorf("%s: %w", i18n.T("codex.gwParseReleaseFailed"), err)
 	}
 	if strings.TrimSpace(rel.TagName) == "" {
-		return Release{}, errors.New("CLIProxyAPI 发布信息缺少版本号")
+		return Release{}, errors.New(i18n.T("codex.gwReleaseMissingVersion"))
 	}
 	return rel, nil
 }
@@ -138,30 +140,30 @@ func FetchAndVerifyBinary(
 	}
 	expectedSHA := ""
 	if checksumAsset.DownloadURL != "" {
-		onProgress(12, "正在拉取 SHA-256 校验清单")
+		onProgress(12, i18n.T("codex.gwFetchingChecksums"))
 		if rawSum, sumErr := Download(dlClient, ctx, checksumAsset.DownloadURL, MaxChecksumBytes, nil); sumErr == nil {
 			expectedSHA = ParseChecksumForAsset(rawSum, asset.Name)
 		}
 	}
-	onProgress(18, "正在下载 "+asset.Name)
+	onProgress(18, i18n.T("codex.gwDownloadingAsset", asset.Name))
 	archiveData, err := Download(dlClient, ctx, asset.DownloadURL, MaxDownloadBytes, func(done, total int64) {
 		if total > 0 {
 			pct := min(83, 18+int(done*65/total))
-			onProgress(pct, fmt.Sprintf("正在下载 %s (%.1f/%.1f MB)", asset.Name, float64(done)/(1024*1024), float64(total)/(1024*1024)))
+			onProgress(pct, i18n.T("codex.gwDownloadingAssetProgress", asset.Name, float64(done)/(1024*1024), float64(total)/(1024*1024)))
 		}
 	})
 	if err != nil {
-		return VerifiedBinary{}, fmt.Errorf("下载 CLIProxyAPI 失败: %w", err)
+		return VerifiedBinary{}, fmt.Errorf("%s: %w", i18n.T("codex.gwDownloadFailed"), err)
 	}
 	sum := sha256.Sum256(archiveData)
 	actualSHA := hex.EncodeToString(sum[:])
 	if expectedSHA == "" {
-		return VerifiedBinary{}, errors.New("未取得发布校验和，已取消安装")
+		return VerifiedBinary{}, errors.New(i18n.T("codex.gwChecksumMissing"))
 	}
 	if !strings.EqualFold(expectedSHA, actualSHA) {
-		return VerifiedBinary{}, fmt.Errorf("CLIProxyAPI 校验和不一致（期望 %s，实际 %s）", expectedSHA[:12], actualSHA[:12])
+		return VerifiedBinary{}, errors.New(i18n.T("codex.gwChecksumMismatch", expectedSHA[:12], actualSHA[:12]))
 	}
-	onProgress(88, "正在安全解压并校验可执行文件")
+	onProgress(88, i18n.T("codex.gwExtractingBinary"))
 	binBytes, err := ExtractBinary(asset.Name, archiveData, runtime.GOOS)
 	if err != nil {
 		return VerifiedBinary{}, err

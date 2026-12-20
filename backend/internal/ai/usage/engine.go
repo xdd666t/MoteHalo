@@ -11,6 +11,7 @@ import (
 	"motehalo/backend/internal/ai/hostenv"
 	"motehalo/backend/internal/ai/spi"
 	"motehalo/backend/internal/ai/store"
+	"motehalo/backend/internal/core/i18n"
 )
 
 const (
@@ -144,15 +145,15 @@ func (e *Engine) Close() {
 func (e *Engine) resolvePlugin(platformID string) (spi.PlatformPlugin, spi.UsageCapable, error) {
 	plat := strings.ToLower(strings.TrimSpace(platformID))
 	if e == nil || e.host == nil {
-		return nil, nil, errors.New("用量引擎尚未初始化")
+		return nil, nil, errors.New(i18n.T("ai.usage.engineNotInit"))
 	}
 	plug, ok := e.host.Plugin(plat)
 	if !ok {
-		return nil, nil, errors.New("未知的 AI 平台: " + plat)
+		return nil, nil, errors.New(i18n.T("ai.usage.unknownPlatform", i18n.Vars{"platform": plat}))
 	}
 	uc := spi.ResolveCapabilities(plug).Usage.Core
 	if uc == nil {
-		return nil, nil, errors.New("该平台未提供用量统计能力: " + plat)
+		return nil, nil, errors.New(i18n.T("ai.usage.platformNoUsage", i18n.Vars{"platform": plat}))
 	}
 	return plug, uc, nil
 }

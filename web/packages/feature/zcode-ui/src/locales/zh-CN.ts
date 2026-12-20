@@ -1,0 +1,78 @@
+import { registerI18nNamespace } from "@motehalo/core-i18n";
+
+export const zcodeZhCN = {
+  manifest: {
+    description: "智谱 ZCode (BigModel 国内 / Z.ai 国际) AES-256-GCM 凭据加密、OAuth 与 API Key 双模切号及隔离多开",
+  },
+  region: {
+    bigmodel: "BigModel（智谱国内）",
+    zai: "Z.ai（国际版）",
+  },
+  plugin: {
+    localImportDesc: "自动解密本机 ~/.zcode/v2/credentials.json（支持 enc:v1 与 enc:v2）并扫描 config.json 内已托管的 API Key。",
+    tokenImportPlaceholder: "粘贴 ZCode Cockpit 导出 JSON、credentials.json 或带 zcode_jwt_token 的对象",
+    oauthButtonLabel: "ZCode 内置窗口一键授权",
+    oauthNote: "默认弹出内置无痕窗口自动拦截 zcode:// 回调并同步账号，也可点击「复制授权链接」到外部浏览器登录后手动粘贴回调链接",
+    isolationHint: "每个 ZCode 多开实例独占 electron/session 与 data/.zcode/v2 目录，并通过 ZCODE_* 环境变量严格隔离。",
+    refreshTagRegions: "BigModel / Z.ai 双区",
+    refreshTagQuota: "个人账单 & Team MCP 配额",
+    refreshTagCrypto: "AES-256-GCM 凭据加密",
+    refreshTransportDesc: "使用 ZCode 会话 JWT 查询个人 billing/balance 或 BigModel Team MCP 用量；API Key 账号自动跳过远端刷新。",
+    refreshSkipRuleDesc: "自动跳过 API Key 模式账号与需重新授权的账号。",
+    autoGuardSwitchDesc: "严格在同服务分区（BigModel / Z.ai）内挑选剩余配额最高 OAuth 账号接管",
+    clientPathLabel: "ZCode 客户端",
+  },
+  common: {
+    remainingPct: "剩余 {{pct}}%",
+    pendingRefresh: "待刷新",
+    reauthNeeded: "需重登",
+    reauthBtn: "重新授权",
+    active: "当前",
+    resetIn: "{{wait}}后重置",
+    normal: "正常",
+    refreshingQuota: "正在刷新配额",
+    pendingRefreshQuota: "待刷新配额",
+  },
+  card: {
+    teamPlan: "Team 计划",
+    copyLabel: "复制 ZCode 账号",
+    apiKeyMode: "config.json API Key 模式",
+    managed: "已托管",
+    teamQuota: "团队周期额度",
+    billingQuota: "账单余额配额",
+    cryptoIsolated: "AES-256-GCM 凭据隔离",
+    switchTitle: "切到此 {{provider}} 账号并重启 ZCode",
+  },
+  detail: {
+    provider: "服务分区",
+    authMode: "认证模式",
+    oauthSession: "OAuth 会话",
+    identity: "账号标识",
+    plan: "套餐计划",
+    teamOrgProject: "Team 组织 / 项目",
+    quotaDetails: "配额明细",
+    itemStats: "剩余 {{remaining}} / 总量 {{total}}",
+    itemReset: "重置：{{time}}",
+  },
+  overview: {
+    apiKeyModeHint: "{{provider}} API Key 配置模式",
+    quotaBalance: "配额余额",
+    noQuotaHint: "尚未拉取配额，点击右上角刷新",
+    filterAll: "全部 ({{count}})",
+    pickerLabel: "目标分区（BigModel 国内 / Z.ai 国际）",
+    apiKeyRequired: "请填写 ZCode API Key",
+    apiKeyAdded: "已添加 {{provider}} API Key 账号",
+    apiKeyAddFailed: "添加 API Key 失败",
+    apiKeyHeading: "或直接托管 {{provider}} API Key",
+    apiKeyPlaceholder: "输入 BigModel 或 Z.ai API Key",
+    labelPlaceholder: "可选：显示名称（默认自动取末四位）",
+    saving: "保存中...",
+    saveBtn: "保存 API Key 账号",
+  },
+} as const;
+
+registerI18nNamespace({
+  ns: "zcode",
+  zhCN: zcodeZhCN,
+  loadEnUS: async () => (await import("./en-US")).zcodeEnUS,
+});

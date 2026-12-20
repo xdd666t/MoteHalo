@@ -1,0 +1,55 @@
+export const zedEnUS = {
+  manifest: {
+    description: "Native RSA loopback OAuth sign-in, Token Spend / Edit Predictions tracking, and OS keychain switching for Zed",
+  },
+  plugin: {
+    shortHint: "RSA OAuth / Keychain",
+    localImportDesc:
+      "Reads Zed credentials (zed:url=https://zed.dev) directly from the OS keychain (Windows Credential Manager / macOS Keychain / Linux Secret Service) and syncs Token Spend and Edit Predictions.",
+    tokenImportPlaceholder: "Paste user_id:access_token (one per line) or Cockpit Zed export JSON",
+    oauthButtonLabel: "Zed Native OAuth Sign-in",
+    isolationHint:
+      "Zed always reads from the OS keychain (zed:url=https://zed.dev). MoteHalo captures a credential snapshot before switching for one-click rollback.",
+    refreshTagApi: "cloud.zed.dev native API",
+    refreshTagQuota: "Token Spend / Edit Predictions",
+    refreshTagCreds: "OS keychain switching",
+    refreshTransportDesc: "Calls Zed's official /client/users/me endpoint for plan, Token Spend, and edit prediction quotas.",
+    refreshSkipRuleDesc: "Automatically skips accounts requiring re-authorization or disabled.",
+    autoGuardSwitchDesc: "Skips accounts requiring re-auth and picks the healthy account with the highest remaining quota ratio",
+  },
+  common: {
+    unlimited: "Unlimited",
+    remainingPct: "{{pct}}% left",
+    pendingRefresh: "Pending refresh",
+    reauthNeeded: "Re-auth needed",
+    reauthBtn: "Re-authorize",
+    active: "Active",
+    completion: "Pred.",
+    normal: "Healthy",
+    resetIn: "Resets in {{wait}}",
+    refreshingQuota: "Refreshing quota",
+    pendingRefreshQuota: "Quota pending refresh",
+  },
+  card: {
+    overdueInvoices: "Overdue invoices",
+    copyLabel: "Copy Zed account",
+    editPredictionsUnlimited: "Used {{used}} / Unlimited",
+    quotaLabel: "Zed Quota",
+    periodEndsIn: "Period ends in {{wait}}",
+    switchActiveTitle: "Already active; click to rewrite OS credentials and restart Zed",
+    switchTitle: "Switch to this account and restart Zed",
+  },
+  detail: {
+    username: "GitHub / Username",
+    plan: "Plan",
+    overdue: "Overdue",
+    tokenSpendValue: "Used {{used}} / Limit {{limit}} ({{remaining}} left)",
+    editPredictionsUnlimited: "Used {{used}} / Unlimited",
+    editPredictionsLimited: "Used {{used}} / {{limit}} ({{pct}}% left)",
+    userId: "Zed User ID: {{id}}",
+    billingEnd: "Billing period ends: {{time}}",
+  },
+  overview: {
+    noQuotaHint: "Quota not fetched yet; click Refresh at top right",
+  },
+} as const;

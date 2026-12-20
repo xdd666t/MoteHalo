@@ -11,6 +11,7 @@ import {
 } from "lucide-react";
 import type { AppEnvironment } from "@motehalo/app-desktop-ipc";
 import { MoteHaloBadge, MoteHaloButton, MoteHaloDialogFrame, MoteHaloInput } from "@motehalo/core-design-system";
+import { t, useAppLocale } from "@motehalo/core-i18n";
 import {
   PlatformBrandIcon,
   getAIPlatformPlugin,
@@ -64,6 +65,7 @@ export const AccountLaunchDialog: React.FC<AccountLaunchDialogProps> = ({
   onSaveCustomPath,
   onCopyText,
 }) => {
+  useAppLocale();
   const platform = (target?.platform ?? "").trim().toLowerCase();
   const modeTraceKey = platform ? launchDialogModeTraceKey(platform) : "";
   const workdirTraceKey = platform ? launchDialogWorkdirTraceKey(platform) : "";
@@ -156,21 +158,21 @@ export const AccountLaunchDialog: React.FC<AccountLaunchDialogProps> = ({
   const restartDesc =
     plugin?.launchRestartDesc ??
     (isMSIX
-      ? `先完整结束 ${label} 进程树，原子写入本机凭据后通过 Store AppsFolder 重新拉起。`
-      : `原子写入 ${label} 本机凭据后优雅关闭并重新拉起桌面端。`);
+      ? t("aiWorkbench:launch.restartDescMsix", { label })
+      : t("aiWorkbench:launch.restartDescDefault", { label }));
 
   return (
     <MoteHaloDialogFrame
       open={open ?? Boolean(target)}
       onClose={onClose}
-      title={`切号与启动选项 · ${label}`}
-      subtitle={target ? `目标账号：${target.accountLabel}` : undefined}
+      title={t("aiWorkbench:launch.dialogTitle", { label })}
+      subtitle={target ? t("aiWorkbench:launch.subtitle", { account: target.accountLabel }) : undefined}
       maxWidth="min(520px, 94vw)"
       fixedHeight="430px"
       footer={
         <>
           <MoteHaloButton variant="secondary" onClick={onClose}>
-            取消
+            {t("aiWorkbench:launch.cancel")}
           </MoteHaloButton>
           <MoteHaloButton
             variant="primary"
@@ -179,7 +181,7 @@ export const AccountLaunchDialog: React.FC<AccountLaunchDialogProps> = ({
             icon={busy ? <Loader2 size={13} className="animate-spin" /> : <Play size={13} />}
             onClick={() => void handleConfirm()}
           >
-            {mode === "cli" ? "切号并在终端启动" : "执行切号并重启"}
+            {mode === "cli" ? t("aiWorkbench:launch.confirmCli") : t("aiWorkbench:launch.confirmRestart")}
           </MoteHaloButton>
         </>
       }
@@ -200,15 +202,15 @@ export const AccountLaunchDialog: React.FC<AccountLaunchDialogProps> = ({
               <div className="truncate font-semibold" style={{ color: "var(--motehalo-text-primary)" }}>
                 {isMSIX
                   ? `Windows Store MSIX${client?.installedVersion ? ` v${client.installedVersion}` : ""}`
-                  : client?.clientExePath || "未自动探测到可执行文件"}
+                  : client?.clientExePath || t("aiWorkbench:launch.exeNotDetected")}
               </div>
               <div className="truncate font-mono text-[10px]" style={{ color: "var(--motehalo-text-tertiary)" }}>
-                {client?.storeAppId || client?.credentialPath || "本机凭据路径"}
+                {client?.storeAppId || client?.credentialPath || t("aiWorkbench:launch.credPathFallback")}
               </div>
             </div>
           </div>
           <MoteHaloBadge tone={client?.running ? "success" : exeReady ? "accent" : "warning"}>
-            {client?.running ? "运行中" : exeReady ? "已就绪" : "待指定路径"}
+            {client?.running ? t("aiWorkbench:launch.badgeRunning") : exeReady ? t("aiWorkbench:launch.badgeReady") : t("aiWorkbench:launch.badgeNeedPath")}
           </MoteHaloBadge>
         </div>
 
@@ -216,9 +218,9 @@ export const AccountLaunchDialog: React.FC<AccountLaunchDialogProps> = ({
           <ModeOptionCard
             selected={mode === "restart"}
             icon={<Laptop size={15} />}
-            title={`切号并重启 ${label} 桌面端（推荐）`}
+            title={t("aiWorkbench:launch.modeRestartTitle", { label })}
             description={restartDesc}
-            badge={isMSIX ? "MSIX 安全模式" : undefined}
+            badge={isMSIX ? t("aiWorkbench:launch.modeMsixBadge") : undefined}
             onClick={() => setMode("restart")}
           />
 
@@ -226,9 +228,9 @@ export const AccountLaunchDialog: React.FC<AccountLaunchDialogProps> = ({
             <ModeOptionCard
               selected={mode === "ide"}
               icon={<Wrench size={15} />}
-              title={`切号并重启 ${ideTarget.label || `${label} IDE`}`}
-              description={`原子事务更新 ${ideTarget.label || "IDE"} 本地状态并重启。`}
-              badge={ideTarget.detected ? "已检出" : "需路径"}
+              title={t("aiWorkbench:launch.modeIdeTitle", { label: ideTarget.label || `${label} IDE` })}
+              description={t("aiWorkbench:launch.modeIdeDesc", { label: ideTarget.label || "IDE" })}
+              badge={ideTarget.detected ? t("aiWorkbench:launch.badgeDetected") : t("aiWorkbench:launch.badgePathNeeded")}
               onClick={() => setMode("ide")}
             />
           )}
@@ -237,9 +239,9 @@ export const AccountLaunchDialog: React.FC<AccountLaunchDialogProps> = ({
             <ModeOptionCard
               selected={mode === "cli"}
               icon={<Terminal size={15} />}
-              title={`切号并打开终端启动 ${cliTarget.label || `${label} CLI`}`}
-              description={`同步写入 CLI 凭据，并在指定工作目录唤起终端执行 ${cliCommandBase}。`}
-              badge={cliTarget.detected ? "CLI 就绪" : "自动探测"}
+              title={t("aiWorkbench:launch.modeCliTitle", { label: cliTarget.label || `${label} CLI` })}
+              description={t("aiWorkbench:launch.modeCliDesc", { cmd: cliCommandBase })}
+              badge={cliTarget.detected ? t("aiWorkbench:launch.badgeCliReady") : t("aiWorkbench:launch.badgeAutoDetect")}
               onClick={() => setMode("cli")}
             />
           )}
@@ -248,8 +250,8 @@ export const AccountLaunchDialog: React.FC<AccountLaunchDialogProps> = ({
             <ModeOptionCard
               selected={mode === "specified"}
               icon={<Wrench size={15} />}
-              title="切号并重启自定义联动应用"
-              description={`当前配置：${specifiedPath}`}
+              title={t("aiWorkbench:launch.modeSpecifiedTitle")}
+              description={t("aiWorkbench:launch.modeSpecifiedDesc", { path: specifiedPath })}
               onClick={() => setMode("specified")}
             />
           )}
@@ -261,33 +263,33 @@ export const AccountLaunchDialog: React.FC<AccountLaunchDialogProps> = ({
             style={{ backgroundColor: "var(--motehalo-surface-subtle)", border: "1px solid var(--motehalo-border)" }}
           >
             <div className="text-[11px] font-semibold" style={{ color: "var(--motehalo-text-primary)" }}>
-              终端启动工作目录（可选）
+              {t("aiWorkbench:launch.cliWorkDirLabel")}
             </div>
             <div className="flex items-center gap-1.5">
               <MoteHaloInput
                 value={workDir}
                 onChange={(e) => setWorkDir(e.target.value)}
-                placeholder="留空则使用默认用户目录"
+                placeholder={t("aiWorkbench:launch.cliWorkDirPlaceholder")}
               />
               <MoteHaloButton
                 size="sm"
                 variant="secondary"
                 icon={<FolderOpen size={12} />}
                 onClick={() =>
-                  void onPickDirectory("选择 CLI 工作目录").then((dir) => {
+                  void onPickDirectory(t("aiWorkbench:launch.pickCliWorkDirTitle")).then((dir) => {
                     if (dir) setWorkDir(dir);
                   })
                 }
               >
-                目录
+                {t("aiWorkbench:launch.dirBtn")}
               </MoteHaloButton>
               <MoteHaloButton
                 size="sm"
                 variant="ghost"
                 icon={<Copy size={12} />}
-                onClick={() => onCopyText(cliCommandPreview, "CLI 启动命令")}
+                onClick={() => onCopyText(cliCommandPreview, t("aiWorkbench:launch.copyCmdLabel"))}
               >
-                复制命令
+                {t("aiWorkbench:launch.copyCmdBtn")}
               </MoteHaloButton>
             </div>
           </div>
@@ -306,7 +308,7 @@ export const AccountLaunchDialog: React.FC<AccountLaunchDialogProps> = ({
             <div className="flex min-w-0 items-center gap-2">
               <AlertTriangle size={14} className="shrink-0" />
               <span className="leading-4">
-                未检测到 {mode === "ide" ? `${label} IDE` : label} 可执行文件，可就地指定后立即切号并启动。
+                {t("aiWorkbench:launch.missingExeMsg", { target: mode === "ide" ? `${label} IDE` : label })}
               </span>
             </div>
             <MoteHaloButton
@@ -316,7 +318,7 @@ export const AccountLaunchDialog: React.FC<AccountLaunchDialogProps> = ({
               icon={<FolderOpen size={12} />}
               onClick={() => void handlePickAndSavePath()}
             >
-              选择程序
+              {t("aiWorkbench:launch.pickExeBtn")}
             </MoteHaloButton>
           </div>
         )}

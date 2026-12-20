@@ -11,6 +11,7 @@ import (
 	"motehalo/backend/internal/ai/hostenv"
 	"motehalo/backend/internal/ai/spi"
 	"motehalo/backend/internal/core/contract"
+	"motehalo/backend/internal/core/i18n"
 )
 
 const (
@@ -105,12 +106,12 @@ func (p *Plugin) Descriptor() spi.PlatformDescriptor {
 		GlyphKind:       "windsurf",
 		GlyphLayers:     []contract.GlyphLayerSpec{{Path: windsurfBrandSVG, Opacity: 1.0}},
 		GlyphScale:      2.15,
-		Subtitle:        "Windsurf Devin Auth (2026-04+) & Firebase 双体系兼容、Prompt/Add-on 积分监控与多开隔离",
+		Subtitle:        i18n.T("windsurf.manifestDescription"),
 		Order:           85,
 		DefaultPinned:   false,
 		SupportsOAuth:   true,
 		SupportsMulti:   true,
-		PathKeys:        []spi.PathKeySpec{{Key: PlatformID, Label: "Windsurf 可执行文件路径"}},
+		PathKeys:        []spi.PathKeySpec{{Key: PlatformID, Label: i18n.T("windsurf.clientPathLabel")}},
 	}
 }
 
@@ -206,7 +207,7 @@ func (p *Plugin) ProjectAccount(acc spi.StoredAccount, nowMs int64) spi.AccountP
 	}
 	if acc.RequiresReauth {
 		proj.Health, proj.Score = "abnormal", -100
-		proj.StatusWarning = spi.NonEmptyOr(acc.ReauthReason, "登录凭据已失效，请重新登录")
+		proj.StatusWarning = spi.NonEmptyOr(acc.ReauthReason, i18n.T("windsurf.credExpiredRelogin"))
 	} else if acc.QuotaError != "" {
 		proj.StatusWarning = acc.QuotaError
 	}
@@ -224,9 +225,9 @@ func (p *Plugin) ProjectAccount(acc spi.StoredAccount, nowMs int64) spi.AccountP
 		proj.Unlimited = true
 		proj.RemainingPct = hostenv.IntPtr(100)
 		proj.Score = 100
-		proj.PrimaryMetric = "无限制"
+		proj.PrimaryMetric = i18n.T("windsurf.labelUnlimited")
 		proj.QuotaChips = append(proj.QuotaChips, spi.QuotaChip{
-			Key: "prompt", Label: "Prompt", Percentage: 100, ValueText: "无限", ResetAtMs: q.ResetAtMs, ResetHint: resetHint, Tone: "success",
+			Key: "prompt", Label: "Prompt", Percentage: 100, ValueText: i18n.T("windsurf.labelInfinite"), ResetAtMs: q.ResetAtMs, ResetHint: resetHint, Tone: "success",
 		})
 		return proj
 	}

@@ -1,7 +1,9 @@
+import "../locales/zh-CN";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Activity, RefreshCw } from "lucide-react";
 import { useAppEnvironment, useTraceState, useTraceString } from "@motehalo/app-desktop-ipc";
 import { MoteHaloBadge } from "@motehalo/core-design-system";
+import { t, useAppLocale } from "@motehalo/core-i18n";
 import { SysToolsTraceKeys } from "../generated/traceKeys";
 import type {
   LatencyProbeReport,
@@ -27,6 +29,7 @@ const normalizeNetTab = (raw: string): NetTabId =>
   raw === "ports" || raw === "hosts" ? raw : "conns";
 
 export const TaskbarNetPopover: React.FC = () => {
+  const locale = useAppLocale();
   const env = useAppEnvironment();
   const [snap, setSnap] = useState<NetworkRadarSnapshot | null>(() => cachedNetSnap);
   const [taskbarCfg, setTaskbarCfg] = useState<TaskbarMonitorConfig | null>(() => cachedNetCfg);
@@ -69,7 +72,7 @@ export const TaskbarNetPopover: React.FC = () => {
           setTaskbarCfg(stObj.state.config);
         }
       } catch (err) {
-        if (!silent) showNotice(err instanceof Error ? err.message : "加载网络信息失败", "err");
+        if (!silent) showNotice(err instanceof Error ? err.message : t("systools:popover.loadNetFailed"), "err");
       } finally {
         setLoading(false);
         setRefreshing(false);
@@ -146,7 +149,7 @@ export const TaskbarNetPopover: React.FC = () => {
       await env.backend.call("systools.setTaskbarConfig", nextCfg);
       void loadSnapshot(true);
     } catch (err) {
-      showNotice(err instanceof Error ? err.message : "保存监控条设置失败", "err");
+      showNotice(err instanceof Error ? err.message : t("systools:popover.saveCfgFailed"), "err");
     }
   };
 
@@ -167,9 +170,9 @@ export const TaskbarNetPopover: React.FC = () => {
     try {
       const nextProxy = await env.backend.call("systools.setSystemProxy", { enabled });
       setSnap((prev) => (prev ? { ...prev, proxy: nextProxy } : prev));
-      showNotice(enabled ? "已开启系统代理" : "已关闭系统代理");
+      showNotice(t(enabled ? "systools:popover.proxyOn" : "systools:popover.proxyOff"));
     } catch (err) {
-      showNotice(err instanceof Error ? err.message : "切换系统代理失败", "err");
+      showNotice(err instanceof Error ? err.message : t("systools:popover.proxyToggleFailed"), "err");
     } finally {
       setProxyBusy(false);
     }
@@ -179,9 +182,9 @@ export const TaskbarNetPopover: React.FC = () => {
     setDnsBusy(true);
     try {
       await env.backend.call("systools.flushDNS", {});
-      showNotice("DNS 缓存已刷新");
+      showNotice(t("systools:popover.dnsFlushed"));
     } catch (err) {
-      showNotice(err instanceof Error ? err.message : "刷新 DNS 失败", "err");
+      showNotice(err instanceof Error ? err.message : t("systools:popover.dnsFailed"), "err");
     } finally {
       setDnsBusy(false);
     }
@@ -192,7 +195,7 @@ export const TaskbarNetPopover: React.FC = () => {
     try {
       setProbeReport(await env.backend.call("systools.probeLatency", {}));
     } catch (err) {
-      showNotice(err instanceof Error ? err.message : "延迟测速失败", "err");
+      showNotice(err instanceof Error ? err.message : t("systools:popover.probeFailed"), "err");
     } finally {
       setProbeBusy(false);
     }
@@ -203,10 +206,10 @@ export const TaskbarNetPopover: React.FC = () => {
     try {
       await env.backend.call("systools.killProcess", { pid });
       setConfirmKillPid(null);
-      showNotice(`已安全结束进程 PID ${pid}`);
+      showNotice(t("systools:popover.killedPid", { pid }));
       void loadSnapshot(true);
     } catch (err) {
-      showNotice(err instanceof Error ? err.message : "结束进程失败", "err");
+      showNotice(err instanceof Error ? err.message : t("systools:popover.killFailed"), "err");
     } finally {
       setKillingPid(null);
     }
@@ -216,10 +219,10 @@ export const TaskbarNetPopover: React.FC = () => {
     setHostsBusyId(id);
     try {
       await env.backend.call("systools.toggleHostsProfile", { id, enabled });
-      showNotice(enabled ? "Hosts 方案已启用并写入" : "Hosts 方案已关闭并写入");
+      showNotice(t(enabled ? "systools:popover.hostsOn" : "systools:popover.hostsOff"));
       void loadSnapshot(true);
     } catch (err) {
-      showNotice(err instanceof Error ? err.message : "应用 Hosts 方案失败", "err");
+      showNotice(err instanceof Error ? err.message : t("systools:popover.hostsFailed"), "err");
     } finally {
       setHostsBusyId(null);
     }
@@ -228,9 +231,9 @@ export const TaskbarNetPopover: React.FC = () => {
   const proxyBadge = useMemo(() => {
     if (!snap) return null;
     if (snap.proxy.activeTunName) return <MoteHaloBadge tone="accent">TUN</MoteHaloBadge>;
-    if (snap.proxy.enabled) return <MoteHaloBadge tone="warning">代理</MoteHaloBadge>;
-    return <MoteHaloBadge tone="success">直连</MoteHaloBadge>;
-  }, [snap]);
+    if (snap.proxy.enabled) return <MoteHaloBadge tone="warning">{t("systools:popover.proxyBadge")}</MoteHaloBadge>;
+    return <MoteHaloBadge tone="success">{t("systools:popover.directBadge")}</MoteHaloBadge>;
+  }, [snap, locale]);
 
   return (
     <div
@@ -241,7 +244,7 @@ export const TaskbarNetPopover: React.FC = () => {
       <PopoverPureHeader
         testId="net-popover-header"
         icon={<Activity size={13.5} />}
-        title="网络雷达"
+        title={t("systools:popover.netTitle")}
         badge={proxyBadge}
         refreshing={refreshing}
         onRefresh={() => void loadSnapshot(false)}
@@ -256,7 +259,7 @@ export const TaskbarNetPopover: React.FC = () => {
         <SysToolsPopoverSkeleton />
       ) : !snap ? (
         <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-2 p-5 text-center">
-          <p className="text-xs" style={{ color: "var(--motehalo-text-secondary)" }}>未能读取实时网络状态</p>
+          <p className="text-xs" style={{ color: "var(--motehalo-text-secondary)" }}>{t("systools:popover.loadNetEmpty")}</p>
           <button
             type="button"
             onClick={() => void loadSnapshot(false)}
@@ -264,7 +267,7 @@ export const TaskbarNetPopover: React.FC = () => {
             style={{ backgroundColor: "var(--motehalo-surface)", border: "1px solid var(--motehalo-border)" }}
           >
             <RefreshCw size={11} />
-            重试
+            {t("systools:popover.retry")}
           </button>
         </div>
       ) : (

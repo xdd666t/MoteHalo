@@ -19,6 +19,7 @@ import {
   type WakeupHistoryEntry,
   type WakeupTask,
 } from "@motehalo/ai-sdk";
+import { t, useAppLocale } from "@motehalo/core-i18n";
 import { WakeupHistoryList, WakeupTaskEditorDialog } from "./WakeupPanelParts";
 
 export interface WakeupPanelProps {
@@ -27,6 +28,7 @@ export interface WakeupPanelProps {
 }
 
 export const WakeupPanel: React.FC<WakeupPanelProps> = ({ platform, snapshot }) => {
+  useAppLocale();
   const env = useAppEnvironment();
   const plugin = useAIPlatformPlugin(platform);
   const updateGlobalSettings = useAIStore((s) => s.updateGlobalSettings);
@@ -87,7 +89,7 @@ export const WakeupPanel: React.FC<WakeupPanelProps> = ({ platform, snapshot }) 
 
   const openCreateTask = () => {
     setEditingTaskId(undefined);
-    setTaskName(`${displayName} 定时唤醒`);
+    setTaskName(t("aiWorkbench:wakeup.defaultTaskName", { name: displayName }));
     setTaskMode("schedule");
     setTaskTimes("08:00, 13:30");
     setTaskEnabled(false);
@@ -116,7 +118,7 @@ export const WakeupPanel: React.FC<WakeupPanelProps> = ({ platform, snapshot }) 
       await env.backend.call("ai.deleteWakeupTask", { platform, id });
       await loadPlatform(platform, true);
     } catch (error) {
-      showMoteHaloToast(error instanceof Error ? error.message : "唤醒任务操作失败");
+      showMoteHaloToast(error instanceof Error ? error.message : t("aiWorkbench:wakeup.opFailedToast"));
     } finally {
       setBusyWakeupId(null);
     }
@@ -128,7 +130,7 @@ export const WakeupPanel: React.FC<WakeupPanelProps> = ({ platform, snapshot }) 
       await env.backend.call("ai.runWakeupTaskNow", { id });
       await loadPlatform(platform, true);
     } catch (error) {
-      showMoteHaloToast(error instanceof Error ? error.message : "唤醒任务操作失败");
+      showMoteHaloToast(error instanceof Error ? error.message : t("aiWorkbench:wakeup.opFailedToast"));
     } finally {
       setBusyWakeupId(null);
     }
@@ -157,7 +159,7 @@ export const WakeupPanel: React.FC<WakeupPanelProps> = ({ platform, snapshot }) 
         });
         setTaskDialogOpen(false);
       } catch (error) {
-        showMoteHaloToast(error instanceof Error ? error.message : "保存唤醒任务失败");
+        showMoteHaloToast(error instanceof Error ? error.message : t("aiWorkbench:wakeup.saveFailedToast"));
       } finally {
         setSavingTask(false);
       }
@@ -178,14 +180,14 @@ export const WakeupPanel: React.FC<WakeupPanelProps> = ({ platform, snapshot }) 
             <div>
               <div className="flex items-center gap-2">
                 <h3 className="text-[13px] font-semibold" style={{ color: "var(--motehalo-text-primary)" }}>
-                  {displayName} 定时与重置后唤醒任务
+                  {t("aiWorkbench:wakeup.panelTitle", { name: displayName })}
                 </h3>
                 {!snapshot.globalSettings.wakeupRiskAccepted && (
-                  <MoteHaloBadge tone="warning">首次启用需确认</MoteHaloBadge>
+                  <MoteHaloBadge tone="warning">{t("aiWorkbench:wakeup.firstTimeBadge")}</MoteHaloBadge>
                 )}
               </div>
               <p className="text-[11px]" style={{ color: "var(--motehalo-text-tertiary)" }}>
-                按每日时间点或在配额重置点到达后自动执行轻量巡检与窗口预热，提前启动下一轮 5h 计费周期。
+                {t("aiWorkbench:wakeup.panelDesc")}
               </p>
             </div>
           </div>
@@ -196,7 +198,7 @@ export const WakeupPanel: React.FC<WakeupPanelProps> = ({ platform, snapshot }) 
               icon={<History size={12} />}
               onClick={() => setShowHistory((v) => !v)}
             >
-              {showHistory ? "收起记录" : "执行记录"}
+              {showHistory ? t("aiWorkbench:wakeup.hideHistory") : t("aiWorkbench:wakeup.showHistory")}
             </MoteHaloButton>
             <MoteHaloButton
               size="sm"
@@ -205,7 +207,7 @@ export const WakeupPanel: React.FC<WakeupPanelProps> = ({ platform, snapshot }) 
               data-testid="wakeup-create-btn"
               onClick={openCreateTask}
             >
-              新建唤醒任务
+              {t("aiWorkbench:wakeup.createBtn")}
             </MoteHaloButton>
           </div>
         </div>
@@ -215,75 +217,75 @@ export const WakeupPanel: React.FC<WakeupPanelProps> = ({ platform, snapshot }) 
             className="rounded-[11px] px-4 py-8 text-center text-xs"
             style={{ backgroundColor: "var(--motehalo-surface-subtle)", color: "var(--motehalo-text-tertiary)" }}
           >
-            暂无 {displayName} 唤醒任务。点击右上角「新建唤醒任务」配置每日定时或重置后触发。
+            {t("aiWorkbench:wakeup.emptyHint", { name: displayName })}
           </div>
         ) : (
           <div className="flex flex-col gap-2">
-            {scopedTasks.map((t) => {
-              const busy = busyWakeupId === t.id;
+            {scopedTasks.map((item) => {
+              const busy = busyWakeupId === item.id;
               return (
                 <div
-                  key={t.id}
+                  key={item.id}
                   className="flex flex-wrap items-center justify-between gap-2 rounded-[11px] px-3 py-2.5 text-xs"
                   style={{ backgroundColor: "var(--motehalo-surface-subtle)", border: "1px solid var(--motehalo-border)" }}
                 >
                   <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-center gap-1.5">
                       <span className="font-semibold" style={{ color: "var(--motehalo-text-primary)" }}>
-                        {t.name}
+                        {item.name}
                       </span>
-                      <MoteHaloBadge tone={t.mode === "on_reset" ? "purple" : "accent"}>
-                        {t.mode === "on_reset" ? "重置后触发" : `定时 ${(t.times ?? []).join(" / ") || "--"}`}
+                      <MoteHaloBadge tone={item.mode === "on_reset" ? "purple" : "accent"}>
+                        {item.mode === "on_reset" ? t("aiWorkbench:wakeup.modeOnResetBadge") : t("aiWorkbench:wakeup.modeScheduleBadge", { times: (item.times ?? []).join(" / ") || "--" })}
                       </MoteHaloBadge>
                       <MoteHaloBadge tone="neutral">
-                        {t.accountIds && t.accountIds.length > 0 ? `${t.accountIds.length} 个账号` : "全部账号"}
+                        {item.accountIds && item.accountIds.length > 0 ? t("aiWorkbench:wakeup.accountCountBadge", { count: item.accountIds.length }) : t("aiWorkbench:wakeup.allAccountsBadge")}
                       </MoteHaloBadge>
-                      {t.lastStatus && (
+                      {item.lastStatus && (
                         <MoteHaloBadge
                           tone={
-                            t.lastStatus === "running"
+                            item.lastStatus === "running"
                               ? "neutral"
-                              : t.lastStatus === "ok"
+                              : item.lastStatus === "ok"
                                 ? "success"
-                                : t.lastStatus === "partial"
+                                : item.lastStatus === "partial"
                                   ? "warning"
                                   : "danger"
                           }
                         >
-                          {t.lastStatus === "running"
-                            ? "唤醒中"
-                            : t.lastStatus === "ok"
-                              ? "上次成功"
-                              : t.lastStatus === "partial"
-                                ? "部分成功"
-                                : "上次失败"}
+                          {item.lastStatus === "running"
+                            ? t("aiWorkbench:wakeup.statusRunning")
+                            : item.lastStatus === "ok"
+                              ? t("aiWorkbench:wakeup.statusOk")
+                              : item.lastStatus === "partial"
+                                ? t("aiWorkbench:wakeup.statusPartial")
+                                : t("aiWorkbench:wakeup.statusFailed")}
                         </MoteHaloBadge>
                       )}
                     </div>
-                    {t.lastSummary && (
+                    {item.lastSummary && (
                       <div className="mt-1 truncate text-[11px]" style={{ color: "var(--motehalo-text-tertiary)" }}>
-                        {formatShortDateTime(t.lastRunAt)} · {t.lastSummary}
+                        {formatShortDateTime(item.lastRunAt)} · {item.lastSummary}
                       </div>
                     )}
                   </div>
 
                   <div className="flex shrink-0 items-center gap-1.5">
                     <MoteHaloSwitch
-                      checked={t.enabled}
-                      ariaLabel={`启用 ${t.name}`}
+                      checked={item.enabled}
+                      ariaLabel={t("aiWorkbench:wakeup.enableAria", { name: item.name })}
                       onChange={(nextEnabled) => {
                         const toggle = () =>
                           upsertWakeupTask({
-                            id: t.id,
-                            platform: t.platform,
-                            name: t.name,
+                            id: item.id,
+                            platform: item.platform,
+                            name: item.name,
                             enabled: nextEnabled,
-                            mode: t.mode,
-                            times: t.times,
-                            accountIds: t.accountIds,
-                            model: t.model,
+                            mode: item.mode,
+                            times: item.times,
+                            accountIds: item.accountIds,
+                            model: item.model,
                           }).catch((error) => {
-                            showMoteHaloToast(error instanceof Error ? error.message : "更新唤醒任务失败");
+                            showMoteHaloToast(error instanceof Error ? error.message : t("aiWorkbench:wakeup.updateFailedToast"));
                           });
                         if (nextEnabled) runWithRiskConfirmation(toggle);
                         else void toggle();
@@ -294,20 +296,20 @@ export const WakeupPanel: React.FC<WakeupPanelProps> = ({ platform, snapshot }) 
                       variant="secondary"
                       disabled={busy}
                       icon={busy ? <Loader2 size={11} className="animate-spin" /> : <Play size={11} />}
-                      onClick={() => void runWakeupNow(t.id)}
+                      onClick={() => void runWakeupNow(item.id)}
                     >
-                      立即执行
+                      {t("aiWorkbench:wakeup.runNowBtn")}
                     </MoteHaloButton>
-                    <MoteHaloIconButton size="sm" title="编辑任务" aria-label="编辑任务" onClick={() => openEditTask(t)}>
+                    <MoteHaloIconButton size="sm" title={t("aiWorkbench:wakeup.editTaskTitle")} aria-label={t("aiWorkbench:wakeup.editTaskTitle")} onClick={() => openEditTask(item)}>
                       <Edit3 size={12} />
                     </MoteHaloIconButton>
                     <MoteHaloIconButton
                       size="sm"
                       variant="danger"
-                      title="删除任务"
-                      aria-label="删除任务"
+                      title={t("aiWorkbench:wakeup.deleteTaskTitle")}
+                      aria-label={t("aiWorkbench:wakeup.deleteTaskTitle")}
                       disabled={busy}
-                      onClick={() => void deleteWakeupTask(t.id)}
+                      onClick={() => void deleteWakeupTask(item.id)}
                     >
                       <Trash2 size={12} />
                     </MoteHaloIconButton>
@@ -351,9 +353,9 @@ export const WakeupPanel: React.FC<WakeupPanelProps> = ({ platform, snapshot }) 
 
       <MoteHaloConfirmDialog
         open={Boolean(pendingRiskAction)}
-        title="启用后台唤醒任务说明"
-        description="定时或重置后唤醒功能会在后台自动向平台配额接口发起轻量轮询与状态刷新。请合理控制触发频率，避免高频请求触发上游风控。确认启用后本次选择将被记住。"
-        confirmLabel="已知晓风险并启用"
+        title={t("aiWorkbench:wakeup.riskDialogTitle")}
+        description={t("aiWorkbench:wakeup.riskDialogDesc")}
+        confirmLabel={t("aiWorkbench:wakeup.riskDialogConfirm")}
         onCancel={() => setPendingRiskAction(null)}
         onConfirm={() => {
           const act = pendingRiskAction;

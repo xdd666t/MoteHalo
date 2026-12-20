@@ -9,6 +9,7 @@ import (
 
 	"motehalo/backend/internal/ai/automation/safety"
 	"motehalo/backend/internal/ai/spi"
+	"motehalo/backend/internal/core/i18n"
 	"motehalo/backend/internal/core/platform/fswatch"
 )
 
@@ -236,17 +237,17 @@ func (c *Coordinator) HandleLocalActivitySignal(ctx context.Context, plug spi.Pl
 		c.clearPendingTurnSwitch(plat)
 	}
 	if sig.AuthErrorHit {
-		msg := spi.NonEmptyOr(strings.TrimSpace(sig.AuthErrorMsg), "鉴权失败")
-		c.triggerSignalRemoteVerify(ctx, plat, "本机捕获鉴权失效线索: "+msg, nowMs)
+		msg := spi.NonEmptyOr(strings.TrimSpace(sig.AuthErrorMsg), i18n.T("ai.automation.watchAuthFailed"))
+		c.triggerSignalRemoteVerify(ctx, plat, i18n.T("ai.automation.watchAuthReason", i18n.Vars{"msg": msg}), nowMs)
 		return
 	}
 	if sig.RateLimitHit {
-		msg := spi.NonEmptyOr(strings.TrimSpace(sig.RateLimitMsg), "限流")
-		c.triggerSignalRemoteVerify(ctx, plat, "本机捕获限流线索: "+msg, nowMs)
+		msg := spi.NonEmptyOr(strings.TrimSpace(sig.RateLimitMsg), i18n.T("ai.automation.watchRateLimit"))
+		c.triggerSignalRemoteVerify(ctx, plat, i18n.T("ai.automation.watchRateLimitReason", i18n.Vars{"msg": msg}), nowMs)
 		return
 	}
 	if sig.TurnCompleted && !sig.TurnInProgress {
-		c.releasePendingTurnSwitch(ctx, plat, "本轮生成已结束")
+		c.releasePendingTurnSwitch(ctx, plat, i18n.T("ai.automation.turnEndedRelease"))
 	}
 	if sig.UsageChanged {
 		if inv, okI := c.host.(interface{ InvalidateUsageCache(string) }); okI {
@@ -286,7 +287,7 @@ func (c *Coordinator) triggerSignalRemoteVerify(ctx context.Context, plat, reaso
 	}
 	c.emitAutoSwitchDebug(ctx, plat, safety.AutoSwitchDebugRecord{
 		Event: "signal_verify", ActiveID: activeID, Reason: reason,
-		Detail: "本地线索触发远端实时核验（不跳过远端确认直接切号）",
+		Detail: i18n.T("ai.automation.watchSignalDetail"),
 	})
 	vCtx, cancel := context.WithTimeout(ctx, 15*time.Second)
 	defer cancel()

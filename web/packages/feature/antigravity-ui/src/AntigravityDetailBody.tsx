@@ -1,6 +1,8 @@
+import "./locales/zh-CN";
 import React from "react";
 import { Copy, ExternalLink } from "lucide-react";
 import { MoteHaloBadge, MoteHaloButton, MoteHaloProgressBar } from "@motehalo/core-design-system";
+import { t, useAppLocale } from "@motehalo/core-i18n";
 import {
   formatLiveQuotaTooltip,
   formatRemainingDuration,
@@ -20,6 +22,7 @@ import type { AntigravityPayload, AntigravityQuota } from "./types";
 export const AntigravityDetailBody: React.FC<{
   readonly ctx: PlatformDetailRenderContext<AntigravityPayload, AntigravityQuota>;
 }> = ({ ctx }) => {
+  useAppLocale();
   const { account, nowMs, onOpenExternal, onCopyText } = ctx;
   const p = account.payload ?? {};
   const q = account.quota;
@@ -36,13 +39,13 @@ export const AntigravityDetailBody: React.FC<{
           border: "1px solid var(--motehalo-border)",
         }}
       >
-        <DetailMetaRow label="订阅等级" value={formatAntigravityTier(q?.subscriptionTier)} />
+        <DetailMetaRow label={t("antigravity:detail.tier")} value={formatAntigravityTier(q?.subscriptionTier)} />
         <DetailMetaRow label="GCP Project ID" value={p.projectId || q?.projectId} />
-        <DetailMetaRow label="GCP Terms of Service" value={p.isGcpTos || q?.isGcpTos ? "是" : "否"} />
-        <DetailMetaRow label="Refresh Token" value={account.hasCredentials ? "已加密存储" : "缺失"} />
-        <DetailMetaRow label="最近刷新" value={formatShortDateTime(account.lastRefreshedAt)} />
-        <DetailMetaRow label="最近切号" value={formatShortDateTime(account.lastSwitchedAt)} />
-        {p.agyError ? <DetailMetaRow label="agy CLI 诊断" value={p.agyError} /> : null}
+        <DetailMetaRow label="GCP Terms of Service" value={t(p.isGcpTos || q?.isGcpTos ? "antigravity:detail.yes" : "antigravity:detail.no")} />
+        <DetailMetaRow label="Refresh Token" value={t(account.hasCredentials ? "antigravity:detail.encrypted" : "antigravity:detail.missing")} />
+        <DetailMetaRow label={t("antigravity:detail.lastRefreshed")} value={formatShortDateTime(account.lastRefreshedAt)} />
+        <DetailMetaRow label={t("antigravity:detail.lastSwitched")} value={formatShortDateTime(account.lastSwitchedAt)} />
+        {p.agyError ? <DetailMetaRow label={t("antigravity:detail.agyDiag")} value={p.agyError} /> : null}
       </div>
 
       {p.validationUrl ? (
@@ -54,7 +57,7 @@ export const AntigravityDetailBody: React.FC<{
               icon={<ExternalLink size={12} />}
               onClick={() => onOpenExternal(p.validationUrl!)}
             >
-              打开 Google 账号验证链接
+              {t("antigravity:detail.openValidationUrl")}
             </MoteHaloButton>
           )}
           {onCopyText && (
@@ -64,10 +67,10 @@ export const AntigravityDetailBody: React.FC<{
               data-testid="detail-copy-validation-url"
               icon={<Copy size={12} />}
               onClick={() =>
-                onCopyText(p.validationUrl!, "验证链接（可粘贴到其他浏览器打开）")
+                onCopyText(p.validationUrl!, t("antigravity:detail.validationLinkLabel"))
               }
             >
-              复制验证链接
+              {t("antigravity:detail.copyValidationUrl")}
             </MoteHaloButton>
           )}
         </div>
@@ -129,11 +132,11 @@ export const AntigravityDetailBody: React.FC<{
       )}
 
       <div className="text-xs font-semibold" style={{ color: "var(--motehalo-text-primary)" }}>
-        全部模型配额明细 ({models.length})
+        {t("antigravity:detail.modelsTitle", { count: models.length })}
       </div>
       {models.length === 0 ? (
         <div className="py-6 text-center text-xs" style={{ color: "var(--motehalo-text-tertiary)" }}>
-          尚未拉取模型明细，请先点击刷新。
+          {t("antigravity:detail.noModels")}
         </div>
       ) : (
         <div className="flex flex-col gap-1.5">
@@ -160,7 +163,7 @@ export const AntigravityDetailBody: React.FC<{
                 <span>{m.name}</span>
                 <span>
                   {m.resetAt && m.resetAt > nowMs
-                    ? `${formatRemainingDuration(m.resetAt, nowMs)}后重置`
+                    ? t("antigravity:detail.resetIn", { duration: formatRemainingDuration(m.resetAt, nowMs) })
                     : "--"}
                 </span>
               </div>

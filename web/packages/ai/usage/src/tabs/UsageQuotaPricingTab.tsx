@@ -1,6 +1,7 @@
 import React, { useState } from "react";
 import { Gauge, RotateCcw, Settings2, ShieldCheck, Sparkles } from "lucide-react";
 import { MoteHaloBadge, MoteHaloButton, MoteHaloProgressBar } from "@motehalo/core-design-system";
+import { t, useAppLocale } from "@motehalo/core-i18n";
 import {
   formatBucketCalibrationEvidence,
   formatCycleShort,
@@ -45,11 +46,11 @@ export interface UsageQuotaPricingTabProps {
   readonly onResetCalibration?: () => void;
 }
 
-const ProfileLabels: Readonly<Record<string, string>> = {
-  balanced: "均衡模式",
-  sensitive: "灵敏模式",
-  conservative: "保守模式",
-  custom: "自定义",
+const ProfileLabelKeys: Readonly<Record<string, string>> = {
+  balanced: "aiUsage:quota.profileBalanced",
+  sensitive: "aiUsage:quota.profileSensitive",
+  conservative: "aiUsage:quota.profileConservative",
+  custom: "aiUsage:quota.profileCustom",
 };
 
 export const UsageQuotaPricingTab: React.FC<UsageQuotaPricingTabProps> = ({
@@ -68,8 +69,8 @@ export const UsageQuotaPricingTab: React.FC<UsageQuotaPricingTabProps> = ({
   estDaysLeft,
   creditsLedger = [],
   showPromoToggle = true,
-  sectionTitle = "当前配额周期与额度校准",
-  smartRefreshNote = "本地增量观测与受控查额 · 无消费零请求",
+  sectionTitle = t("aiUsage:quota.defaultSectionTitle"),
+  smartRefreshNote = t("aiUsage:quota.defaultSmartRefreshNote"),
   onRefreshPricing,
   onChangePricingMode,
   onOpenSettings,
@@ -77,6 +78,7 @@ export const UsageQuotaPricingTab: React.FC<UsageQuotaPricingTabProps> = ({
   resettingCalibration = false,
   onResetCalibration,
 }) => {
+  useAppLocale();
   // @ephemeral-state: 二次点击防误触确认态，关闭弹窗即复位
   const [confirmReset, setConfirmReset] = useState(false);
   const drop5hRatio =
@@ -107,7 +109,7 @@ export const UsageQuotaPricingTab: React.FC<UsageQuotaPricingTabProps> = ({
           </div>
           <div className="flex items-center gap-2">
             <span className="text-[11.5px]" style={{ color: "var(--motehalo-text-tertiary)" }}>
-              多周期累计纯净实测 · 自动隔离跨机断档
+              {t("aiUsage:quota.multiCycleSubtitle")}
             </span>
             {canResetCalibration && onResetCalibration && (
               <MoteHaloButton
@@ -126,7 +128,11 @@ export const UsageQuotaPricingTab: React.FC<UsageQuotaPricingTabProps> = ({
                 }}
                 onBlur={() => setConfirmReset(false)}
               >
-                {resettingCalibration ? "重置中..." : confirmReset ? "确认重置记忆？" : "重置本号校准"}
+                {resettingCalibration
+                  ? t("aiUsage:quota.resetting")
+                  : confirmReset
+                    ? t("aiUsage:quota.confirmReset")
+                    : t("aiUsage:quota.resetBtn")}
               </MoteHaloButton>
             )}
           </div>
@@ -134,7 +140,7 @@ export const UsageQuotaPricingTab: React.FC<UsageQuotaPricingTabProps> = ({
 
         {buckets.length === 0 ? (
           <div className="py-5 text-center text-xs" style={{ color: "var(--motehalo-text-tertiary)" }}>
-            当前账号暂无配额桶快照，请先刷新一次账号配额
+            {t("aiUsage:quota.emptyBuckets")}
           </div>
         ) : (
           <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
@@ -165,7 +171,7 @@ export const UsageQuotaPricingTab: React.FC<UsageQuotaPricingTabProps> = ({
                       </span>
                       <MoteHaloBadge tone={confTone}>{predictionSourceLabel(b.source, b.confidence)}</MoteHaloBadge>
                       {(b.hasRemoteGap || (b.estimatedGapCostUsd ?? 0) > 0) && (
-                        <MoteHaloBadge tone="warning">跨端/断层</MoteHaloBadge>
+                        <MoteHaloBadge tone="warning">{t("aiUsage:quota.remoteGapBadge")}</MoteHaloBadge>
                       )}
                     </div>
                     <span
@@ -181,7 +187,7 @@ export const UsageQuotaPricingTab: React.FC<UsageQuotaPricingTabProps> = ({
                     <MoteHaloProgressBar percent={remPct} tone={tone} height={6} />
                     {pace != null && pace > 0 && pace < 100 && (
                       <span
-                        title={`7 天匀速参考剩余：${pace.toFixed(1)}%`}
+                        title={t("aiUsage:quota.paceTooltip", { pct: pace.toFixed(1) })}
                         className="pointer-events-none absolute -top-0.5 h-2.5 w-[2px] rounded-full"
                         style={{
                           left: `${pace}%`,
@@ -194,14 +200,14 @@ export const UsageQuotaPricingTab: React.FC<UsageQuotaPricingTabProps> = ({
 
                   <div className="grid grid-cols-3 gap-2 pt-0.5 text-[11.5px] tabular-nums">
                     <div>
-                      <div style={{ color: "var(--motehalo-text-tertiary)" }}>预测总额</div>
+                      <div style={{ color: "var(--motehalo-text-tertiary)" }}>{t("aiUsage:quota.predictedTotal")}</div>
                       <div className="font-semibold" style={{ color: "var(--motehalo-text-primary)" }}>
                         {b.source === "calibrated" || b.source === "cross_window" || b.source === "credit_rate" ? "≈" : "~"}
                         {formatUsageMoney(b.predictedTotalUsd, currency, fxRate, true)}
                       </div>
                     </div>
                     <div>
-                      <div style={{ color: "var(--motehalo-text-tertiary)" }}>预估剩余</div>
+                      <div style={{ color: "var(--motehalo-text-tertiary)" }}>{t("aiUsage:quota.estRemaining")}</div>
                       <div
                         className="font-semibold"
                         style={{ color: "var(--usage-success-text, var(--motehalo-success))" }}
@@ -211,7 +217,9 @@ export const UsageQuotaPricingTab: React.FC<UsageQuotaPricingTabProps> = ({
                     </div>
                     <div className="text-right">
                       <div style={{ color: "var(--motehalo-text-tertiary)" }}>
-                        {(b.estimatedGapCostUsd ?? 0) > 0 || (b.syncedOtherCostUsd ?? 0) > 0 ? "本轮综合估算" : "本轮已观测"}
+                        {(b.estimatedGapCostUsd ?? 0) > 0 || (b.syncedOtherCostUsd ?? 0) > 0
+                          ? t("aiUsage:quota.cycleCombined")
+                          : t("aiUsage:quota.cycleObserved")}
                       </div>
                       <div style={{ color: "var(--motehalo-text-secondary)" }}>
                         {(b.estimatedGapCostUsd ?? 0) > 0 || (b.syncedOtherCostUsd ?? 0) > 0
@@ -246,16 +254,16 @@ export const UsageQuotaPricingTab: React.FC<UsageQuotaPricingTabProps> = ({
                         border: "1px solid var(--usage-card-border, var(--motehalo-border))",
                       }}
                     >
-                      <span>本机实测 {formatUsageMoney(b.observedCostUsd, currency, fxRate)}</span>
+                      <span>{t("aiUsage:quota.localMeasured", { val: formatUsageMoney(b.observedCostUsd, currency, fxRate) })}</span>
                       {(b.syncedOtherCostUsd ?? 0) > 0 && (
                         <span style={{ color: "var(--motehalo-accent)" }}>
-                          他机同步 {formatUsageMoney(b.syncedOtherCostUsd, currency, fxRate)}
-                          {(b.syncedDeviceCount ?? 0) > 0 ? ` (${b.syncedDeviceCount}台)` : ""}
+                          {t("aiUsage:quota.syncedOther", { val: formatUsageMoney(b.syncedOtherCostUsd, currency, fxRate) })}
+                          {(b.syncedDeviceCount ?? 0) > 0 ? t("aiUsage:quota.syncedDevicesShort", { count: b.syncedDeviceCount ?? 0 }) : ""}
                         </span>
                       )}
                       {(b.estimatedGapCostUsd ?? 0) > 0 && (
                         <span style={{ color: "var(--motehalo-warning)" }}>
-                          断档弥补 {formatUsageMoney(b.estimatedGapCostUsd, currency, fxRate)}
+                          {t("aiUsage:quota.gapFill", { val: formatUsageMoney(b.estimatedGapCostUsd, currency, fxRate) })}
                         </span>
                       )}
                     </div>
@@ -276,9 +284,16 @@ export const UsageQuotaPricingTab: React.FC<UsageQuotaPricingTabProps> = ({
                     style={{ color: "var(--motehalo-text-tertiary)" }}
                   >
                     <span>
-                      {b.observedRequests} 次 · {formatUsageTokens(b.observedTokens)} Token
+                      {t("aiUsage:quota.reqsAndTokens", {
+                        reqs: b.observedRequests,
+                        tokens: formatUsageTokens(b.observedTokens),
+                      })}
                     </span>
-                    <span>{b.resetTimeMs ? `重置 ${formatCycleShort(b.resetTimeMs)}` : "未开始计时"}</span>
+                    <span>
+                      {b.resetTimeMs
+                        ? t("aiUsage:quota.resetTime", { time: formatCycleShort(b.resetTimeMs) })
+                        : t("aiUsage:quota.timerNotStarted")}
+                    </span>
                   </div>
                   {formatLiveQuotaTooltip(b.live, currency, fxRate) && (
                     <div
@@ -326,16 +341,20 @@ export const UsageQuotaPricingTab: React.FC<UsageQuotaPricingTabProps> = ({
             <div className="flex items-center gap-2">
               <Gauge size={14} style={{ color: "var(--usage-primary, var(--motehalo-accent))" }} />
               <span className="text-[14px] font-medium" style={{ color: "var(--motehalo-text-primary)" }}>
-                消费驱动智能主动刷新
+                {t("aiUsage:quota.smartRefreshTitle")}
               </span>
               <MoteHaloBadge tone={smartRefresh.enabled ? "success" : "neutral"}>
-                {smartRefresh.enabled ? `已启用 · ${ProfileLabels[smartRefresh.profile] ?? smartRefresh.profile}` : "已关闭"}
+                {smartRefresh.enabled
+                  ? t("aiUsage:quota.smartRefreshEnabled", {
+                      profile: ProfileLabelKeys[smartRefresh.profile] ? t(ProfileLabelKeys[smartRefresh.profile]!) : smartRefresh.profile,
+                    })
+                  : t("aiUsage:quota.smartRefreshDisabled")}
               </MoteHaloBadge>
               {smartRefresh.tier && <MoteHaloBadge tone="accent">{smartRefresh.tier}</MoteHaloBadge>}
             </div>
             {onOpenSettings && (
               <MoteHaloButton size="sm" variant="secondary" icon={<Settings2 size={12} />} onClick={onOpenSettings}>
-                调整触发策略
+                {t("aiUsage:quota.adjustStrategy")}
               </MoteHaloButton>
             )}
           </div>
@@ -349,7 +368,7 @@ export const UsageQuotaPricingTab: React.FC<UsageQuotaPricingTabProps> = ({
               }}
             >
               <div className="flex items-center justify-between text-[12px]">
-                <span style={{ color: "var(--motehalo-text-secondary)" }}>5h 估算掉落 / 触发阈值</span>
+                <span style={{ color: "var(--motehalo-text-secondary)" }}>{t("aiUsage:quota.drop5hLabel")}</span>
                 <span className="font-medium tabular-nums" style={{ color: "var(--motehalo-text-primary)" }}>
                   {smartRefresh.estDrop5hPct.toFixed(2)}% / {smartRefresh.threshold5hPct.toFixed(1)}%
                 </span>
@@ -360,10 +379,12 @@ export const UsageQuotaPricingTab: React.FC<UsageQuotaPricingTabProps> = ({
                 style={{ color: "var(--motehalo-text-tertiary)" }}
               >
                 <span>
-                  自上次刷新新增：{formatUsageMoney(smartRefresh.deltaCostUsd, currency, fxRate)} (
-                  {smartRefresh.deltaRequests} 次)
+                  {t("aiUsage:quota.deltaSinceRefresh", {
+                    cost: formatUsageMoney(smartRefresh.deltaCostUsd, currency, fxRate),
+                    reqs: smartRefresh.deltaRequests,
+                  })}
                 </span>
-                <span>基准 {formatUsageMoney(smartRefresh.budget5hUsd, currency, fxRate, true)}</span>
+                <span>{t("aiUsage:quota.baseline", { val: formatUsageMoney(smartRefresh.budget5hUsd, currency, fxRate, true) })}</span>
               </div>
             </div>
 
@@ -375,7 +396,7 @@ export const UsageQuotaPricingTab: React.FC<UsageQuotaPricingTabProps> = ({
               }}
             >
               <div className="flex items-center justify-between text-[12px]">
-                <span style={{ color: "var(--motehalo-text-secondary)" }}>周额度估算掉落 / 触发阈值</span>
+                <span style={{ color: "var(--motehalo-text-secondary)" }}>{t("aiUsage:quota.dropWeeklyLabel")}</span>
                 <span className="font-medium tabular-nums" style={{ color: "var(--motehalo-text-primary)" }}>
                   {smartRefresh.estDropWeeklyPct.toFixed(2)}% / {smartRefresh.thresholdWeeklyPct.toFixed(1)}%
                 </span>
@@ -386,9 +407,13 @@ export const UsageQuotaPricingTab: React.FC<UsageQuotaPricingTabProps> = ({
                 style={{ color: "var(--motehalo-text-tertiary)" }}
               >
                 <span>
-                  活跃监测：{smartRefresh.activeEmail ? maskIdentity(smartRefresh.activeEmail, privacyMode) : "无活跃账号"}
+                  {t("aiUsage:quota.activeMonitoring", {
+                    account: smartRefresh.activeEmail
+                      ? maskIdentity(smartRefresh.activeEmail, privacyMode)
+                      : t("aiUsage:quota.noActiveAccount"),
+                  })}
                 </span>
-                <span>基准 {formatUsageMoney(smartRefresh.budgetWeeklyUsd, currency, fxRate, true)}</span>
+                <span>{t("aiUsage:quota.baseline", { val: formatUsageMoney(smartRefresh.budgetWeeklyUsd, currency, fxRate, true) })}</span>
               </div>
             </div>
           </div>
@@ -402,9 +427,13 @@ export const UsageQuotaPricingTab: React.FC<UsageQuotaPricingTabProps> = ({
               <span>{smartRefreshNote}</span>
             </span>
             <span className="tabular-nums">
-              本小时 {smartRefresh.hourlyRefreshesUsed}/{smartRefresh.hourlyRefreshesMax} 次
-              {smartRefresh.cooldownRemainingSec > 0 ? ` · 冷却剩余 ${smartRefresh.cooldownRemainingSec}s` : ""}
-              {smartRefresh.driftMultiplier > 1 ? ` · 防漂移倍率 ${smartRefresh.driftMultiplier.toFixed(1)}x` : ""}
+              {t("aiUsage:quota.hourlyQuota", { used: smartRefresh.hourlyRefreshesUsed, max: smartRefresh.hourlyRefreshesMax })}
+              {smartRefresh.cooldownRemainingSec > 0
+                ? t("aiUsage:quota.cooldownRemaining", { sec: smartRefresh.cooldownRemainingSec })
+                : ""}
+              {smartRefresh.driftMultiplier > 1
+                ? t("aiUsage:quota.driftMultiplier", { mult: smartRefresh.driftMultiplier.toFixed(1) })
+                : ""}
               {smartRefresh.lastSkipReason ? ` · ${smartSkipReasonLabel(smartRefresh.lastSkipReason)}` : ""}
             </span>
           </div>

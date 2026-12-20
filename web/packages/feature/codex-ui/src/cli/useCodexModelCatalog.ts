@@ -1,3 +1,5 @@
+import "../locales/zh-CN";
+import { t } from "@motehalo/core-i18n";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useAppEnvironment } from "@motehalo/app-desktop-ipc";
 import type { CodexModelCatalog, CodexModelOption } from "../types";
@@ -7,7 +9,9 @@ export const DEFAULT_CODEX_MODEL = "gpt-6.3-astra";
 const FALLBACK_CODEX_MODELS: readonly CodexModelOption[] = [
   {
     id: "gpt-6.3-astra",
-    displayName: "GPT-6.3 Astra（推荐）",
+    get displayName() {
+      return t("codex:cli.recommendedModel");
+    },
     defaultEffort: "medium",
     supportedEfforts: ["low", "medium", "high", "xhigh", "max", "ultra"],
     isDefault: true,

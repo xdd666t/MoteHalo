@@ -12,6 +12,8 @@ import (
 	"motehalo/backend/internal/ai/hostenv"
 	"motehalo/backend/internal/ai/spi"
 	"motehalo/backend/internal/core/contract"
+	"motehalo/backend/internal/core/i18n"
+	_ "motehalo/backend/internal/feature/cursor/locales"
 )
 
 type Plugin struct {
@@ -181,7 +183,7 @@ func (p *Plugin) LaunchClient(ctx context.Context, _ string) error {
 	gs := p.svc.Store.GetGlobalSettings(ctx)
 	exe := p.ResolveExecutable(gs.CustomClientPaths)
 	if exe.ExePath == "" {
-		return hostenv.MissingClientPathError("Cursor 客户端")
+		return hostenv.MissingClientPathError(i18n.T("cursor.clientLabel"))
 	}
 	_, err := p.svc.Host.Launcher().LaunchDetachedWithEnv(exe.ExePath, nil, nil, "")
 	return err

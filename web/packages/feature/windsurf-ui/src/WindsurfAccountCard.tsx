@@ -1,6 +1,8 @@
+import "./locales/zh-CN";
 import React from "react";
 import { Clock } from "lucide-react";
 import { MoteHaloBadge, MoteHaloProgressBar } from "@motehalo/core-design-system";
+import { t, useAppLocale } from "@motehalo/core-i18n";
 import {
   formatRemainingDuration,
   maskIdentity,
@@ -15,6 +17,7 @@ import type { WindsurfPayload, WindsurfQuota } from "./types";
 export const WindsurfAccountCard: React.FC<{
   readonly ctx: PlatformCardRenderContext<WindsurfPayload, WindsurfQuota>;
 }> = ({ ctx }) => {
+  useAppLocale();
   const { account } = ctx;
   const p = account.payload ?? {};
   const q = account.quota;
@@ -57,7 +60,7 @@ export const WindsurfAccountCard: React.FC<{
         platform="windsurf"
         title={displayTitle}
         subtitle={subtitle || "Windsurf"}
-        copyLabel="复制账号标识"
+        copyLabel={t("windsurf:card.copyLabel")}
         errorReason={alertMessage && !hasReauthAction ? alertMessage : undefined}
         errorTestId={`windsurf-error-icon-${account.id}`}
         groupName={ctx.groupName}
@@ -69,7 +72,7 @@ export const WindsurfAccountCard: React.FC<{
             <MoteHaloBadge tone={planBadgeTone(planBadge)}>{planBadge}</MoteHaloBadge>
             {ctx.isActive && (
               <MoteHaloBadge tone="success" dot>
-                当前
+                {t("windsurf:common.active")}
               </MoteHaloBadge>
             )}
           </>
@@ -84,12 +87,12 @@ export const WindsurfAccountCard: React.FC<{
           <span style={{ color: "var(--motehalo-text-tertiary)" }}>Prompt Credits</span>
           <span className="font-mono font-bold tabular-nums" style={{ color: "var(--motehalo-text-primary)" }}>
             {q?.isUnlimited
-              ? "无限制"
+              ? t("windsurf:common.unlimited")
               : q?.promptCredits?.present
                 ? `${Math.round(q.promptCredits.remaining)} / ${Math.round(q.promptCredits.total)} (${pct}%)`
                 : q?.hasUsage
                   ? `${pct}%`
-                  : "待刷新"}
+                  : t("windsurf:common.pendingRefresh")}
           </span>
         </div>
         {(q?.hasUsage || q?.isUnlimited) && <MoteHaloProgressBar percent={pct} tone={tone} height={5} />}
@@ -109,7 +112,7 @@ export const WindsurfAccountCard: React.FC<{
             style={{ color: "var(--motehalo-text-tertiary)" }}
           >
             <Clock size={9} />
-            {formatRemainingDuration(q.resetAtMs, nowMs)}后重置
+            {t("windsurf:common.resetIn", { wait: formatRemainingDuration(q.resetAtMs, nowMs) })}
           </div>
         ) : null}
       </div>
@@ -126,7 +129,7 @@ export const WindsurfAccountCard: React.FC<{
               onClick={ctx.onReauth}
               className="shrink-0 font-semibold underline cursor-pointer"
             >
-              重新授权
+              {t("windsurf:common.reauthBtn")}
             </button>
           }
         />
@@ -138,8 +141,8 @@ export const WindsurfAccountCard: React.FC<{
         isRefreshing={isRefreshing}
         switchTitle={
           ctx.isActive
-            ? "当前已是此账号，点击可再次切号并重启 Windsurf"
-            : "切到此账号并重启 Windsurf"
+            ? t("windsurf:card.switchActiveTitle")
+            : t("windsurf:card.switchTitle")
         }
         switchDisabled={isSwitching}
         onSwitch={ctx.onSwitch}

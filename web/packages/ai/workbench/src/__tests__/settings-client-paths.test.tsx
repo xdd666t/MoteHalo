@@ -8,7 +8,7 @@ import {
   type PlatformDescriptor,
 } from "@motehalo/ai-sdk";
 import { AIHubSettingsDialog } from "../dialogs/settings/AIHubSettingsDialog";
-import { PlatformToolbar } from "../components/PlatformToolbar";
+import { PlatformToolbar } from "../components/toolbar/PlatformToolbar";
 
 afterEach(() => {
   cleanup();

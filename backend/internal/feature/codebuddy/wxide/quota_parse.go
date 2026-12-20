@@ -7,6 +7,7 @@ import (
 
 	"motehalo/backend/internal/ai/hostenv"
 	"motehalo/backend/internal/ai/spi"
+	"motehalo/backend/internal/core/i18n"
 )
 
 type ResourcePackage struct {
@@ -76,14 +77,17 @@ func FormatPlanLabel(raw string, isEnterprise bool) string {
 	}
 	low := strings.ToLower(strings.TrimSpace(raw))
 	switch {
+	// @i18n-ignore: upstream Chinese plan keyword matcher
 	case strings.Contains(low, "enterprise") || strings.Contains(low, "企业"):
 		return "ENTERPRISE"
 	case strings.Contains(low, "pro"):
 		return "PRO"
 	case strings.Contains(low, "team") || strings.Contains(low, "business"):
 		return "TEAM"
+	// @i18n-ignore: upstream Chinese plan keyword matcher
 	case strings.Contains(low, "trial") || strings.Contains(low, "体验"):
 		return "TRIAL"
+	// @i18n-ignore: upstream Chinese plan keyword matcher
 	case low == "" || strings.Contains(low, "free") || strings.Contains(low, "免费"):
 		return "FREE"
 	default:
@@ -165,9 +169,9 @@ type quotaAccum struct {
 func BuildQuotaFromItems(items []map[string]any, fallbackPlan string, dosageDoc, paymentDoc map[string]any, nowMs int64) Quota {
 	acc := quotaAccum{
 		groupTotals: map[string]*CreditGroup{
-			"planBase": {Key: "planBase", Label: "套餐基础"},
-			"bonus":    {Key: "bonus", Label: "奖励赠送"},
-			"addon":    {Key: "addon", Label: "加量包"},
+			"planBase": {Key: "planBase", Label: i18n.T("codebuddy.groupPlanBase")},
+			"bonus":    {Key: "bonus", Label: i18n.T("codebuddy.groupBonus")},
+			"addon":    {Key: "addon", Label: i18n.T("codebuddy.groupAddon")},
 		},
 	}
 	for _, it := range items {
@@ -250,6 +254,7 @@ func (a *quotaAccum) addItem(it map[string]any, nowMs int64) {
 func detectPlanFromPackageName(name string) string {
 	low := strings.ToLower(name)
 	switch {
+	// @i18n-ignore: upstream Chinese plan keyword matcher
 	case strings.Contains(low, "enterprise") || strings.Contains(low, "企业"):
 		return "ENTERPRISE"
 	case strings.Contains(low, "pro"):
@@ -285,7 +290,7 @@ func applyQuotaNotices(q *Quota, dosageDoc, paymentDoc map[string]any) {
 		msgZh := hostenv.FirstString(data, "dosageNotifyZh", "dosage_notify_zh", "message", "msg")
 		if codeStr != "" && codeStr != "0" && !strings.EqualFold(codeStr, "NORMAL") {
 			q.DosageNormal = false
-			q.DosageMessage = spi.NonEmptyOr(msgZh, "额度状态提醒: "+codeStr)
+			q.DosageMessage = spi.NonEmptyOr(msgZh, i18n.T("codebuddy.dosageNotice", codeStr))
 		}
 	}
 	if paymentDoc != nil {

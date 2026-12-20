@@ -17,6 +17,7 @@ import (
 
 	"motehalo/backend/internal/ai/hostenv"
 	"motehalo/backend/internal/ai/spi"
+	"motehalo/backend/internal/core/i18n"
 )
 
 func windsurfMetadata(apiKey string) map[string]any {
@@ -52,14 +53,14 @@ func (p *Plugin) connectJSONPost(ctx context.Context, endpoint string, payload m
 	defer resp.Body.Close()
 	raw, _ := io.ReadAll(io.LimitReader(resp.Body, 1<<20))
 	if resp.StatusCode == http.StatusUnauthorized || resp.StatusCode == http.StatusForbidden {
-		return nil, fmt.Errorf("REAUTH: Windsurf 鉴权被拒 (HTTP %d)", resp.StatusCode)
+		return nil, fmt.Errorf("%s", i18n.T("windsurf.reauthRejectedHTTP", resp.StatusCode))
 	}
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
-		return nil, fmt.Errorf("Windsurf 接口返回 HTTP %d", resp.StatusCode)
+		return nil, fmt.Errorf("%s", i18n.T("windsurf.apiHTTP", resp.StatusCode))
 	}
 	var out map[string]any
 	if err = json.Unmarshal(raw, &out); err != nil {
-		return nil, fmt.Errorf("解析 Windsurf 响应失败: %w", err)
+		return nil, fmt.Errorf("%s: %w", i18n.T("windsurf.parseRespFailed"), err)
 	}
 	return out, nil
 }
@@ -364,7 +365,7 @@ func (p *Plugin) RefreshAccount(ctx context.Context, acc spi.StoredAccount, _ bo
 		}
 	} else {
 		reauth := true
-		reason := "缺少 Windsurf 凭据，请重新登录"
+		reason := i18n.T("windsurf.missingCredRelogin")
 		return spi.AccountMutation{RequiresReauth: &reauth, ReauthReason: &reason}, errors.New(reason)
 	}
 
@@ -409,19 +410,19 @@ func (p *Plugin) RefreshAccount(ctx context.Context, acc spi.StoredAccount, _ bo
 func (p *Plugin) ImportTokens(ctx context.Context, text string) (int, int, error) {
 	trimmed := strings.TrimSpace(text)
 	if trimmed == "" {
-		return 0, 0, errors.New("请输入 Windsurf auth1_ / sk-ws- 令牌或 JSON 内容")
+		return 0, 0, errors.New(i18n.T("windsurf.pastePromptCred"))
 	}
 	var cmds []spi.UpsertAccountCmd
 	if strings.HasPrefix(trimmed, "{") || strings.HasPrefix(trimmed, "[") {
 		var arr []map[string]any
 		if strings.HasPrefix(trimmed, "[") {
 			if err := json.Unmarshal([]byte(trimmed), &arr); err != nil {
-				return 0, 0, fmt.Errorf("JSON 数组解析失败: %w", err)
+				return 0, 0, fmt.Errorf("%s: %w", i18n.T("windsurf.parseJSONArrayFailed"), err)
 			}
 		} else {
 			var obj map[string]any
 			if err := json.Unmarshal([]byte(trimmed), &obj); err != nil {
-				return 0, 0, fmt.Errorf("JSON 对象解析失败: %w", err)
+				return 0, 0, fmt.Errorf("%s: %w", i18n.T("windsurf.parseJSONObjectFailed"), err)
 			}
 			arr = []map[string]any{obj}
 		}
@@ -454,7 +455,7 @@ func (p *Plugin) ImportTokens(ctx context.Context, text string) (int, int, error
 		}
 	}
 	if len(cmds) == 0 {
-		return 0, 0, errors.New("未识别到有效的 Windsurf 凭据")
+		return 0, 0, errors.New(i18n.T("windsurf.unrecognizedCred"))
 	}
 	added, updated := 0, 0
 	for _, cmd := range cmds {

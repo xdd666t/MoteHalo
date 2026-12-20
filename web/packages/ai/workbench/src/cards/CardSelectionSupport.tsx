@@ -1,5 +1,6 @@
 import React from "react";
 import { Check } from "lucide-react";
+import { t, useAppLocale } from "@motehalo/core-i18n";
 
 export interface CardSelectionContextValue {
   readonly selectionMode: boolean;
@@ -37,13 +38,15 @@ export const CardSelectionBadge: React.FC<CardSelectionBadgeProps> = ({
   onToggleSelect,
   testId,
   compact = false,
-}) => (
+}) => {
+  useAppLocale();
+  return (
   <button
     type="button"
     role="checkbox"
     aria-checked={selected}
-    aria-label={selected ? "取消勾选此账号" : "勾选此账号"}
-    title={selected ? "取消勾选" : "勾选"}
+    aria-label={selected ? t("aiWorkbench:cards.unselectAccountAria") : t("aiWorkbench:cards.selectAccountAria")}
+    title={selected ? t("aiWorkbench:cards.unselectTitle") : t("aiWorkbench:cards.selectTitle")}
     data-testid={testId}
     onPointerDown={(e) => e.stopPropagation()}
     onClick={(e) => {
@@ -64,4 +67,5 @@ export const CardSelectionBadge: React.FC<CardSelectionBadgeProps> = ({
   >
     {selected && <Check size={compact ? 11 : 12} strokeWidth={2.75} aria-hidden />}
   </button>
-);
+  );
+};

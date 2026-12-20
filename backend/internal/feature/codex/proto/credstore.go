@@ -21,6 +21,7 @@ import (
 
 	"motehalo/backend/internal/ai/hostenv"
 	"motehalo/backend/internal/ai/spi"
+	"motehalo/backend/internal/core/i18n"
 	"motehalo/backend/internal/core/persistence"
 	"motehalo/backend/internal/core/platform"
 )
@@ -279,7 +280,7 @@ func WriteWindowsAgeAuth(host spi.HostServices, baseDir, agePath string, payload
 	passphrase := strings.TrimSpace(string(passBytes))
 	if !found || passphrase == "" {
 		if hostenv.FileExistsRegular(agePath) {
-			return errors.New("现有加密凭据缺少密钥，已取消写入")
+			return errors.New(i18n.T("codex.encCredMissingKey"))
 		}
 		buf := make([]byte, 32)
 		_, _ = rand.Read(buf)
@@ -340,10 +341,10 @@ func loadExistingAgeDoc(agePath, passphrase string) (map[string]any, error) {
 	}
 	var doc map[string]any
 	if json.Unmarshal(data, &doc) != nil || doc == nil {
-		return nil, errors.New("原有加密凭据损坏，已取消覆盖")
+		return nil, errors.New(i18n.T("codex.encCredCorrupted"))
 	}
 	if _, ok := doc["secrets"].(map[string]any); !ok {
-		return nil, errors.New("加密凭据格式无法识别")
+		return nil, errors.New(i18n.T("codex.encCredUnrecognized"))
 	}
 	return doc, nil
 }
@@ -352,7 +353,7 @@ func loadExistingAgeDoc(agePath, passphrase string) (map[string]any, error) {
 func ReadPrimaryAuth(host spi.HostServices, home string) ([]byte, error) {
 	mode := ParseCredStoreMode(home)
 	if mode == CredModeEphemeral {
-		return nil, errors.New("临时登录态不支持本地切号")
+		return nil, errors.New(i18n.T("codex.ephemeralNoLocalSwitch"))
 	}
 	agePath := filepath.Join(home, "secrets", "codex_auth.age")
 	direct := IsDirectKeyringStore(home)
@@ -381,7 +382,7 @@ func ReadPrimaryAuth(host spi.HostServices, home string) ([]byte, error) {
 func WriteCredStoreForSwitch(host spi.HostServices, home, authPath, agePath string, merged map[string]any) ([]string, error) {
 	mode := ParseCredStoreMode(home)
 	if mode == CredModeEphemeral {
-		return nil, errors.New("当前 Codex config.toml 配置为 ephemeral 内存模式，不支持磁盘切号")
+		return nil, errors.New(i18n.T("codex.ephemeralConfigUnsupported"))
 	}
 	enc, err := json.MarshalIndent(merged, "", "  ")
 	if err != nil {

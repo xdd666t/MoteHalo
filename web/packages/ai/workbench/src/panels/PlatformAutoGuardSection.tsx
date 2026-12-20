@@ -1,5 +1,6 @@
 import React from "react";
 import { Check, ChevronDown, ChevronRight, ListOrdered, ShieldAlert, Sliders, Zap } from "lucide-react";
+import { t, useAppLocale } from "@motehalo/core-i18n";
 import { MoteHaloInput, MoteHaloSelect, MoteHaloSwitch } from "@motehalo/core-design-system";
 import {
   maskIdentity,
@@ -165,6 +166,7 @@ export const AutoGuardScopeSelector: React.FC<{
   onOpenCandidatePicker,
   onChange,
 }) => {
+  useAppLocale();
   const candidateAccounts = accounts.filter((a) => a.projection.canSwitch);
   const selectedAccounts = candidateAccounts.filter((a) => selectedAccountIds.includes(a.id));
   return (
@@ -175,7 +177,7 @@ export const AutoGuardScopeSelector: React.FC<{
           style={{ color: "var(--motehalo-text-secondary)" }}
         >
           <ShieldAlert size={12} className="shrink-0" />
-          <span className="truncate">候选账号范围</span>
+          <span className="truncate">{t("aiWorkbench:autoGuard.candidateScopeTitle")}</span>
         </span>
         {onOpenCandidatePicker && candidateAccounts.length > 0 && (
           <button
@@ -185,14 +187,14 @@ export const AutoGuardScopeSelector: React.FC<{
             className="motehalo-focus-ring shrink-0 whitespace-nowrap rounded text-[11px] font-medium cursor-pointer hover:underline"
             style={{ color: "var(--motehalo-accent)" }}
           >
-            {scopeMode === "selected" ? `自定义账号 (${selectedAccounts.length}) ›` : "详细挑选账号 ›"}
+            {scopeMode === "selected" ? t("aiWorkbench:autoGuard.customAccountsBtn", { count: selectedAccounts.length }) : t("aiWorkbench:autoGuard.pickAccountsBtn")}
           </button>
         )}
       </div>
       <div className="flex min-w-0 items-center gap-2">
         <MoteHaloSelect
           data-testid="guard-scope-select"
-          aria-label="自动切换候选范围"
+          aria-label={t("aiWorkbench:autoGuard.scopeSelectAria")}
           value={scopeMode}
           className="min-w-0 flex-1"
           onValueChange={(v) => {
@@ -201,20 +203,20 @@ export const AutoGuardScopeSelector: React.FC<{
             }
           }}
           options={[
-            { value: "all", label: "全部可用健康账号" },
-            { value: "group", label: "仅限指定分组", disabled: groups.length === 0 },
-            { value: "selected", label: "仅限指定账号池", disabled: candidateAccounts.length === 0 },
+            { value: "all", label: t("aiWorkbench:autoGuard.scopeAll") },
+            { value: "group", label: t("aiWorkbench:autoGuard.scopeGroup"), disabled: groups.length === 0 },
+            { value: "selected", label: t("aiWorkbench:autoGuard.scopeSelected"), disabled: candidateAccounts.length === 0 },
           ]}
         />
         {scopeMode === "group" && groups.length > 0 && (
           <MoteHaloSelect
-            aria-label="选择候选分组"
+            aria-label={t("aiWorkbench:autoGuard.selectGroupAria")}
             value={groupId}
-            placeholder="选择分组..."
+            placeholder={t("aiWorkbench:autoGuard.selectGroupPlaceholder")}
             className="min-w-0 flex-1"
             onValueChange={(nextGroup) => onChange("group", nextGroup, selectedAccountIds)}
             options={[
-              { value: "", label: "选择分组..." },
+              { value: "", label: t("aiWorkbench:autoGuard.selectGroupPlaceholder") },
               ...groups.map((g) => ({ value: g.id, label: g.name })),
             ]}
           />
@@ -235,7 +237,7 @@ export const AutoGuardScopeSelector: React.FC<{
           >
             {selectedAccounts.length === 0 ? (
               <span className="text-[11px]" style={{ color: "var(--motehalo-text-tertiary)" }}>
-                尚未选择候选账号，点击打开账号选择弹窗...
+                {t("aiWorkbench:autoGuard.selectedEmptyPrompt")}
               </span>
             ) : (
               <>
@@ -308,15 +310,29 @@ const STRATEGY_OPTIONS: readonly {
   readonly badge?: string;
   readonly desc: string;
 }[] = [
-  { id: "fefo", label: "防浪费优先", badge: "推荐", desc: "先消耗临期或即将重置的账号" },
-  { id: "max_quota", label: "满血续航", desc: "优先切向当前剩余额度最高账号" },
-  { id: "priority", label: "列表顺序", desc: "按账号页排列顺序依次轮转" },
+  {
+    id: "fefo",
+    get label() { return t("aiWorkbench:autoGuard.strategyFefoLabel"); },
+    get badge() { return t("aiWorkbench:autoGuard.badgeRecommended"); },
+    get desc() { return t("aiWorkbench:autoGuard.strategyFefoDesc"); },
+  },
+  {
+    id: "max_quota",
+    get label() { return t("aiWorkbench:autoGuard.strategyMaxQuotaLabel"); },
+    get desc() { return t("aiWorkbench:autoGuard.strategyMaxQuotaDesc"); },
+  },
+  {
+    id: "priority",
+    get label() { return t("aiWorkbench:autoGuard.strategyPriorityLabel"); },
+    get desc() { return t("aiWorkbench:autoGuard.strategyPriorityDesc"); },
+  },
 ];
 
 export const AutoGuardStrategySelector: React.FC<{
   readonly value?: AutoSwitchSelectionStrategy;
   readonly onChange: (strategy: AutoSwitchSelectionStrategy) => void;
 }> = ({ value = "fefo", onChange }) => {
+  useAppLocale();
   const normalized: AutoSwitchSelectionStrategy =
     value === "max_quota" || value === "priority" ? value : "fefo";
   return (
@@ -324,11 +340,11 @@ export const AutoGuardStrategySelector: React.FC<{
       className="flex min-w-0 flex-col gap-2 text-xs"
       data-testid="guard-strategy-select"
       role="radiogroup"
-      aria-label="候补选号策略"
+      aria-label={t("aiWorkbench:autoGuard.strategyGroupAria")}
     >
       <span className="inline-flex items-center gap-1.5 font-medium" style={{ color: "var(--motehalo-text-secondary)" }}>
         <ListOrdered size={12} />
-        选号策略
+        {t("aiWorkbench:autoGuard.strategyTitle")}
       </span>
       <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
         {STRATEGY_OPTIONS.map((opt) => {
@@ -399,30 +415,32 @@ const EXECUTION_MODE_OPTIONS: readonly {
 }[] = [
   {
     id: "turn_boundary",
-    label: "回合结束安全重启",
-    badge: "推荐",
-    desc: "远端核验后等待当前回合静默再重启，绝不中途硬杀；未运行时静默同步凭据",
+    get label() { return t("aiWorkbench:autoGuard.execTurnLabel"); },
+    get badge() { return t("aiWorkbench:autoGuard.badgeRecommended"); },
+    get desc() { return t("aiWorkbench:autoGuard.execTurnDesc"); },
   },
   {
     id: "immediate_restart",
-    label: "立即极速重启",
-    desc: "远端核验与候选验活通过后立即停启客户端，适合无人值守场景",
+    get label() { return t("aiWorkbench:autoGuard.execImmediateLabel"); },
+    get desc() { return t("aiWorkbench:autoGuard.execImmediateDesc"); },
   },
 ];
 
 export const AutoGuardExecutionModeSelector: React.FC<{
   readonly value: AutoSwitchExecutionMode;
   readonly onChange: (mode: AutoSwitchExecutionMode) => void;
-}> = ({ value, onChange }) => (
+}> = ({ value, onChange }) => {
+  useAppLocale();
+  return (
   <div
     className="flex min-w-0 flex-col gap-2 text-xs"
     data-testid="guard-exec-mode-select"
     role="radiogroup"
-    aria-label="切号执行方式"
+    aria-label={t("aiWorkbench:autoGuard.execGroupAria")}
   >
     <span className="inline-flex items-center gap-1.5 font-medium" style={{ color: "var(--motehalo-text-secondary)" }}>
       <Zap size={12} />
-      重启切号时机
+      {t("aiWorkbench:autoGuard.execTitle")}
     </span>
     <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
       {EXECUTION_MODE_OPTIONS.map((opt) => {
@@ -482,7 +500,8 @@ export const AutoGuardExecutionModeSelector: React.FC<{
       })}
     </div>
   </div>
-);
+  );
+};
 
 interface PillOption<T extends number> {
   readonly value: T;
@@ -497,7 +516,7 @@ const COOLDOWN_PRESETS: readonly PillOption<number>[] = [
 ];
 
 const MIN_CANDIDATE_PRESETS: readonly PillOption<number>[] = [
-  { value: 0, label: "> 触发阈值" },
+  { value: 0, get label() { return t("aiWorkbench:autoGuard.minCandAboveThreshold"); } },
   { value: 30, label: "≥ 30%" },
   { value: 50, label: "≥ 50%" },
   { value: 70, label: "≥ 70%" },
@@ -558,12 +577,18 @@ export const AutoGuardAdvancedSection: React.FC<{
   readonly onToggle: (nextOpen: boolean) => void;
   readonly onPatch: (patch: Partial<AutoSwitchGuardTunables>) => void;
 }> = ({ tunables, open, onToggle, onPatch }) => {
+  useAppLocale();
   const cooldown = tunables.cooldownSeconds && tunables.cooldownSeconds > 0 ? tunables.cooldownSeconds : 30;
   const minCand = tunables.minCandidateRemaining && tunables.minCandidateRemaining > 0 ? tunables.minCandidateRemaining : 0;
   const quarantine = tunables.failQuarantineMinutes && tunables.failQuarantineMinutes > 0 ? tunables.failQuarantineMinutes : 5;
   const urgentBypass = tunables.urgentBypassCooldown !== false;
 
-  const summaryText = `冷却 ${cooldown}s · 起跳 ${minCand > 0 ? `≥${minCand}%` : ">阈值"} · 隔离 ${quarantine}m · ${urgentBypass ? "归零急切" : "遵循冷却"}`;
+  const summaryText = t("aiWorkbench:autoGuard.summaryText", {
+    cooldown,
+    minCand: minCand > 0 ? `≥${minCand}%` : t("aiWorkbench:autoGuard.summaryMinCandDefault"),
+    quarantine,
+    urgent: urgentBypass ? t("aiWorkbench:autoGuard.summaryUrgentBypass") : t("aiWorkbench:autoGuard.summaryUrgentFollow"),
+  });
 
   return (
     <section
@@ -589,7 +614,7 @@ export const AutoGuardAdvancedSection: React.FC<{
             <ChevronRight size={14} style={{ color: "var(--motehalo-text-tertiary)" }} />
           )}
           <Sliders size={13} style={{ color: "var(--motehalo-accent)" }} />
-          <span className="shrink-0">高级护栏</span>
+          <span className="shrink-0">{t("aiWorkbench:autoGuard.advancedTitle")}</span>
         </div>
         {!open && (
           <span className="min-w-0 truncate font-mono text-[11px] font-normal tabular-nums" style={{ color: "var(--motehalo-text-tertiary)" }}>
@@ -605,24 +630,24 @@ export const AutoGuardAdvancedSection: React.FC<{
           style={{ borderTop: "1px solid var(--motehalo-border)" }}
         >
           <CompactPillGroup
-            title="切号成功后防抖冷却"
-            desc="候选验活失败会顺位检查；执行后未确认将冷却 10 分钟，最多重试一次"
+            title={t("aiWorkbench:autoGuard.cooldownTitle")}
+            desc={t("aiWorkbench:autoGuard.cooldownDesc")}
             value={cooldown}
             options={COOLDOWN_PRESETS}
             testIdPrefix="guard-cooldown"
             onChange={(cooldownSeconds) => onPatch({ cooldownSeconds })}
           />
           <CompactPillGroup
-            title="候补最低起跳余量"
-            desc="拒绝切入残血备用号，保证每次切换后都拥有充足续航"
+            title={t("aiWorkbench:autoGuard.minCandTitle")}
+            desc={t("aiWorkbench:autoGuard.minCandDesc")}
             value={minCand}
             options={MIN_CANDIDATE_PRESETS}
             testIdPrefix="guard-min-cand"
             onChange={(minCandidateRemaining) => onPatch({ minCandidateRemaining })}
           />
           <CompactPillGroup
-            title="失败候选临时隔离时长"
-            desc="某候补写盘或令牌失效时临时移出顺位，避免反复碰撞同一坏号"
+            title={t("aiWorkbench:autoGuard.quarantineTitle")}
+            desc={t("aiWorkbench:autoGuard.quarantineDesc")}
             value={quarantine}
             options={QUARANTINE_PRESETS}
             testIdPrefix="guard-quarantine"
@@ -630,8 +655,8 @@ export const AutoGuardAdvancedSection: React.FC<{
           />
           <div className="flex items-end">
             <AutoGuardToggleRow
-              title="配额归零紧急旁路冷却"
-              desc="当前账号耗尽 (0%) 或命中 429 时立即接棒"
+              title={t("aiWorkbench:autoGuard.urgentBypassTitle")}
+              desc={t("aiWorkbench:autoGuard.urgentBypassDesc")}
               checked={urgentBypass}
               onChange={(urgentBypassCooldown) => onPatch({ urgentBypassCooldown })}
             />

@@ -1,3 +1,4 @@
+import "../locales/zh-CN";
 import React from "react";
 import {
   Activity,
@@ -24,6 +25,7 @@ import {
   MoteHaloSwitch,
 } from "@motehalo/core-design-system";
 import { formatMemGb, formatSpeed } from "../formatters";
+import { t, useAppLocale } from "@motehalo/core-i18n";
 import type {
   NetworkAdapterInfo,
   SystemMetricsSample,
@@ -39,12 +41,12 @@ import { ThroughputSparkline } from "./TaskbarPreviewStage";
 
 const QUICK_PRESETS: readonly {
   readonly id: TaskbarMonitorStyle;
-  readonly title: string;
+  readonly titleKey: string;
   readonly patch: Partial<TaskbarMonitorConfig>;
 }[] = [
-  { id: "trio", title: "全能融合", patch: { style: "trio", surface: "seamless", showNet: true, showCpuRam: true, showAiQuota: true } },
-  { id: "capsule", title: "通透玻璃网速", patch: { style: "capsule", surface: "glass", showNet: true, showCpuRam: false, showAiQuota: false } },
-  { id: "minimal", title: "极简纯网速", patch: { style: "minimal", surface: "seamless", showNet: true, showCpuRam: false, showAiQuota: false } },
+  { id: "trio", titleKey: "systools:taskbar.presetTrio", patch: { style: "trio", surface: "seamless", showNet: true, showCpuRam: true, showAiQuota: true } },
+  { id: "capsule", titleKey: "systools:taskbar.presetCapsule", patch: { style: "capsule", surface: "glass", showNet: true, showCpuRam: false, showAiQuota: false } },
+  { id: "minimal", titleKey: "systools:taskbar.presetMinimal", patch: { style: "minimal", surface: "seamless", showNet: true, showCpuRam: false, showAiQuota: false } },
 ];
 
 export const TaskbarMetricsGrid: React.FC<{
@@ -52,6 +54,7 @@ export const TaskbarMetricsGrid: React.FC<{
   readonly history: readonly SystemMetricsSample[];
   readonly unit: TaskbarSpeedUnit;
 }> = ({ latest, history, unit }) => {
+  useAppLocale();
   const cpuPct = Math.round(latest.cpuPercent || 0);
   const memPct = Math.round(latest.memPercent || 0);
   return (
@@ -60,12 +63,12 @@ export const TaskbarMetricsGrid: React.FC<{
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2 text-xs font-semibold">
             <Activity size={13} style={{ color: "var(--motehalo-accent)" }} />
-            <span>近 60 秒实时吞吐曲线</span>
+            <span>{t("systools:taskbar.throughputTitle")}</span>
           </div>
           <div className="flex items-center gap-3 text-[11px]">
-            <span className="inline-flex items-center gap-1" style={{ color: "#10B981" }}><ArrowDown size={11} /> 下载</span>
-            <span className="inline-flex items-center gap-1" style={{ color: "#6366F1" }}><ArrowUp size={11} /> 上传</span>
-            <MoteHaloBadge tone="neutral">{latest.adapterName || "自动聚合"}</MoteHaloBadge>
+            <span className="inline-flex items-center gap-1" style={{ color: "#10B981" }}><ArrowDown size={11} /> {t("systools:taskbar.download")}</span>
+            <span className="inline-flex items-center gap-1" style={{ color: "#6366F1" }}><ArrowUp size={11} /> {t("systools:taskbar.upload")}</span>
+            <MoteHaloBadge tone="neutral">{latest.adapterName || t("systools:taskbar.autoAggregate")}</MoteHaloBadge>
           </div>
         </div>
         <ThroughputSparkline history={[...history]} />
@@ -74,25 +77,25 @@ export const TaskbarMetricsGrid: React.FC<{
       <div className="grid grid-cols-2 gap-2.5 lg:col-span-5">
         <MoteHaloCard className="flex flex-col justify-between p-3.5">
           <div className="flex items-center justify-between text-[11px]" style={{ color: "var(--motehalo-text-tertiary)" }}>
-            <span>实时下载</span><ArrowDown size={13} style={{ color: "#10B981" }} />
+            <span>{t("systools:taskbar.realtimeDown")}</span><ArrowDown size={13} style={{ color: "#10B981" }} />
           </div>
           <span className="font-mono text-[16px] font-bold tabular-nums">{formatSpeed(latest.downloadBps, unit)}</span>
         </MoteHaloCard>
         <MoteHaloCard className="flex flex-col justify-between p-3.5">
           <div className="flex items-center justify-between text-[11px]" style={{ color: "var(--motehalo-text-tertiary)" }}>
-            <span>实时上传</span><ArrowUp size={13} style={{ color: "#6366F1" }} />
+            <span>{t("systools:taskbar.realtimeUp")}</span><ArrowUp size={13} style={{ color: "#6366F1" }} />
           </div>
           <span className="font-mono text-[16px] font-bold tabular-nums">{formatSpeed(latest.uploadBps, unit)}</span>
         </MoteHaloCard>
         <MoteHaloCard className="flex flex-col justify-between gap-1.5 p-3.5">
           <div className="flex items-center justify-between text-[11px]" style={{ color: "var(--motehalo-text-tertiary)" }}>
-            <span>处理器 CPU</span><Cpu size={13} style={{ color: "var(--motehalo-accent)" }} />
+            <span>{t("systools:taskbar.cpuTitle")}</span><Cpu size={13} style={{ color: "var(--motehalo-accent)" }} />
           </div>
           <span className="font-mono text-[15px] font-bold tabular-nums">{cpuPct}%</span>
         </MoteHaloCard>
         <MoteHaloCard className="flex flex-col justify-between gap-1.5 p-3.5">
           <div className="flex items-center justify-between text-[11px]" style={{ color: "var(--motehalo-text-tertiary)" }}>
-            <span>物理内存</span><HardDrive size={13} style={{ color: "var(--motehalo-accent)" }} />
+            <span>{t("systools:taskbar.ramTitle")}</span><HardDrive size={13} style={{ color: "var(--motehalo-accent)" }} />
           </div>
           <div className="flex items-baseline justify-between gap-1">
             <span className="font-mono text-[15px] font-bold tabular-nums">{memPct}%</span>
@@ -134,12 +137,14 @@ export const TaskbarModulesConfigCard: React.FC<{
   onSchedulePatch,
   onToggleModule,
   onTogglePinnedPlatform,
-}) => (
+}) => {
+  useAppLocale();
+  return (
   <MoteHaloCard className="flex flex-col gap-3.5 p-4 lg:col-span-7">
     <div className="flex items-center justify-between gap-2">
       <div className="flex items-center gap-2 text-xs font-semibold">
         <Layers size={13} style={{ color: "var(--motehalo-accent)" }} />
-        <span>自定义显示模块与 AI 额度</span>
+        <span>{t("systools:taskbar.modulesTitle")}</span>
       </div>
       <div className="flex items-center gap-1.5">
         {QUICK_PRESETS.map((preset) => (
@@ -154,7 +159,7 @@ export const TaskbarModulesConfigCard: React.FC<{
               color: cfg.style === preset.id ? "var(--motehalo-accent)" : "var(--motehalo-text-secondary)",
             }}
           >
-            {preset.title}
+            {t(preset.titleKey)}
           </button>
         ))}
       </div>
@@ -162,9 +167,9 @@ export const TaskbarModulesConfigCard: React.FC<{
 
     <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
       {([
-        { key: "showNet", title: "实时网速", desc: "双行纤细矢量箭头与分列速率", active: showNet },
-        { key: "showCpuRam", title: "CPU & 内存", desc: "去进度条极简双行，省 ~50px 空间", active: showCpuRam },
-        { key: "showAiQuota", title: "AI 额度仪表", desc: "矢量微圆环，单击直接切号", active: showAiQuota },
+        { key: "showNet", title: t("systools:taskbar.modNetTitle"), desc: t("systools:taskbar.modNetDesc"), active: showNet },
+        { key: "showCpuRam", title: t("systools:taskbar.modCpuRamTitle"), desc: t("systools:taskbar.modCpuRamDesc"), active: showCpuRam },
+        { key: "showAiQuota", title: t("systools:taskbar.modAiTitle"), desc: t("systools:taskbar.modAiDesc"), active: showAiQuota },
       ] as const).map((mod) => (
         <button
           key={mod.key}
@@ -193,12 +198,12 @@ export const TaskbarModulesConfigCard: React.FC<{
         <div className="flex flex-wrap items-center justify-between gap-2">
           <span className="flex items-center gap-1.5 text-xs font-medium" style={{ color: "var(--motehalo-text-secondary)" }}>
             <Sparkles size={12} style={{ color: "var(--motehalo-accent)" }} />
-            展示 AI 平台（最多固定 2 个，留空自动轮换）
+            {t("systools:taskbar.aiPlatformsLabel")}
           </span>
           <MoteHaloFilterPills<TaskbarAiQuotaMode>
             value={aiQuotaMode}
             onChange={(mode) => onApplyPatch({ aiQuotaMode: mode })}
-            items={[{ id: "compact", label: "超紧凑微点" }, { id: "ring", label: "微圆环仪表" }]}
+            items={[{ id: "compact", label: t("systools:taskbar.aiModeCompact") }, { id: "ring", label: t("systools:taskbar.aiModeRing") }]}
           />
         </div>
 
@@ -213,7 +218,7 @@ export const TaskbarModulesConfigCard: React.FC<{
               border: "1px solid var(--motehalo-border)",
             }}
           >
-            自动活跃（滚轮切换）
+            {t("systools:taskbar.aiAutoRotate")}
           </button>
           {platformOptions.map((p) => {
             const selected = pinnedPlatforms.includes(p.id);
@@ -242,62 +247,65 @@ export const TaskbarModulesConfigCard: React.FC<{
     )}
 
     <div className="flex flex-wrap items-center justify-between gap-2.5">
-      <span className="text-xs font-medium" style={{ color: "var(--motehalo-text-secondary)" }}>外观材质</span>
-      <MoteHaloFilterPills<TaskbarMonitorSurface> value={surface} onChange={(s) => onApplyPatch({ surface: s })} items={[{ id: "seamless", label: "原生无缝融合" }, { id: "glass", label: "通透微玻璃" }]} />
+      <span className="text-xs font-medium" style={{ color: "var(--motehalo-text-secondary)" }}>{t("systools:taskbar.surfaceLabel")}</span>
+      <MoteHaloFilterPills<TaskbarMonitorSurface> value={surface} onChange={(s) => onApplyPatch({ surface: s })} items={[{ id: "seamless", label: t("systools:taskbar.surfaceSeamless") }, { id: "glass", label: t("systools:taskbar.surfaceGlass") }]} />
     </div>
 
     <div className="flex flex-wrap items-center justify-between gap-2.5">
-      <span className="text-xs font-medium" style={{ color: "var(--motehalo-text-secondary)" }}>停靠位置</span>
+      <span className="text-xs font-medium" style={{ color: "var(--motehalo-text-secondary)" }}>{t("systools:taskbar.dockLabel")}</span>
       <MoteHaloFilterPills<TaskbarMonitorDock>
         value={cfg.dock}
         onChange={(dock) => onApplyPatch({ dock })}
-        items={[{ id: "left", label: "任务栏左下角" }, { id: "tray-left", label: "托盘区左侧" }, { id: "floating", label: "桌面自由悬浮" }]}
+        items={[{ id: "left", label: t("systools:taskbar.dockLeft") }, { id: "tray-left", label: t("systools:taskbar.dockTrayLeft") }, { id: "floating", label: t("systools:taskbar.dockFloating") }]}
       />
     </div>
 
     {cfg.dock !== "floating" && (
       <div className="flex items-center gap-3">
-        <span className="w-20 shrink-0 text-xs font-medium" style={{ color: "var(--motehalo-text-secondary)" }}>水平偏移</span>
+        <span className="w-20 shrink-0 text-xs font-medium" style={{ color: "var(--motehalo-text-secondary)" }}>{t("systools:taskbar.offsetXLabel")}</span>
         <input type="range" min={0} max={480} step={2} value={cfg.offsetX} onChange={(e) => onSchedulePatch({ offsetX: Number(e.target.value) })} className="flex-1 cursor-pointer accent-[var(--motehalo-accent)]" />
         <span className="w-12 text-right font-mono text-xs tabular-nums" style={{ color: "var(--motehalo-text-secondary)" }}>{cfg.offsetX}px</span>
-        <MoteHaloButton size="sm" variant="ghost" icon={<RotateCcw size={11} />} onClick={() => onApplyPatch({ offsetX: 10 })}>重置</MoteHaloButton>
+        <MoteHaloButton size="sm" variant="ghost" icon={<RotateCcw size={11} />} onClick={() => onApplyPatch({ offsetX: 10 })}>{t("systools:taskbar.reset")}</MoteHaloButton>
       </div>
     )}
 
     <div className="flex flex-wrap items-center justify-between gap-2.5">
-      <span className="text-xs font-medium" style={{ color: "var(--motehalo-text-secondary)" }}>浅深主题适配</span>
+      <span className="text-xs font-medium" style={{ color: "var(--motehalo-text-secondary)" }}>{t("systools:taskbar.themeLabel")}</span>
       <MoteHaloFilterPills<TaskbarMonitorTheme>
         value={cfg.theme}
         onChange={(theme) => onApplyPatch({ theme })}
-        items={[{ id: "auto", label: "跟随系统任务栏" }, { id: "light", label: "浅色墨" }, { id: "dark", label: "深色墨" }]}
+        items={[{ id: "auto", label: t("systools:taskbar.themeAuto") }, { id: "light", label: t("systools:taskbar.themeLight") }, { id: "dark", label: t("systools:taskbar.themeDark") }]}
       />
     </div>
 
     <div className="flex flex-wrap items-center justify-between gap-2.5">
-      <span className="text-xs font-medium" style={{ color: "var(--motehalo-text-secondary)" }}>速率单位</span>
+      <span className="text-xs font-medium" style={{ color: "var(--motehalo-text-secondary)" }}>{t("systools:taskbar.unitLabel")}</span>
       <MoteHaloFilterPills<TaskbarSpeedUnit> value={cfg.unit} onChange={(unit) => onApplyPatch({ unit })} items={[{ id: "bytes", label: "KB/s · MB/s" }, { id: "bits", label: "Kbps · Mbps" }]} />
     </div>
   </MoteHaloCard>
-);
+  );
+};
 
 export const TaskbarBehaviorCard: React.FC<{
   readonly cfg: TaskbarMonitorConfig;
   readonly adapters: readonly NetworkAdapterInfo[];
   readonly onApplyPatch: (patch: Partial<TaskbarMonitorConfig>) => void;
-}> = ({ cfg, adapters, onApplyPatch }) => (
+}> = ({ cfg, adapters, onApplyPatch }) => {
+  useAppLocale();
+  return (
   <MoteHaloCard className="flex flex-col gap-3 p-4 lg:col-span-5">
     <div className="flex items-center gap-2 text-xs font-semibold">
       <Wifi size={13} style={{ color: "var(--motehalo-accent)" }} />
-      <span>监听网卡与交互策略</span>
+      <span>{t("systools:taskbar.behaviorTitle")}</span>
     </div>
 
     <div className="flex flex-col gap-1.5">
-      <span className="text-[11px]" style={{ color: "var(--motehalo-text-tertiary)" }}>网络接口</span>
+      <span className="text-[11px]" style={{ color: "var(--motehalo-text-tertiary)" }}>{t("systools:taskbar.nicLabel")}</span>
       <MoteHaloSelect value={cfg.adapterName} onChange={(e) => onApplyPatch({ adapterName: e.target.value })}>
-        <option value="">自动聚合活跃物理网卡（推荐）</option>
+        <option value="">{t("systools:taskbar.nicAuto")}</option>
         {adapters.map((a) => (
           <option key={a.name} value={a.name}>
-            {`${a.name}${a.up ? "" : " (未连接)"}${a.speedMbps ? ` · ${a.speedMbps} Mbps` : ""}`}
+            {`${a.name}${a.up ? "" : t("systools:taskbar.nicDown")}${a.speedMbps ? ` · ${a.speedMbps} Mbps` : ""}`}
           </option>
         ))}
       </MoteHaloSelect>
@@ -305,10 +313,10 @@ export const TaskbarBehaviorCard: React.FC<{
 
     <div className="flex flex-col divide-y" style={{ borderColor: "var(--motehalo-border)" }}>
       {[
-        { icon: <MonitorOff size={13} />, label: "全屏自动隐藏", sub: "玩游戏或全屏播放视频时自动避让", checked: cfg.hideOnFullscreen, onChange: (v: boolean) => onApplyPatch({ hideOnFullscreen: v }) },
-        { icon: <Lock size={13} />, label: "锁定位置", sub: "防止鼠标误拖拽改变停靠偏移", checked: cfg.locked, onChange: (v: boolean) => onApplyPatch({ locked: v }) },
-        { icon: <MousePointerClick size={13} />, label: "鼠标穿透", sub: "点击直接穿透到底层任务栏", checked: cfg.clickThrough, onChange: (v: boolean) => onApplyPatch({ clickThrough: v }) },
-        { icon: <Gauge size={13} />, label: "随 MoteHalo 启动自动显示", sub: "桌面就绪后自动恢复任务栏监控", checked: cfg.autoStart, onChange: (v: boolean) => onApplyPatch({ autoStart: v }) },
+        { icon: <MonitorOff size={13} />, label: t("systools:taskbar.hideFullscreen"), sub: t("systools:taskbar.hideFullscreenSub"), checked: cfg.hideOnFullscreen, onChange: (v: boolean) => onApplyPatch({ hideOnFullscreen: v }) },
+        { icon: <Lock size={13} />, label: t("systools:taskbar.lockPos"), sub: t("systools:taskbar.lockPosSub"), checked: cfg.locked, onChange: (v: boolean) => onApplyPatch({ locked: v }) },
+        { icon: <MousePointerClick size={13} />, label: t("systools:taskbar.clickThrough"), sub: t("systools:taskbar.clickThroughSub"), checked: cfg.clickThrough, onChange: (v: boolean) => onApplyPatch({ clickThrough: v }) },
+        { icon: <Gauge size={13} />, label: t("systools:taskbar.autoStart"), sub: t("systools:taskbar.autoStartSub"), checked: cfg.autoStart, onChange: (v: boolean) => onApplyPatch({ autoStart: v }) },
       ].map((row) => (
         <div key={row.label} className="flex items-center justify-between gap-3 py-2.5 first:pt-1 last:pb-0">
           <div className="flex min-w-0 items-center gap-2.5">
@@ -324,7 +332,8 @@ export const TaskbarBehaviorCard: React.FC<{
     </div>
 
     <p className="rounded-[9px] px-3 py-2 text-[11px] leading-4" style={{ backgroundColor: "var(--motehalo-surface-subtle)", color: "var(--motehalo-text-tertiary)" }}>
-      交互提示：单击 AI 额度位弹出快捷切号浮层；滚轮在额度位滚动切平台；右键弹出零延迟原生切号菜单与模块开关；未锁定时可直接拖拽微调位置。
+      {t("systools:taskbar.interactionTip")}
     </p>
   </MoteHaloCard>
-);
+  );
+};

@@ -14,6 +14,7 @@ import (
 	"motehalo/backend/internal/ai/hostenv"
 	"motehalo/backend/internal/ai/spi"
 	"motehalo/backend/internal/ai/usage"
+	"motehalo/backend/internal/core/i18n"
 	"motehalo/backend/internal/core/persistence"
 	"motehalo/backend/internal/feature/trae/codec"
 )
@@ -76,9 +77,9 @@ func (f *traeUsageFetcher) saveLocked() {
 
 func (p *Plugin) UsageCapabilities() spi.UsageCapabilities {
 	return spi.UsageCapabilities{
-		Platform: PlatformID, Mode: "token_session", SourceKind: "cloud", SourceLabel: "Trae 云端会话账单",
+		Platform: PlatformID, Mode: "token_session", SourceKind: "cloud", SourceLabel: i18n.T("trae.usageSourceLabel"),
 		HasCacheMetrics: true, HasBucketPrediction: true, HasPricingTable: true, CanManualSync: true,
-		DataSourceHint: "按需分页同步 Trae 官方 query_user_usage_group_by_session 并本地归档 90 天",
+		DataSourceHint: i18n.T("trae.usageSourceHint"),
 	}
 }
 
@@ -241,7 +242,7 @@ func (p *Plugin) syncAccountUsage(ctx context.Context, acc spi.StoredAccount, fo
 		if len(merged) == 0 {
 			status = "cloud_unavailable"
 		}
-		hint = "Trae 云端会话账单同步失败：" + lastErr.Error()
+		hint = i18n.T("trae.usageSyncFailedPrefix") + lastErr.Error()
 	}
 	p.fetcher.accounts[acc.ID] = cloudAccountCache{AccountID: acc.ID, AccountKey: acctKey, LastSyncAt: nowMs, SyncStatus: status, SyncHint: hint, Events: merged}
 	p.fetcher.saveLocked()
@@ -271,67 +272,20 @@ func (f *traeUsageFetcher) accountStatus(accID string) (string, string) {
 	return "cloud_unfetched", ""
 }
 
-func traePriorBudgetUsd(planLabel string) float64 {
-	p := strings.ToUpper(strings.TrimSpace(planLabel))
-	switch {
-	case strings.Contains(p, "ULTRA"):
-		return 120.0
-	case strings.Contains(p, "PRO") || strings.Contains(p, "SOLO"):
-		return 40.0
-	case strings.Contains(p, "LITE"):
-		return 20.0
-	default:
-		return 10.0
-	}
-}
+func traePriorBudgetUsd(planLabel string) float64 { return codec.PriorBudgetUsd(planLabel) }
 
-func traeTierPoolKey(planLabel string) string {
-	t := strings.ToUpper(strings.TrimSpace(planLabel))
-	if t == "" {
-		t = "FREE"
-	}
-	return PlatformID + "::" + t + "::monthly"
-}
+func traeTierPoolKey(planLabel string) string { return codec.TierPoolKey(PlatformID, planLabel) }
 
 func traeResolveCycleCredits(q *Quota, resetAt int64, ledger *usage.CreditsLedger, key string, win usage.DateWindow, st usage.WindowAggregateStats, nowMs int64) (usedCr, totCr, remFrac, rawUsed, rawTot float64, hasLedger bool) {
-	remFrac = 1.0
-	if q == nil || !q.HasUsage || q.CreditsUnlimited {
-		return
+	if q == nil {
+		return 0, 0, 1.0, 0, 0, false
 	}
-	if q.CreditsLimit > 0 {
-		rawUsed = math.Max(0, q.CreditsUsed)
-		leftCr := q.CreditsRemaining
-		if leftCr <= 0 && q.CreditsLimit > rawUsed {
-			leftCr = math.Max(0, q.CreditsLimit-rawUsed)
-		}
-		rawTot = leftCr + rawUsed
-		var ledgerDelta float64
-		var ledgerFirstTs int64
-		if ledger != nil {
-			ledgerDelta, ledgerFirstTs, hasLedger = ledger.WindowStats(key, win.StartMs, nowMs)
-		}
-		hasLocal := st.RequestCount > 0 || st.CostUsd > 0
-		if resetAt > nowMs {
-			usedCr = math.Max(rawUsed, ledgerDelta)
-		} else if !hasLocal {
-			usedCr = ledgerDelta
-		} else if hasLedger && (st.FirstEventMs == 0 || ledgerFirstTs <= st.FirstEventMs) {
-			usedCr = ledgerDelta
-		} else {
-			usedCr = math.Max(rawUsed, ledgerDelta)
-		}
-		totCr = math.Max(0, leftCr+usedCr)
-		if totCr > 0 {
-			remFrac = math.Max(0, math.Min(1, leftCr/totCr))
-		}
-		return usedCr, totCr, remFrac, rawUsed, rawTot, hasLedger
-	}
-	if q.UsageModel == "fast_request" && q.FastRequestLimit > 0 {
-		remFrac = math.Max(0, math.Min(1, math.Max(0, q.FastRequestLimit-q.FastRequestUsed)/q.FastRequestLimit))
-		return
-	}
-	remFrac = math.Max(0, math.Min(1, float64(q.RemainingPercent)/100.0))
-	return
+	return codec.ResolveCycleCredits(codec.CycleCreditsInput{
+		HasUsage: q.HasUsage, CreditsUnlimited: q.CreditsUnlimited,
+		CreditsLimit: q.CreditsLimit, CreditsUsed: q.CreditsUsed, CreditsRemaining: q.CreditsRemaining,
+		UsageModel: q.UsageModel, FastRequestLimit: q.FastRequestLimit, FastRequestUsed: q.FastRequestUsed,
+		RemainingPercent: q.RemainingPercent,
+	}, resetAt, ledger, key, win, st, nowMs)
 }
 
 func (p *Plugin) BuildAccountUsageSummary(_ context.Context, acc spi.StoredAccount, events []spi.UsageEvent, rates []spi.PricingRate, pricingMode string, nowMs int64) spi.AccountUsageSummary {
@@ -360,7 +314,7 @@ func (p *Plugin) BuildAccountUsageSummary(_ context.Context, acc spi.StoredAccou
 		TotalTokens: st.TotalTokens, InputTokens: st.InputTokens, CacheReadTokens: st.CacheReadTokens, OutputTokens: st.OutputTokens,
 		CacheHitPercent: st.CacheHitPercent, CostUsd: st.CostUsd, ObservedCostUsd: st.CostUsd, EstimatedTotalCostUsd: st.CostUsd,
 		CacheSavingsUsd: st.CacheSavingsUsd,
-		MetricMode: "usd_budget", PeriodLabel: "周期", SyncStatus: syncStatus, SyncHint: syncHint,
+		MetricMode: "usd_budget", PeriodLabel: i18n.T("trae.labelCycle"), SyncStatus: syncStatus, SyncHint: syncHint,
 		PredictionSource: "prior", PredictionConfidence: "prior",
 	}
 	if q != nil && q.UsageModel == "usd" && q.TotalUSD > 0 {
@@ -374,10 +328,10 @@ func (p *Plugin) BuildAccountUsageSummary(_ context.Context, acc spi.StoredAccou
 		rem := math.Max(0, limit-spent)
 		sum.PredictedWeeklyUsd, sum.RemainingWeeklyUsd = limit, rem
 		sum.PredictionSource, sum.PredictionConfidence = "official", "official"
-		sum.PeriodLabel = "月额"
+		sum.PeriodLabel = i18n.T("trae.labelMonthlyQuota")
 		remFrac := math.Max(0, math.Min(1, float64(q.RemainingPercent)/100.0))
 		sum.Buckets = []spi.BucketEstimate{{
-			BucketKey: "trae:usd", PoolKey: "trae", Period: "monthly", Label: "Trae · 月度 USD 配额",
+			BucketKey: "trae:usd", PoolKey: "trae", Period: "monthly", Label: i18n.T("trae.bucketMonthlyUSD"),
 			RemainingFraction: remFrac, CycleStartMs: win.StartMs, ResetTimeMs: win.ResetMs,
 			PredictedTotalUsd: limit, RemainingUsd: rem,
 			ObservedCostUsd: sum.CostUsd, EstimatedTotalCostUsd: sum.CostUsd, ObservedTokens: st.TotalTokens, ObservedRequests: st.RequestCount,
@@ -400,7 +354,7 @@ func (p *Plugin) BuildAccountUsageSummary(_ context.Context, acc spi.StoredAccou
 			HistoryID: "trae::" + key + "::cycle", Platform: PlatformID, AccountKey: key, Tier: tier, PricingMode: pricingMode,
 			TierPoolKey: traeTierPoolKey(tier),
 			BucketKey: "trae:cycle", PoolKey: "trae", Period: "monthly",
-			Label: "Trae · 周期配额折算", RemainingFraction: remFrac,
+			Label: i18n.T("trae.bucketCycleEstimate"), RemainingFraction: remFrac,
 			CreditsUsed: usedCr, CreditsTotal: totCr, ResetTimeMs: resetAt,
 			WindowMs: usage.DefaultMonthSpanMs, PriorBudgetUsd: traePriorBudgetUsd(tier),
 		}
@@ -468,7 +422,7 @@ func (p *Plugin) OnQuotaUpdated(ctx context.Context, acc spi.StoredAccount, _ js
 		HistoryID: "trae::" + key + "::cycle", Platform: PlatformID, AccountKey: key, Tier: tier, PricingMode: pricingMode,
 		TierPoolKey: traeTierPoolKey(tier),
 		BucketKey: "trae:cycle", PoolKey: "trae", Period: "monthly",
-		Label: "Trae · 周期配额折算", RemainingFraction: remFrac,
+		Label: i18n.T("trae.bucketCycleEstimate"), RemainingFraction: remFrac,
 		CreditsUsed: usedCr, CreditsTotal: totCr,
 		ResetTimeMs: resetAt, WindowMs: usage.DefaultMonthSpanMs, PriorBudgetUsd: traePriorBudgetUsd(tier),
 	}, st.CostUsd, st.TotalTokens, st.RequestCount, st.UnpricedCount, nowMs)

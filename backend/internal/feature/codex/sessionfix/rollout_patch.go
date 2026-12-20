@@ -12,6 +12,7 @@ import (
 	"strings"
 	"time"
 
+	"motehalo/backend/internal/core/i18n"
 	"motehalo/backend/internal/feature/codex/proto"
 )
 
@@ -331,11 +332,11 @@ func skipJSONSpaces(b []byte, pos int) int {
 func buildAppendSessionMetaLine(firstMeta []byte, target string, lastOrdinal *int64) ([]byte, error) {
 	var raw map[string]any
 	if err := json.Unmarshal(firstMeta, &raw); err != nil {
-		return nil, fmt.Errorf("解析 session_meta 失败: %w", err)
+		return nil, fmt.Errorf("%s: %w", i18n.T("codex.sfixParseSessionMetaFailed"), err)
 	}
 	payload, _ := raw["payload"].(map[string]any)
 	if payload == nil {
-		return nil, errors.New("session_meta 缺少 payload 字段")
+		return nil, errors.New(i18n.T("codex.sfixMissingPayload"))
 	}
 	payload["model_provider"] = target
 	if lastOrdinal != nil {
@@ -354,7 +355,7 @@ func applyRolloutPatch(plan rolloutPatchPlan) error {
 		return err
 	}
 	if st.Size() != plan.origSize {
-		return fmt.Errorf("会话文件 %s 在修复期间发生变化，已中止写入以保护历史记录", filepath.Base(plan.path))
+		return errors.New(i18n.T("codex.sfixFileChangedAbort", filepath.Base(plan.path)))
 	}
 	f, err := os.OpenFile(plan.path, os.O_RDWR, 0)
 	if err != nil {

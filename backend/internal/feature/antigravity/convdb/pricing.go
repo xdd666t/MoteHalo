@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"math"
@@ -18,7 +19,9 @@ import (
 
 	"motehalo/backend/internal/ai/spi"
 	"motehalo/backend/internal/ai/usage"
+	"motehalo/backend/internal/core/i18n"
 	"motehalo/backend/internal/core/persistence"
+	_ "motehalo/backend/internal/feature/antigravity/locales"
 	"motehalo/backend/internal/feature/antigravity/proto"
 )
 
@@ -327,7 +330,7 @@ func (s *PricingStore) Refresh(ctx context.Context, client *http.Client) ([]spi.
 	raw, _ := io.ReadAll(io.LimitReader(resp.Body, 1024*1024))
 	_ = resp.Body.Close()
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
-		return s.Rates(), fmt.Errorf("官方价格拉取返回 HTTP %d", resp.StatusCode)
+		return s.Rates(), errors.New(i18n.T("antigravity.officialPricingHTTP", resp.StatusCode))
 	}
 	parsed := parseOfficialAGPricingMarkdown(string(raw), time.Now().UTC().Format("2006-01-02"))
 	if len(parsed) == 0 {

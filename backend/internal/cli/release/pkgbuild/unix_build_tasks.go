@@ -14,6 +14,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"motehalo/backend/internal/core/i18n"
 )
 
 var macOSDMGMutex sync.Mutex
@@ -47,14 +49,14 @@ func ensureWebDistBuilt(repoRoot string, skipWeb bool, forceWeb bool) error {
 	distDir := filepath.Join(webDir, "dist")
 	if skipWeb {
 		if !cliutil.FileExists(filepath.Join(distDir, "index.html")) {
-			return fmt.Errorf("已指定 --skip-web 但缺少前端产物: %s", filepath.Join(distDir, "index.html"))
+			return fmt.Errorf("%s", i18n.T("cliRelease.pkgbuild.skipWebMissingDist", filepath.Join(distDir, "index.html")))
 		}
 		return nil
 	}
 	_ = forceWeb
 	pnpmBin := cliutil.ResolveBinary("pnpm")
 	if err := cliutil.RunStreaming(webDir, nil, pnpmBin, "build"); err != nil {
-		return fmt.Errorf("Web 前端构建失败: %w", err)
+		return fmt.Errorf("%s: %w", i18n.T("cliRelease.pkgbuild.webBuildFailed"), err)
 	}
 	return nil
 }
@@ -119,6 +121,7 @@ func renderLinuxDesktopEntry(execPath string) string {
 	if !strings.Contains(execVal, "%u") && !strings.Contains(execVal, "%U") {
 		execVal += " %u"
 	}
+	// @i18n-ignore: packaged Linux desktop entry metadata
 	return "[Desktop Entry]\nType=Application\nName=MoteHalo\nComment=本地高权限全能硬核工具箱\nExec=" + execVal + "\nIcon=motehalo\nTerminal=false\nCategories=Development;Utility;\nStartupWMClass=motehalo\nMimeType=x-scheme-handler/motehalo;x-scheme-handler/zcode;\n"
 }
 
@@ -131,6 +134,7 @@ func renderDebianControl(version, goArch string) string {
 	if cleanVer == "" {
 		cleanVer = "0.1.0"
 	}
+	// @i18n-ignore: packaged Debian control metadata
 	return fmt.Sprintf(`Package: motehalo
 Version: %s
 Section: utils
@@ -151,6 +155,7 @@ func RenderHomebrewCask(version, arm64SHA, amd64SHA string) string {
 	if amd64SHA == "" {
 		amd64SHA = "REPLACE_WITH_AMD64_DMG_SHA256"
 	}
+	// @i18n-ignore: packaged Homebrew Cask metadata
 	return fmt.Sprintf(`cask "motehalo" do
   arch arm: "arm64", intel: "amd64"
 
@@ -239,11 +244,11 @@ func BuildMacOSApp(repoRoot string, opts UnixBuildOptions) int {
 	macOSDir := filepath.Join(appDir, "Contents", "MacOS")
 	resDir := filepath.Join(appDir, "Contents", "Resources")
 	if err := os.MkdirAll(macOSDir, 0o755); err != nil {
-		fmt.Fprintf(os.Stderr, "[macos build-app] 创建目录失败: %v\n", err)
+		fmt.Fprint(os.Stderr, i18n.T("cliRelease.pkgbuild.macMkdirFailed", err))
 		return 1
 	}
 	if err := os.MkdirAll(resDir, 0o755); err != nil {
-		fmt.Fprintf(os.Stderr, "[macos build-app] 创建资源目录失败: %v\n", err)
+		fmt.Fprint(os.Stderr, i18n.T("cliRelease.pkgbuild.macResMkdirFailed", err))
 		return 1
 	}
 
@@ -260,7 +265,7 @@ func BuildMacOSApp(repoRoot string, opts UnixBuildOptions) int {
 		return 1
 	}
 
-	fmt.Printf("[macos build-app] 构建完成 (darwin/%s) -> %s\n", arch, appDir)
+	fmt.Print(i18n.T("cliRelease.pkgbuild.macBuildDone", arch, appDir))
 	return 0
 }
 
@@ -272,19 +277,19 @@ func prepareMacOSBinaries(repoRoot, macOSDir, arch, version string, skipBuild bo
 			crossDir := filepath.Join(repoRoot, "dist", "cross", "darwin-"+arch)
 			if cliutil.FileExists(filepath.Join(crossDir, "MoteHalo")) {
 				if err := cliutil.CopyFile(filepath.Join(crossDir, "MoteHalo"), motehaloOut); err != nil {
-					return fmt.Errorf("复制预编译 MoteHalo 失败: %w", err)
+					return fmt.Errorf("%s: %w", i18n.T("cliRelease.pkgbuild.macCopyPrebuiltAppFailed"), err)
 				}
 				_ = os.Chmod(motehaloOut, 0o755)
 			}
 			if cliutil.FileExists(filepath.Join(crossDir, "motehalo-cli")) {
 				if err := cliutil.CopyFile(filepath.Join(crossDir, "motehalo-cli"), cliOut); err != nil {
-					return fmt.Errorf("复制预编译 motehalo-cli 失败: %w", err)
+					return fmt.Errorf("%s: %w", i18n.T("cliRelease.pkgbuild.macCopyPrebuiltCLIFailed"), err)
 				}
 				_ = os.Chmod(cliOut, 0o755)
 			}
 		}
 		if !cliutil.FileExists(motehaloOut) {
-			return fmt.Errorf("已指定 --skip-build 但缺少预编译二进制: %s", motehaloOut)
+			return fmt.Errorf("%s", i18n.T("cliRelease.pkgbuild.skipBuildMissingBin", motehaloOut))
 		}
 		_ = os.Chmod(motehaloOut, 0o755)
 		if cliutil.FileExists(cliOut) {
@@ -303,21 +308,21 @@ func prepareMacOSBinaries(repoRoot, macOSDir, arch, version string, skipBuild bo
 		ldflags += upFlags
 	}
 	if err := cliutil.RunStreaming(backendDir, buildEnv, "go", "build", "-trimpath", "-ldflags="+ldflags, "-o", motehaloOut, "./cmd/motehalo-desktop"); err != nil {
-		return fmt.Errorf("编译 MoteHalo 失败: %w", err)
+		return fmt.Errorf("%s: %w", i18n.T("cliRelease.pkgbuild.macBuildAppFailed"), err)
 	}
 	cliLdflags := fmt.Sprintf("-s -w -X motehalo/backend/internal/core/foundation.BuildVersion=%s", version)
 	if err := cliutil.RunStreaming(backendDir, buildEnv, "go", "build", "-trimpath", "-ldflags="+cliLdflags, "-o", cliOut, "./cmd/motehalo-cli"); err != nil {
-		return fmt.Errorf("编译 motehalo-cli 失败: %w", err)
+		return fmt.Errorf("%s: %w", i18n.T("cliRelease.pkgbuild.macBuildCLIFailed"), err)
 	}
 	return nil
 }
 
 func assembleMacOSAppResources(repoRoot, appDir, resDir, version string) error {
 	if _, err := SyncDirIncremental(filepath.Join(repoRoot, "web", "dist"), filepath.Join(resDir, "web-dist")); err != nil {
-		return fmt.Errorf("同步 web-dist 失败: %w", err)
+		return fmt.Errorf("%s: %w", i18n.T("cliRelease.pkgbuild.macSyncWebFailed"), err)
 	}
 	if err := os.WriteFile(filepath.Join(appDir, "Contents", "Info.plist"), []byte(renderMacOSInfoPlist(version)), 0o644); err != nil {
-		return fmt.Errorf("写入 Info.plist 失败: %w", err)
+		return fmt.Errorf("%s: %w", i18n.T("cliRelease.pkgbuild.macWritePlistFailed"), err)
 	}
 	pngSrc := filepath.Join(repoRoot, "docs", "installer", "assets", "MoteHalo.png")
 	if pngBytes, rErr := os.ReadFile(pngSrc); rErr == nil {
@@ -326,7 +331,7 @@ func assembleMacOSAppResources(repoRoot, appDir, resDir, version string) error {
 		if rawICNS, icnsReadErr := os.ReadFile(prebuiltICNS); icnsReadErr == nil && len(rawICNS) > 0 {
 			_ = os.WriteFile(filepath.Join(resDir, "MoteHalo.icns"), rawICNS, 0o644)
 		} else if icnsErr := WriteICNSFromPNGFile(pngSrc, filepath.Join(resDir, "MoteHalo.icns")); icnsErr != nil {
-			fmt.Fprintf(os.Stderr, "[macos build-app] 警告：生成 MoteHalo.icns 失败: %v\n", icnsErr)
+			fmt.Fprint(os.Stderr, i18n.T("cliRelease.pkgbuild.macIcnsWarn", icnsErr))
 		}
 	}
 	return nil
@@ -338,7 +343,7 @@ func signMacOSAppBundle(repoRoot, appDir string) error {
 	}
 	if identity := strings.TrimSpace(os.Getenv("APPLE_SIGN_IDENTITY")); identity != "" {
 		if err := cliutil.RunStreaming(repoRoot, nil, "codesign", "--deep", "--force", "--options", "runtime", "--timestamp", "--sign", identity, appDir); err != nil {
-			return fmt.Errorf("codesign 失败: %w", err)
+			return fmt.Errorf("%s: %w", i18n.T("cliRelease.pkgbuild.macCodesignFailed"), err)
 		}
 		return nil
 	}
@@ -370,34 +375,36 @@ func BuildMacOSDMG(repoRoot string, opts UnixBuildOptions) int {
 		defer os.RemoveAll(stageDir)
 
 		if err := cliutil.RunStreaming(repoRoot, nil, "cp", "-R", appDir, filepath.Join(stageDir, "MoteHalo.app")); err != nil {
-			fmt.Fprintf(os.Stderr, "[macos build-dmg] 复制 MoteHalo.app 失败: %v\n", err)
+			fmt.Fprint(os.Stderr, i18n.T("cliRelease.pkgbuild.macDmgCopyFailed", err))
 			return 1
 		}
 		_ = os.Symlink("/Applications", filepath.Join(stageDir, "Applications"))
+		// @i18n-ignore: packaged Chinese macOS DMG README
 		dmgReadme := "MoteHalo macOS 安装说明\n\n1. 将 MoteHalo.app 拖入右侧 Applications 文件夹。\n2. 若本版本为社区未公证构建，首次打开提示“无法验证开发者”时，请在终端运行：\n   xattr -cr /Applications/MoteHalo.app\n3. 伴生 CLI 位于：/Applications/MoteHalo.app/Contents/MacOS/motehalo-cli\n"
+		// @i18n-ignore: packaged Chinese macOS DMG README filename
 		_ = os.WriteFile(filepath.Join(stageDir, "README-安装说明.txt"), []byte(dmgReadme), 0o644)
 		macOSDMGMutex.Lock()
 		hdiErr := runMacOSHdiutilCreate(repoRoot, stageDir, dmgPath)
 		macOSDMGMutex.Unlock()
 		if hdiErr != nil {
-			fmt.Fprintf(os.Stderr, "[macos build-dmg] hdiutil 创建 DMG 失败: %v\n", hdiErr)
+			fmt.Fprint(os.Stderr, i18n.T("cliRelease.pkgbuild.macDmgHdiutilFailed", hdiErr))
 			return 1
 		}
 		if profile := strings.TrimSpace(os.Getenv("APPLE_NOTARY_PROFILE")); profile != "" {
 			if err := cliutil.RunStreaming(repoRoot, nil, "xcrun", "notarytool", "submit", dmgPath, "--keychain-profile", profile, "--wait"); err != nil {
-				fmt.Fprintf(os.Stderr, "[macos build-dmg] notarytool 公证失败: %v\n", err)
+				fmt.Fprint(os.Stderr, i18n.T("cliRelease.pkgbuild.macDmgNotaryFailed", err))
 				return 1
 			}
 			_ = cliutil.RunStreaming(repoRoot, nil, "xcrun", "stapler", "staple", dmgPath)
 		}
-		fmt.Printf("[macos build-dmg] DMG 打包完成 -> %s\n", dmgPath)
+		fmt.Print(i18n.T("cliRelease.pkgbuild.macDmgDone", dmgPath))
 	} else {
 		tgzPath := filepath.Join(instDir, fmt.Sprintf("MoteHalo-%s-darwin-%s.tar.gz", version, arch))
 		if err := createTarGzFromDir(appDir, tgzPath); err != nil {
-			fmt.Fprintf(os.Stderr, "[macos build-dmg] 归档 tar.gz 失败: %v\n", err)
+			fmt.Fprint(os.Stderr, i18n.T("cliRelease.pkgbuild.macDmgTarFailed", err))
 			return 1
 		}
-		fmt.Printf("[macos build-dmg] 当前非 macOS 宿主，已输出应用包归档 -> %s\n", tgzPath)
+		fmt.Print(i18n.T("cliRelease.pkgbuild.macDmgNonMacFallback", tgzPath))
 	}
 
 	macOSDMGMutex.Lock()
@@ -416,7 +423,7 @@ func runMacOSHdiutilCreate(repoRoot, stageDir, dmgPath string) error {
 			return nil
 		}
 		if attempt < 4 {
-			fmt.Fprintf(os.Stderr, "[macos build-dmg] hdiutil 第 %d 次失败 (%v)，2s 后重试...\n", attempt, lastErr)
+			fmt.Fprint(os.Stderr, i18n.T("cliRelease.pkgbuild.macDmgHdiutilRetry", attempt, lastErr))
 			time.Sleep(2 * time.Second)
 		}
 	}

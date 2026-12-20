@@ -11,6 +11,8 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+
+	"motehalo/backend/internal/core/i18n"
 )
 
 const maxExtractEntries = 64
@@ -35,7 +37,7 @@ func resolvePlatformAssetSuffix(goos, goarch string) (string, error) {
 	case "arm64":
 		archToken = "aarch64"
 	default:
-		return "", fmt.Errorf("暂不支持当前 CPU 架构自动下载: %s/%s", goos, goarch)
+		return "", errors.New(i18n.T("codex.gwArchUnsupported", goos, goarch))
 	}
 	switch goos {
 	case "windows":
@@ -45,7 +47,7 @@ func resolvePlatformAssetSuffix(goos, goarch string) (string, error) {
 	case "linux":
 		return fmt.Sprintf("_linux_%s.tar.gz", archToken), nil
 	default:
-		return "", fmt.Errorf("暂不支持当前操作系统自动下载: %s/%s", goos, goarch)
+		return "", errors.New(i18n.T("codex.gwOSUnsupported", goos, goarch))
 	}
 }
 
@@ -66,7 +68,7 @@ func SelectReleaseAsset(rel Release, goos, goarch string) (ReleaseAsset, Release
 		}
 	}
 	if binAsset.DownloadURL == "" {
-		return ReleaseAsset{}, ReleaseAsset{}, fmt.Errorf("未在 %s 找到适配 %s/%s 的预编译包", rel.TagName, goos, goarch)
+		return ReleaseAsset{}, ReleaseAsset{}, errors.New(i18n.T("codex.gwNoAssetForPlatform", rel.TagName, goos, goarch))
 	}
 	return binAsset, checksumAsset, nil
 }
@@ -113,20 +115,20 @@ func ExtractBinary(assetName string, archiveBytes []byte, goos string) ([]byte, 
 	if strings.HasSuffix(low, ".tar.gz") || strings.HasSuffix(low, ".tgz") {
 		return extractFromTarGz(archiveBytes, goos)
 	}
-	return nil, fmt.Errorf("不支持的归档格式: %s", assetName)
+	return nil, errors.New(i18n.T("codex.gwUnsupportedArchive", assetName))
 }
 
 func extractFromZip(data []byte, goos string) ([]byte, error) {
 	zr, err := zip.NewReader(bytes.NewReader(data), int64(len(data)))
 	if err != nil {
-		return nil, fmt.Errorf("解析 ZIP 归档失败: %w", err)
+		return nil, fmt.Errorf("%s: %w", i18n.T("codex.gwParseZipFailed"), err)
 	}
 	if len(zr.File) > maxExtractEntries {
-		return nil, errors.New("ZIP 归档条目数量超出安全上限")
+		return nil, errors.New(i18n.T("codex.gwZipTooManyEntries"))
 	}
 	for _, f := range zr.File {
 		if !isSafeArchivePath(f.Name) {
-			return nil, fmt.Errorf("拦截到不安全的归档路径: %s", f.Name)
+			return nil, errors.New(i18n.T("codex.gwUnsafeArchivePath", f.Name))
 		}
 		if f.FileInfo().IsDir() || f.Mode()&os.ModeSymlink != 0 || !isTargetBinaryEntry(f.Name, goos) {
 			continue
@@ -141,17 +143,17 @@ func extractFromZip(data []byte, goos string) ([]byte, error) {
 			return nil, rErr
 		}
 		if int64(len(content)) > maxExtractFileBytes {
-			return nil, errors.New("解压产物超出单文件大小上限")
+			return nil, errors.New(i18n.T("codex.gwExtractedTooLarge"))
 		}
 		return content, nil
 	}
-	return nil, errors.New("归档内未找到 CLIProxyAPI 可执行文件")
+	return nil, errors.New(i18n.T("codex.gwBinaryMissingInZip"))
 }
 
 func extractFromTarGz(data []byte, goos string) ([]byte, error) {
 	gzr, err := gzip.NewReader(bytes.NewReader(data))
 	if err != nil {
-		return nil, fmt.Errorf("解析 tar.gz 归档失败: %w", err)
+		return nil, fmt.Errorf("%s: %w", i18n.T("codex.gwParseTarGzFailed"), err)
 	}
 	defer gzr.Close()
 	tr := tar.NewReader(gzr)
@@ -166,10 +168,10 @@ func extractFromTarGz(data []byte, goos string) ([]byte, error) {
 		}
 		count++
 		if count > maxExtractEntries {
-			return nil, errors.New("tar.gz 归档条目数量超出安全上限")
+			return nil, errors.New(i18n.T("codex.gwTarGzTooManyEntries"))
 		}
 		if !isSafeArchivePath(hdr.Name) {
-			return nil, fmt.Errorf("拦截到不安全的归档路径: %s", hdr.Name)
+			return nil, errors.New(i18n.T("codex.gwUnsafeArchivePath", hdr.Name))
 		}
 		if hdr.Typeflag != tar.TypeReg || !isTargetBinaryEntry(hdr.Name, goos) {
 			continue
@@ -179,9 +181,9 @@ func extractFromTarGz(data []byte, goos string) ([]byte, error) {
 			return nil, rErr
 		}
 		if int64(len(content)) > maxExtractFileBytes {
-			return nil, errors.New("解压产物超出单文件大小上限")
+			return nil, errors.New(i18n.T("codex.gwExtractedTooLarge"))
 		}
 		return content, nil
 	}
-	return nil, errors.New("tar.gz 归档内未找到 CLIProxyAPI 可执行文件")
+	return nil, errors.New(i18n.T("codex.gwBinaryMissingInTarGz"))
 }

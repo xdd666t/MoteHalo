@@ -1,6 +1,8 @@
+import "../../locales/zh-CN";
 import React, { useState } from "react";
 import { KeyRound, Plus, Shield, Trash2 } from "lucide-react";
 import { MoteHaloBadge, MoteHaloButton, MoteHaloDialogFrame, MoteHaloInput, MoteHaloProgressBar, showMoteHaloToast } from "@motehalo/core-design-system";
+import { t, useAppLocale } from "@motehalo/core-i18n";
 import { ClientPolicyModal } from "../connect/ClientPolicyModal";
 import { DoctorPanel } from "../connect/DoctorPanel";
 import { QuickConnectPanel } from "../connect/QuickConnectPanel";
@@ -27,6 +29,7 @@ export const CodexRevProxyAccessTab: React.FC<CodexRevProxyAccessTabProps> = ({
   controller,
   onOpenOAuthBind,
 }) => {
+  useAppLocale();
   // @ephemeral-state: 新建/改名/移除弹窗与客户端策略弹窗的临时状态
   const [draft, setDraft] = useState<RevProxyClientPatch | null>(null);
   const [policyClient, setPolicyClient] = useState<RevProxyClient | null>(null);
@@ -36,8 +39,8 @@ export const CodexRevProxyAccessTab: React.FC<CodexRevProxyAccessTabProps> = ({
     const res = await controller.updateClient(patch);
     if (res) {
       setDraft(null);
-      if (patch.action === "create") showMoteHaloToast("已创建客户端专属密钥");
-      else if (patch.action === "policy") showMoteHaloToast("客户端策略已实时生效");
+      if (patch.action === "create") showMoteHaloToast(t("codex:revproxy.tabs.access.created"));
+      else if (patch.action === "policy") showMoteHaloToast(t("codex:revproxy.tabs.access.policyApplied"));
     }
   };
 
@@ -53,11 +56,11 @@ export const CodexRevProxyAccessTab: React.FC<CodexRevProxyAccessTabProps> = ({
         <div className="rp-title">
           <div className="flex items-center gap-2">
             <KeyRound size={14} className="text-accent-ink" />
-            <h3>客户端密钥与预算管控</h3>
-            <MoteHaloBadge tone="neutral">{snapshot.config.clients.length} 个客户端</MoteHaloBadge>
+            <h3>{t("codex:revproxy.tabs.access.title")}</h3>
+            <MoteHaloBadge tone="neutral">{t("codex:revproxy.tabs.access.count", { count: snapshot.config.clients.length })}</MoteHaloBadge>
           </div>
           <MoteHaloButton size="sm" variant="secondary" icon={<Plus size={12} />} disabled={busy} onClick={() => setDraft({ action: "create", name: "" })}>
-            添加客户端
+            {t("codex:revproxy.tabs.access.addClient")}
           </MoteHaloButton>
         </div>
 
@@ -71,15 +74,15 @@ export const CodexRevProxyAccessTab: React.FC<CodexRevProxyAccessTabProps> = ({
                 <div className="min-w-0 flex-1">
                   <div className="flex flex-wrap items-center gap-1.5">
                     <span className="truncate text-xs font-semibold">{c.name}</span>
-                    {!c.enabled && <MoteHaloBadge tone="neutral">已停用</MoteHaloBadge>}
-                    {hasLimits && <MoteHaloBadge tone="accent">已设策略</MoteHaloBadge>}
+                    {!c.enabled && <MoteHaloBadge tone="neutral">{t("codex:revproxy.tabs.access.disabled")}</MoteHaloBadge>}
+                    {hasLimits && <MoteHaloBadge tone="accent">{t("codex:revproxy.tabs.access.hasLimits")}</MoteHaloBadge>}
                     {c.defaultServiceTier === "priority" && <MoteHaloBadge tone="warning">Fast</MoteHaloBadge>}
                   </div>
                   <div className="mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-0.5 font-mono text-[11px]" style={{ color: "var(--motehalo-text-tertiary)" }}>
-                    <span>今日 {formatCompactTokens(c.dayTokens ?? 0)} Token · {formatUsd(c.dayCostUsd ?? 0)}</span>
-                    {c.dailyCostLimitUsd ? <span>日上限 {formatUsd(c.dailyCostLimitUsd)}</span> : null}
-                    {c.monthlyCostLimitUsd ? <span>月 {formatUsd(c.monthCostUsd ?? 0)}/{formatUsd(c.monthlyCostLimitUsd)}</span> : null}
-                    {c.allowedModels?.length ? <span>模型限 {c.allowedModels.join(", ")}</span> : null}
+                    <span>{t("codex:revproxy.tabs.access.todayStats", { tokens: formatCompactTokens(c.dayTokens ?? 0), cost: formatUsd(c.dayCostUsd ?? 0) })}</span>
+                    {c.dailyCostLimitUsd ? <span>{t("codex:revproxy.tabs.access.dayLimit", { cost: formatUsd(c.dailyCostLimitUsd) })}</span> : null}
+                    {c.monthlyCostLimitUsd ? <span>{t("codex:revproxy.tabs.access.monthLimit", { used: formatUsd(c.monthCostUsd ?? 0), limit: formatUsd(c.monthlyCostLimitUsd) })}</span> : null}
+                    {c.allowedModels?.length ? <span>{t("codex:revproxy.tabs.access.modelLimit", { models: c.allowedModels.join(", ") })}</span> : null}
                   </div>
                   {(c.dailyCostLimitUsd || c.monthlyCostLimitUsd) && (
                     <div className="mt-1.5 max-w-64">
@@ -94,21 +97,21 @@ export const CodexRevProxyAccessTab: React.FC<CodexRevProxyAccessTabProps> = ({
 
                 <div className="flex shrink-0 flex-wrap items-center gap-1.5">
                   <MoteHaloButton size="sm" variant="secondary" disabled={busy || !c.enabled} onClick={() => void controller.copyApiKey(c.id)}>
-                    复制密钥
+                    {t("codex:revproxy.tabs.access.copyKey")}
                   </MoteHaloButton>
                   {c.id !== "default" && (
                     <>
                       <MoteHaloButton size="sm" variant="secondary" icon={<Shield size={11} />} disabled={busy} onClick={() => setPolicyClient(c)}>
-                        策略
+                        {t("codex:revproxy.tabs.access.policy")}
                       </MoteHaloButton>
                       <MoteHaloButton size="sm" variant="secondary" disabled={busy} onClick={() => setDraft({ action: "rename", id: c.id, name: c.name })}>
-                        改名
+                        {t("codex:revproxy.tabs.access.rename")}
                       </MoteHaloButton>
                       <MoteHaloButton size="sm" variant="secondary" disabled={busy} onClick={() => void submitClient({ action: "toggle", id: c.id, enabled: !c.enabled })}>
-                        {c.enabled ? "停用" : "启用"}
+                        {c.enabled ? t("codex:revproxy.tabs.access.disable") : t("codex:revproxy.tabs.access.enable")}
                       </MoteHaloButton>
                       <MoteHaloButton size="sm" variant="danger" icon={<Trash2 size={11} />} disabled={busy} onClick={() => setDraft({ action: "remove", id: c.id, name: c.name })}>
-                        移除
+                        {t("codex:revproxy.tabs.access.remove")}
                       </MoteHaloButton>
                     </>
                   )}
@@ -150,7 +153,7 @@ export const CodexRevProxyAccessTab: React.FC<CodexRevProxyAccessTabProps> = ({
       <MoteHaloDialogFrame
         size="sm"
         tier="confirm"
-        title={draft?.action === "remove" ? "移除客户端密钥？" : draft?.action === "rename" ? "重命名客户端" : "新建客户端密钥"}
+        title={draft?.action === "remove" ? t("codex:revproxy.tabs.access.removeTitle") : draft?.action === "rename" ? t("codex:revproxy.tabs.access.renameTitle") : t("codex:revproxy.tabs.access.createTitle")}
         open={Boolean(draft)}
         onClose={() => setDraft(null)}
         footer={
@@ -160,15 +163,15 @@ export const CodexRevProxyAccessTab: React.FC<CodexRevProxyAccessTabProps> = ({
             disabled={busy || (draft?.action !== "remove" && !draft?.name?.trim())}
             onClick={() => draft && void submitClient(draft)}
           >
-            确认
+            {t("codex:revproxy.tabs.access.confirm")}
           </MoteHaloButton>
         }
       >
         {draft?.action === "remove" ? (
-          <p className="text-xs">移除后「{draft.name}」的密钥将立即失效，历史统计仍会保留。</p>
+          <p className="text-xs">{t("codex:revproxy.tabs.access.removeDesc", { name: draft.name ?? "" })}</p>
         ) : (
           <MoteHaloInput
-            placeholder="例如 OpenCode / Claude Code / Cursor"
+            placeholder={t("codex:revproxy.tabs.access.namePlaceholder")}
             value={draft?.name ?? ""}
             onChange={(e) => draft && setDraft({ ...draft, name: e.target.value })}
           />

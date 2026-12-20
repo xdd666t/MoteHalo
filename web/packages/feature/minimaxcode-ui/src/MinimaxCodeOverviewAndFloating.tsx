@@ -1,6 +1,8 @@
+import "./locales/zh-CN";
 import React from "react";
 import { Clock, Loader2 } from "lucide-react";
 import { MoteHaloBadge, MoteHaloProgressBar, showMoteHaloToast } from "@motehalo/core-design-system";
+import { t, useAppLocale } from "@motehalo/core-i18n";
 import {
   formatRemainingDuration,
   maskIdentity,
@@ -66,6 +68,7 @@ const MiniCell: React.FC<{
 export const ActiveMinimaxCodeSummary: React.FC<{
   readonly ctx: PlatformOverviewBodyContext<MinimaxCodePayload, MinimaxCodeQuota>;
 }> = ({ ctx }) => {
+  useAppLocale();
   const { account, privacyMode, nowMs } = ctx;
   const p = account.payload ?? { region: account.partitionKey || "cn" };
   const q = account.quota;
@@ -73,10 +76,10 @@ export const ActiveMinimaxCodeSummary: React.FC<{
   const plan = (account.projection?.planLabel || q?.plan || p.planType || "FREE").toUpperCase();
   const hint =
     q?.resetAtMs && q.resetAtMs > nowMs
-      ? `${formatRemainingDuration(q.resetAtMs, nowMs)}后重置`
+      ? t("minimaxcode:common.resetIn", { wait: formatRemainingDuration(q.resetAtMs, nowMs) })
       : p.checkin?.checkedInToday
-        ? "今日已签"
-        : "正常";
+        ? t("minimaxcode:card.checkedInToday")
+        : t("minimaxcode:common.normal");
 
   return (
     <div className="flex flex-col gap-2">
@@ -90,10 +93,10 @@ export const ActiveMinimaxCodeSummary: React.FC<{
         </div>
       </div>
       {q?.hasUsage ? (
-        <MiniCell label="套餐积分" pct={q.remainingPercent} hint={hint} />
+        <MiniCell label={t("minimaxcode:overview.planCredits")} pct={q.remainingPercent} hint={hint} />
       ) : (
         <div className="text-[11px]" style={{ color: "var(--motehalo-text-tertiary)" }}>
-          尚未拉取配额，点击右上角刷新
+          {t("minimaxcode:overview.noQuotaHint")}
         </div>
       )}
     </div>
@@ -103,12 +106,16 @@ export const ActiveMinimaxCodeSummary: React.FC<{
 export const FloatingMinimaxCodeBody: React.FC<{
   readonly ctx: PlatformOverviewBodyContext<MinimaxCodePayload, MinimaxCodeQuota>;
 }> = ({ ctx }) => {
+  useAppLocale();
   const { account, privacyMode, nowMs, refreshing } = ctx;
   const p = account.payload ?? { region: account.partitionKey || "cn" };
   const q = account.quota;
   const regLabel = formatMinimaxRegionLabel(p.region || account.partitionKey);
   const plan = (account.projection?.planLabel || q?.plan || p.planType || "FREE").toUpperCase();
-  const hint = q?.resetAtMs && q.resetAtMs > nowMs ? `${formatRemainingDuration(q.resetAtMs, nowMs)}后重置` : "正常";
+  const hint =
+    q?.resetAtMs && q.resetAtMs > nowMs
+      ? t("minimaxcode:common.resetIn", { wait: formatRemainingDuration(q.resetAtMs, nowMs) })
+      : t("minimaxcode:common.normal");
 
   return (
     <>
@@ -120,8 +127,8 @@ export const FloatingMinimaxCodeBody: React.FC<{
           {refreshing && (
             <span
               role="status"
-              title="正在刷新配额"
-              aria-label="正在刷新配额"
+              title={t("minimaxcode:common.refreshingQuota")}
+              aria-label={t("minimaxcode:common.refreshingQuota")}
               data-testid="popover-active-refresh-spinner"
               className="inline-flex shrink-0 items-center"
             >
@@ -135,7 +142,7 @@ export const FloatingMinimaxCodeBody: React.FC<{
         <MiniCell label={regLabel} pct={q.remainingPercent} hint={hint} compact />
       ) : (
         <div className="text-[11px]" style={{ color: "var(--motehalo-text-tertiary)" }}>
-          待刷新配额
+          {t("minimaxcode:common.pendingRefreshQuota")}
         </div>
       )}
     </>
@@ -167,6 +174,7 @@ export const MinimaxCodeRegionFilterExtra: React.FC<{
 export const MinimaxCodeCheckinToolbarExtra: React.FC<{
   readonly ctx: PlatformToolbarRenderContext<MinimaxCodePayload, MinimaxCodeQuota, MinimaxCodeSettings>;
 }> = ({ ctx }) => {
+  useAppLocale();
   const batchBusy = useAIStore((s) => s.batchBusy);
   const performCheckinAll = useAIStore((s) => s.performCheckinAll);
   const subTab = useAIStore((s) => s.platformSubTabs.minimaxcode ?? "accounts");
@@ -175,18 +183,22 @@ export const MinimaxCodeCheckinToolbarExtra: React.FC<{
     <PlatformCheckinAllButton
       context={{
         busy: batchBusy,
-        label: "一键签到",
+        label: t("minimaxcode:overview.checkinAllBtn"),
         testId: "ai-checkin-all-minimaxcode",
         onCheckinAll: () =>
           void performCheckinAll("minimaxcode", "manual")
             .then((rec) => {
               showMoteHaloToast(
-                `MiniMax Code 签到完成：成功 ${rec.successCount} · 已签 ${rec.alreadyCheckedCount} · 失败 ${rec.failedCount}`,
+                t("minimaxcode:overview.checkinAllDone", {
+                  ok: rec.successCount,
+                  already: rec.alreadyCheckedCount,
+                  fail: rec.failedCount,
+                }),
                 { tone: rec.failedCount > 0 ? "warning" : "success" },
               );
             })
             .catch((e) =>
-              showMoteHaloToast(e instanceof Error ? e.message : "批量签到失败", { tone: "error" }),
+              showMoteHaloToast(e instanceof Error ? e.message : t("minimaxcode:overview.checkinAllFailed"), { tone: "error" }),
             ),
       }}
     />
@@ -196,11 +208,12 @@ export const MinimaxCodeCheckinToolbarExtra: React.FC<{
 export const MinimaxCodePartitionPickerExtra: React.FC<{
   readonly ctx: PlatformImportTabExtraContext;
 }> = ({ ctx }) => {
+  useAppLocale();
   const active = ctx.partitionKey || "cn";
   return (
     <div className="flex flex-col gap-1.5">
       <div className="text-[11px] font-medium" style={{ color: "var(--motehalo-text-secondary)" }}>
-        目标区域（国内 CN / 国际 EN）
+        {t("minimaxcode:overview.pickerLabel")}
       </div>
       <div className="grid grid-cols-2 gap-2">
         {MINIMAXCODE_PARTITION_OPTIONS.map((opt) => {

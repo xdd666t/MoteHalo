@@ -4,12 +4,12 @@ package hub
 
 import (
 	"context"
-	"fmt"
 	"path/filepath"
 	"strconv"
 	"strings"
 	"time"
 
+	"motehalo/backend/internal/core/i18n"
 	"motehalo/backend/internal/core/process"
 )
 
@@ -89,7 +89,7 @@ func StopMacSharedHubs(ctx context.Context, hubs []Snapshot) ([]Snapshot, []stri
 	var warns []string
 	for _, h := range hubs {
 		if err := process.StopProcessTreeByPIDs(ctx, []uint32{h.PID}, false, 5*time.Second); err != nil {
-			warns = append(warns, fmt.Sprintf("停止 Antigravity Hub (PID %d) 失败: %v", h.PID, err))
+			warns = append(warns, i18n.T("antigravity.stopHubFailed", h.PID, err))
 			continue
 		}
 		if !h.IDEOwned {
@@ -107,14 +107,14 @@ func RestartMacSharedHubs(ctx context.Context, hubs []Snapshot) []string {
 			Args:       h.Args,
 		})
 		if err != nil {
-			warns = append(warns, fmt.Sprintf("重启 Antigravity Hub 失败: %v", err))
+			warns = append(warns, i18n.T("antigravity.restartHubFailed", err))
 			continue
 		}
 		if pid <= 0 {
 			continue
 		}
 		if !waitForMacHubListener(ctx, uint32(pid), 5*time.Second) {
-			warns = append(warns, fmt.Sprintf("Antigravity Hub (PID %d) 重启后未在 5s 内监听端口", pid))
+			warns = append(warns, i18n.T("antigravity.hubRestartTimeout", pid))
 		}
 	}
 	return warns

@@ -2,10 +2,10 @@ package workbuddy
 
 import (
 	"context"
-	"fmt"
 
 	"motehalo/backend/internal/ai/hostenv"
 	"motehalo/backend/internal/ai/spi"
+	"motehalo/backend/internal/core/i18n"
 )
 
 func (p *Plugin) EvaluateAutoGuard(ctx context.Context, accs []spi.StoredAccount, activeID string, nowMs int64) spi.AutoSwitchDecision {
@@ -49,27 +49,27 @@ func (p *Plugin) evalAutoGuardCandidate(a spi.StoredAccount, cfg AlertConfig, st
 	proj := p.ProjectAccount(a, nowMs)
 	title := spi.NonEmptyOr(proj.Title, a.Identity)
 	if st.curPart != "" && decodePayload(a).Partition != st.curPart {
-		return nil, &spi.AutoSwitchSkippedAccount{ID: a.ID, Title: title, Reason: "wrong_partition", Detail: "渠道分区与当前活跃账号不同"}
+		return nil, &spi.AutoSwitchSkippedAccount{ID: a.ID, Title: title, Reason: "wrong_partition", Detail: i18n.T("workbuddy.wrongPartition")}
 	}
 	if !proj.EligibleForAuto {
-		return nil, &spi.AutoSwitchSkippedAccount{ID: a.ID, Title: title, Reason: "abnormal", Detail: spi.NonEmptyOr(proj.StatusWarning, "账号异常或需重新登录")}
+		return nil, &spi.AutoSwitchSkippedAccount{ID: a.ID, Title: title, Reason: "abnormal", Detail: spi.NonEmptyOr(proj.StatusWarning, i18n.T("workbuddy.accountAbnormalRelogin"))}
 	}
 	if skip := checkWBAutoGuardScope(a, title, cfg); skip != nil {
 		return nil, skip
 	}
 	cq := decodeQuota(a)
 	if cq == nil {
-		return nil, &spi.AutoSwitchSkippedAccount{ID: a.ID, Title: title, Reason: "low_quota", Detail: "尚未拉取积分数据"}
+		return nil, &spi.AutoSwitchSkippedAccount{ID: a.ID, Title: title, Reason: "low_quota", Detail: i18n.T("workbuddy.creditsNotFetched")}
 	}
 	candLeft := cq.TotalLeft
 	if cq.Unlimited {
 		candLeft = 1e9
 	}
 	if candLeft <= cfg.CreditLeftThreshold || (!st.activeAbnormal && st.hasCurQuota && candLeft <= st.curLeft) {
-		return nil, &spi.AutoSwitchSkippedAccount{ID: a.ID, Title: title, Reason: "low_quota", Detail: fmt.Sprintf("剩余积分 %s 未高于触发阈值", hostenv.FormatCompactCredits(cq.TotalLeft))}
+		return nil, &spi.AutoSwitchSkippedAccount{ID: a.ID, Title: title, Reason: "low_quota", Detail: i18n.T("workbuddy.creditsNotAboveThreshold", hostenv.FormatCompactCredits(cq.TotalLeft))}
 	}
 	if minCand > 0 && !cq.Unlimited && proj.RemainingPct != nil && *proj.RemainingPct < minCand {
-		return nil, &spi.AutoSwitchSkippedAccount{ID: a.ID, Title: title, Reason: "low_quota", Detail: fmt.Sprintf("剩余占比 %d%% < 最低起跳 %d%%", *proj.RemainingPct, minCand)}
+		return nil, &spi.AutoSwitchSkippedAccount{ID: a.ID, Title: title, Reason: "low_quota", Detail: i18n.T("workbuddy.remainingBelowMinJump", *proj.RemainingPct, minCand)}
 	}
 	cand := spi.AutoGuardCandidate{ID: a.ID, Score: candLeft, ExpiresAtMs: cq.NextExpiryAt, Priority: a.Priority, Unlimited: cq.Unlimited, Expiring: cq.Expiring24h > 0}
 	return &wbAutoGuardCandMeta{cand: cand, proj: proj}, nil
@@ -77,7 +77,7 @@ func (p *Plugin) evalAutoGuardCandidate(a spi.StoredAccount, cfg AlertConfig, st
 
 func checkWBAutoGuardScope(a spi.StoredAccount, title string, cfg AlertConfig) *spi.AutoSwitchSkippedAccount {
 	if cfg.ScopeMode == "group" && (cfg.CandidateGroupID == "" || a.GroupID != cfg.CandidateGroupID) {
-		return &spi.AutoSwitchSkippedAccount{ID: a.ID, Title: title, Reason: "out_of_scope", Detail: "不在指定候选分组内"}
+		return &spi.AutoSwitchSkippedAccount{ID: a.ID, Title: title, Reason: "out_of_scope", Detail: i18n.T("workbuddy.notInCandidateGroup")}
 	}
 	if cfg.ScopeMode == "selected" {
 		for _, id := range cfg.CandidateAccountIDs {
@@ -85,7 +85,7 @@ func checkWBAutoGuardScope(a spi.StoredAccount, title string, cfg AlertConfig) *
 				return nil
 			}
 		}
-		return &spi.AutoSwitchSkippedAccount{ID: a.ID, Title: title, Reason: "out_of_scope", Detail: "未入选指定账号池"}
+		return &spi.AutoSwitchSkippedAccount{ID: a.ID, Title: title, Reason: "out_of_scope", Detail: i18n.T("workbuddy.notInSelectedPool")}
 	}
 	return nil
 }
@@ -97,7 +97,7 @@ func (p *Plugin) InspectAutoGuard(ctx context.Context, accs []spi.StoredAccount,
 	insp := spi.AutoGuardInspection{
 		Enabled: cfg.AutoSwitchEnabled, ExecutionMode: execMode,
 		SelectionStrategy: spi.NormalizeAutoSwitchSelectionStrategy(cfg.SelectionStrategy),
-		TriggerHint:       fmt.Sprintf("剩余积分 ≤ %s", hostenv.FormatCompactCredits(cfg.CreditLeftThreshold)),
+		TriggerHint:       i18n.T("workbuddy.triggerCreditsLE", hostenv.FormatCompactCredits(cfg.CreditLeftThreshold)),
 	}
 	st := resolveActiveGuardState(accs, activeID)
 	minCand := spi.ClampMinCandidateRemaining(cfg.MinCandidateRemaining)
@@ -148,7 +148,7 @@ func resolveWBAutoSwitchTrigger(cfg AlertConfig, st wbActiveGuardState) (string,
 		return st.brokenReason, true
 	}
 	if q := decodeQuota(*st.cur); q != nil && !q.Unlimited && q.TotalLeft <= cfg.CreditLeftThreshold {
-		return fmt.Sprintf("WorkBuddy 剩余积分 %.0f ≤ 阈值 %.0f", q.TotalLeft, cfg.CreditLeftThreshold),
+		return i18n.T("workbuddy.creditsBelowThresholdReason", q.TotalLeft, cfg.CreditLeftThreshold),
 			q.TotalLeft <= 0 && spi.EffectiveUrgentBypass(cfg.UrgentBypassCooldown)
 	}
 	return "", false

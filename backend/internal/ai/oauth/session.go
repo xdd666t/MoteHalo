@@ -17,6 +17,7 @@ import (
 	"time"
 
 	"motehalo/backend/internal/ai/spi"
+	"motehalo/backend/internal/core/i18n"
 )
 
 const ExternalOAuthClientsFileName = "oauth_clients.json"
@@ -190,7 +191,7 @@ func SpawnLoopbackServer(
 	if ln == nil {
 		ln, err = net.Listen("tcp", "127.0.0.1:0")
 		if err != nil {
-			return 0, fmt.Errorf("启动本机 OAuth 回调监听失败: %w", err)
+			return 0, fmt.Errorf("%s", i18n.T("ai.oauth.loopbackListenErr", i18n.Vars{"err": err}))
 		}
 	}
 	actualPort := ln.Addr().(*net.TCPAddr).Port
@@ -201,10 +202,10 @@ func SpawnLoopbackServer(
 		ok, msg := onCallback(req.URL.Query())
 		w.Header().Set("Content-Type", "text/html; charset=utf-8")
 		if ok {
-			_, _ = w.Write([]byte("<!doctype html><html><meta charset='utf-8'><body style='font-family:system-ui;padding:32px;text-align:center'><h2>授权成功</h2><p>" + msg + "</p><p>您可以关闭此标签页并返回 MoteHalo。</p></body></html>"))
+			_, _ = w.Write([]byte("<!doctype html><html><meta charset='utf-8'><body style='font-family:system-ui;padding:32px;text-align:center'><h2>" + i18n.T("ai.oauth.authSuccessTitle") + "</h2><p>" + msg + "</p><p>" + i18n.T("ai.oauth.authCloseHint") + "</p></body></html>"))
 		} else {
 			w.WriteHeader(http.StatusBadRequest)
-			_, _ = w.Write([]byte("<!doctype html><html><meta charset='utf-8'><body style='font-family:system-ui;padding:32px;text-align:center'><h2>授权未完成</h2><p>" + msg + "</p></body></html>"))
+			_, _ = w.Write([]byte("<!doctype html><html><meta charset='utf-8'><body style='font-family:system-ui;padding:32px;text-align:center'><h2>" + i18n.T("ai.oauth.authFailedTitle") + "</h2><p>" + msg + "</p></body></html>"))
 		}
 		once.Do(func() {
 			go func() {
@@ -238,9 +239,9 @@ func SpawnLoopbackListener(
 		w.Header().Set("Content-Type", "text/html; charset=utf-8")
 		if err != nil {
 			w.WriteHeader(http.StatusBadRequest)
-			_, _ = fmt.Fprintf(w, "<!doctype html><html><meta charset='utf-8'><body style='font-family:system-ui;padding:40px;text-align:center'><h2>授权未完成</h2><p>%s</p></body></html>", err.Error())
+			_, _ = fmt.Fprintf(w, "<!doctype html><html><meta charset='utf-8'><body style='font-family:system-ui;padding:40px;text-align:center'><h2>%s</h2><p>%s</p></body></html>", i18n.T("ai.oauth.authFailedTitle"), err.Error())
 		} else {
-			_, _ = fmt.Fprintf(w, "<!doctype html><html><meta charset='utf-8'><body style='font-family:system-ui;padding:40px;text-align:center'><h2>授权成功</h2><p>已导入账号 %s，可关闭此标签页返回 MoteHalo。</p></body></html>", label)
+			_, _ = fmt.Fprintf(w, "<!doctype html><html><meta charset='utf-8'><body style='font-family:system-ui;padding:40px;text-align:center'><h2>%s</h2><p>%s</p></body></html>", i18n.T("ai.oauth.authSuccessTitle"), i18n.T("ai.oauth.authImportedHint", i18n.Vars{"label": label}))
 		}
 		once.Do(func() {
 			go func() {

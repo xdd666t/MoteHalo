@@ -1,3 +1,5 @@
+import "./locales/zh-CN";
+import { t } from "@motehalo/core-i18n";
 import type { TraeVariant } from "./types";
 
 export function isTraeCNVariant(variant?: string): boolean {
@@ -8,15 +10,15 @@ export function isTraeCNVariant(variant?: string): boolean {
 export function formatTraeVariantLabel(variant?: string): string {
   switch ((variant ?? "").trim().toLowerCase()) {
     case "trae_cn":
-      return "国内版";
+      return t("trae:variant.cnShort");
     case "trae":
-      return "国际版";
+      return t("trae:variant.globalShort");
     case "trae_solo_cn":
-      return "SOLO 国内";
+      return t("trae:variant.soloCnShort");
     case "trae_solo":
-      return "SOLO 国际";
+      return t("trae:variant.soloGlobalShort");
     default:
-      return "国内版";
+      return t("trae:variant.cnShort");
   }
 }
 
@@ -26,8 +28,28 @@ export function formatUSD(val: number | undefined): string {
 }
 
 export const TraeVariantOptions: readonly { readonly id: TraeVariant; readonly label: string }[] = [
-  { id: "trae_cn", label: "国内版 (CN)" },
-  { id: "trae", label: "国际版" },
-  { id: "trae_solo_cn", label: "SOLO 国内" },
-  { id: "trae_solo", label: "SOLO 国际" },
+  {
+    id: "trae_cn",
+    get label() {
+      return t("trae:variant.cnOption");
+    },
+  },
+  {
+    id: "trae",
+    get label() {
+      return t("trae:variant.globalOption");
+    },
+  },
+  {
+    id: "trae_solo_cn",
+    get label() {
+      return t("trae:variant.soloCnShort");
+    },
+  },
+  {
+    id: "trae_solo",
+    get label() {
+      return t("trae:variant.soloGlobalShort");
+    },
+  },
 ];

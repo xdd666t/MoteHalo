@@ -12,6 +12,7 @@ import (
 
 	"motehalo/backend/internal/ai/spi"
 	"motehalo/backend/internal/ai/store/usageprefs"
+	"motehalo/backend/internal/core/i18n"
 )
 
 // GetAccountUsagePref 读取单个账号独立的用量展示配置。
@@ -34,11 +35,11 @@ func (e *Engine) ListAccountUsagePrefs(ctx context.Context, platformID string) m
 // SetAccountUsagePref 持久化更新单个账号独立用量配置，并跨窗口广播联动刷新卡片。
 func (e *Engine) SetAccountUsagePref(ctx context.Context, patch spi.AccountUsagePrefPatch) (spi.AccountUsagePref, error) {
 	if e == nil || e.repo == nil {
-		return spi.AccountUsagePref{}, errors.New("用量引擎尚未初始化")
+		return spi.AccountUsagePref{}, errors.New(i18n.T("ai.usage.engineNotInit"))
 	}
 	plat := strings.ToLower(strings.TrimSpace(patch.Platform))
 	if plat == "" {
-		return spi.AccountUsagePref{}, errors.New("平台标识不能为空")
+		return spi.AccountUsagePref{}, errors.New(i18n.T("ai.usage.platformRequired"))
 	}
 	patch.Platform = plat
 	saved, err := e.repo.PatchAccountUsagePref(ctx, patch)
@@ -57,7 +58,7 @@ func (e *Engine) SetAccountUsagePref(ctx context.Context, patch spi.AccountUsage
 // GetRecoveryStatus 执行零重 I/O 的本机历史数据源探针，判定重装或新机后是否应弹出扫描确认弹窗。
 func (e *Engine) GetRecoveryStatus(ctx context.Context, scope string) (spi.UsageRecoveryStatus, error) {
 	if e == nil || e.host == nil || e.repo == nil {
-		return spi.UsageRecoveryStatus{}, errors.New("用量引擎尚未初始化")
+		return spi.UsageRecoveryStatus{}, errors.New(i18n.T("ai.usage.engineNotInit"))
 	}
 	sc := strings.ToLower(strings.TrimSpace(scope))
 	nowMs := time.Now().UnixMilli()
@@ -345,8 +346,8 @@ func (e *Engine) RunSilentBootstrapIfNeeded(ctx context.Context, scope string) (
 	if e.env != nil && e.env.Log != nil {
 		e.env.Log.Info(
 			"ai.usage",
-			"后台静默扫描本地记录完成: scope=%s platforms=%d events=%d attributed=%d calibrated=%d",
-			sc, len(out.Platforms), out.TotalEvents, out.TotalAttributed, out.TotalCalibrated,
+			"%s",
+			i18n.T("ai.usage.silentBootstrapLog", i18n.Vars{"scope": sc, "platforms": len(out.Platforms), "events": out.TotalEvents, "attributed": out.TotalAttributed, "calibrated": out.TotalCalibrated}),
 		)
 	}
 	return out, len(out.Platforms) > 0
@@ -363,7 +364,7 @@ func (e *Engine) CancelTask(taskID string) bool {
 // RunRecoveryScan 执行历史记录扫描、四级归属回溯与周额校准重建，完成后自动切入增量模式。
 func (e *Engine) RunRecoveryScan(parent context.Context, req spi.UsageRecoveryRunReq) (spi.UsageRecoveryRunResult, error) {
 	if e == nil || e.host == nil || e.repo == nil {
-		return spi.UsageRecoveryRunResult{}, errors.New("用量引擎尚未初始化")
+		return spi.UsageRecoveryRunResult{}, errors.New(i18n.T("ai.usage.engineNotInit"))
 	}
 	if parent == nil {
 		parent = context.Background()
@@ -420,7 +421,7 @@ func (e *Engine) RunRecoveryScan(parent context.Context, req spi.UsageRecoveryRu
 				TaskID: taskID, Kind: "usage_recovery", Platform: plat,
 				CurrentLabel: label, Label: label,
 				Done: idx, Completed: idx, Total: len(targets),
-				Status: "running", Message: fmt.Sprintf("正在扫描并校准 %s 本地记录 (%d/%d)", label, idx+1, len(targets)),
+				Status: "running", Message: i18n.T("ai.usage.scanProgress", i18n.Vars{"label": label, "cur": idx + 1, "total": len(targets)}),
 			})
 		}
 
@@ -440,19 +441,19 @@ func (e *Engine) RunRecoveryScan(parent context.Context, req spi.UsageRecoveryRu
 		out.Cancelled = true
 		if !req.Silent {
 			e.host.BroadcastProgress(spi.ProgressEvent{
-				TaskID: taskID, Kind: "usage_recovery", Label: "已终止扫描",
+				TaskID: taskID, Kind: "usage_recovery", Label: i18n.T("ai.usage.scanCancelledLabel"),
 				Done: len(out.Platforms), Completed: len(out.Platforms), Total: len(targets),
-				Succeeded: len(out.Platforms), Status: "cancelled", Message: "已终止扫描与校准",
+				Succeeded: len(out.Platforms), Status: "cancelled", Message: i18n.T("ai.usage.scanCancelledMsg"),
 			})
 		}
 		return out, nil
 	}
 	if !req.Silent {
 		e.host.BroadcastProgress(spi.ProgressEvent{
-			TaskID: taskID, Kind: "usage_recovery", Label: "本地记录扫描与额度校准完成",
+			TaskID: taskID, Kind: "usage_recovery", Label: i18n.T("ai.usage.scanDoneLabel"),
 			Done: len(targets), Completed: len(targets), Total: len(targets),
 			Succeeded: len(targets), Status: "completed",
-			Message: fmt.Sprintf("已扫描 %d 条记录，自动归属 %d 条，完成 %d 个账号周额校准", out.TotalEvents, out.TotalAttributed, out.TotalCalibrated),
+			Message: i18n.T("ai.usage.scanDoneMsg", i18n.Vars{"events": out.TotalEvents, "attributed": out.TotalAttributed, "calibrated": out.TotalCalibrated}),
 		})
 	}
 	return out, nil
@@ -546,7 +547,7 @@ func (e *Engine) AssignUnattributedEvents(ctx context.Context, platformID, targe
 	plat := strings.ToLower(strings.TrimSpace(platformID))
 	target := strings.ToLower(strings.TrimSpace(targetAccountKey))
 	if plat == "" || target == "" {
-		return spi.UsageRecoveryRunResult{}, errors.New("平台与目标账号不能为空")
+		return spi.UsageRecoveryRunResult{}, errors.New(i18n.T("ai.usage.assignRequired"))
 	}
 	plug, uc, err := e.resolvePlugin(plat)
 	if err != nil {

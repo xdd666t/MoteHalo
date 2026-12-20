@@ -14,6 +14,7 @@ import (
 	_ "modernc.org/sqlite"
 
 	"motehalo/backend/internal/ai/hostenv"
+	"motehalo/backend/internal/core/i18n"
 )
 
 const (
@@ -150,11 +151,11 @@ func TransferWorkspaceSessionState(userDataDir, sourceUID, targetUID, backupRoot
 
 func validateTraeUID(uid string) error {
 	if strings.TrimSpace(uid) == "" || strings.TrimSpace(uid) != uid || len(uid) > 256 {
-		return errors.New("Trae 用户 ID 为空、过长或包含首尾空白")
+		return errors.New(i18n.T("trae.invalidUIDLength"))
 	}
 	for _, r := range uid {
 		if r < 32 || r == 127 {
-			return errors.New("Trae 用户 ID 包含非法控制字符")
+			return errors.New(i18n.T("trae.invalidUIDControlChars"))
 		}
 	}
 	return nil

@@ -2,13 +2,14 @@ package hub
 
 import (
 	"context"
-	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
 	"time"
 
+	"motehalo/backend/internal/core/i18n"
 	"motehalo/backend/internal/core/process"
+	_ "motehalo/backend/internal/feature/antigravity/locales"
 )
 
 // ExternalSharedProcess 描述共享全局 Antigravity 凭据的后台进程（孤儿语言服务、Hub 或第三方 IDE 的 ACP/CLI 进程）。
@@ -201,7 +202,7 @@ func FormatExternalSharedSummary(procs []ExternalSharedProcess) string {
 	parts := make([]string, 0, len(order))
 	for _, label := range order {
 		if n := groups[label]; n > 1 {
-			parts = append(parts, fmt.Sprintf("%s (%d个)", label, n))
+			parts = append(parts, i18n.T("antigravity.processCountItem", label, n))
 		} else {
 			parts = append(parts, label)
 		}
@@ -221,7 +222,7 @@ func StopOrphanAntigravityServers(ctx context.Context, includeExternalACP bool) 
 	}
 	summary = FormatExternalSharedSummary(procs)
 	if err := process.StopProcessTreeByPIDs(ctx, pids, false, 6*time.Second); err != nil {
-		warns = append(warns, fmt.Sprintf("清理残留 Antigravity 服务/外部 ACP 进程失败（%s）: %v", summary, err))
+		warns = append(warns, i18n.T("antigravity.cleanupOrphansFailed", summary, err))
 		return 0, summary, warns
 	}
 	return len(pids), summary, nil

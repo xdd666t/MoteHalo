@@ -1,3 +1,4 @@
+import "../locales/zh-CN";
 import React from "react";
 import {
   AlertTriangle,
@@ -12,6 +13,7 @@ import {
 } from "lucide-react";
 import { useAppEnvironment } from "@motehalo/app-desktop-ipc";
 import { MoteHaloButton, MoteHaloProgressBar } from "@motehalo/core-design-system";
+import { t, useAppLocale } from "@motehalo/core-i18n";
 import type { AgyCLIInstallStatus } from "../types";
 import {
   useAgyCliController,
@@ -31,15 +33,15 @@ function formatBytes(bytes: number): string {
 function phaseLabel(status: AgyCLIInstallStatus): string {
   switch (status.phase) {
     case "checking":
-      return "正在检测本机环境与官方版本...";
+      return t("antigravity:cli.phaseChecking");
     case "downloading":
       return status.targetVersion
-        ? `正在下载官方 agy v${status.targetVersion}...`
-        : "正在下载官方 agy CLI...";
+        ? t("antigravity:cli.phaseDownloadingVersion", { version: status.targetVersion })
+        : t("antigravity:cli.phaseDownloading");
     case "verifying":
-      return "正在校验 SHA-512 完整性...";
+      return t("antigravity:cli.phaseVerifying");
     case "installing":
-      return "正在原子落位并自检 --version...";
+      return t("antigravity:cli.phaseInstalling");
     default:
       return "";
   }
@@ -50,17 +52,17 @@ function friendlyErrorText(status: AgyCLIInstallStatus): string {
   switch (status.error) {
     case "ANTIGRAVITY_CLI_MANIFEST_DOWNLOAD_FAILED":
     case "ANTIGRAVITY_CLI_DOWNLOAD_FAILED":
-      return "下载官方 agy CLI 失败，请检查网络或系统代理后重试";
+      return t("antigravity:cli.errDownload");
     case "ANTIGRAVITY_CLI_INSTALL_TIMEOUT":
-      return "下载耗时超时，请点击重试（支持断点续传）";
+      return t("antigravity:cli.errTimeout");
     case "ANTIGRAVITY_CLI_CHECKSUM_MISMATCH":
-      return "下载文件 SHA-512 校验未通过，已自动丢弃，请重试";
+      return t("antigravity:cli.errChecksum");
     case "ANTIGRAVITY_CLI_PERMISSION_DENIED":
-      return "目标目录无写入权限或旧版 agy 可执行文件被占用";
+      return t("antigravity:cli.errPermission");
     case "ANTIGRAVITY_CLI_PROBE_FAILED":
-      return "二进制自检 --version 失败，请重试或手动指定路径";
+      return t("antigravity:cli.errProbe");
     default:
-      return status.error || "安装未完成，请重试或复制官方命令在终端安装";
+      return status.error || t("antigravity:cli.errFallback");
   }
 }
 
@@ -81,6 +83,7 @@ export const AntigravityCliFloatingCard: React.FC<AntigravityCliFloatingCardProp
   onCopyText,
   onRefreshAfterInstall,
 }) => {
+  useAppLocale();
   const env = useAppEnvironment();
   const ctxCtrl = useOptionalAgyCliController();
   const externalCtrl = controller ?? ctxCtrl;
@@ -157,17 +160,17 @@ export const AntigravityCliFloatingCard: React.FC<AntigravityCliFloatingCardProp
               style={{ color: "var(--motehalo-text-primary)" }}
             >
               {justInstalled
-                ? `官方 agy CLI ${status.installedVersion ? `v${status.installedVersion} ` : ""}已安装就绪`
+                ? t("antigravity:cli.titleReady", { version: status.installedVersion ? `v${status.installedVersion} ` : "" })
                 : isOutdated
-                  ? `agy CLI 版本过旧（当前 v${status.installedVersion || "?"}，需 ≥ v${status.minimumVersion}）`
-                  : "未检测到官方 Antigravity CLI (agy)"}
+                  ? t("antigravity:cli.titleOutdated", { installed: status.installedVersion || "?", min: status.minimumVersion })
+                  : t("antigravity:cli.titleMissing")}
             </div>
             <div className="text-[11px] leading-4" style={{ color: "var(--motehalo-text-tertiary)" }}>
               {justInstalled
-                ? "现在查额将自动走官方签名 CLI 隔离通道，更稳更安全。"
+                ? t("antigravity:cli.descReady")
                 : failed
                   ? friendlyErrorText(status)
-                  : "安装官方 agy CLI 可走原生签名通道查额，最大程度避免风控与 403 验证。"}
+                  : t("antigravity:cli.descDefault")}
             </div>
           </div>
         </div>
@@ -175,7 +178,7 @@ export const AntigravityCliFloatingCard: React.FC<AntigravityCliFloatingCardProp
           <button
             type="button"
             data-testid="agy-cli-floating-dismiss"
-            aria-label="关闭 agy CLI 安装提示"
+            aria-label={t("antigravity:cli.dismissAria")}
             onClick={() => ctrl.dismiss()}
             className="shrink-0 rounded p-0.5 cursor-pointer hover:bg-[var(--motehalo-surface-subtle)]"
             style={{ color: "var(--motehalo-text-tertiary)" }}
@@ -220,7 +223,7 @@ export const AntigravityCliFloatingCard: React.FC<AntigravityCliFloatingCardProp
                 void onRefreshAfterInstall();
               }}
             >
-              立即刷新额度
+              {t("antigravity:cli.refreshNow")}
             </MoteHaloButton>
           )
         ) : busy ? (
@@ -230,7 +233,7 @@ export const AntigravityCliFloatingCard: React.FC<AntigravityCliFloatingCardProp
             data-testid="agy-cli-cancel-btn"
             onClick={() => void ctrl.cancelInstall()}
           >
-            取消安装
+            {t("antigravity:cli.cancelInstall")}
           </MoteHaloButton>
         ) : (
           <>
@@ -241,9 +244,9 @@ export const AntigravityCliFloatingCard: React.FC<AntigravityCliFloatingCardProp
                     size="sm"
                     variant="ghost"
                     icon={<Copy size={12} />}
-                    onClick={() => void onCopyText(status.installCommand!, "官方安装命令")}
+                    onClick={() => void onCopyText(status.installCommand!, t("antigravity:cli.officialCmdLabel"))}
                   >
-                    复制命令
+                    {t("antigravity:cli.copyCmd")}
                   </MoteHaloButton>
                 )}
                 <MoteHaloButton
@@ -252,7 +255,7 @@ export const AntigravityCliFloatingCard: React.FC<AntigravityCliFloatingCardProp
                   icon={<RefreshCw size={12} />}
                   onClick={() => void ctrl.fetchStatus(true)}
                 >
-                  重检
+                  {t("antigravity:cli.recheck")}
                 </MoteHaloButton>
               </>
             )}
@@ -262,7 +265,7 @@ export const AntigravityCliFloatingCard: React.FC<AntigravityCliFloatingCardProp
               icon={<FolderOpen size={12} />}
               onClick={() => void handlePickManual()}
             >
-              手动指定
+              {t("antigravity:cli.pickManual")}
             </MoteHaloButton>
             {status.supported && (
               <MoteHaloButton
@@ -272,7 +275,7 @@ export const AntigravityCliFloatingCard: React.FC<AntigravityCliFloatingCardProp
                 icon={<Download size={12} />}
                 onClick={() => void ctrl.startInstall()}
               >
-                {failed ? "重试安装" : isOutdated ? "一键升级" : "一键安装"}
+                {t(failed ? "antigravity:cli.retryInstall" : isOutdated ? "antigravity:cli.upgradeNow" : "antigravity:cli.installNow")}
               </MoteHaloButton>
             )}
           </>

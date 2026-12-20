@@ -1,7 +1,9 @@
+import "./locales/zh-CN";
 import React, { useState } from "react";
 import { Clock, KeyRound, Loader2 } from "lucide-react";
 import { useAppEnvironment } from "@motehalo/app-desktop-ipc";
 import { MoteHaloBadge, MoteHaloButton, MoteHaloInput, MoteHaloProgressBar, showMoteHaloToast } from "@motehalo/core-design-system";
+import { t, useAppLocale } from "@motehalo/core-i18n";
 import {
   formatRemainingDuration,
   maskIdentity,
@@ -53,12 +55,15 @@ const MiniCell: React.FC<{
 export const ActiveWindsurfSummary: React.FC<{
   readonly ctx: PlatformOverviewBodyContext<WindsurfPayload, WindsurfQuota>;
 }> = ({ ctx }) => {
+  useAppLocale();
   const { account, privacyMode, nowMs } = ctx;
   const p = account.payload ?? {};
   const q = account.quota;
   const plan = (account.projection?.planLabel || q?.planName || p.planName || "FREE").toUpperCase();
   const hint =
-    q?.resetAtMs && q.resetAtMs > nowMs ? `${formatRemainingDuration(q.resetAtMs, nowMs)}后重置` : "正常";
+    q?.resetAtMs && q.resetAtMs > nowMs
+      ? t("windsurf:common.resetIn", { wait: formatRemainingDuration(q.resetAtMs, nowMs) })
+      : t("windsurf:common.normal");
 
   return (
     <div className="flex flex-col gap-2">
@@ -72,7 +77,7 @@ export const ActiveWindsurfSummary: React.FC<{
         <MiniCell label="Prompt" pct={q.isUnlimited ? 100 : q.remainingPercent} hint={hint} />
       ) : (
         <div className="text-[11px]" style={{ color: "var(--motehalo-text-tertiary)" }}>
-          尚未拉取配额，点击右上角刷新
+          {t("windsurf:overview.noQuotaHint")}
         </div>
       )}
     </div>
@@ -82,12 +87,15 @@ export const ActiveWindsurfSummary: React.FC<{
 export const FloatingWindsurfBody: React.FC<{
   readonly ctx: PlatformOverviewBodyContext<WindsurfPayload, WindsurfQuota>;
 }> = ({ ctx }) => {
+  useAppLocale();
   const { account, privacyMode, nowMs, refreshing } = ctx;
   const p = account.payload ?? {};
   const q = account.quota;
   const plan = (account.projection?.planLabel || q?.planName || p.planName || "FREE").toUpperCase();
   const hint =
-    q?.resetAtMs && q.resetAtMs > nowMs ? `${formatRemainingDuration(q.resetAtMs, nowMs)}后重置` : "正常";
+    q?.resetAtMs && q.resetAtMs > nowMs
+      ? t("windsurf:common.resetIn", { wait: formatRemainingDuration(q.resetAtMs, nowMs) })
+      : t("windsurf:common.normal");
 
   return (
     <>
@@ -99,8 +107,8 @@ export const FloatingWindsurfBody: React.FC<{
           {refreshing && (
             <span
               role="status"
-              title="正在刷新配额"
-              aria-label="正在刷新配额"
+              title={t("windsurf:common.refreshingQuota")}
+              aria-label={t("windsurf:common.refreshingQuota")}
               data-testid="popover-active-refresh-spinner"
               className="inline-flex shrink-0 items-center"
             >
@@ -114,7 +122,7 @@ export const FloatingWindsurfBody: React.FC<{
         <MiniCell label="Prompt" pct={q.isUnlimited ? 100 : q.remainingPercent} hint={hint} compact />
       ) : (
         <div className="text-[11px]" style={{ color: "var(--motehalo-text-tertiary)" }}>
-          待刷新配额
+          {t("windsurf:common.pendingRefreshQuota")}
         </div>
       )}
     </>
@@ -124,6 +132,7 @@ export const FloatingWindsurfBody: React.FC<{
 export const WindsurfPasswordLoginExtra: React.FC<{
   readonly ctx: PlatformImportTabExtraContext;
 }> = ({ ctx }) => {
+  useAppLocale();
   const { backend } = useAppEnvironment();
   // @ephemeral-state: 敏感登录表单草稿，严禁持久化
   const [email, setEmail] = useState("");
@@ -134,17 +143,17 @@ export const WindsurfPasswordLoginExtra: React.FC<{
 
   const handleLogin = async () => {
     if (!email.trim() || !password) {
-      showMoteHaloToast("请填写 Windsurf / Devin 邮箱和密码", { tone: "warning" });
+      showMoteHaloToast(t("windsurf:passwordLogin.missingFields"), { tone: "warning" });
       return;
     }
     setSubmitting(true);
     try {
       await backend.call("windsurf.loginPassword", { email: email.trim(), password });
       setPassword("");
-      showMoteHaloToast("Devin Auth 邮密登录成功，已同步账号配额", { tone: "success" });
+      showMoteHaloToast(t("windsurf:passwordLogin.success"), { tone: "success" });
       ctx.onDone();
     } catch (err) {
-      showMoteHaloToast(err instanceof Error ? err.message : "Devin 登录失败", { tone: "error" });
+      showMoteHaloToast(err instanceof Error ? err.message : t("windsurf:passwordLogin.failed"), { tone: "error" });
     } finally {
       setSubmitting(false);
     }
@@ -157,26 +166,26 @@ export const WindsurfPasswordLoginExtra: React.FC<{
     >
       <div className="flex items-center gap-1.5 text-xs font-semibold">
         <KeyRound size={13} style={{ color: "var(--motehalo-accent)" }} />
-        <span>Devin Auth 邮箱密码直连登录（不落盘明文密码）</span>
+        <span>{t("windsurf:passwordLogin.title")}</span>
       </div>
       <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
         <MoteHaloInput
           value={email}
           onChange={(e) => setEmail(e.target.value)}
-          placeholder="Windsurf 账号邮箱"
+          placeholder={t("windsurf:passwordLogin.emailPlaceholder")}
           disabled={submitting}
         />
         <MoteHaloInput
           type="password"
           value={password}
           onChange={(e) => setPassword(e.target.value)}
-          placeholder="密码（仅单次提交换取 auth1_ 令牌）"
+          placeholder={t("windsurf:passwordLogin.passwordPlaceholder")}
           disabled={submitting}
         />
       </div>
       <div className="flex justify-end">
         <MoteHaloButton size="sm" variant="primary" disabled={submitting} onClick={() => void handleLogin()}>
-          {submitting ? "登录中..." : "邮密登录并导入"}
+          {submitting ? t("windsurf:passwordLogin.submitting") : t("windsurf:passwordLogin.submit")}
         </MoteHaloButton>
       </div>
     </div>

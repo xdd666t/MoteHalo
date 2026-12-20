@@ -16,6 +16,7 @@ import (
 	"motehalo/backend/internal/app/desktopipc"
 	"motehalo/backend/internal/core/foundation"
 	corehttp "motehalo/backend/internal/core/http"
+	"motehalo/backend/internal/core/i18n"
 	"motehalo/backend/internal/desktophost/filedialog"
 )
 
@@ -157,11 +158,11 @@ func (s *MoteHaloIPCService) Invoke(ctx context.Context, method string, params j
 	srv := s.server
 	s.mu.RUnlock()
 	if srv == nil {
-		return nil, fmt.Errorf("本地 IPC 服务尚未就绪")
+		return nil, fmt.Errorf("%s", i18n.T("desktophost.errors.ipcNotReady"))
 	}
 	trimmed := strings.TrimSpace(method)
 	if trimmed == "" {
-		return nil, fmt.Errorf("IPC 方法名不能为空")
+		return nil, fmt.Errorf("%s", i18n.T("desktophost.errors.ipcEmptyMethod"))
 	}
 	var rawParams json.RawMessage
 	if len(params) > 0 {
@@ -173,7 +174,7 @@ func (s *MoteHaloIPCService) Invoke(ctx context.Context, method string, params j
 	}
 	encoded, err := json.Marshal(res)
 	if err != nil {
-		return nil, fmt.Errorf("序列化 IPC 结果失败 (%s): %w", trimmed, err)
+		return nil, fmt.Errorf(i18n.T("desktophost.errors.ipcMarshalFailed"), trimmed, err)
 	}
 	return jsontext.Value(encoded), nil
 }

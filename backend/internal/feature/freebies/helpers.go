@@ -3,7 +3,7 @@ package freebies
 import (
 	"compress/gzip"
 	"context"
-	"fmt"
+	"errors"
 	"io"
 	"net/http"
 	"net/url"
@@ -11,6 +11,7 @@ import (
 	"strings"
 	"time"
 
+	"motehalo/backend/internal/core/i18n"
 	"motehalo/backend/internal/core/persistence"
 )
 
@@ -19,7 +20,7 @@ func sealString(vault *persistence.SecretVault, plain string) (string, error) {
 		return "", nil
 	}
 	if vault == nil {
-		return "", fmt.Errorf("加密保险库未初始化")
+		return "", errors.New(i18n.T("freebies.vaultNotInit"))
 	}
 	return vault.Seal(plain)
 }
@@ -29,7 +30,7 @@ func openString(vault *persistence.SecretVault, sealed string) (string, error) {
 		return "", nil
 	}
 	if vault == nil {
-		return "", fmt.Errorf("加密保险库未初始化")
+		return "", errors.New(i18n.T("freebies.vaultNotInit"))
 	}
 	return vault.Open(sealed)
 }

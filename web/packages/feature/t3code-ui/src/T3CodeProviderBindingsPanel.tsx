@@ -1,7 +1,9 @@
+import "./locales/zh-CN";
 import React, { useCallback, useEffect, useState } from "react";
 import { Layers, Loader2, RefreshCw, Unlink } from "lucide-react";
 import { useAppEnvironment } from "@motehalo/app-desktop-ipc";
 import { MoteHaloBadge, MoteHaloButton, MoteHaloDialogFrame, showMoteHaloToast } from "@motehalo/core-design-system";
+import { t, useAppLocale } from "@motehalo/core-i18n";
 import type {
   T3CodeProviderInstanceView,
   T3CodeProviderWorkspaceView,
@@ -12,6 +14,7 @@ export const T3CodeProviderBindingsModal: React.FC<{
   readonly open: boolean;
   readonly onClose: () => void;
 }> = ({ open, onClose }) => {
+  useAppLocale();
   const env = useAppEnvironment();
   const [workspace, setWorkspace] = useState<T3CodeProviderWorkspaceView | null>(null); // @ephemeral-state: 弹窗实时加载数据
   const [usage, setUsage] = useState<T3CodeUsageSummaryResponse | null>(null); // @ephemeral-state: 弹窗只读快照
@@ -37,7 +40,7 @@ export const T3CodeProviderBindingsModal: React.FC<{
       setSelectedAccounts(nextDraft);
     } catch (err) {
       showMoteHaloToast(
-        `读取 T3 Code Provider 工作区失败：${err instanceof Error ? err.message : String(err)}`,
+        t("t3code:modal.loadFailed", { err: err instanceof Error ? err.message : String(err) }),
       );
     } finally {
       setLoading(false);
@@ -53,7 +56,7 @@ export const T3CodeProviderBindingsModal: React.FC<{
   const handleBind = async (prov: T3CodeProviderInstanceView) => {
     const accountId = selectedAccounts[prov.instanceId];
     if (!accountId) {
-      showMoteHaloToast("请先选择要绑定的账号");
+      showMoteHaloToast(t("t3code:modal.selectAccountFirst"));
       return;
     }
     setBusyId(prov.instanceId);
@@ -66,9 +69,9 @@ export const T3CodeProviderBindingsModal: React.FC<{
         accountId,
       });
       setWorkspace(ws);
-      showMoteHaloToast(`已绑定 ${prov.displayName} Provider 凭据`);
+      showMoteHaloToast(t("t3code:modal.bindSuccess", { name: prov.displayName }));
     } catch (err) {
-      showMoteHaloToast(`绑定 Provider 失败：${err instanceof Error ? err.message : String(err)}`);
+      showMoteHaloToast(t("t3code:modal.bindFailed", { err: err instanceof Error ? err.message : String(err) }));
     } finally {
       setBusyId(null);
     }
@@ -82,9 +85,9 @@ export const T3CodeProviderBindingsModal: React.FC<{
         providerInstanceId: prov.instanceId,
       });
       setWorkspace(ws);
-      showMoteHaloToast(`已解除 ${prov.displayName} 绑定`);
+      showMoteHaloToast(t("t3code:modal.unbindSuccess", { name: prov.displayName }));
     } catch (err) {
-      showMoteHaloToast(`解除绑定失败：${err instanceof Error ? err.message : String(err)}`);
+      showMoteHaloToast(t("t3code:modal.unbindFailed", { err: err instanceof Error ? err.message : String(err) }));
     } finally {
       setBusyId(null);
     }
@@ -94,19 +97,19 @@ export const T3CodeProviderBindingsModal: React.FC<{
     <MoteHaloDialogFrame
       open={open}
       onClose={onClose}
-      title="T3 Code Provider 绑定与只读用量"
-      subtitle="将 MoteHalo 中的 Codex / Antigravity 账号一键落盘绑定到 T3 Code 的 settings.json 与独立 shadow/acp 目录。"
+      title={t("t3code:modal.title")}
+      subtitle={t("t3code:modal.subtitle")}
       maxWidth="min(580px, 94vw)"
       fixedHeight="450px"
     >
       <div className="flex min-h-full flex-col gap-4">
         <div className="flex items-center justify-between gap-2 text-xs">
           <div className="truncate font-mono" style={{ color: "var(--motehalo-text-tertiary)" }}>
-            状态目录：{workspace?.stateDir || "--"}
+            {t("t3code:modal.stateDir", { dir: workspace?.stateDir || "--" })}
           </div>
           <MoteHaloButton size="sm" variant="secondary" disabled={loading} onClick={() => void loadData()}>
             {loading ? <Loader2 size={13} className="animate-spin" /> : <RefreshCw size={13} />}
-            刷新
+            {t("t3code:modal.refresh")}
           </MoteHaloButton>
         </div>
 
@@ -120,7 +123,7 @@ export const T3CodeProviderBindingsModal: React.FC<{
             }}
           >
             <Loader2 size={14} className="animate-spin" style={{ color: "var(--motehalo-accent)" }} />
-            <span>正在加载 T3 Code Provider 工作区...</span>
+            <span>{t("t3code:modal.loading")}</span>
           </div>
         ) : (
         <>
@@ -144,9 +147,9 @@ export const T3CodeProviderBindingsModal: React.FC<{
                     <span className="text-xs font-semibold">{prov.displayName}</span>
                     <MoteHaloBadge tone="neutral">{prov.driver}</MoteHaloBadge>
                     {prov.boundAccountId ? (
-                      <MoteHaloBadge tone="success">已绑定：{prov.boundAccountName || prov.boundAccountId}</MoteHaloBadge>
+                      <MoteHaloBadge tone="success">{t("t3code:modal.boundBadge", { name: prov.boundAccountName || prov.boundAccountId })}</MoteHaloBadge>
                     ) : (
-                      <MoteHaloBadge tone="warning">未绑定</MoteHaloBadge>
+                      <MoteHaloBadge tone="warning">{t("t3code:modal.unboundBadge")}</MoteHaloBadge>
                     )}
                   </div>
                   {prov.boundAccountId ? (
@@ -157,14 +160,14 @@ export const T3CodeProviderBindingsModal: React.FC<{
                       onClick={() => void handleRemove(prov)}
                     >
                       <Unlink size={12} />
-                      解绑
+                      {t("t3code:modal.unbind")}
                     </MoteHaloButton>
                   ) : null}
                 </div>
 
                 <div className="flex items-center gap-2">
                   <select
-                    aria-label={`选择 ${prov.displayName} 绑定账号`}
+                    aria-label={t("t3code:modal.selectAria", { name: prov.displayName })}
                     value={selectedAccounts[prov.instanceId] ?? ""}
                     onChange={(e) =>
                       setSelectedAccounts((prev) => ({ ...prev, [prov.instanceId]: e.target.value }))
@@ -177,13 +180,15 @@ export const T3CodeProviderBindingsModal: React.FC<{
                     }}
                   >
                     <option value="">
-                      {options.length > 0 ? `选择 ${prov.driver} 账号...` : `请先在 ${prov.driver} 页面添加账号`}
+                      {options.length > 0
+                        ? t("t3code:modal.selectPlaceholder", { driver: prov.driver })
+                        : t("t3code:modal.addAccountFirst", { driver: prov.driver })}
                     </option>
                     {options.map((acc) => (
                       <option key={acc.accountId} value={acc.accountId}>
                         {acc.title}
                         {acc.planLabel ? ` [${acc.planLabel}]` : ""}
-                        {typeof acc.remainingPct === "number" ? ` · 剩余 ${acc.remainingPct}%` : ""}
+                        {typeof acc.remainingPct === "number" ? ` · ${t("t3code:modal.remainingPct", { pct: acc.remainingPct })}` : ""}
                       </option>
                     ))}
                   </select>
@@ -194,7 +199,7 @@ export const T3CodeProviderBindingsModal: React.FC<{
                     onClick={() => void handleBind(prov)}
                   >
                     {busy ? <Loader2 size={12} className="animate-spin" /> : null}
-                    应用绑定
+                    {t("t3code:modal.applyBind")}
                   </MoteHaloButton>
                 </div>
               </div>
@@ -207,14 +212,16 @@ export const T3CodeProviderBindingsModal: React.FC<{
           style={{ borderColor: "var(--motehalo-border)", backgroundColor: "var(--motehalo-surface-subtle)" }}
         >
           <div className="flex items-center justify-between">
-            <span className="font-semibold">只读本地用量与模型快照</span>
-            {usage?.fromCache ? <MoteHaloBadge tone="neutral">离线缓存</MoteHaloBadge> : null}
+            <span className="font-semibold">{t("t3code:modal.usageTitle")}</span>
+            {usage?.fromCache ? <MoteHaloBadge tone="neutral">{t("t3code:modal.offlineCache")}</MoteHaloBadge> : null}
           </div>
           {usage?.summary?.providers && usage.summary.providers.length > 0 ? (
             <div className="flex flex-col gap-1 text-[11px]" style={{ color: "var(--motehalo-text-secondary)" }}>
               <div>
-                已探测 {usage.summary.providerCount ?? usage.summary.providers.length} 个 Provider · 共{" "}
-                {usage.summary.totalModels ?? 0} 个可用模型
+                {t("t3code:modal.usageSummary", {
+                  providers: usage.summary.providerCount ?? usage.summary.providers.length,
+                  models: usage.summary.totalModels ?? 0,
+                })}
               </div>
               {usage.summary.providers.map((item, idx) => (
                 <div key={`${item.instanceId ?? idx}`} className="flex items-center justify-between font-mono text-[10px]">
@@ -229,7 +236,7 @@ export const T3CodeProviderBindingsModal: React.FC<{
             </div>
           ) : (
             <div className="text-[11px]" style={{ color: "var(--motehalo-text-tertiary)" }}>
-              {usage?.error || "暂无本地 T3 Code 用量缓存"}
+              {usage?.error || t("t3code:modal.noUsageCache")}
             </div>
           )}
         </div>

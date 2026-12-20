@@ -15,6 +15,7 @@ import (
 	"motehalo/backend/internal/ai/hostenv"
 	"motehalo/backend/internal/ai/spi"
 	"motehalo/backend/internal/core/contract"
+	"motehalo/backend/internal/core/i18n"
 )
 
 type pendingOAuth struct {
@@ -115,7 +116,7 @@ func (p *Plugin) StartOAuth(_ context.Context, req spi.StartOAuthReq) (spi.OAuth
 	p.oauthMu.Unlock()
 
 	wvHost, wantBuiltin := p.resolveZCodeBuiltinHost(req.Mode, extra, authURL)
-	manualHint := fmt.Sprintf("请在浏览器完成 ZCode (%s) 登录，复制跳转的 zcode://oauth/callback?... 回调链接并粘贴提交。", providerDisplayName(provider))
+	manualHint := i18n.T("zcode.browserPrompt", providerDisplayName(provider))
 	view := buildZCodeOAuthView(provider, loginID, authURL, strings.TrimSpace(req.ReauthAccountID), manualHint, expMs, wantBuiltin)
 
 	bgCtx := context.Background()
@@ -157,7 +158,7 @@ func buildZCodeOAuthView(provider, loginID, authURL, reauthAccountID, manualHint
 	if wantBuiltin {
 		view.Mode = "webview"
 		view.BuiltinWindow = true
-		view.CallbackHint = fmt.Sprintf("已在内置独立窗口打开 ZCode (%s) 登录页，登录成功后将自动拦截 zcode:// 回调并同步账号；如遇异常可点击上方「复制授权链接」到外部浏览器登录后手动粘贴回调链接。", providerDisplayName(provider))
+		view.CallbackHint = i18n.T("zcode.webviewPrompt", providerDisplayName(provider))
 	}
 	return view
 }
@@ -165,7 +166,7 @@ func buildZCodeOAuthView(provider, loginID, authURL, reauthAccountID, manualHint
 func (p *Plugin) openBuiltinZCodeOAuthWindow(bgCtx context.Context, wvHost contract.OAuthWebViewHost, provider, loginID, authURL, manualHint string, view *spi.OAuthSessionView) {
 	openErr := wvHost.OpenOAuthWindow(contract.OAuthWebViewRequest{
 		LoginID:         loginID,
-		Title:           fmt.Sprintf("ZCode (%s) 授权登录", providerDisplayName(provider)),
+		Title:           i18n.T("zcode.webviewTitle", providerDisplayName(provider)),
 		AuthURL:         authURL,
 		CallbackSchemes: []string{"zcode"},
 		Width:           520,
@@ -192,7 +193,7 @@ func (p *Plugin) openBuiltinZCodeOAuthWindow(bgCtx context.Context, wvHost contr
 			}
 			p.oauthMu.Unlock()
 			if stillPending && p.svc.OAuth != nil {
-				p.svc.OAuth.Finish(loginID, "cancelled", "已关闭内置授权窗口")
+				p.svc.OAuth.Finish(loginID, "cancelled", i18n.T("zcode.webviewClosed"))
 			}
 		},
 	})
@@ -214,7 +215,7 @@ func (p *Plugin) openBuiltinZCodeOAuthWindow(bgCtx context.Context, wvHost contr
 func parseZCodeCallbackInput(raw string) (code, state string, err error) {
 	trimmed := strings.TrimSpace(raw)
 	if trimmed == "" {
-		return "", "", errors.New("请粘贴完整的 ZCode 回调链接或授权码")
+		return "", "", errors.New(i18n.T("zcode.pasteCallbackPrompt"))
 	}
 	if strings.Contains(trimmed, "://") || strings.Contains(trimmed, "?") || strings.Contains(trimmed, "code=") || strings.Contains(trimmed, "authCode=") {
 		parseTarget := trimmed
@@ -223,11 +224,11 @@ func parseZCodeCallbackInput(raw string) (code, state string, err error) {
 		}
 		u, uErr := url.Parse(parseTarget)
 		if uErr != nil {
-			return "", "", fmt.Errorf("无法解析 ZCode 回调链接: %w", uErr)
+			return "", "", fmt.Errorf("%s: %w", i18n.T("zcode.parseCallbackFailed"), uErr)
 		}
 		q := u.Query()
 		if errMsg := strings.TrimSpace(q.Get("error")); errMsg != "" {
-			return "", "", fmt.Errorf("ZCode 授权被拒绝: %s", errMsg)
+			return "", "", errors.New(i18n.T("zcode.authDenied", errMsg))
 		}
 		code = strings.TrimSpace(q.Get("code"))
 		if code == "" {
@@ -235,7 +236,7 @@ func parseZCodeCallbackInput(raw string) (code, state string, err error) {
 		}
 		state = strings.TrimSpace(q.Get("state"))
 		if code == "" {
-			return "", "", errors.New("回调链接中缺少 code 或 authCode 参数")
+			return "", "", errors.New(i18n.T("zcode.callbackMissingCode"))
 		}
 		return code, state, nil
 	}
@@ -247,21 +248,21 @@ func (p *Plugin) SubmitOAuthCallback(ctx context.Context, loginID, callbackURL s
 	sess := p.pending
 	p.oauthMu.Unlock()
 	if sess == nil {
-		return errors.New("当前没有进行中的 ZCode 登录会话，请先发起授权")
+		return errors.New(i18n.T("zcode.noActiveSession"))
 	}
 	if strings.TrimSpace(loginID) != "" && sess.LoginID != strings.TrimSpace(loginID) {
-		return errors.New("ZCode 登录会话 ID 不匹配")
+		return errors.New(i18n.T("zcode.sessionIDMismatch"))
 	}
 	if time.Now().UnixMilli() > sess.ExpiresAt {
 		p.ClearPendingOAuth()
-		return errors.New("ZCode 登录会话已过期，请重新发起")
+		return errors.New(i18n.T("zcode.sessionExpiredRestart"))
 	}
 	code, cbState, err := parseZCodeCallbackInput(callbackURL)
 	if err != nil {
 		return err
 	}
 	if cbState != "" && sess.State != "" && cbState != sess.State {
-		return errors.New("ZCode 回调 state 校验失败，请使用本次会话的回调链接")
+		return errors.New(i18n.T("zcode.callbackStateMismatch"))
 	}
 	useState := cbState
 	if useState == "" {
@@ -340,28 +341,28 @@ func (p *Plugin) exchangeOAuthCode(ctx context.Context, provider, code, state st
 
 	resp, err := p.httpClient().Do(req)
 	if err != nil {
-		return Credentials{}, Payload{}, fmt.Errorf("换取 ZCode OAuth 令牌失败: %w", err)
+		return Credentials{}, Payload{}, fmt.Errorf("%s: %w", i18n.T("zcode.exchangeTokenFailed"), err)
 	}
 	defer resp.Body.Close()
 	body, _ := io.ReadAll(io.LimitReader(resp.Body, 1<<20))
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
-		return Credentials{}, Payload{}, fmt.Errorf("换取 ZCode OAuth 令牌失败: HTTP %d", resp.StatusCode)
+		return Credentials{}, Payload{}, errors.New(i18n.T("zcode.exchangeTokenHTTP", resp.StatusCode))
 	}
 
 	var root map[string]any
 	if err := json.Unmarshal(body, &root); err != nil {
-		return Credentials{}, Payload{}, fmt.Errorf("解析 ZCode OAuth 响应失败: %w", err)
+		return Credentials{}, Payload{}, fmt.Errorf("%s: %w", i18n.T("zcode.parseOAuthRespFailed"), err)
 	}
 	if codeVal, ok := hostenv.JSONInt64Field(root, "code"); ok && codeVal != 0 {
-		return Credentials{}, Payload{}, fmt.Errorf("ZCode OAuth 换取失败: %s", spi.NonEmptyOr(hostenv.FirstString(root, "msg", "message"), "上游返回非零状态码"))
+		return Credentials{}, Payload{}, errors.New(i18n.T("zcode.exchangeOAuthFailed", spi.NonEmptyOr(hostenv.FirstString(root, "msg", "message"), i18n.T("zcode.upstreamNonZero"))))
 	}
 	data, _ := root["data"].(map[string]any)
 	if data == nil {
-		return Credentials{}, Payload{}, errors.New("ZCode OAuth 响应缺少 data 字段")
+		return Credentials{}, Payload{}, errors.New(i18n.T("zcode.oauthRespMissingData"))
 	}
 	zcodeJWT := hostenv.FirstString(data, "token", "zcode_jwt_token")
 	if zcodeJWT == "" {
-		return Credentials{}, Payload{}, errors.New("ZCode OAuth 响应缺少会话 JWT")
+		return Credentials{}, Payload{}, errors.New(i18n.T("zcode.oauthRespMissingJWT"))
 	}
 
 	provMap, _ := data[provider].(map[string]any)
@@ -374,7 +375,7 @@ func (p *Plugin) exchangeOAuthCode(ctx context.Context, provider, code, state st
 		hostenv.FirstString(data, "refresh_token", "refreshToken"),
 	)
 	if accessTok == "" {
-		return Credentials{}, Payload{}, fmt.Errorf("ZCode OAuth 响应缺少 %s access_token", providerDisplayName(provider))
+		return Credentials{}, Payload{}, errors.New(i18n.T("zcode.oauthRespMissingAccessToken", providerDisplayName(provider)))
 	}
 
 	pl := Payload{
@@ -388,9 +389,9 @@ func (p *Plugin) exchangeOAuthCode(ctx context.Context, provider, code, state st
 		bizTok, bizErr := p.exchangeZaiBusinessToken(ctx, accessTok)
 		if bizErr != nil || strings.TrimSpace(bizTok) == "" {
 			if bizErr != nil {
-				return Credentials{}, Payload{}, fmt.Errorf("Z.ai 业务 Token 交换失败: %w", bizErr)
+				return Credentials{}, Payload{}, fmt.Errorf("%s: %w", i18n.T("zcode.zaiExchangeFailed"), bizErr)
 			}
-			return Credentials{}, Payload{}, errors.New("Z.ai 业务 Token 响应缺少 access_token")
+			return Credentials{}, Payload{}, errors.New(i18n.T("zcode.zaiExchangeMissingToken"))
 		}
 		accessTok = bizTok
 		if info, err := p.fetchZaiUserInfo(ctx, accessTok); err == nil && info != nil {
@@ -431,10 +432,10 @@ func (p *Plugin) exchangeZaiBusinessToken(ctx context.Context, oauthAccess strin
 		return "", err
 	}
 	if codeVal, hasCode := hostenv.JSONInt64Field(root, "code"); hasCode && codeVal != 0 && codeVal != 200 {
-		return "", errors.New(spi.NonEmptyOr(hostenv.FirstString(root, "msg", "message"), "Z.ai 业务 Token 交换失败"))
+		return "", errors.New(spi.NonEmptyOr(hostenv.FirstString(root, "msg", "message"), i18n.T("zcode.zaiExchangeFailed")))
 	}
 	if successVal, hasSuccess := root["success"].(bool); hasSuccess && !successVal {
-		return "", errors.New(spi.NonEmptyOr(hostenv.FirstString(root, "msg", "message"), "Z.ai 业务 Token 交换失败"))
+		return "", errors.New(spi.NonEmptyOr(hostenv.FirstString(root, "msg", "message"), i18n.T("zcode.zaiExchangeFailed")))
 	}
 	if data, ok := root["data"].(map[string]any); ok {
 		if tok := hostenv.FirstString(data, "access_token", "accessToken", "token"); tok != "" {
@@ -444,7 +445,7 @@ func (p *Plugin) exchangeZaiBusinessToken(ctx context.Context, oauthAccess strin
 	if tok := hostenv.FirstString(root, "access_token", "accessToken"); tok != "" {
 		return tok, nil
 	}
-	return "", errors.New("Z.ai 业务 Token 响应缺少 access_token")
+	return "", errors.New(i18n.T("zcode.zaiExchangeMissingToken"))
 }
 
 func (p *Plugin) fetchZaiUserInfo(ctx context.Context, accessTok string) (map[string]any, error) {

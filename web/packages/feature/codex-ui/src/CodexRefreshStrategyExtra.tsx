@@ -1,6 +1,8 @@
+import "./locales/zh-CN";
 import React from "react";
 import { Gauge } from "lucide-react";
 import { MoteHaloSwitch } from "@motehalo/core-design-system";
+import { t, useAppLocale } from "@motehalo/core-i18n";
 import { NumberFieldCard } from "@motehalo/ai-workbench";
 import {
   CodexSmartRefreshMinCooldownSeconds,
@@ -22,6 +24,7 @@ export const CodexRefreshStrategyExtra: React.FC<CodexRefreshStrategyExtraProps>
   disabled = false,
   onChange,
 }) => {
+  useAppLocale();
   const planFilter = (settings.refreshPlanFilter ?? []).map((p) => p.trim().toUpperCase());
   const smart: CodexSmartRefreshSettings = {
     ...DefaultCodexSmartRefreshSettings,
@@ -51,10 +54,10 @@ export const CodexRefreshStrategyExtra: React.FC<CodexRefreshStrategyExtraProps>
       >
         <div>
           <div className="text-xs font-semibold" style={{ color: "var(--motehalo-text-primary)" }}>
-            Codex 后台巡检套餐范围
+            {t("codex:refresh.planScopeTitle")}
           </div>
           <div className="text-[11px]" style={{ color: "var(--motehalo-text-tertiary)" }}>
-            留空则巡检全部套餐；可仅勾选付费套餐跳过 Free 节省请求
+            {t("codex:refresh.planScopeHint")}
           </div>
         </div>
         <div className="flex items-center gap-1">
@@ -91,10 +94,10 @@ export const CodexRefreshStrategyExtra: React.FC<CodexRefreshStrategyExtraProps>
             <Gauge size={14} className="mt-0.5 shrink-0" style={{ color: "var(--motehalo-accent)" }} />
             <div>
               <div className="text-xs font-semibold" style={{ color: "var(--motehalo-text-primary)" }}>
-                Codex 消费驱动主动刷新
+                {t("codex:refresh.smartTitle")}
               </div>
               <div className="text-[11px]" style={{ color: "var(--motehalo-text-tertiary)" }}>
-                监测本地 .codex/sessions 消费增量，估算跌幅达到阈值时自动刷新当前活跃 Codex 账号（无消费零请求）
+                {t("codex:refresh.smartHint")}
               </div>
             </div>
           </div>
@@ -102,7 +105,7 @@ export const CodexRefreshStrategyExtra: React.FC<CodexRefreshStrategyExtraProps>
             checked={smart.enabled}
             disabled={disabled}
             onChange={(enabled) => patchSmart({ enabled }, false)}
-            ariaLabel="启用 Codex 消费驱动主动刷新"
+            ariaLabel={t("codex:refresh.smartAria")}
           />
         </div>
 
@@ -112,7 +115,7 @@ export const CodexRefreshStrategyExtra: React.FC<CodexRefreshStrategyExtraProps>
             style={{ borderTop: "1px solid var(--motehalo-border)" }}
           >
             <NumberFieldCard
-              label="5h 窗口跌幅触发阈值（2~50%）"
+              label={t("codex:refresh.drop5hLabel")}
               suffix="%"
               min={2}
               max={50}
@@ -123,7 +126,7 @@ export const CodexRefreshStrategyExtra: React.FC<CodexRefreshStrategyExtraProps>
               onChange={(v) => patchSmart({ drop5hPct: Math.min(50, Math.max(2, v)) })}
             />
             <NumberFieldCard
-              label="7d 周窗口跌幅触发阈值（1~30%）"
+              label={t("codex:refresh.dropWeeklyLabel")}
               suffix="%"
               min={1}
               max={30}
@@ -134,8 +137,8 @@ export const CodexRefreshStrategyExtra: React.FC<CodexRefreshStrategyExtraProps>
               onChange={(v) => patchSmart({ dropWeeklyPct: Math.min(30, Math.max(1, v)) })}
             />
             <NumberFieldCard
-              label={`安全硬冷却下限（≥${CodexSmartRefreshMinCooldownSeconds} 秒）`}
-              suffix="秒"
+              label={t("codex:refresh.cooldownLabel", { min: CodexSmartRefreshMinCooldownSeconds })}
+              suffix={t("codex:refresh.secSuffix")}
               min={CodexSmartRefreshMinCooldownSeconds}
               max={3600}
               step={15}
@@ -152,8 +155,8 @@ export const CodexRefreshStrategyExtra: React.FC<CodexRefreshStrategyExtraProps>
               }
             />
             <NumberFieldCard
-              label="每小时最高触发上限（4~30 次）"
-              suffix="次/h"
+              label={t("codex:refresh.maxHourlyLabel")}
+              suffix={t("codex:refresh.timesPerHourSuffix")}
               min={4}
               max={30}
               step={1}

@@ -16,6 +16,8 @@ import {
   useTraceState,
 } from "@motehalo/app-desktop-ipc";
 import { OperationTraceKeys } from "@motehalo/core-persistence";
+import { t, useAppLocale } from "@motehalo/core-i18n";
+import "./locales/zh-CN";
 import {
   DefaultAppSettings,
   dispatchUpdaterPrompt,
@@ -54,6 +56,7 @@ const EMPTY_LOGS: LogEntry[] = [];
 const DIAGNOSTICS_LOG_PARAMS = { limit: 200 } as const;
 
 export const SettingsPage: React.FC = () => {
+  useAppLocale();
   const env = useAppEnvironment();
   const queryClient = useQueryClient();
   const theme = useMoteHaloTheme();
@@ -170,14 +173,14 @@ export const SettingsPage: React.FC = () => {
       if (st.hasUpdate || st.readyToInstall) {
         openUpdaterModal(st);
       } else if (st.phase === "Unsupported") {
-        showMoteHaloToast(st.message || "当前为开发或未打包模式，自更新未启用");
+        showMoteHaloToast(st.message || t("settings:toasts.devModeUpdate"));
       } else if (st.phase === "Failed") {
-        showMoteHaloToast(st.message || "检查更新失败，请检查网络或代理设置");
+        showMoteHaloToast(st.message || t("settings:toasts.checkUpdateFailedNetwork"));
       } else {
-        showMoteHaloToast(`当前已是最新版本 v${st.currentVersion}`);
+        showMoteHaloToast(t("settings:toasts.alreadyLatest", { version: st.currentVersion }));
       }
     } catch (err) {
-      showMoteHaloToast(err instanceof Error ? err.message : "检查更新失败");
+      showMoteHaloToast(err instanceof Error ? err.message : t("settings:toasts.checkUpdateFailed"));
     } finally {
       setCheckingUpdate(false);
     }
@@ -208,7 +211,7 @@ export const SettingsPage: React.FC = () => {
         setSnapshot((prev) => ({ ...prev, settings: prevSettings }));
         theme.applyAppearance(prevSettings.appearance);
       }
-      showMoteHaloToast(err instanceof Error ? err.message : "保存设置失败");
+      showMoteHaloToast(err instanceof Error ? err.message : t("settings:toasts.saveFailed"));
     }
   };
 
@@ -227,7 +230,7 @@ export const SettingsPage: React.FC = () => {
 
   const handleOpenSystemStartupSettings = () => {
     void env.backend.call("host.openExternal", { url: "ms-settings:startupapps" }).catch((err) => {
-      showMoteHaloToast(err instanceof Error ? err.message : "无法打开系统启动设置");
+      showMoteHaloToast(err instanceof Error ? err.message : t("settings:toasts.openStartupSettingsFailed"));
     });
   };
 
@@ -238,22 +241,22 @@ export const SettingsPage: React.FC = () => {
         MoteHaloQueryKeys.rpc("diagnostics.queryLogs", DIAGNOSTICS_LOG_PARAMS),
         { entries: [] },
       );
-      showMoteHaloToast("已清空运行日志");
+      showMoteHaloToast(t("settings:toasts.logsCleared"));
     } catch (err) {
-      showMoteHaloToast(err instanceof Error ? err.message : "清空日志失败");
+      showMoteHaloToast(err instanceof Error ? err.message : t("settings:toasts.clearLogsFailed"));
     }
   };
 
   const handleCopyLogs = async (text: string) => {
     try {
       await env.backend.call("host.writeClipboard", { text });
-      showMoteHaloToast("已复制当前日志到剪贴板");
+      showMoteHaloToast(t("settings:toasts.logsCopied"));
     } catch {
       try {
         await navigator.clipboard.writeText(text);
-        showMoteHaloToast("已复制当前日志到剪贴板");
+        showMoteHaloToast(t("settings:toasts.logsCopied"));
       } catch {
-        showMoteHaloToast("复制失败，请手动选中日志复制");
+        showMoteHaloToast(t("settings:toasts.copyLogsFailed"));
       }
     }
   };
@@ -271,10 +274,10 @@ export const SettingsPage: React.FC = () => {
             }
           }}
           items={[
-            { id: "general", label: "常规", icon: <SlidersHorizontal size={13} />, testId: "settings-tab-general" },
-            { id: "appearance", label: "外观", icon: <Palette size={13} />, testId: "settings-tab-appearance" },
-            { id: "backup", label: "数据与备份", icon: <Database size={13} />, testId: "settings-tab-backup" },
-            { id: "diagnostics", label: "诊断", icon: <Terminal size={13} />, testId: "settings-tab-diagnostics" },
+            { id: "general", label: t("settings:tabs.general"), icon: <SlidersHorizontal size={13} />, testId: "settings-tab-general" },
+            { id: "appearance", label: t("settings:tabs.appearance"), icon: <Palette size={13} />, testId: "settings-tab-appearance" },
+            { id: "backup", label: t("settings:tabs.backup"), icon: <Database size={13} />, testId: "settings-tab-backup" },
+            { id: "diagnostics", label: t("settings:tabs.diagnostics"), icon: <Terminal size={13} />, testId: "settings-tab-diagnostics" },
           ]}
         />
         {activeTab === "backup" && (
@@ -285,13 +288,13 @@ export const SettingsPage: React.FC = () => {
             items={[
               {
                 id: "webdav",
-                label: "WebDAV",
+                label: t("settings:tabs.webdav"),
                 icon: <Cloud size={14} />,
                 testId: "backup-subtab-webdav",
               },
               {
                 id: "local",
-                label: "本地备份",
+                label: t("settings:tabs.local"),
                 icon: <HardDrive size={14} />,
                 testId: "backup-subtab-local",
               },
@@ -311,7 +314,7 @@ export const SettingsPage: React.FC = () => {
           onSaveSettings={saveSettings}
           onToggleAutoCheckUpdate={(v) => {
             setAutoCheckUpdate(v);
-            showMoteHaloToast(v ? "已开启自动检查更新" : "已关闭自动检查更新");
+            showMoteHaloToast(v ? t("settings:toasts.autoCheckEnabled") : t("settings:toasts.autoCheckDisabled"));
           }}
           onManualCheckUpdate={handleManualCheckUpdate}
           onOpenUpdaterModal={openUpdaterModal}

@@ -8,6 +8,7 @@
   },
   "include": ["src", "src/**/*.json"],
   "references": [
+    { "path": "../../core/i18n" },
     { "path": "../../core/navigation" },
     { "path": "../../core/design-system" },
     { "path": "../../app/desktop-ipc" },

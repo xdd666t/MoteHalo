@@ -1,3 +1,5 @@
+import "../../locales/zh-CN";
+import { t } from "@motehalo/core-i18n";
 import {
   resolveDegradeBenchmarkForBatch,
   type DegradeBenchmarkRule,
@@ -31,7 +33,7 @@ function evaluateMilk(reply: string): { valid: boolean; checks: DegradeScoreChec
     return {
       valid: true,
       answerValid: true,
-      checks: [{ label: "牛奶推理终值", dimension: "answer", expected: "46.24", actual: "46.24", passed: true }],
+      checks: [{ label: t("codex:degrade.scoring.milkLabel"), dimension: "answer", expected: "46.24", actual: "46.24", passed: true }],
     };
   }
   const matches = [...reply.matchAll(MILK_NUMBER_RE)];
@@ -41,10 +43,10 @@ function evaluateMilk(reply: string): { valid: boolean; checks: DegradeScoreChec
     answerValid: Boolean(last),
     checks: [
       {
-        label: "牛奶推理终值 (46.24 英寸)",
+        label: t("codex:degrade.scoring.milkLabelFull"),
         dimension: "answer",
         expected: "46.24",
-        actual: last ?? "未提取到明确数值",
+        actual: last ?? t("codex:degrade.scoring.milkMissing"),
         passed: last === "46.24",
       },
     ],
@@ -62,10 +64,10 @@ function evaluateRepeatItems(items: readonly string[], reply: string): RuleEvalO
   const checks: DegradeScoreCheck[] = items.map((item, idx) => {
     const ok = reply.includes(item);
     return {
-      label: `第 ${idx + 1} 项逐字包含`,
+      label: t("codex:degrade.scoring.repeatLabel", { index: idx + 1 }),
       dimension: "answer",
       expected: item,
-      actual: ok ? "完整匹配" : "缺失或被改写",
+      actual: ok ? t("codex:degrade.scoring.repeatOk") : t("codex:degrade.scoring.repeatFail"),
       passed: ok,
     };
   });
@@ -96,7 +98,7 @@ function evaluateJsonFields(
     formatPassed,
     answerValid: Boolean(obj),
     checks: fields.map((f) => ({
-      label: `字段 ${f.name}`,
+      label: t("codex:degrade.scoring.fieldLabel", { name: f.name }),
       dimension: "answer",
       expected: JSON.stringify(f.value),
       actual:
@@ -119,7 +121,7 @@ function evaluateJsonSyntax(reply: string): RuleEvalOutcome {
   }
   return {
     valid: true,
-    checks: [{ label: "严格 JSON 格式", dimension: "format", passed: ok }],
+    checks: [{ label: t("codex:degrade.scoring.strictJson"), dimension: "format", passed: ok }],
   };
 }
 
@@ -128,7 +130,7 @@ function evaluateBullets(count: number, reply: string): RuleEvalOutcome {
   const expected = String(count);
   return {
     valid: true,
-    checks: [{ label: `恰好 ${count} 项列表`, dimension: "format", expected, actual, passed: actual === expected }],
+    checks: [{ label: t("codex:degrade.scoring.exactBullets", { count }), dimension: "format", expected, actual, passed: actual === expected }],
   };
 }
 
@@ -147,7 +149,7 @@ function evaluatePlaceholders(minCount: number, reply: string): RuleEvalOutcome 
     valid: true,
     checks: [
       {
-        label: `至少 ${minCount} 个占位符`,
+        label: t("codex:degrade.scoring.minPlaceholders", { count: minCount }),
         dimension: "format",
         expected: String(minCount),
         actual: String(count),
@@ -166,7 +168,7 @@ function evaluateChoice(expectedAnswer: string, reply: string): RuleEvalOutcome 
     valid,
     checks: [
       {
-        label: "最终选项格式 (Answer: X)",
+        label: t("codex:degrade.scoring.choiceLabel"),
         dimension: "answer",
         expected: expectedAnswer,
         actual,
@@ -184,7 +186,7 @@ function evaluateBoldInteger(expectedAnswer: string, reply: string): RuleEvalOut
     valid,
     checks: [
       {
-        label: "加粗整数答案",
+        label: t("codex:degrade.scoring.boldIntLabel"),
         dimension: "answer",
         expected: expectedAnswer,
         actual,
@@ -214,7 +216,7 @@ function evaluateSolution(expectedAnswers: readonly string[], reply: string): Ru
   return {
     valid,
     checks: expectedAnswers.map((ans, idx) => ({
-      label: `第 ${idx + 1} 题`,
+      label: t("codex:degrade.scoring.solutionLabel", { index: idx + 1 }),
       dimension: "answer",
       expected: ans,
       actual: valid ? answers[idx] : undefined,
@@ -236,7 +238,7 @@ function evaluateRule(rule: DegradeBenchmarkRule, reply: string): RuleEvalOutcom
     case "noComma":
       return {
         valid: true,
-        checks: [{ label: "无英文逗号", dimension: "format", passed: !reply.includes(",") }],
+        checks: [{ label: t("codex:degrade.scoring.noComma"), dimension: "format", passed: !reply.includes(",") }],
       };
     case "bullets":
       return evaluateBullets(rule.count, reply);

@@ -13,6 +13,7 @@ import (
 
 	"motehalo/backend/internal/ai/hostenv"
 	"motehalo/backend/internal/ai/spi"
+	"motehalo/backend/internal/core/i18n"
 	"motehalo/backend/internal/core/persistence"
 	"motehalo/backend/internal/feature/codex/proto"
 )
@@ -53,7 +54,7 @@ func parseRateLimitsResponse(raw json.RawMessage) (RateLimitsResult, error) {
 		} `json:"rateLimitResetCredits"`
 	}
 	if err := json.Unmarshal(raw, &resp); err != nil {
-		return RateLimitsResult{}, fmt.Errorf("解析 account/rateLimits/read 响应失败: %w", err)
+		return RateLimitsResult{}, fmt.Errorf("%s: %w", i18n.T("codex.parseRateLimitsFailed"), err)
 	}
 	out := RateLimitsResult{
 		AccountID:            strings.TrimSpace(resp.AccountID),
@@ -218,7 +219,7 @@ func remainingFromUsed(used float64) int {
 // FallbackModelCatalog 提供未联机拉取 model/list 前的新一代默认模型预设。
 func FallbackModelCatalog() proto.CodexModelCatalog {
 	models := []proto.CodexModelOption{
-		{ID: "gpt-6.3-astra", DisplayName: "GPT-6.3 Astra（推荐）", DefaultEffort: "medium", SupportedEfforts: []string{"low", "medium", "high", "xhigh", "max", "ultra"}, IsDefault: true},
+		{ID: "gpt-6.3-astra", DisplayName: i18n.T("codex.modelGpt63AstraRec"), DefaultEffort: "medium", SupportedEfforts: []string{"low", "medium", "high", "xhigh", "max", "ultra"}, IsDefault: true},
 		{ID: "gpt-6.2-astra", DisplayName: "GPT-6.2 Astra", DefaultEffort: "medium", SupportedEfforts: []string{"low", "medium", "high", "xhigh", "max", "ultra"}},
 		{ID: "gpt-6.2-sol", DisplayName: "GPT-6.2 Sol", DefaultEffort: "low", SupportedEfforts: []string{"low", "medium", "high", "xhigh", "max", "ultra"}},
 		{ID: "gpt-6.1-terra", DisplayName: "GPT-6.1 Terra", DefaultEffort: "medium", SupportedEfforts: []string{"low", "medium", "high", "xhigh", "max", "ultra"}},

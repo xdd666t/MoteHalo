@@ -11,6 +11,7 @@ import {
 } from "lucide-react";
 import type { AccountGroup } from "@motehalo/ai-sdk";
 import { MoteHaloButton } from "@motehalo/core-design-system";
+import { t, useAppLocale } from "@motehalo/core-i18n";
 import { TagSelector } from "./TagSelector";
 
 export interface BatchActionBarProps {
@@ -54,6 +55,7 @@ export const BatchActionBar: React.FC<BatchActionBarProps> = ({
   onBatchExport,
   onBatchDelete,
 }) => {
+  useAppLocale();
   const [tagPanelOpen, setTagPanelOpen] = useState(false);
   const [selectedTags, setSelectedTags] = useState<string[]>([]);
   const [tagMode, setTagMode] = useState<"add" | "remove" | "replace">("add");
@@ -81,7 +83,7 @@ export const BatchActionBar: React.FC<BatchActionBarProps> = ({
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2 text-xs font-semibold" style={{ color: "var(--motehalo-accent)" }}>
           <CheckSquare size={14} />
-          <span className="font-mono tabular-nums">已选 {selectedCount} 项</span>
+          <span className="font-mono tabular-nums">{t("aiWorkbench:batch.selectedCount", { count: selectedCount })}</span>
           {totalVisibleCount > 0 &&
             (selectedCount < totalVisibleCount ? (
               <button
@@ -89,7 +91,7 @@ export const BatchActionBar: React.FC<BatchActionBarProps> = ({
                 onClick={onSelectAllVisible}
                 className="text-[11px] font-medium underline cursor-pointer"
               >
-                全选当前 ({totalVisibleCount})
+                {t("aiWorkbench:batch.selectAllVisible", { count: totalVisibleCount })}
               </button>
             ) : (
               <button
@@ -97,7 +99,7 @@ export const BatchActionBar: React.FC<BatchActionBarProps> = ({
                 onClick={onClearSelection}
                 className="text-[11px] font-medium underline cursor-pointer"
               >
-                取消全选
+                {t("aiWorkbench:batch.unselectAll")}
               </button>
             ))}
           {onInvertSelection && totalVisibleCount > 1 && (
@@ -106,7 +108,7 @@ export const BatchActionBar: React.FC<BatchActionBarProps> = ({
               onClick={onInvertSelection}
               className="text-[11px] font-medium underline cursor-pointer"
             >
-              反选
+              {t("aiWorkbench:batch.invertSelection")}
             </button>
           )}
           <button
@@ -115,7 +117,7 @@ export const BatchActionBar: React.FC<BatchActionBarProps> = ({
             className="inline-flex items-center gap-0.5 text-[11px] font-medium cursor-pointer opacity-80 hover:opacity-100"
           >
             <X size={11} />
-            取消
+            {t("aiWorkbench:batch.cancel")}
           </button>
         </div>
 
@@ -130,8 +132,8 @@ export const BatchActionBar: React.FC<BatchActionBarProps> = ({
                   data-testid="batch-select-invalid"
                   title={
                     invalidVisibleCount > 0
-                      ? `仅选中当前筛选下的 ${invalidVisibleCount} 个失效/报错账号`
-                      : "当前筛选下暂无失效/报错账号"
+                      ? t("aiWorkbench:batch.selectInvalidTitleActive", { count: invalidVisibleCount })
+                      : t("aiWorkbench:batch.selectInvalidTitleEmpty")
                   }
                   icon={
                     <AlertTriangle
@@ -141,20 +143,20 @@ export const BatchActionBar: React.FC<BatchActionBarProps> = ({
                   }
                   onClick={onSelectInvalidVisible}
                 >
-                  选中失效{invalidVisibleCount > 0 ? ` (${invalidVisibleCount})` : ""}
+                  {t("aiWorkbench:batch.selectInvalidBtn")}{invalidVisibleCount > 0 ? ` (${invalidVisibleCount})` : ""}
                 </MoteHaloButton>
               )}
               <MoteHaloButton size="sm" variant="secondary" disabled={busy} icon={<RefreshCw size={12} />} onClick={onBatchRefresh}>
-                批量刷新
+                {t("aiWorkbench:batch.batchRefresh")}
               </MoteHaloButton>
               <MoteHaloButton size="sm" variant="secondary" disabled={busy} icon={<Tag size={12} />} onClick={() => setTagPanelOpen((v) => !v)}>
-                批量标签
+                {t("aiWorkbench:batch.batchTag")}
               </MoteHaloButton>
               {platformGroups.length > 0 && (
                 <label className="inline-flex items-center gap-1">
                   <FolderKanban size={12} style={{ color: "var(--motehalo-text-secondary)" }} />
                   <select
-                    aria-label="批量分配分组"
+                    aria-label={t("aiWorkbench:batch.assignGroupAria")}
                     defaultValue="__noop__"
                     disabled={busy}
                     onChange={(e) => {
@@ -170,26 +172,26 @@ export const BatchActionBar: React.FC<BatchActionBarProps> = ({
                       border: "1px solid var(--motehalo-border)",
                     }}
                   >
-                    <option value="__noop__">移入分组...</option>
+                    <option value="__noop__">{t("aiWorkbench:batch.moveIntoGroup")}</option>
                     {platformGroups.map((g) => (
                       <option key={g.id} value={g.id}>
                         {g.name}
                       </option>
                     ))}
-                    <option value="__clear__">移出分组</option>
+                    <option value="__clear__">{t("aiWorkbench:batch.removeFromGroup")}</option>
                   </select>
                 </label>
               )}
               <MoteHaloButton size="sm" variant="secondary" disabled={busy} icon={<Download size={12} />} onClick={onBatchExport}>
-                导出勾选
+                {t("aiWorkbench:batch.exportSelected")}
               </MoteHaloButton>
               <MoteHaloButton size="sm" variant="danger" disabled={busy} icon={<Trash2 size={12} />} onClick={onBatchDelete}>
-                移入回收站
+                {t("aiWorkbench:batch.moveToRecycle")}
               </MoteHaloButton>
             </>
           ) : (
             <span className="text-[11px]" style={{ color: "var(--motehalo-text-secondary)" }}>
-              请切换到单个平台标签以执行批量刷新、标签、分组或回收操作
+              {t("aiWorkbench:batch.singlePlatformHint")}
             </span>
           )}
         </div>
@@ -203,7 +205,7 @@ export const BatchActionBar: React.FC<BatchActionBarProps> = ({
         >
           <div className="flex flex-wrap items-center justify-between gap-2">
             <select
-              aria-label="批量标签模式"
+              aria-label={t("aiWorkbench:batch.tagModeAria")}
               value={tagMode}
               onChange={(e) => setTagMode(e.target.value as "add" | "remove" | "replace")}
               className="h-7 rounded-[7px] px-2 text-[11px] outline-none"
@@ -213,9 +215,9 @@ export const BatchActionBar: React.FC<BatchActionBarProps> = ({
                 border: "1px solid var(--motehalo-border)",
               }}
             >
-              <option value="add">追加标签</option>
-              <option value="remove">移除标签</option>
-              <option value="replace">替换全部标签</option>
+              <option value="add">{t("aiWorkbench:batch.tagModeAdd")}</option>
+              <option value="remove">{t("aiWorkbench:batch.tagModeRemove")}</option>
+              <option value="replace">{t("aiWorkbench:batch.tagModeReplace")}</option>
             </select>
             <div className="flex items-center gap-1.5">
               <MoteHaloButton
@@ -225,7 +227,7 @@ export const BatchActionBar: React.FC<BatchActionBarProps> = ({
                 disabled={busy || (selectedTags.length === 0 && tagMode !== "replace")}
                 onClick={submitTags}
               >
-                {tagMode === "replace" && selectedTags.length === 0 ? "清空全部标签" : "应用"}
+                {tagMode === "replace" && selectedTags.length === 0 ? t("aiWorkbench:batch.clearAllTags") : t("aiWorkbench:batch.apply")}
               </MoteHaloButton>
               <MoteHaloButton
                 size="sm"
@@ -235,7 +237,7 @@ export const BatchActionBar: React.FC<BatchActionBarProps> = ({
                   setTagPanelOpen(false);
                 }}
               >
-                取消
+                {t("aiWorkbench:batch.cancel")}
               </MoteHaloButton>
             </div>
           </div>
@@ -248,8 +250,8 @@ export const BatchActionBar: React.FC<BatchActionBarProps> = ({
             onOpenTagManager={onOpenTagManager}
             allowCreate={tagMode !== "remove"}
             disabled={busy}
-            emptyHint={tagMode === "remove" ? "当前平台暂无可移除标签" : "暂无标签，可直接在下方新建"}
-            placeholder="输入新标签名，回车新增并选中"
+            emptyHint={tagMode === "remove" ? t("aiWorkbench:batch.emptyRemoveTags") : t("aiWorkbench:batch.emptyAddTags")}
+            placeholder={t("aiWorkbench:batch.newTagPlaceholder")}
             testIdPrefix="batch-tag-selector"
           />
         </div>

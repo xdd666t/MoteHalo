@@ -1,5 +1,7 @@
+import "./locales/zh-CN";
 import React from "react";
 import { MoteHaloBadge, MoteHaloProgressBar } from "@motehalo/core-design-system";
+import { t, useAppLocale } from "@motehalo/core-i18n";
 import {
   formatCentsUSD,
   formatRemainingDuration,
@@ -14,6 +16,7 @@ import type { CursorPayload, CursorQuota } from "./types";
 export const CursorDetailBody: React.FC<{
   readonly ctx: PlatformDetailRenderContext<CursorPayload, CursorQuota>;
 }> = ({ ctx }) => {
+  useAppLocale();
   const { account, nowMs } = ctx;
   const p = account.payload ?? {};
   const q = account.quota;
@@ -30,20 +33,20 @@ export const CursorDetailBody: React.FC<{
         }}
       >
         <div className="flex items-center justify-between pb-1">
-          <span className="text-xs font-semibold">订阅概况</span>
+          <span className="text-xs font-semibold">{t("cursor:detail.subscriptionTitle")}</span>
           <MoteHaloBadge tone={planBadgeTone(q?.planBadge || p.membershipType)}>
             {q?.planLabel || p.membershipType || "FREE"}
           </MoteHaloBadge>
         </div>
-        <DetailMetaRow label="订阅状态" value={p.subscriptionStatus} />
+        <DetailMetaRow label={t("cursor:detail.subscriptionStatus")} value={p.subscriptionStatus} />
         <DetailMetaRow
-          label="计费模式"
-          value={q?.unifiedBilling ? "统一计费 (Unified Billing)" : "标准订阅"}
+          label={t("cursor:detail.billingMode")}
+          value={q?.unifiedBilling ? t("cursor:detail.billingUnified") : t("cursor:detail.billingStandard")}
         />
-        <DetailMetaRow label="注册方式" value={p.signUpType} />
+        <DetailMetaRow label={t("cursor:detail.signUpType")} value={p.signUpType} />
         <DetailMetaRow label="Auth ID" value={p.authId} />
-        <DetailMetaRow label="最近刷新" value={formatShortDateTime(account.lastRefreshedAt)} />
-        <DetailMetaRow label="最近切号" value={formatShortDateTime(account.lastSwitchedAt)} />
+        <DetailMetaRow label={t("cursor:detail.lastRefresh")} value={formatShortDateTime(account.lastRefreshedAt)} />
+        <DetailMetaRow label={t("cursor:detail.lastSwitch")} value={formatShortDateTime(account.lastSwitchedAt)} />
       </div>
 
       {q && (
@@ -55,9 +58,9 @@ export const CursorDetailBody: React.FC<{
           }}
         >
           <div className="flex items-center justify-between text-xs font-semibold">
-            <span>{q.allowancePeriod === "weekly" ? "周订阅窗口" : "月订阅窗口"}</span>
+            <span>{q.allowancePeriod === "weekly" ? t("cursor:detail.weeklyWindow") : t("cursor:detail.monthlyWindow")}</span>
             <span className="font-mono tabular-nums">
-              {q.isUnlimited ? "无限制" : q.hasUsage ? `剩余 ${pct}%` : "--"}
+              {q.isUnlimited ? t("cursor:common.unlimited") : q.hasUsage ? t("cursor:common.remainingPct", { pct }) : "--"}
             </span>
           </div>
           {(q.hasUsage || q.isUnlimited) && (
@@ -69,43 +72,43 @@ export const CursorDetailBody: React.FC<{
           )}
           {q.planLimitCents !== undefined && (
             <DetailMetaRow
-              label="套餐用量"
+              label={t("cursor:detail.planUsage")}
               value={`${formatCentsUSD(q.planUsedCents)} / ${formatCentsUSD(q.planLimitCents)}`}
             />
           )}
           {q.autoPercentUsed !== undefined && (
-            <DetailMetaRow label="Auto 已用" value={`${Math.round(q.autoPercentUsed)}%`} />
+            <DetailMetaRow label={t("cursor:detail.autoUsed")} value={`${Math.round(q.autoPercentUsed)}%`} />
           )}
           {q.apiPercentUsed !== undefined && (
-            <DetailMetaRow label="API 已用" value={`${Math.round(q.apiPercentUsed)}%`} />
+            <DetailMetaRow label={t("cursor:detail.apiUsed")} value={`${Math.round(q.apiPercentUsed)}%`} />
           )}
           {q.onDemandUsedCents !== undefined && (
             <DetailMetaRow
-              label="个人 On-Demand"
+              label={t("cursor:detail.personalOnDemand")}
               value={`${formatCentsUSD(q.onDemandUsedCents)}${q.onDemandLimitCents ? ` / ${formatCentsUSD(q.onDemandLimitCents)}` : ""}`}
             />
           )}
           {q.teamOnDemandUsedCents !== undefined && (
             <DetailMetaRow
-              label="团队 On-Demand"
+              label={t("cursor:detail.teamOnDemand")}
               value={`${formatCentsUSD(q.teamOnDemandUsedCents)}${q.teamOnDemandLimitCents ? ` / ${formatCentsUSD(q.teamOnDemandLimitCents)}` : ""}`}
             />
           )}
           {q.credits?.balanceCents !== undefined && (
             <DetailMetaRow
-              label="统一计费钱包余额"
-              value={`${formatCentsUSD(q.credits.balanceCents)}${q.credits.monthlyUsedCents !== undefined ? ` · 本月已用 ${formatCentsUSD(q.credits.monthlyUsedCents)}` : ""}`}
+              label={t("cursor:detail.walletBalance")}
+              value={`${formatCentsUSD(q.credits.balanceCents)}${q.credits.monthlyUsedCents !== undefined ? t("cursor:detail.walletMonthlyUsed", { amount: formatCentsUSD(q.credits.monthlyUsedCents) }) : ""}`}
             />
           )}
           {sandUsage && (
             <DetailMetaRow
-              label="Sand 试用额度"
-              value={`已用 ${Math.round(sandUsage.percentUsed)}%${sandUsage.stale ? "（缓存）" : ""}`}
+              label={t("cursor:detail.sandUsage")}
+              value={`${t("cursor:detail.sandValue", { pct: Math.round(sandUsage.percentUsed) })}${sandUsage.stale ? t("cursor:detail.sandStale") : ""}`}
             />
           )}
           {q.allowanceResetAt && q.allowanceResetAt > nowMs ? (
             <DetailMetaRow
-              label="窗口重置"
+              label={t("cursor:detail.windowReset")}
               value={`${formatShortDateTime(q.allowanceResetAt)} (${formatRemainingDuration(q.allowanceResetAt, nowMs)})`}
             />
           ) : null}

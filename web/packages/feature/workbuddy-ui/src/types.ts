@@ -1,3 +1,5 @@
+import "./locales/zh-CN";
+import { t } from "@motehalo/core-i18n";
 import type { AutoSwitchGuardTunables } from "@motehalo/ai-sdk";
 
 export interface WorkBuddyCheckinInfo {
@@ -29,12 +31,24 @@ export function isWorkBuddyCN(partition?: string, domain?: string): boolean {
 }
 
 export function formatWorkBuddyPartitionLabel(partition?: string, domain?: string): string {
-  return isWorkBuddyCN(partition, domain) ? "国内版" : "AI 国际版";
+  return isWorkBuddyCN(partition, domain)
+    ? t("workbuddy:partition.cnShort")
+    : t("workbuddy:partition.globalShort");
 }
 
 export const WORKBUDDY_PARTITION_OPTIONS = [
-  { id: "cn", label: "WorkBuddy（国内版）" },
-  { id: "workbuddy_ai", label: "WorkBuddy AI（国际版）" },
+  {
+    id: "cn",
+    get label() {
+      return t("workbuddy:partition.cnOption");
+    },
+  },
+  {
+    id: "workbuddy_ai",
+    get label() {
+      return t("workbuddy:partition.globalOption");
+    },
+  },
 ] as const;
 
 export interface WorkBuddyCreditPackage {

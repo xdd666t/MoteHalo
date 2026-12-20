@@ -2,7 +2,6 @@ package arch
 
 import (
 	"motehalo/backend/internal/cli/cliutil"
-	"fmt"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -10,6 +9,7 @@ import (
 
 	"motehalo/backend/internal/app/background"
 	"motehalo/backend/internal/cli/arch/report"
+	"motehalo/backend/internal/core/i18n"
 	"motehalo/backend/internal/core/persistence"
 )
 
@@ -55,7 +55,7 @@ func checkWebBrowserStorageGuard(slashRel, stripped string) []string {
 			continue
 		}
 		seen[kind] = true
-		errs = append(errs, fmt.Sprintf("禁止绕过 OperationTrace 直接读写浏览器 %s（无法持久化进 SQLite 与备份还原）: %s", kind, slashRel))
+		errs = append(errs, i18n.T("cliArch.trace.noBrowserStorage", kind, slashRel))
 	}
 	return errs
 }
@@ -82,10 +82,7 @@ func checkWebOperationTraceHygiene(slashRel, layer, rawText string) []string {
 		if strings.Contains(line, "@ephemeral-state:") || strings.Contains(prevLine, "@ephemeral-state:") {
 			continue
 		}
-		errs = append(errs, fmt.Sprintf(
-			"疑似未持久化交互态使用裸 useState (%s): %s:%d — 请改用 OperationTrace (useTraceState/useTraceString/useTraceBool)，若确属纯瞬态请加 // @ephemeral-state: <原因>",
-			m[1], slashRel, idx+1,
-		))
+		errs = append(errs, i18n.T("cliArch.trace.rawUseState", m[1], slashRel, idx+1))
 	}
 	return errs
 }
@@ -99,7 +96,7 @@ func checkNonPortablePathTraceKeys() []string {
 	}
 	for k := range persistence.DefaultOperationTraceValues {
 		if isMachineLocalPathTraceKey(k) && !coreNonPortable[k] {
-			errs = append(errs, fmt.Sprintf("本机路径类核心 OperationTrace 键 %q 必须列入 CoreNonPortableTraceKeys（严禁跨机同步本机磁盘路径）", k))
+			errs = append(errs, i18n.T("cliArch.trace.coreNonPortableRequired", k))
 		}
 	}
 	for _, fc := range background.WorkshopFeatureContracts() {
@@ -112,7 +109,7 @@ func checkNonPortablePathTraceKeys() []string {
 		}
 		for k := range fc.Trace.Defaults {
 			if isMachineLocalPathTraceKey(k) && !nonPortable[k] {
-				errs = append(errs, fmt.Sprintf("模块 %s 的本机路径类 OperationTrace 键 %q 必须列入 NonPortableKeys（严禁跨机同步本机磁盘路径）", fc.ID, k))
+				errs = append(errs, i18n.T("cliArch.trace.featureNonPortableRequired", fc.ID, k))
 			}
 		}
 		nonPortablePfx := make(map[string]bool, len(fc.Trace.NonPortablePrefixes))
@@ -121,7 +118,7 @@ func checkNonPortablePathTraceKeys() []string {
 		}
 		for _, pfx := range fc.Trace.DynamicPrefixes {
 			if isMachineLocalPathTracePrefix(pfx) && !nonPortablePfx[pfx] {
-				errs = append(errs, fmt.Sprintf("模块 %s 的本机路径类动态 OperationTrace 前缀 %q 必须列入 NonPortablePrefixes（严禁跨机同步本机磁盘路径）", fc.ID, pfx))
+				errs = append(errs, i18n.T("cliArch.trace.featureNonPortablePrefixRequired", fc.ID, pfx))
 			}
 		}
 	}
@@ -161,7 +158,7 @@ func checkOperationTraceUsageAndCoverage(repoRoot string) []string {
 
 	for _, k := range sortedMapKeys(allStatic) {
 		if !used[k] {
-			errs = append(errs, fmt.Sprintf("检测到未消费的僵尸 OperationTrace 键 %q：请接入真实读写消费或物理删除该废弃键", k))
+			errs = append(errs, i18n.T("cliArch.trace.zombieKey", k))
 		}
 	}
 	return errs
@@ -206,7 +203,7 @@ func scanWebTraceKeyUsage(
 		slashRel := filepath.ToSlash(rel)
 		for _, m := range tsTraceLiteralCallRe.FindAllStringSubmatch(stripped, -1) {
 			if !isDeclared(m[1]) {
-				errs = append(errs, fmt.Sprintf("前端引用了未在 Go 注册的 OperationTrace 键 %q（后端将静默丢弃）: %s", m[1], slashRel))
+				errs = append(errs, i18n.T("cliArch.trace.unregisteredKey", m[1], slashRel))
 			}
 		}
 		for k := range allStatic {

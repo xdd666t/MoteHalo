@@ -9,6 +9,7 @@ import (
 	"sync"
 	"time"
 
+	"motehalo/backend/internal/core/i18n"
 	"motehalo/backend/internal/core/process"
 	"motehalo/backend/internal/feature/codex/proto"
 	"motehalo/backend/internal/feature/codex/revproxy/gateway"
@@ -39,7 +40,7 @@ func (m *Manager) publicClients(c Config) []PublicClient {
 	now := time.Now()
 	defSpend := m.guard.SpendForClient("default", now)
 	out := []PublicClient{{
-		Client:       gateway.Client{ID: "default", Name: "Codex · 默认", Enabled: true},
+		Client:       gateway.Client{ID: "default", Name: i18n.T("codex.svcDefaultClientName"), Enabled: true},
 		DayTokens:    defSpend.DayTokens,
 		DayCostUSD:   defSpend.DayCost,
 		MonthCostUSD: defSpend.MonthCost,
@@ -102,11 +103,11 @@ func (m *Manager) handleProcessExit(exited *process.ManagedProcess, code int, ex
 	}
 	allow, backoff := m.watchdog.RecordCrash(time.Now())
 	if !allow {
-		m.recordLastError(fmt.Sprintf("CLIProxyAPI 短时连续异常退出 (code=%d)，自愈已熔断，请检查引擎与日志后手动重启", code))
+		m.recordLastError(i18n.T("codex.svcCrashCircuit", code))
 		return
 	}
-	m.appendProcessLogLine(fmt.Sprintf("检测到 CLIProxyAPI 意外退出 (code=%d)，将在 %s 后自动蓝绿自愈", code, backoff))
-	m.recordLastError(fmt.Sprintf("CLIProxyAPI 意外退出 (code=%d)，正在自动自愈...", code))
+	m.appendProcessLogLine(i18n.T("codex.svcCrashRecoverScheduled", code, backoff))
+	m.recordLastError(i18n.T("codex.svcCrashRecovering", code))
 	go func() {
 		time.Sleep(backoff)
 		m.op.Lock()
@@ -120,11 +121,11 @@ func (m *Manager) handleProcessExit(exited *process.ManagedProcess, code int, ex
 		ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
 		defer cancel()
 		if err := m.startRuntimeLockedWrap(ctx); err != nil {
-			m.recordLastError("自动自愈失败: " + err.Error())
+			m.recordLastError(i18n.T("codex.svcAutoHealFailed", err.Error()))
 			return
 		}
 		m.watchdog.RecordRecovered(time.Now())
-		m.appendProcessLogLine("CLIProxyAPI 蓝绿自愈恢复成功")
+		m.appendProcessLogLine(i18n.T("codex.svcAutoHealOk"))
 		m.notifyAllChanged()
 	}()
 }
@@ -134,10 +135,10 @@ func (m *Manager) BlueGreenReload(ctx context.Context) (StatusSnapshot, error) {
 	m.op.Lock()
 	defer m.op.Unlock()
 	if !m.IsRunning() {
-		return m.StatusSnapshot(ctx), errors.New("服务尚未运行")
+		return m.StatusSnapshot(ctx), errors.New(i18n.T("codex.svcNotRunning"))
 	}
 	if err := m.startRuntimeLockedWrap(ctx); err != nil {
-		m.recordLastError("蓝绿重载失败: " + err.Error())
+		m.recordLastError(i18n.T("codex.svcReloadFailed", err.Error()))
 		return m.StatusSnapshot(ctx), err
 	}
 	m.notifyAllChanged()
@@ -182,13 +183,13 @@ func (m *Manager) updateClient(ctx context.Context, in clientPatch) (StatusSnaps
 	prev := m.store.GetConfig(m.deps.Svc.Host)
 	in.Name = strings.TrimSpace(in.Name)
 	if (in.Action == "create" || in.Action == "rename") && (in.Name == "" || len([]rune(in.Name)) > 40) {
-		return m.StatusSnapshot(ctx), errors.New("请输入 1–40 字的客户端名称")
+		return m.StatusSnapshot(ctx), errors.New(i18n.T("codex.svcClientNameLen"))
 	}
 	next, err := m.store.MutateConfig(m.deps.Svc.Host, func(c *Config) error {
 		if in.Action == "create" {
 			sealed, err := m.deps.Svc.Host.SealSecret(generateRandomSecret("sk-motehalo-client-", 24))
 			if err != nil || sealed == "" {
-				return errors.New("无法加密客户端配置")
+				return errors.New(i18n.T("codex.svcSealClientFailed"))
 			}
 			c.Clients = append(c.Clients, gateway.Client{ID: generateRandomSecret("tool-", 8), Name: in.Name, Enabled: true, Sealed: sealed})
 			return nil
@@ -218,11 +219,11 @@ func (m *Manager) updateClient(ctx context.Context, in clientPatch) (StatusSnaps
 				}
 				c.Clients[i] = updated
 			default:
-				return errors.New("未知操作")
+				return errors.New(i18n.T("codex.svcUnknownOp"))
 			}
 			return nil
 		}
-		return errors.New("客户端不存在")
+		return errors.New(i18n.T("codex.svcClientNotFound"))
 	})
 	if err == nil {
 		m.refreshPolicyGuard(next)
@@ -241,7 +242,7 @@ func (m *Manager) reloadClients(ctx context.Context, prev, next Config) error {
 	obs, port := m.obs, m.internalPort
 	m.mu.Unlock()
 	if obs == nil {
-		return errors.New("网关已停止")
+		return errors.New(i18n.T("codex.svcGatewayStopped"))
 	}
 	write := func(cfg Config) error {
 		_, err := m.writeCLIProxyConfigYAML(port, m.PlainAPIKey(), openWithHost(m.deps.Svc.Host, cfg.MgmtKeySealed), cfg.RoutingStrategy, m.resolveEffectiveProxyURL(""))
@@ -280,7 +281,7 @@ func (m *Manager) waitForIdle(ctx context.Context) error {
 	deadline := time.Now().Add(5 * time.Second)
 	for len(obs.Active()) > 0 {
 		if time.Now().After(deadline) {
-			return errors.New("仍有请求或长连接，已保留原配置。请等待结束或确认重启")
+			return errors.New(i18n.T("codex.svcActiveRequests"))
 		}
 		select {
 		case <-ctx.Done():
@@ -323,7 +324,7 @@ func (m *Manager) applyRestart(ctx context.Context, prev, next Config, force boo
 		rollback = rewrite(prev)
 	}
 	if rollback != nil {
-		err = fmt.Errorf("%w，回退失败: %v", err, rollback)
+		err = fmt.Errorf("%w%s", err, i18n.T("codex.svcRollbackFailedSuffix", rollback.Error()))
 		m.recordLastError(err.Error())
 	}
 	m.emitUpdated()
@@ -376,7 +377,7 @@ func (m *Manager) pollManagementAuthFiles(ctx context.Context, internalPort int,
 				indexes[f.Index] = f.Name
 			}
 			detail, until, cooling := f.Health()
-			unavailable := f.Unavailable || cooling || detail == "需重新登录" || strings.EqualFold(f.Status, "error") || strings.EqualFold(f.Status, "disabled")
+			unavailable := f.Unavailable || cooling || detail == i18n.T("codex.reauthRequired") || strings.EqualFold(f.Status, "error") || strings.EqualFold(f.Status, "disabled")
 			next[ref.AccountID] = mgmtAuthRuntime{Cooling: cooling, CooldownUntil: until, StatusDetail: detail, Unavailable: unavailable, Unknown: !unavailable && !strings.EqualFold(f.Status, "active")}
 		}
 	}
@@ -430,7 +431,7 @@ func (m *Manager) pollUsage(ctx context.Context, port int, key string) {
 			}
 			m.attribute(&rec, item.AuthID, item.AuthIndex, item.Source)
 			if changed, err := meter.ApplyEngineQuota(ctx, m.deps.Svc, rec.AccountID, item); err != nil {
-				m.appendProcessLogLine("保存引擎额度失败: " + err.Error())
+				m.appendProcessLogLine(i18n.T("codex.svcSaveQuotaFailed", err.Error()))
 			} else if changed {
 				quotaChanged = true
 			}
@@ -467,7 +468,7 @@ func (m *Manager) maybeHotResyncQuotaWeights(ctx context.Context, cfg Config) {
 // ProbeAccounts 对指定账号（或当前入池全部账号，限并发 <= 3）执行零 Token 连通性与延迟拨测。
 func (m *Manager) ProbeAccounts(ctx context.Context, accountID string) ([]probe.AccountProbeResult, error) {
 	if m.deps.Svc.Store == nil {
-		return nil, errors.New("账号存储未就绪")
+		return nil, errors.New(i18n.T("codex.accountStoreNotReady"))
 	}
 	accs, err := m.deps.Svc.Store.ListAccounts(ctx)
 	if err != nil {
@@ -563,7 +564,7 @@ func clientForKey(keys map[string]string, key string) string {
 func (m *Manager) undoSwitch(ctx context.Context, applied ApplyProxyResult, keep bool, cause error) error {
 	if safety := m.deps.Svc.SwitchSafety; safety != nil && applied.SnapshotID != "" {
 		if _, err := safety.RollbackSnapshot(context.WithoutCancel(ctx), applied.SnapshotID); err != nil {
-			return errors.Join(cause, fmt.Errorf("恢复直连快照失败，已保留服务: %w", err))
+			return errors.Join(cause, fmt.Errorf("%s: %w", i18n.T("codex.svcRestoreSnapFailed"), err))
 		}
 	}
 	if !keep {

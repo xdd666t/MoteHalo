@@ -3,12 +3,14 @@ package revproxy
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
 
 	"motehalo/backend/internal/ai/spi"
+	"motehalo/backend/internal/core/i18n"
 	"motehalo/backend/internal/core/persistence"
 	"motehalo/backend/internal/feature/codex/proto"
 	"motehalo/backend/internal/feature/codex/sessionfix"
@@ -51,7 +53,7 @@ func WriteCodexProxyFiles(
 		return err
 	}
 	if _, err := proto.SyncConfigTOMLForSwitchWithBearer(cfgPath, proxyPL, providerName, bearerToken); err != nil {
-		return fmt.Errorf("写入 Codex config.toml 失败: %w", err)
+		return fmt.Errorf("%s: %w", i18n.T("codex.writeConfigTomlFailed"), err)
 	}
 	if req.SyncWSL && strings.TrimSpace(wslDir) != "" {
 		wslAuth := filepath.Join(wslDir, "auth.json")
@@ -143,17 +145,17 @@ func ApplyProxySwitchOrchestration(
 	}
 	if req.AutoRestart && stopClient != nil {
 		if emitPhase != nil {
-			emitPhase("stop_client", "正在优雅关闭 Codex 客户端进程树")
+			emitPhase("stop_client", i18n.T("codex.proxyStoppingClient"))
 		}
 		if err := stopClient(ctx); err != nil {
-			return res, fmt.Errorf("关闭 Codex 客户端失败: %w", err)
+			return res, fmt.Errorf("%s: %w", i18n.T("codex.proxyStopClientFailed"), err)
 		}
 	}
 	if emitPhase != nil {
 		if req.BoundOAuthPayload != nil {
-			emitPhase("write_creds", "正在写入本地反代路由与绑定 OAuth 登录态")
+			emitPhase("write_creds", i18n.T("codex.proxyWritingRouteAndOAuth"))
 		} else {
-			emitPhase("write_creds", "正在写入本地反代配置")
+			emitPhase("write_creds", i18n.T("codex.proxyWritingConfig"))
 		}
 	}
 	if err := WriteCodexProxyFiles(host, codexHome, wslDir, req); err != nil {
@@ -161,7 +163,7 @@ func ApplyProxySwitchOrchestration(
 	}
 	actual, _ := proto.ParseConfigTOML(filepath.Join(codexHome, "config.toml"))
 	if strings.TrimRight(actual, "/") != strings.TrimRight(req.BaseURL, "/") {
-		return res, fmt.Errorf("写入后网关地址核验失败")
+		return res, errors.New(i18n.T("codex.proxyVerifyGatewayFailed"))
 	}
 	alignWarns := syncProxySessionProviders(ctx, host, codexHome, wslDir, req.SyncWSL, proto.MoteHaloCustomProviderID, req.AutoRestart && stopClient != nil, req.IsClientRunning)
 	if req.AutoRestart && restartClient != nil {

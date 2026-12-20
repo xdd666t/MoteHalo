@@ -1,5 +1,7 @@
+import "../locales/zh-CN";
 import React from "react";
 import { Loader2 } from "lucide-react";
+import { t, useAppLocale } from "@motehalo/core-i18n";
 import type { AntigravityAlertAction } from "../antigravityHelpers";
 
 export interface AntigravityCliActionButtonProps {
@@ -22,6 +24,7 @@ export const AntigravityCliActionButton: React.FC<AntigravityCliActionButtonProp
   onInstall,
   onRefresh,
 }) => {
+  useAppLocale();
   if (action.kind === "install_cli") {
     return (
       <button
@@ -47,7 +50,7 @@ export const AntigravityCliActionButton: React.FC<AntigravityCliActionButtonProp
       onClick={onRefresh}
       className="shrink-0 font-semibold underline cursor-pointer disabled:opacity-50"
     >
-      {isRefreshing ? "刷新中..." : action.label}
+      {isRefreshing ? t("antigravity:cli.refreshing") : action.label}
     </button>
   );
 };

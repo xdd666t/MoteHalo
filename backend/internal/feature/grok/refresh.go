@@ -9,6 +9,7 @@ import (
 
 	"motehalo/backend/internal/ai/hostenv"
 	"motehalo/backend/internal/ai/spi"
+	"motehalo/backend/internal/core/i18n"
 )
 
 type httpStatusErr struct {
@@ -30,7 +31,7 @@ func (p *Plugin) RefreshAccount(ctx context.Context, acc spi.StoredAccount, _ bo
 	creds := p.openCredentials(acc)
 	if creds.AccessToken == "" && creds.RefreshToken == "" {
 		reauth := true
-		reason := "缺少 Grok OIDC 凭据，请重新登录"
+		reason := i18n.T("grok.missingOIDCCredRelogin")
 		return spi.AccountMutation{RequiresReauth: &reauth, ReauthReason: &reason}, nil
 	}
 	if p.svc.Proxy != nil {
@@ -98,7 +99,7 @@ func (p *Plugin) handleGrokRefreshError(accID string, pl Payload, creds Credenti
 	}
 	if isHTTPStatus(err, http.StatusUnauthorized) {
 		reauth := true
-		reason := "Grok 登录态已失效，请重新授权"
+		reason := i18n.T("grok.sessionExpiredReauth")
 		return spi.AccountMutation{
 			RequiresReauth: &reauth, ReauthReason: &reason, QuotaError: &reason, TouchedRefreshed: true,
 		}, nil

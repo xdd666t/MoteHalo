@@ -28,6 +28,7 @@ import {
   type CompactAccountItem,
 } from "@motehalo/ai-sdk";
 import { MoteHaloBadge, MoteHaloIconButton, MoteHaloProgressBar, MoteHaloTooltip } from "@motehalo/core-design-system";
+import { t, useAppLocale } from "@motehalo/core-i18n";
 import { AccountOverflowMenu } from "../cards/AccountCardFooter";
 import { CardSelectionBadge, shouldIgnoreCardSelectClick } from "../cards/CardSelectionSupport";
 
@@ -72,6 +73,7 @@ export const CompactAccountGrid: React.FC<CompactAccountGridProps> = ({
   onCheckin,
   onExport,
 }) => {
+  useAppLocale();
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 6 } }));
   const effectiveSelectionMode = selectionMode ?? selectedKeys.size > 0;
   const dndEnabled = Boolean(canDragSort && singlePlatform && onReorder && items.length > 1);
@@ -118,8 +120,8 @@ export const CompactAccountGrid: React.FC<CompactAccountGridProps> = ({
                 </span>
                 <button
                   type="button"
-                  title="复制账号"
-                  aria-label="复制账号"
+                  title={t("aiWorkbench:views.copyAccount")}
+                  aria-label={t("aiWorkbench:views.copyAccount")}
                   onClick={() => onCopyIdentity(item.rawIdentity)}
                   className="shrink-0 rounded p-0.5 opacity-55 cursor-pointer hover:opacity-100"
                   style={{ color: "var(--motehalo-text-tertiary)" }}
@@ -131,7 +133,7 @@ export const CompactAccountGrid: React.FC<CompactAccountGridProps> = ({
                 {item.isActive && (
                   <span
                     className="h-2 w-2 rounded-full"
-                    title="当前生效账号"
+                    title={t("aiWorkbench:views.currentActiveTitle")}
                     style={{ backgroundColor: "var(--motehalo-success)" }}
                   />
                 )}
@@ -187,7 +189,7 @@ export const CompactAccountGrid: React.FC<CompactAccountGridProps> = ({
                 className="truncate rounded-[7px] px-2 py-1.5 font-mono text-[11px] tabular-nums"
                 style={{ backgroundColor: "var(--motehalo-surface-subtle)", color: "var(--motehalo-text-secondary)" }}
               >
-                {item.creditsText || "待拉取真实配额"}
+                {item.creditsText || t("aiWorkbench:views.pendingQuota")}
               </div>
             )}
 
@@ -204,13 +206,13 @@ export const CompactAccountGrid: React.FC<CompactAccountGridProps> = ({
                   content={
                     <div className="flex max-w-[320px] flex-col gap-1">
                       <div className="text-[11px] font-semibold" style={{ color: "var(--motehalo-danger)" }}>
-                        风控 / 异常详情
+                        {t("aiWorkbench:cards.riskDetailTitle")}
                       </div>
                       <div className="whitespace-pre-wrap break-words text-[11.5px] leading-[1.45]" style={{ color: "var(--motehalo-text-primary)" }}>
                         {item.warning}
                       </div>
                       <div className="text-[10.5px]" style={{ color: "var(--motehalo-text-tertiary)" }}>
-                        点击查看完整风控时间线
+                        {t("aiWorkbench:cards.openRiskTimelineHint")}
                       </div>
                     </div>
                   }
@@ -249,8 +251,8 @@ export const CompactAccountGrid: React.FC<CompactAccountGridProps> = ({
                   type="button"
                   title={
                     item.isActive
-                      ? "当前已是此账号，点击可再次切号并重启客户端"
-                      : "切到此账号并重启客户端"
+                      ? t("aiWorkbench:views.switchActiveTitle")
+                      : t("aiWorkbench:views.switchTitle")
                   }
                   disabled={switching}
                   onClick={() => onSwitch(item.platform, item.id)}
@@ -259,12 +261,12 @@ export const CompactAccountGrid: React.FC<CompactAccountGridProps> = ({
                   }`}
                 >
                   {switching ? <Loader2 size={10} className="animate-spin" /> : item.isActive ? <Check size={10} /> : <Play size={10} />}
-                  切号
+                  {t("aiWorkbench:cards.switchBtn")}
                 </button>
                 <button
                   type="button"
-                  title="切换目标与启动选项"
-                  aria-label="切换目标与启动选项"
+                  title={t("aiWorkbench:views.switchTargetOptions")}
+                  aria-label={t("aiWorkbench:views.switchTargetOptions")}
                   disabled={switching}
                   onClick={() => onOpenLaunchOptions(item.platform, item.id, item.title)}
                   className={`motehalo-focus-ring motehalo-card-switch-trigger inline-flex h-6 w-5 items-center justify-center ${
@@ -280,8 +282,8 @@ export const CompactAccountGrid: React.FC<CompactAccountGridProps> = ({
                   <MoteHaloIconButton
                     size="sm"
                     variant="ghost"
-                    title="导出账号"
-                    aria-label="导出账号"
+                    title={t("aiWorkbench:cards.exportAccount")}
+                    aria-label={t("aiWorkbench:cards.exportAccount")}
                     onClick={() => onExport(item.platform, item.id, item.rawIdentity)}
                   >
                     <Download size={12} />
@@ -291,8 +293,8 @@ export const CompactAccountGrid: React.FC<CompactAccountGridProps> = ({
                   <MoteHaloIconButton
                     size="sm"
                     variant="ghost"
-                    title="刷新配额"
-                    aria-label="刷新配额"
+                    title={t("aiWorkbench:cards.refreshQuotaDefault")}
+                    aria-label={t("aiWorkbench:cards.refreshQuotaDefault")}
                     disabled={refreshing}
                     onClick={() => onRefresh(item.platform, item.id)}
                   >

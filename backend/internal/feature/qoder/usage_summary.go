@@ -12,6 +12,7 @@ import (
 
 	"motehalo/backend/internal/ai/spi"
 	"motehalo/backend/internal/ai/usage"
+	"motehalo/backend/internal/core/i18n"
 	"motehalo/backend/internal/feature/qoder/codec"
 )
 
@@ -41,7 +42,7 @@ func qoderBucketInput(ch, key, tier, pricingMode string, remFrac, usedCr, totCr 
 	return usage.QuotaBucketInput{
 		HistoryID: "qoder::" + NormalizeChannel(ch) + "::" + key, Platform: PlatformID, AccountKey: key, Tier: tier,
 		PricingMode: pricingMode, TierPoolKey: qoderTierPoolKey(ch, tier), BucketKey: "qoder:cycle", PoolKey: "qoder",
-		Period: "monthly", Label: "Qoder · 周期套餐折算", RemainingFraction: remFrac, CreditsUsed: usedCr, CreditsTotal: totCr,
+		Period: "monthly", Label: i18n.T("qoder.bucketCycleEstimate"), RemainingFraction: remFrac, CreditsUsed: usedCr, CreditsTotal: totCr,
 		ResetTimeMs: resetAt, WindowMs: usage.DefaultMonthSpanMs, PriorBudgetUsd: qoderPriorBudgetUsd(tier),
 	}
 }
@@ -78,7 +79,7 @@ func (p *Plugin) BuildAccountUsageSummary(_ context.Context, acc spi.StoredAccou
 		RequestCount: st.RequestCount, SuccessCount: st.SuccessCount, ErrorCount: st.ErrorCount,
 		TotalTokens: st.TotalTokens, InputTokens: st.InputTokens, CacheReadTokens: st.CacheReadTokens, OutputTokens: st.OutputTokens,
 		CacheHitPercent: st.CacheHitPercent, CostUsd: st.CostUsd, ObservedCostUsd: st.CostUsd, EstimatedTotalCostUsd: st.CostUsd,
-		CacheSavingsUsd: st.CacheSavingsUsd, MetricMode: "usd_budget", PeriodLabel: "周期", SyncStatus: "ready",
+		CacheSavingsUsd: st.CacheSavingsUsd, MetricMode: "usd_budget", PeriodLabel: i18n.T("qoder.labelCycle"), SyncStatus: "ready",
 		PredictionSource: "prior", PredictionConfidence: "prior",
 	}
 	if p.calibrator != nil {
@@ -144,7 +145,7 @@ func (p *Plugin) OnQuotaUpdated(ctx context.Context, acc spi.StoredAccount, _ js
 }
 
 func (p *Plugin) ProbeLocalUsageSources(ctx context.Context) spi.UsageSourceProbe {
-	probe := spi.UsageSourceProbe{SourceLabel: "Qoder 会话库与 CLI JSONL"}
+	probe := spi.UsageSourceProbe{SourceLabel: i18n.T("qoder.probeSourceLabel")}
 	if p.svc.Host == nil {
 		return probe
 	}

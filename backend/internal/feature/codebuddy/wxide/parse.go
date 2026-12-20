@@ -2,7 +2,6 @@ package wxide
 
 import (
 	"errors"
-	"fmt"
 	"net/url"
 	"os"
 	"path/filepath"
@@ -13,6 +12,7 @@ import (
 
 	"motehalo/backend/internal/ai/hostenv"
 	"motehalo/backend/internal/ai/spi"
+	"motehalo/backend/internal/core/i18n"
 )
 
 const (
@@ -46,14 +46,16 @@ func ProbeLocalWeChatDevtoolsQRAppID(host spi.HostServices) string {
 		roots = []string{"/Applications/wechatwebdevtools.app/Contents/Resources/package.nw"}
 	case "windows":
 		if host != nil && host.LocalAppDir() != "" {
+			// @i18n-ignore: Windows WeChat DevTools install directory name
 			roots = append(roots, filepath.Join(host.LocalAppDir(), "微信开发者工具"))
 		}
 		if host == nil || !host.IsolatedHost() {
 			for _, envKey := range []string{"ProgramFiles(x86)", "ProgramFiles"} {
 				if base := strings.TrimSpace(os.Getenv(envKey)); base != "" {
+					// @i18n-ignore: Windows WeChat DevTools install directory name
 					roots = append(roots,
-						filepath.Join(base, "Tencent", "微信web开发者工具", "code", "package.nw"),
-						filepath.Join(base, "Tencent", "微信开发者工具", "code", "package.nw"),
+						filepath.Join(base, "Tencent", "微信web开发者工具", "code", "package.nw"), // @i18n-ignore: Windows WeChat DevTools install directory name
+						filepath.Join(base, "Tencent", "微信开发者工具", "code", "package.nw"),    // @i18n-ignore: Windows WeChat DevTools install directory name
 					)
 				}
 			}
@@ -176,7 +178,7 @@ func ResolveAppID(sandbox, member map[string]any) (string, error) {
 	if id := findMemberAppID(member); id != "" {
 		return id, nil
 	}
-	return "", errors.New("该微信名下没有可用的开发者工具 appid（getsandbox 与 getweappmember 均为空）")
+	return "", errors.New(i18n.T("codebuddy.wxNoDevtoolsAppID"))
 }
 
 func findMemberAppID(member map[string]any) string {
@@ -207,11 +209,11 @@ func ExtractTmpCode(body map[string]any) (string, error) {
 		}
 	}
 	if ret != 0 {
-		return "", fmt.Errorf("gitgentmpcode 失败 (ret=%d)", ret)
+		return "", errors.New(i18n.T("codebuddy.wxGitGenTmpCodeFailed", ret))
 	}
 	tc := strings.TrimSpace(hostenv.FirstString(body, "tmpcode"))
 	if tc == "" {
-		return "", fmt.Errorf("gitgentmpcode 响应缺少 tmpcode (ret=%d)", ret)
+		return "", errors.New(i18n.T("codebuddy.wxGitGenTmpCodeMissing", ret))
 	}
 	return tc, nil
 }
@@ -222,11 +224,11 @@ func ExtractExchangeData(body map[string]any) (map[string]any, error) {
 		code = v
 	}
 	if code != 0 && code != 200 {
-		return nil, fmt.Errorf("兑换微信扫码匿名号 token 失败 (code=%d)", code)
+		return nil, errors.New(i18n.T("codebuddy.wxExchangeAnonTokenFailed", code))
 	}
 	data, ok := body["data"].(map[string]any)
 	if !ok || data == nil {
-		return nil, fmt.Errorf("兑换响应缺少 data (code=%d)", code)
+		return nil, errors.New(i18n.T("codebuddy.wxExchangeMissingData", code))
 	}
 	return data, nil
 }

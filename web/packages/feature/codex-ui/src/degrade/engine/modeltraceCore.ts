@@ -1,3 +1,5 @@
+import "../../locales/zh-CN";
+import { t } from "@motehalo/core-i18n";
 // ModelTrace 数字指纹评分核心（MIT License, Copyright 2026 xqy2006，按需懒加载 unifiedBank.json）。
 
 const VALUE_MIN = 1;
@@ -250,7 +252,7 @@ export function analyzeModelTraceOutputs(
   });
 
   if (valid.length === 0) {
-    throw new Error("未提取到足够长度的有效整数序列（每轮至少需完成 55% 以上有效数值），无法进行指纹评估。");
+    throw new Error(t("codex:degrade.modeltrace.insufficientNumbers"));
   }
 
   const combinedScores = modelIds.map((_, modelIdx) => mean(valid.map((v) => v.scores[modelIdx]!)));

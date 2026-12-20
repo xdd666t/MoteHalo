@@ -1,4 +1,6 @@
+import "./locales/zh-CN";
 import type { PercentAutoSwitchConfig } from "@motehalo/ai-sdk";
+import { t } from "@motehalo/core-i18n";
 
 export interface ZCodeTeamPlan {
   readonly organizationId: string;
@@ -46,8 +48,18 @@ export interface ZCodeSettings {
 }
 
 export const ZCODE_PARTITION_OPTIONS = [
-  { value: "bigmodel", label: "BigModel（智谱国内）" },
-  { value: "zai", label: "Z.ai（国际版）" },
+  {
+    value: "bigmodel",
+    get label() {
+      return t("zcode:region.bigmodel");
+    },
+  },
+  {
+    value: "zai",
+    get label() {
+      return t("zcode:region.zai");
+    },
+  },
 ] as const;
 
 export function isZCodeZai(provider?: string): boolean {

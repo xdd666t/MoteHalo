@@ -1,3 +1,4 @@
+import "../locales/zh-CN";
 import React from "react";
 import {
   ArrowDown,
@@ -13,6 +14,7 @@ import {
   Zap,
 } from "lucide-react";
 import { MoteHaloSwitch } from "@motehalo/core-design-system";
+import { t, useAppLocale } from "@motehalo/core-i18n";
 import type { LatencyProbeReport, NetworkRadarSnapshot, TaskbarSpeedUnit } from "../types";
 import { formatFileSize, formatSpeed } from "../formatters";
 import { MiniSparkline } from "./MiniSparkline";
@@ -32,7 +34,9 @@ export const NetThroughputCard: React.FC<{
   readonly peakMax: number;
   readonly onToggleUnit: () => void;
   readonly onChangeAdapter: (name: string) => void;
-}> = ({ snap, unit, upSeries, downSeries, peakMax, onToggleUnit, onChangeAdapter }) => (
+}> = ({ snap, unit, upSeries, downSeries, peakMax, onToggleUnit, onChangeAdapter }) => {
+  useAppLocale();
+  return (
   <div
     className="flex flex-col gap-2 rounded-[12px] p-2.5"
     style={{ backgroundColor: "var(--motehalo-surface)", border: "1px solid var(--motehalo-border)", boxShadow: "var(--motehalo-shadow-card)" }}
@@ -52,7 +56,7 @@ export const NetThroughputCard: React.FC<{
       <button
         type="button"
         data-testid="net-unit-toggle"
-        title="切换速率单位 (B/s ↔ bps)"
+        title={t("systools:popover.toggleUnitTitle")}
         onClick={onToggleUnit}
         className="motehalo-focus-ring inline-flex h-[22px] items-center rounded-[6px] px-1.5 font-mono text-[10px] font-medium cursor-pointer transition-colors hover:opacity-85"
         style={{ backgroundColor: "var(--motehalo-surface-subtle)", border: "1px solid var(--motehalo-border)", color: "var(--motehalo-text-secondary)" }}
@@ -64,7 +68,7 @@ export const NetThroughputCard: React.FC<{
     <MiniSparkline
       height={62}
       maxFloor={1024}
-      maxLabel={peakMax > 0 ? `峰值 ${formatSpeed(peakMax, unit)}` : undefined}
+      maxLabel={peakMax > 0 ? t("systools:popover.peakLabel", { value: formatSpeed(peakMax, unit) }) : undefined}
       series={[
         { id: "down", values: downSeries, stroke: "#0D946A", fillOpacity: 0.2 },
         { id: "up", values: upSeries, stroke: "#5B6EE1", fillOpacity: 0.14 },
@@ -72,19 +76,19 @@ export const NetThroughputCard: React.FC<{
     />
 
     <div className="flex items-center justify-between gap-2 text-[10.5px]">
-      <span className="truncate font-mono tabular-nums" style={{ color: "var(--motehalo-text-tertiary)" }} title="本次 MoteHalo 运行会话累计流量">
+      <span className="truncate font-mono tabular-nums" style={{ color: "var(--motehalo-text-tertiary)" }} title={t("systools:popover.sessionTrafficTitle")}>
         ↑ {formatFileSize(snap.sessionTxBytes)} · ↓ {formatFileSize(snap.sessionRxBytes)}
       </span>
 
       <select
-        aria-label="选择监听网卡"
+        aria-label={t("systools:popover.adapterAria")}
         data-testid="net-adapter-select"
         value={snap.adapterName}
         onChange={(e) => onChangeAdapter(e.target.value)}
         className="motehalo-focus-ring h-[22px] max-w-[138px] truncate rounded-[6px] px-1.5 text-[10.5px] cursor-pointer outline-none"
         style={{ backgroundColor: "var(--motehalo-surface-subtle)", border: "1px solid var(--motehalo-border)", color: "var(--motehalo-text-primary)" }}
       >
-        <option value="">自动聚合网卡</option>
+        <option value="">{t("systools:popover.autoAggregate")}</option>
         {snap.adapters.map((a) => (
           <option key={a.name} value={a.name}>
             {a.name}{a.speedMbps > 0 ? ` (${a.speedMbps}M)` : ""}
@@ -93,7 +97,8 @@ export const NetThroughputCard: React.FC<{
       </select>
     </div>
   </div>
-);
+  );
+};
 
 export const NetIdentityAndProxyCard: React.FC<{
   readonly snap: NetworkRadarSnapshot;
@@ -102,7 +107,9 @@ export const NetIdentityAndProxyCard: React.FC<{
   readonly probeReport: LatencyProbeReport | null;
   readonly onCopyIP: () => void;
   readonly onToggleProxy: (enabled: boolean) => void;
-}> = ({ snap, copiedIp, proxyBusy, probeReport, onCopyIP, onToggleProxy }) => (
+}> = ({ snap, copiedIp, proxyBusy, probeReport, onCopyIP, onToggleProxy }) => {
+  useAppLocale();
+  return (
   <div
     className="flex flex-col gap-1.5 rounded-[12px] p-2.5"
     style={{ backgroundColor: "var(--motehalo-surface)", border: "1px solid var(--motehalo-border)", boxShadow: "var(--motehalo-shadow-card)" }}
@@ -112,7 +119,7 @@ export const NetIdentityAndProxyCard: React.FC<{
         <span style={{ color: "var(--motehalo-text-tertiary)" }}>
           {snap.activeAdapter.isWireless ? <Wifi size={12.5} /> : <Cable size={12.5} />}
         </span>
-        <span className="truncate text-[11.5px] font-medium">{snap.activeAdapter.name || "默认网卡"}</span>
+        <span className="truncate text-[11.5px] font-medium">{snap.activeAdapter.name || t("systools:popover.defaultAdapter")}</span>
         {snap.activeAdapter.speedMbps > 0 && (
           <span className="shrink-0 font-mono text-[10px] tabular-nums" style={{ color: "var(--motehalo-text-tertiary)" }}>
             {snap.activeAdapter.speedMbps >= 1000 ? `${(snap.activeAdapter.speedMbps / 1000).toFixed(1)}G` : `${snap.activeAdapter.speedMbps}M`}
@@ -125,7 +132,7 @@ export const NetIdentityAndProxyCard: React.FC<{
           type="button"
           data-testid="net-copy-ip"
           onClick={onCopyIP}
-          title="点击复制局域网 IPv4 地址"
+          title={t("systools:popover.copyIpTitle")}
           className="motehalo-focus-ring inline-flex h-[22px] shrink-0 items-center gap-1 rounded-[6px] px-1.5 font-mono text-[10.5px] tabular-nums cursor-pointer transition-colors hover:bg-[var(--motehalo-surface-subtle)]"
           style={{ color: copiedIp ? "#059669" : "var(--motehalo-text-secondary)", border: "1px solid var(--motehalo-border)" }}
         >
@@ -133,7 +140,7 @@ export const NetIdentityAndProxyCard: React.FC<{
           {copiedIp ? <Check size={10.5} /> : <Copy size={10} />}
         </button>
       ) : (
-        <span className="font-mono text-[10.5px]" style={{ color: "var(--motehalo-text-tertiary)" }}>无 IPv4</span>
+        <span className="font-mono text-[10.5px]" style={{ color: "var(--motehalo-text-tertiary)" }}>{t("systools:popover.noIpv4")}</span>
       )}
     </div>
 
@@ -145,17 +152,17 @@ export const NetIdentityAndProxyCard: React.FC<{
         />
         <span className="truncate" style={{ color: "var(--motehalo-text-secondary)" }}>
           {snap.proxy.enabled && snap.proxy.server
-            ? `代理 ${snap.proxy.server}`
+            ? t("systools:popover.proxyServer", { server: snap.proxy.server })
             : snap.proxy.activeTunName
-              ? `TUN 接管 · ${snap.proxy.activeTunName}`
+              ? t("systools:popover.tunActive", { name: snap.proxy.activeTunName })
               : snap.proxy.server
-                ? `代理已停 (${snap.proxy.server})`
-                : "系统代理未配置"}
+                ? t("systools:popover.proxyStopped", { server: snap.proxy.server })
+                : t("systools:popover.proxyUnconfigured")}
         </span>
       </div>
 
       {snap.proxy.canToggle && (
-        <MoteHaloSwitch checked={snap.proxy.enabled} disabled={proxyBusy} onChange={onToggleProxy} ariaLabel="切换系统代理" />
+        <MoteHaloSwitch checked={snap.proxy.enabled} disabled={proxyBusy} onChange={onToggleProxy} ariaLabel={t("systools:popover.toggleProxyAria")} />
       )}
     </div>
 
@@ -165,14 +172,15 @@ export const NetIdentityAndProxyCard: React.FC<{
           <div key={item.id} title={item.target} className="flex flex-col items-center rounded-[7px] px-1.5 py-1" style={{ backgroundColor: "var(--motehalo-surface-subtle)" }}>
             <span className="text-[9.5px]" style={{ color: "var(--motehalo-text-tertiary)" }}>{item.label}</span>
             <span className="font-mono text-[11px] font-semibold tabular-nums" style={{ color: latencyToneColor(item.ok, item.latencyMs) }}>
-              {item.ok ? `${item.latencyMs}ms` : item.error || "超时"}
+              {item.ok ? `${item.latencyMs}ms` : item.error || t("systools:popover.timeout")}
             </span>
           </div>
         ))}
       </div>
     )}
   </div>
-);
+  );
+};
 
 export const NetPopoverFooterBar: React.FC<{
   readonly dnsBusy: boolean;
@@ -180,7 +188,9 @@ export const NetPopoverFooterBar: React.FC<{
   readonly onFlushDNS: () => void;
   readonly onProbeLatency: () => void;
   readonly onOpenPorts: () => void;
-}> = ({ dnsBusy, probeBusy, onFlushDNS, onProbeLatency, onOpenPorts }) => (
+}> = ({ dnsBusy, probeBusy, onFlushDNS, onProbeLatency, onOpenPorts }) => {
+  useAppLocale();
+  return (
   <div
     className="grid h-[42px] shrink-0 grid-cols-3 gap-1.5 px-2.5 py-1.5"
     style={{ backgroundColor: "var(--motehalo-surface)", borderTop: "1px solid var(--motehalo-border)" }}
@@ -194,7 +204,7 @@ export const NetPopoverFooterBar: React.FC<{
       style={{ border: "1px solid var(--motehalo-border)", color: "var(--motehalo-text-primary)" }}
     >
       {dnsBusy ? <Loader2 size={11.5} className="animate-spin" /> : <Zap size={11.5} />}
-      <span>刷 DNS</span>
+      <span>{t("systools:popover.flushDns")}</span>
     </button>
     <button
       type="button"
@@ -205,7 +215,7 @@ export const NetPopoverFooterBar: React.FC<{
       style={{ border: "1px solid var(--motehalo-border)", color: "var(--motehalo-text-primary)" }}
     >
       {probeBusy ? <Loader2 size={11.5} className="animate-spin" /> : <Gauge size={11.5} />}
-      <span>测延迟</span>
+      <span>{t("systools:popover.probeLatency")}</span>
     </button>
     <button
       type="button"
@@ -215,7 +225,8 @@ export const NetPopoverFooterBar: React.FC<{
       style={{ border: "1px solid var(--motehalo-border)", color: "var(--motehalo-text-primary)" }}
     >
       <Network size={11.5} />
-      <span>端口管理</span>
+      <span>{t("systools:popover.openPorts")}</span>
     </button>
   </div>
-);
+  );
+};

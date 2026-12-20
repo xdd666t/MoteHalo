@@ -7,6 +7,8 @@ import (
 	"os"
 	"sort"
 	"strings"
+
+	"motehalo/backend/internal/core/i18n"
 )
 
 type ContextMenuStatus struct {
@@ -23,12 +25,12 @@ func GetContextMenuStatus() ContextMenuStatus {
 	return ContextMenuStatus{
 		Supported: false,
 		Scope:     "UNSUPPORTED",
-		Win11Hint: "仅 Windows 支持资源管理器右键菜单注册",
+		Win11Hint: i18n.T("systools.ctxMenuWinOnly"),
 	}
 }
 
 func SetContextMenuEnabled(_ bool) (ContextMenuStatus, error) {
-	return GetContextMenuStatus(), fmt.Errorf("仅 Windows 支持资源管理器右键菜单注册")
+	return GetContextMenuStatus(), fmt.Errorf(i18n.T("systools.ctxMenuWinOnly"))
 }
 
 func readPlatformDualEnv() (userPathRaw, sysPathRaw string, userVars, sysVars []EnvVarItem, supported bool) {
@@ -53,15 +55,15 @@ func readPlatformDualEnv() (userPathRaw, sysPathRaw string, userVars, sysVars []
 }
 
 func writePlatformUserPath(_ []string) error {
-	return fmt.Errorf("macOS / Linux 请在 ~/.zshrc、~/.bashrc 或 ~/.profile 中更新用户 PATH")
+	return fmt.Errorf("%s", i18n.T("systools.envPathUnixHint"))
 }
 
 func writePlatformUserEnvVar(_, _ string) error {
-	return fmt.Errorf("macOS / Linux 请在 Shell 配置文件（~/.zshrc / ~/.bashrc）中编辑环境变量")
+	return fmt.Errorf("%s", i18n.T("systools.envEditUnixHint"))
 }
 
 func deletePlatformUserEnvVar(_ string) error {
-	return fmt.Errorf("macOS / Linux 请在 Shell 配置文件（~/.zshrc / ~/.bashrc）中移除环境变量")
+	return fmt.Errorf("%s", i18n.T("systools.envDeleteUnixHint"))
 }
 
 func listWindowsPortsNative() ([]PortEntry, bool) {

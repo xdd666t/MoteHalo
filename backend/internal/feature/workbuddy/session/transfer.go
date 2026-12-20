@@ -15,6 +15,8 @@ import (
 	_ "modernc.org/sqlite"
 
 	"motehalo/backend/internal/ai/hostenv"
+	"motehalo/backend/internal/core/i18n"
+	_ "motehalo/backend/internal/feature/workbuddy/locales"
 )
 
 const wbAIMacBundleID = "com.workbuddy.workbuddy-ai"
@@ -85,10 +87,10 @@ type SessionTransferReport struct {
 func validateSessionUID(uid string) error {
 	trimmed := strings.TrimSpace(uid)
 	if trimmed == "" || trimmed != uid || len(uid) > 128 {
-		return errors.New("WorkBuddy UID 为空、过长或包含首尾空白")
+		return errors.New(i18n.T("workbuddy.invalidUIDLength"))
 	}
 	if strings.ContainsAny(uid, `/\`) || strings.Contains(uid, "..") || strings.ContainsRune(uid, 0) {
-		return errors.New("WorkBuddy UID 包含非法路径字符")
+		return errors.New(i18n.T("workbuddy.invalidUIDPathChars"))
 	}
 	return nil
 }
@@ -102,7 +104,7 @@ func rejectSymlink(path string) error {
 		return err
 	}
 	if fi.Mode()&os.ModeSymlink != 0 {
-		return fmt.Errorf("拒绝通过符号链接读写 WorkBuddy 会话: %s", path)
+		return errors.New(i18n.T("workbuddy.rejectSymlinkSession", path))
 	}
 	return nil
 }
@@ -323,10 +325,10 @@ func CopyAndVerifyBackup(srcPath, dstPath string) error {
 	}
 	dstInfo, err := os.Stat(dstPath)
 	if err != nil {
-		return fmt.Errorf("备份文件写入后校验失败: %w", err)
+		return fmt.Errorf("%s: %w", i18n.T("workbuddy.backupVerifyFailed"), err)
 	}
 	if !dstInfo.Mode().IsRegular() || dstInfo.Size() != srcInfo.Size() {
-		return fmt.Errorf("备份文件大小校验不匹配 (src=%d, dst=%d)", srcInfo.Size(), dstInfo.Size())
+		return errors.New(i18n.T("workbuddy.backupSizeMismatch", srcInfo.Size(), dstInfo.Size()))
 	}
 	return nil
 }

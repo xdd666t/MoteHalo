@@ -1,6 +1,8 @@
+import "../../locales/zh-CN";
 import React, { useEffect, useState } from "react";
 import { Shield } from "lucide-react";
 import { MoteHaloButton, MoteHaloDialogFrame, MoteHaloInput } from "@motehalo/core-design-system";
+import { t, useAppLocale } from "@motehalo/core-i18n";
 import type { RevProxyClient, RevProxyClientPatch } from "../types";
 
 export interface ClientPolicyModalProps {
@@ -11,6 +13,7 @@ export interface ClientPolicyModalProps {
 }
 
 export const ClientPolicyModal: React.FC<ClientPolicyModalProps> = ({ client, busy, onClose, onSave }) => {
+  useAppLocale();
   // @ephemeral-state: 弹窗内待提交的客户端配额与模型管控草稿
   const [dailyCost, setDailyCost] = useState("");
   const [monthlyCost, setMonthlyCost] = useState("");
@@ -55,16 +58,16 @@ export const ClientPolicyModal: React.FC<ClientPolicyModalProps> = ({ client, bu
       onClose={onClose}
       size="sm"
       maxWidth="500px"
-      title={`客户端策略管控 · ${client?.name ?? ""}`}
-      subtitle="在本地网关层 O(1) 实时生效，无需重启引擎，防止单一工具刷爆整池"
+      title={t("codex:revproxy.connect.policyTitle", { name: client?.name ?? "" })}
+      subtitle={t("codex:revproxy.connect.policySubtitle")}
       icon={<Shield size={16} className="text-accent-ink" />}
       footer={
         <div className="flex items-center justify-end gap-2">
           <MoteHaloButton size="sm" variant="secondary" disabled={busy} onClick={onClose}>
-            取消
+            {t("codex:revproxy.connect.cancel")}
           </MoteHaloButton>
           <MoteHaloButton size="sm" variant="primary" disabled={busy} onClick={() => void handleSubmit()}>
-            保存策略
+            {t("codex:revproxy.connect.savePolicy")}
           </MoteHaloButton>
         </div>
       }
@@ -73,13 +76,13 @@ export const ClientPolicyModal: React.FC<ClientPolicyModalProps> = ({ client, bu
         <div className="grid grid-cols-3 gap-2.5">
           <label className="flex flex-col gap-1">
             <span className="text-[11px] font-medium" style={{ color: "var(--motehalo-text-secondary)" }}>
-              日费用上限 ($)
+              {t("codex:revproxy.connect.dailyCost")}
             </span>
             <MoteHaloInput
               type="number"
               min={0}
               step="0.5"
-              placeholder="0 不限"
+              placeholder={t("codex:revproxy.connect.unlimitedPlaceholder")}
               value={dailyCost}
               onChange={(e) => setDailyCost(e.target.value)}
               className="font-mono"
@@ -87,13 +90,13 @@ export const ClientPolicyModal: React.FC<ClientPolicyModalProps> = ({ client, bu
           </label>
           <label className="flex flex-col gap-1">
             <span className="text-[11px] font-medium" style={{ color: "var(--motehalo-text-secondary)" }}>
-              月费用上限 ($)
+              {t("codex:revproxy.connect.monthlyCost")}
             </span>
             <MoteHaloInput
               type="number"
               min={0}
               step="1"
-              placeholder="0 不限"
+              placeholder={t("codex:revproxy.connect.unlimitedPlaceholder")}
               value={monthlyCost}
               onChange={(e) => setMonthlyCost(e.target.value)}
               className="font-mono"
@@ -101,13 +104,13 @@ export const ClientPolicyModal: React.FC<ClientPolicyModalProps> = ({ client, bu
           </label>
           <label className="flex flex-col gap-1">
             <span className="text-[11px] font-medium" style={{ color: "var(--motehalo-text-secondary)" }}>
-              日 Token 上限
+              {t("codex:revproxy.connect.dailyTokens")}
             </span>
             <MoteHaloInput
               type="number"
               min={0}
               step="10000"
-              placeholder="0 不限"
+              placeholder={t("codex:revproxy.connect.unlimitedPlaceholder")}
               value={dailyTokens}
               onChange={(e) => setDailyTokens(e.target.value)}
               className="font-mono"
@@ -117,10 +120,10 @@ export const ClientPolicyModal: React.FC<ClientPolicyModalProps> = ({ client, bu
 
         <label className="flex flex-col gap-1">
           <span className="text-[11px] font-medium" style={{ color: "var(--motehalo-text-secondary)" }}>
-            允许模型白名单（逗号分隔，支持前缀通配如 gpt-5*，留空不限）
+            {t("codex:revproxy.connect.allowedModels")}
           </span>
           <MoteHaloInput
-            placeholder="例如 gpt-5*, o3-mini"
+            placeholder={t("codex:revproxy.connect.allowedModelsPlaceholder")}
             value={allowedModels}
             onChange={(e) => setAllowedModels(e.target.value)}
             className="font-mono"
@@ -130,26 +133,26 @@ export const ClientPolicyModal: React.FC<ClientPolicyModalProps> = ({ client, bu
         <div className="grid grid-cols-2 gap-2.5">
           <label className="flex flex-col gap-1">
             <span className="text-[11px] font-medium" style={{ color: "var(--motehalo-text-secondary)" }}>
-              专属推理强度覆写
+              {t("codex:revproxy.connect.reasoningOverride")}
             </span>
             <select className="rp-select w-full" value={reasoning} onChange={(e) => setReasoning(e.target.value)}>
-              <option value="">继承全局设置</option>
-              <option value="none">none（关闭推理）</option>
-              <option value="low">low（快速）</option>
-              <option value="medium">medium（均衡）</option>
-              <option value="high">high（深度）</option>
-              <option value="xhigh">xhigh（极深）</option>
+              <option value="">{t("codex:revproxy.connect.inheritGlobal")}</option>
+              <option value="none">{t("codex:revproxy.connect.rNone")}</option>
+              <option value="low">{t("codex:revproxy.connect.rLow")}</option>
+              <option value="medium">{t("codex:revproxy.connect.rMedium")}</option>
+              <option value="high">{t("codex:revproxy.connect.rHigh")}</option>
+              <option value="xhigh">{t("codex:revproxy.connect.rXhigh")}</option>
             </select>
           </label>
           <label className="flex flex-col gap-1">
             <span className="text-[11px] font-medium" style={{ color: "var(--motehalo-text-secondary)" }}>
-              专属服务层级（Fast Mode）
+              {t("codex:revproxy.connect.tierOverride")}
             </span>
             <select className="rp-select w-full" value={tier} onChange={(e) => setTier(e.target.value)}>
-              <option value="">继承全局设置</option>
-              <option value="auto">auto（自动）</option>
-              <option value="default">default（标准）</option>
-              <option value="priority">priority（Fast Mode）</option>
+              <option value="">{t("codex:revproxy.connect.inheritGlobal")}</option>
+              <option value="auto">{t("codex:revproxy.connect.tAuto")}</option>
+              <option value="default">{t("codex:revproxy.connect.tDefault")}</option>
+              <option value="priority">{t("codex:revproxy.connect.tPriority")}</option>
             </select>
           </label>
         </div>
