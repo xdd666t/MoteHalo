@@ -3,7 +3,7 @@ import { defineConfig } from "mygo-cli";
 export default defineConfig({
   name: "MoteHalo",
   identifier: "io.github.xdd666t.motehalo",
-  version: "0.2.57",
+  version: "0.2.58",
   devUrl: "http://localhost:5180",
   devCommand: "pnpm --dir web dev",
   buildCommand: "pnpm --dir web build",
