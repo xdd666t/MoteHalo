@@ -339,6 +339,14 @@ if ($referenced) { Write-Output 'REFERENCED' } else { Write-Output 'UNREFERENCED
 	return strings.Contains(stdout.String(), "REFERENCED"), nil
 }
 
+func pathExists(p string) bool {
+	if strings.TrimSpace(p) == "" {
+		return false
+	}
+	_, err := os.Stat(p)
+	return err == nil
+}
+
 func removeFileWithRetry(path string, attempts int) {
 	for i := 0; i < attempts; i++ {
 		if err := os.Remove(path); err == nil || os.IsNotExist(err) {

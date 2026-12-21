@@ -86,14 +86,6 @@ func readLegacyEndpointPID(legacyDataDir string) int {
 	return meta.PID
 }
 
-func pathExists(p string) bool {
-	if strings.TrimSpace(p) == "" {
-		return false
-	}
-	_, err := os.Stat(p)
-	return err == nil
-}
-
 func matchesSiblingLegacyExeName(imagePath, exeDir, exactName, oldPrefix string) bool {
 	if strings.TrimSpace(imagePath) == "" || strings.TrimSpace(exeDir) == "" {
 		return false
