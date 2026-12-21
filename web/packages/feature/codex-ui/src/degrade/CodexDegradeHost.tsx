@@ -32,7 +32,6 @@ import { CodexDegradeResultsTab } from "./tabs/CodexDegradeResultsTab";
 import { CodexDegradeSetupTab, resolveDegradeSelection } from "./tabs/CodexDegradeSetupTab";
 import {
   cancelDegradeBatch,
-  dismissDegradeBatch,
   ensureDegradePolling,
   minimizeDegradeDialog,
   receiveDegradeBatch,
@@ -357,7 +356,6 @@ export const CodexDegradeHost: React.FC = () => {
 
   const displayBatch = view === "results" ? (inspectBatch ?? active) : null;
   const isHistoryView = view === "results" && Boolean(inspectBatch);
-  const isShowingActive = Boolean(displayBatch && active && displayBatch.id === active.id);
   const activeTabValue: HostTab = isHistoryView ? "history" : view;
   const cliReady = !checkingCli && !cliInstalling && isCliReadyAndCompatible(cliStatus);
   const concurrencyVal = normalizeCodexDegradeConcurrency(concurrencyRaw);
@@ -469,7 +467,6 @@ export const CodexDegradeHost: React.FC = () => {
         {view === "results" && displayBatch && (
           <CodexDegradeResultsTab
             batch={displayBatch}
-            isActiveBatch={isShowingActive}
             isHistoryView={isHistoryView}
             privacyMode={privacyMode}
             onCancel={() => {
@@ -478,11 +475,6 @@ export const CodexDegradeHost: React.FC = () => {
               });
             }}
             onBackToHistory={() => setDegradeView("history")}
-            onDismissActive={() => {
-              void dismissDegradeBatch(env.backend, displayBatch.id).catch((err) => {
-                showMoteHaloToast(err instanceof Error ? err.message : t("codex:degrade.host.dismissFailed"));
-              });
-            }}
           />
         )}
 

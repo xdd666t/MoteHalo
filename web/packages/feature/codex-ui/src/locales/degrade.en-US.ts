@@ -141,7 +141,6 @@ export const codexDegradeEnUS = {
     promptRequired: "Prompt cannot be empty",
     startFailed: "Failed to start quality check",
     cancelFailed: "Failed to stop check",
-    dismissFailed: "Failed to dismiss",
   },
   pill: {
     cancelling: "Stopping",
@@ -296,7 +295,6 @@ export const codexDegradeEnUS = {
     cancelling: "Stopping...",
     cancelBtn: "Stop Check",
     backToHistory: "Back",
-    dismissBtn: "Dismiss Pill",
     densityAria: "Result card density",
     densityStandard: "Standard",
     densityStandardTitle: "Standard density (3 columns)",

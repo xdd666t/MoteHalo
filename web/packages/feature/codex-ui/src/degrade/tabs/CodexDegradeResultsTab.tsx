@@ -35,7 +35,6 @@ const CodexDegradeResultsSummary: React.FC<{
   readonly batch: CodexDegradeBatch;
   readonly benchmarkTitle: string;
   readonly running: boolean;
-  readonly isActiveBatch: boolean;
   readonly isHistoryView: boolean;
   readonly doneCount: number;
   readonly totalCount: number;
@@ -58,12 +57,10 @@ const CodexDegradeResultsSummary: React.FC<{
   readonly onBatchTag: (ids: readonly string[], mode: "add" | "remove") => void;
   readonly onCancel: () => void;
   readonly onBackToHistory: () => void;
-  readonly onDismissActive: () => void;
 }> = ({
   batch,
   benchmarkTitle,
   running,
-  isActiveBatch,
   isHistoryView,
   doneCount,
   totalCount,
@@ -86,10 +83,9 @@ const CodexDegradeResultsSummary: React.FC<{
   onBatchTag,
   onCancel,
   onBackToHistory,
-  onDismissActive,
 }) => {
   const hasFilters = batch.items.length > 1;
-  const hasActions = hasFinishedExisting || running || isActiveBatch;
+  const hasActions = hasFinishedExisting || running;
   return (
     <div
       className="flex flex-col gap-1.5 rounded-[11px] px-3 py-2"
@@ -102,7 +98,7 @@ const CodexDegradeResultsSummary: React.FC<{
         data-testid="codex-degrade-summary-row"
         className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1.5"
       >
-        <div className="flex min-w-[240px] flex-1 items-center gap-1.5 overflow-hidden">
+        <div className="flex min-w-[min(100%,420px)] flex-1 items-center gap-1.5 overflow-hidden">
           {isHistoryView && (
             <button
               type="button"
@@ -264,7 +260,7 @@ const CodexDegradeResultsSummary: React.FC<{
               {t("codex:degrade.results.clearTags", { tag: CODEX_DEGRADE_TAG, count: taggedBatchIds.length })}
             </MoteHaloButton>
           )}
-          {running ? (
+          {running && (
             <MoteHaloButton
               size="sm"
               variant="danger"
@@ -276,17 +272,7 @@ const CodexDegradeResultsSummary: React.FC<{
             >
               {batch.status === "cancelling" ? t("codex:degrade.results.cancelling") : t("codex:degrade.results.cancelBtn")}
             </MoteHaloButton>
-          ) : isActiveBatch ? (
-            <MoteHaloButton
-              size="sm"
-              variant="secondary"
-              className="h-7 rounded-[7px] px-2 text-[11px] whitespace-nowrap"
-              data-testid="codex-degrade-dismiss-active-btn"
-              onClick={onDismissActive}
-            >
-              {t("codex:degrade.results.dismissBtn")}
-            </MoteHaloButton>
-          ) : null}
+          )}
         </div>
       </div>
 
@@ -301,22 +287,18 @@ const CodexDegradeResultsSummary: React.FC<{
 
 export interface CodexDegradeResultsTabProps {
   readonly batch: CodexDegradeBatch;
-  readonly isActiveBatch: boolean;
   readonly isHistoryView: boolean;
   readonly privacyMode: boolean;
   readonly onCancel: () => void;
   readonly onBackToHistory: () => void;
-  readonly onDismissActive: () => void;
 }
 
 export const CodexDegradeResultsTab: React.FC<CodexDegradeResultsTabProps> = ({
   batch,
-  isActiveBatch,
   isHistoryView,
   privacyMode,
   onCancel,
   onBackToHistory,
-  onDismissActive,
 }) => {
   useAppLocale();
   const env = useAppEnvironment();
@@ -499,7 +481,6 @@ export const CodexDegradeResultsTab: React.FC<CodexDegradeResultsTabProps> = ({
         batch={batch}
         benchmarkTitle={benchmark?.title ?? batch.benchmarkId}
         running={running}
-        isActiveBatch={isActiveBatch}
         isHistoryView={isHistoryView}
         doneCount={doneCount}
         totalCount={totalCount}
@@ -522,7 +503,6 @@ export const CodexDegradeResultsTab: React.FC<CodexDegradeResultsTabProps> = ({
         onBatchTag={(ids, mode) => void handleBatchTag(ids, mode)}
         onCancel={onCancel}
         onBackToHistory={onBackToHistory}
-        onDismissActive={onDismissActive}
       />
 
       {displayedItems.length === 0 ? (

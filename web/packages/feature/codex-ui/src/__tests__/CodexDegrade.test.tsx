@@ -689,6 +689,7 @@ describe("Codex 降智检测与浮窗交互", () => {
     expect(tagSummaryRow.contains(suspectBtn)).toBe(true);
     expect(tagSummaryRow.contains(screen.getByTestId("codex-degrade-tag-all-btn"))).toBe(true);
     expect(tagSummaryRow.contains(screen.getByTestId("codex-degrade-density-standard"))).toBe(true);
+    expect(screen.queryByTestId("codex-degrade-dismiss-active-btn")).toBeNull();
     expect(suspectBtn.textContent).toContain("1");
     fireEvent.click(suspectBtn);
 

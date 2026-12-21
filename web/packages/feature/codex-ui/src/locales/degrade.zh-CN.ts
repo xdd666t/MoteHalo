@@ -141,7 +141,6 @@ export const codexDegradeZhCN = {
     promptRequired: "检测提示词不能为空",
     startFailed: "启动降智检测失败",
     cancelFailed: "终止失败",
-    dismissFailed: "收起失败",
   },
   pill: {
     cancelling: "正在终止",
@@ -296,7 +295,6 @@ export const codexDegradeZhCN = {
     cancelling: "终止中...",
     cancelBtn: "终止检测",
     backToHistory: "返回记录",
-    dismissBtn: "彻底关闭浮窗",
     densityAria: "结果卡片密度",
     densityStandard: "标准",
     densityStandardTitle: "标准密度（3 列）",
