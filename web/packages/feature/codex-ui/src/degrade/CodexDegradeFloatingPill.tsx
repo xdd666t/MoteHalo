@@ -65,7 +65,7 @@ export const CodexDegradeFloatingPill: React.FC = () => {
         className="pointer-events-none absolute bottom-4 left-4 z-40"
       >
         <div
-          className="motehalo-animate-panel pointer-events-auto relative flex items-center overflow-hidden rounded-[12px] backdrop-blur-md"
+          className="motehalo-animate-panel pointer-events-auto relative flex items-center overflow-hidden rounded-[12px] backdrop-blur-md transition-colors hover:border-[var(--motehalo-accent)]"
           style={{
             backgroundColor: "var(--motehalo-surface)",
             border: "1px solid var(--motehalo-border-strong)",
@@ -102,9 +102,19 @@ export const CodexDegradeFloatingPill: React.FC = () => {
             </span>
 
             <div className="flex flex-col leading-tight">
-              <span className="text-[11.5px] font-semibold whitespace-nowrap" style={{ color: "var(--motehalo-text-primary)" }}>
-                {t("codex:degrade.pill.heading", { done, total })}
-              </span>
+              <div className="flex items-center gap-1.5">
+                <span className="text-[11.5px] font-semibold whitespace-nowrap tabular-nums" style={{ color: "var(--motehalo-text-primary)" }}>
+                  {t("codex:degrade.pill.heading", { done, total })}
+                </span>
+                {running && (
+                  <span
+                    className="rounded-full px-1.5 py-[1px] font-mono text-[9.5px] font-semibold tabular-nums"
+                    style={{ backgroundColor: "var(--motehalo-accent-soft)", color: "var(--motehalo-accent)" }}
+                  >
+                    {pct}%
+                  </span>
+                )}
+              </div>
               <span className="text-[10px] whitespace-nowrap" style={{ color: toneColor }}>
                 {t("codex:degrade.pill.statusHint", { status: statusText })}
               </span>

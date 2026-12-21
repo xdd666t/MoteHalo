@@ -1,11 +1,11 @@
 import "../../locales/zh-CN";
 import React, { useMemo, useState } from "react";
-import { AlertTriangle, ChevronDown, RefreshCw } from "lucide-react";
+import { AlertTriangle, BookOpen, Check, Lock, RefreshCw, Sparkles } from "lucide-react";
 import { useTraceBool, useTraceString } from "@motehalo/app-desktop-ipc";
-import { MoteHaloBadge, MoteHaloInput, MoteHaloSwitch } from "@motehalo/core-design-system";
+import { MoteHaloBadge, MoteHaloInput, MoteHaloSelect, MoteHaloSwitch } from "@motehalo/core-design-system";
 import { t, useAppLocale } from "@motehalo/core-i18n";
 import type { PublicAccountEnvelope } from "@motehalo/ai-sdk";
-import { CodexCliBanner } from "../../cli/CodexCliBanner";
+import { CodexCliBanner, isCliInstallBusy, isCliReadyAndCompatible } from "../../cli/CodexCliBanner";
 import { isCodexWakeupEligible } from "../../wakeup/CodexWakeupDialog";
 import { resolveHourlyPct } from "../../wakeup/CodexWakeupParts";
 import { CODEXTraceDefaults, CODEXTraceKeys } from "../../generated/traceKeys";
@@ -75,6 +75,160 @@ export interface CodexDegradeSetupTabProps {
   readonly onCheckCliUpdate: () => void;
 }
 
+const CodexDegradeParamsCard: React.FC<{
+  readonly models: readonly CodexModelOption[];
+  readonly model: string;
+  readonly effort: string;
+  readonly effortRaw: string;
+  readonly availableEfforts: readonly string[];
+  readonly concurrency: number;
+  readonly refreshAfter: boolean;
+  readonly customModelMode: boolean;
+  readonly loadingModels: boolean;
+  readonly starting: boolean;
+  readonly onRefreshModels: () => void;
+  readonly onToggleCustomModel: () => void;
+  readonly onChangeModel: (nextModel: string) => void;
+  readonly onChangeEffort: (nextEffort: string) => void;
+  readonly onChangeConcurrency: (nextConcurrency: string) => void;
+  readonly onChangeRefreshAfter: (next: boolean) => void;
+}> = ({
+  models,
+  model,
+  effort,
+  effortRaw,
+  availableEfforts,
+  concurrency,
+  refreshAfter,
+  customModelMode,
+  loadingModels,
+  starting,
+  onRefreshModels,
+  onToggleCustomModel,
+  onChangeModel,
+  onChangeEffort,
+  onChangeConcurrency,
+  onChangeRefreshAfter,
+}) => (
+  <div
+    className="flex shrink-0 flex-col gap-2.5 rounded-[12px] p-3"
+    style={{ backgroundColor: "var(--motehalo-surface-subtle)", border: "1px solid var(--motehalo-border)" }}
+  >
+    <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-[minmax(0,1.2fr)_minmax(0,0.85fr)_minmax(0,1.05fr)]">
+      <div className="flex min-w-0 flex-col gap-1">
+        <div className="flex items-center justify-between gap-1 px-0.5">
+          <span className="text-[11px] font-medium" style={{ color: "var(--motehalo-text-secondary)" }}>
+            {t("codex:degrade.setup.modelLabel")}
+          </span>
+          <div className="flex items-center gap-2">
+            {!customModelMode && (
+              <button
+                type="button"
+                disabled={loadingModels || starting}
+                onClick={onRefreshModels}
+                title={t("codex:degrade.setup.refreshModelsTitle")}
+                className="inline-flex cursor-pointer items-center gap-1 text-[10px] hover:underline disabled:opacity-50"
+                style={{ color: "var(--motehalo-text-secondary)" }}
+              >
+                <RefreshCw size={9} className={loadingModels ? "animate-spin" : ""} />
+                {t("codex:degrade.setup.refreshBtn")}
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={onToggleCustomModel}
+              className="cursor-pointer text-[10px] font-medium hover:underline"
+              style={{ color: "var(--motehalo-accent)" }}
+            >
+              {customModelMode ? t("codex:degrade.setup.useList") : t("codex:degrade.setup.manualInput")}
+            </button>
+          </div>
+        </div>
+        {customModelMode ? (
+          <MoteHaloInput
+            data-testid="codex-degrade-model-input"
+            value={model}
+            disabled={starting}
+            onChange={(e) => onChangeModel(e.target.value)}
+            placeholder={t("codex:degrade.setup.modelPlaceholder")}
+          />
+        ) : (
+          <MoteHaloSelect
+            compact
+            aria-label={t("codex:degrade.setup.modelLabel")}
+            data-testid="codex-degrade-model-select"
+            value={model}
+            disabled={starting}
+            style={{ backgroundColor: "var(--motehalo-surface)" }}
+            onValueChange={(nextModel) => {
+              const next = resolveDegradeSelection(models, nextModel, effortRaw);
+              onChangeModel(next.model);
+              if (next.effort !== effortRaw) onChangeEffort(next.effort);
+            }}
+            options={[
+              ...models.map((p) => ({ value: p.id, label: p.displayName || p.id })),
+              ...(!models.some((p) => p.id === model) ? [{ value: model, label: model }] : []),
+            ]}
+          />
+        )}
+      </div>
+
+      <div className="flex min-w-0 flex-col gap-1">
+        <span className="px-0.5 text-[11px] font-medium" style={{ color: "var(--motehalo-text-secondary)" }}>
+          {t("codex:degrade.setup.effortLabel")}
+        </span>
+        <MoteHaloSelect
+          compact
+          aria-label={t("codex:degrade.setup.effortLabel")}
+          data-testid="codex-degrade-effort-select"
+          value={effort}
+          disabled={starting}
+          style={{ backgroundColor: "var(--motehalo-surface)" }}
+          onValueChange={onChangeEffort}
+          options={availableEfforts.map((item) => ({ value: item, label: EFFORT_LABELS[item] ?? item }))}
+        />
+      </div>
+
+      <div className="flex min-w-0 flex-col gap-1">
+        <span className="px-0.5 text-[11px] font-medium" style={{ color: "var(--motehalo-text-secondary)" }}>
+          {t("codex:degrade.setup.concurrencyLabel")}
+        </span>
+        <MoteHaloSelect
+          compact
+          aria-label={t("codex:degrade.setup.concurrencyLabel")}
+          data-testid="codex-degrade-concurrency-select"
+          value={String(concurrency)}
+          disabled={starting}
+          style={{ backgroundColor: "var(--motehalo-surface)" }}
+          onValueChange={onChangeConcurrency}
+          options={CODEX_DEGRADE_CONCURRENCY_OPTIONS.map(({ value, label }) => ({ value: String(value), label }))}
+        />
+      </div>
+    </div>
+
+    <div
+      className="flex flex-wrap items-center justify-between gap-2 pt-2"
+      style={{ borderTop: "1px solid var(--motehalo-border)" }}
+    >
+      <div className="flex items-center gap-2">
+        <MoteHaloSwitch checked={refreshAfter} onChange={onChangeRefreshAfter} ariaLabel={t("codex:degrade.setup.refreshAfterAria")} />
+        <span className="text-[11px]" style={{ color: "var(--motehalo-text-secondary)" }}>
+          {t("codex:degrade.setup.refreshAfterLabel")}
+        </span>
+      </div>
+      {concurrency > 1 && (
+        <span
+          className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10.5px] font-medium"
+          style={{ backgroundColor: "var(--motehalo-warning-soft)", color: "var(--motehalo-warning)" }}
+        >
+          <AlertTriangle size={11} />
+          {t("codex:degrade.setup.sameIpWarn")}
+        </span>
+      )}
+    </div>
+  </div>
+);
+
 export const CodexDegradeSetupTab: React.FC<CodexDegradeSetupTabProps> = ({
   accounts,
   visibleAccounts,
@@ -109,6 +263,8 @@ export const CodexDegradeSetupTab: React.FC<CodexDegradeSetupTabProps> = ({
   const [customModelMode, setCustomModelMode] = useState(false);
   // @ephemeral-state: 可编辑题型（非 custom）的本地编辑标记
   const [animationEdited, setAnimationEdited] = useState(false);
+  // @ephemeral-state: 参考解法折叠面板展开态
+  const [refOpen, setRefOpen] = useState(false);
 
   const activeBenchmark = findDegradeBenchmark(benchmarkIdRaw) ?? CODEX_DEGRADE_BENCHMARKS[0]!;
   const { model, effort, availableEfforts } = resolveDegradeSelection(models, modelRaw, effortRaw);
@@ -164,28 +320,47 @@ export const CodexDegradeSetupTab: React.FC<CodexDegradeSetupTabProps> = ({
         ? customPrompt
         : activeBenchmark.prompt;
 
+  const showCliBanner =
+    checkingCli ||
+    isCliInstallBusy(cliStatus) ||
+    (cliStatus !== null && (!isCliReadyAndCompatible(cliStatus) || Boolean(cliStatus.updateAvailable)));
+  const hasRefInfo = Boolean(activeBenchmark.reference || activeBenchmark.guidance || activeBenchmark.licenseNote);
+
   return (
     <div className="flex h-full min-h-0 flex-col gap-2.5 text-xs">
-      <CodexCliBanner
-        testIdPrefix="codex-degrade"
-        checkingCli={checkingCli}
-        checkingUpdate={checkingUpdate}
-        cliStatus={cliStatus}
-        readyTitle={t("codex:degrade.setup.cliReadyTitle")}
-        readyHint={t("codex:degrade.setup.cliReadyHint")}
-        onProbeCli={onProbeCli}
-        onInstallCli={onInstallCli}
-        onCancelInstallCli={onCancelInstallCli}
-        onCheckUpdate={onCheckCliUpdate}
-      />
+      {showCliBanner && (
+        <CodexCliBanner
+          testIdPrefix="codex-degrade"
+          checkingCli={checkingCli}
+          checkingUpdate={checkingUpdate}
+          cliStatus={cliStatus}
+          readyTitle={t("codex:degrade.setup.cliReadyTitle")}
+          readyHint={t("codex:degrade.setup.cliReadyHint")}
+          onProbeCli={onProbeCli}
+          onInstallCli={onInstallCli}
+          onCancelInstallCli={onCancelInstallCli}
+          onCheckUpdate={onCheckCliUpdate}
+        />
+      )}
 
-      <div className="grid min-h-0 flex-1 grid-cols-1 gap-3 lg:grid-cols-[minmax(0,1.18fr)_minmax(0,0.82fr)]">
-        <div className="flex min-h-0 flex-col gap-2.5 overflow-y-auto pr-0.5">
-          <div className="flex flex-wrap items-center justify-between gap-1.5">
-            <span className="text-[11px] font-semibold" style={{ color: "var(--motehalo-text-secondary)" }}>
-              {t("codex:degrade.setup.bankLabel")}
-            </span>
-            <div className="flex flex-wrap items-center gap-1">
+      <div className="grid min-h-0 flex-1 grid-cols-1 gap-3 overflow-y-auto pr-0.5 lg:grid-cols-[minmax(0,1.22fr)_minmax(0,0.78fr)] lg:overflow-hidden lg:pr-0">
+        <div className="flex shrink-0 flex-col gap-2.5 lg:min-h-0 lg:shrink lg:overflow-hidden">
+          <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 px-0.5">
+            <div className="flex items-center gap-1.5">
+              <span className="text-[12px] font-semibold" style={{ color: "var(--motehalo-text-primary)" }}>
+                {t("codex:degrade.setup.bankLabel")}
+              </span>
+              <span
+                className="rounded-full px-1.5 py-0.5 font-mono text-[10px] font-semibold tabular-nums"
+                style={{ backgroundColor: "var(--motehalo-surface-subtle)", color: "var(--motehalo-text-tertiary)" }}
+              >
+                {visibleBenchmarks.length}
+              </span>
+            </div>
+            <div
+              className="inline-flex flex-nowrap items-center gap-0.5 overflow-x-auto rounded-full p-0.5"
+              style={{ backgroundColor: "var(--motehalo-surface-subtle)", border: "1px solid var(--motehalo-border)" }}
+            >
               {CATEGORY_TABS.map((cat) => {
                 const active = categoryFilter === cat.id;
                 return (
@@ -193,11 +368,11 @@ export const CodexDegradeSetupTab: React.FC<CodexDegradeSetupTabProps> = ({
                     key={cat.id}
                     type="button"
                     onClick={() => setCategoryFilter(cat.id)}
-                    className="h-6 cursor-pointer rounded-[6px] px-2 text-[10.5px] font-medium transition-colors"
+                    className="h-6 shrink-0 cursor-pointer rounded-full px-2.5 text-[11px] font-medium whitespace-nowrap transition-all"
                     style={{
-                      backgroundColor: active ? "var(--motehalo-accent-soft)" : "var(--motehalo-surface-subtle)",
+                      backgroundColor: active ? "var(--motehalo-surface)" : "transparent",
                       color: active ? "var(--motehalo-accent)" : "var(--motehalo-text-secondary)",
-                      border: active ? "1px solid var(--motehalo-accent)" : "1px solid var(--motehalo-border)",
+                      boxShadow: active ? "var(--motehalo-shadow-pill)" : undefined,
                     }}
                   >
                     {cat.label}
@@ -208,8 +383,12 @@ export const CodexDegradeSetupTab: React.FC<CodexDegradeSetupTabProps> = ({
           </div>
 
           <div
-            className="grid max-h-[168px] grid-cols-1 gap-1.5 overflow-y-auto rounded-[11px] p-1.5 sm:grid-cols-2"
-            style={{ backgroundColor: "var(--motehalo-surface-subtle)", border: "1px solid var(--motehalo-border)" }}
+            className="grid max-h-[220px] grid-cols-1 gap-2 overflow-y-auto rounded-[12px] p-2 sm:grid-cols-2 lg:min-h-[140px] lg:max-h-none lg:flex-1"
+            style={{
+              backgroundColor: "var(--motehalo-surface-subtle)",
+              border: "1px solid var(--motehalo-border)",
+              alignContent: "start",
+            }}
           >
             {visibleBenchmarks.map((b) => {
               const selected = b.id === activeBenchmark.id;
@@ -222,159 +401,156 @@ export const CodexDegradeSetupTab: React.FC<CodexDegradeSetupTabProps> = ({
                   onClick={() => {
                     setBenchmarkIdRaw(b.id);
                     setAnimationEdited(false);
+                    setRefOpen(false);
                     if (b.id === "animation") onChangeCustomPrompt("");
                   }}
-                  className="flex cursor-pointer flex-col gap-1 rounded-[8px] px-2.5 py-2 text-left transition-colors disabled:opacity-60"
+                  className="motehalo-focus-ring group flex cursor-pointer flex-col gap-1.5 rounded-[10px] px-3 py-2.5 text-left transition-all hover:border-[var(--motehalo-border-strong)] hover:bg-[var(--motehalo-surface)] disabled:opacity-60"
                   style={{
                     backgroundColor: selected ? "var(--motehalo-surface)" : "transparent",
                     border: selected ? "1px solid var(--motehalo-accent)" : "1px solid var(--motehalo-border)",
-                    boxShadow: selected ? "var(--motehalo-shadow-pill)" : undefined,
+                    boxShadow: selected
+                      ? "0 0 0 2px var(--motehalo-accent-soft), var(--motehalo-shadow-pill)"
+                      : undefined,
                   }}
                 >
                   <div className="flex items-center justify-between gap-1.5">
-                    <span className="truncate text-[11.5px] font-semibold" style={{ color: selected ? "var(--motehalo-accent)" : "var(--motehalo-text-primary)" }}>
-                      {b.title}
-                    </span>
+                    <div className="flex min-w-0 items-center gap-1.5">
+                      {selected && (
+                        <span
+                          className="inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-full"
+                          style={{ backgroundColor: "var(--motehalo-accent)", color: "var(--motehalo-on-accent)" }}
+                        >
+                          <Check size={10} strokeWidth={3} />
+                        </span>
+                      )}
+                      <span
+                        className="truncate text-[12px] font-semibold"
+                        style={{ color: selected ? "var(--motehalo-accent)" : "var(--motehalo-text-primary)" }}
+                      >
+                        {b.title}
+                      </span>
+                    </div>
                     <MoteHaloBadge tone={b.source === "Magpie" ? "purple" : b.source === "Cockpit" ? "accent" : "neutral"}>
                       {b.source}
                     </MoteHaloBadge>
                   </div>
-                  <div className="line-clamp-2 text-[10px] leading-4" style={{ color: "var(--motehalo-text-tertiary)" }}>{b.summary}</div>
+                  <div className="line-clamp-2 text-[10.5px] leading-[1.45]" style={{ color: "var(--motehalo-text-tertiary)" }}>
+                    {b.summary}
+                  </div>
                 </button>
               );
             })}
           </div>
 
-          <div className="flex flex-col gap-1">
-            <div className="flex items-center justify-between gap-2">
-              <span className="text-[11px] font-medium" style={{ color: "var(--motehalo-text-secondary)" }}>
-                {t("codex:degrade.setup.promptLabel")}{activeBenchmark.editablePrompt ? t("codex:degrade.setup.promptEditable") : t("codex:degrade.setup.promptLocked")}
-              </span>
-              <span className="text-[10px]" style={{ color: "var(--motehalo-text-tertiary)" }}>{activeBenchmark.shortBadge}</span>
+          <div className="flex shrink-0 flex-col gap-1.5">
+            <div className="flex items-center justify-between gap-2 px-0.5">
+              <div className="flex items-center gap-1.5">
+                <span className="text-[11px] font-semibold" style={{ color: "var(--motehalo-text-secondary)" }}>
+                  {t("codex:degrade.setup.promptLabel")}
+                </span>
+                <span
+                  className="inline-flex items-center gap-1 rounded-full px-1.5 py-0.5 text-[10px] font-medium"
+                  style={{
+                    backgroundColor: activeBenchmark.editablePrompt ? "var(--motehalo-accent-soft)" : "var(--motehalo-surface-subtle)",
+                    color: activeBenchmark.editablePrompt ? "var(--motehalo-accent)" : "var(--motehalo-text-tertiary)",
+                  }}
+                >
+                  {!activeBenchmark.editablePrompt && <Lock size={9} />}
+                  {activeBenchmark.editablePrompt ? t("codex:degrade.setup.promptEditable") : t("codex:degrade.setup.promptLocked")}
+                </span>
+              </div>
+              <div className="flex items-center gap-2">
+                <span className="text-[10.5px]" style={{ color: "var(--motehalo-text-tertiary)" }}>
+                  {activeBenchmark.shortBadge}
+                </span>
+                {hasRefInfo && (
+                  <button
+                    type="button"
+                    onClick={() => setRefOpen((v) => !v)}
+                    className="inline-flex cursor-pointer items-center gap-1 rounded-full px-2 py-0.5 text-[10.5px] font-medium transition-colors hover:bg-[var(--motehalo-surface-subtle)]"
+                    style={{
+                      color: refOpen ? "var(--motehalo-accent)" : "var(--motehalo-text-secondary)",
+                      backgroundColor: refOpen ? "var(--motehalo-accent-soft)" : "transparent",
+                    }}
+                  >
+                    <BookOpen size={10} />
+                    {t("codex:degrade.setup.refToggle")}
+                  </button>
+                )}
+              </div>
             </div>
-            <textarea
-              data-testid="codex-degrade-prompt-input"
-              rows={3}
-              readOnly={!activeBenchmark.editablePrompt}
-              disabled={starting}
-              value={displayedPrompt}
-              onChange={(e) => {
-                if (activeBenchmark.id === "animation") setAnimationEdited(true);
-                onChangeCustomPrompt(e.target.value);
-              }}
-              placeholder={t("codex:degrade.setup.promptPlaceholder")}
-              className="w-full resize-y rounded-[9px] px-2.5 py-2 font-mono text-[11px] leading-relaxed outline-none"
-              style={{
-                backgroundColor: activeBenchmark.editablePrompt ? "var(--motehalo-surface)" : "var(--motehalo-surface-subtle)",
-                color: "var(--motehalo-text-primary)",
-                border: "1px solid var(--motehalo-border)",
-                minHeight: "74px",
-                maxHeight: "150px",
-              }}
-            />
-          </div>
-
-          {(activeBenchmark.reference || activeBenchmark.guidance || activeBenchmark.licenseNote) && (
-            <details className="rounded-[9px] px-2.5 py-1.5 text-[11px]" style={{ backgroundColor: "var(--motehalo-surface-subtle)", border: "1px solid var(--motehalo-border)" }}>
-              <summary className="flex cursor-pointer list-none items-center justify-between font-medium" style={{ color: "var(--motehalo-text-secondary)" }}>
-                <span>{t("codex:degrade.setup.refSummary")}</span>
-                <ChevronDown size={13} />
-              </summary>
-              <div className="mt-1.5 flex flex-col gap-1 text-[10.5px] leading-4" style={{ color: "var(--motehalo-text-tertiary)" }}>
+            {activeBenchmark.id === "modeltrace" ? (
+              <div
+                data-testid="codex-degrade-prompt-input"
+                className="flex items-center gap-2 rounded-[10px] px-3 py-2.5 text-[11px] leading-relaxed"
+                style={{
+                  backgroundColor: "var(--motehalo-purple-soft)",
+                  color: "var(--motehalo-text-secondary)",
+                  border: "1px solid var(--motehalo-border)",
+                }}
+              >
+                <Sparkles size={14} className="shrink-0" style={{ color: "var(--motehalo-purple)" }} />
+                <span>{t("codex:degrade.setup.modeltraceHint")}</span>
+              </div>
+            ) : (
+              <textarea
+                data-testid="codex-degrade-prompt-input"
+                rows={3}
+                readOnly={!activeBenchmark.editablePrompt}
+                disabled={starting}
+                value={displayedPrompt}
+                onChange={(e) => {
+                  if (activeBenchmark.id === "animation") setAnimationEdited(true);
+                  onChangeCustomPrompt(e.target.value);
+                }}
+                placeholder={t("codex:degrade.setup.promptPlaceholder")}
+                className="w-full resize-none rounded-[10px] px-3 py-2 font-mono text-[11px] leading-relaxed outline-none transition-colors focus:border-[var(--motehalo-accent)]"
+                style={{
+                  backgroundColor: activeBenchmark.editablePrompt ? "var(--motehalo-surface)" : "var(--motehalo-surface-subtle)",
+                  color: "var(--motehalo-text-primary)",
+                  border: "1px solid var(--motehalo-border)",
+                  height: "74px",
+                }}
+              />
+            )}
+            {refOpen && hasRefInfo && (
+              <div
+                className="flex flex-col gap-1 rounded-[10px] px-3 py-2 text-[10.5px] leading-relaxed"
+                style={{
+                  backgroundColor: "var(--motehalo-surface-subtle)",
+                  border: "1px solid var(--motehalo-border)",
+                  color: "var(--motehalo-text-secondary)",
+                }}
+              >
                 {activeBenchmark.reference && <div>{t("codex:degrade.setup.refAnswer", { text: activeBenchmark.reference })}</div>}
                 {activeBenchmark.guidance && <div>{t("codex:degrade.setup.refGuidance", { text: activeBenchmark.guidance })}</div>}
-                {activeBenchmark.licenseNote && <div>{t("codex:degrade.setup.refLicense", { text: activeBenchmark.licenseNote })}</div>}
+                {activeBenchmark.licenseNote && (
+                  <div style={{ color: "var(--motehalo-text-tertiary)" }}>
+                    {t("codex:degrade.setup.refLicense", { text: activeBenchmark.licenseNote })}
+                  </div>
+                )}
               </div>
-            </details>
-          )}
-
-          <div className="flex flex-col gap-2 rounded-[10px] p-2.5 sm:flex-row sm:flex-wrap" style={{ backgroundColor: "var(--motehalo-surface-subtle)", border: "1px solid var(--motehalo-border)" }}>
-            <label className="flex flex-col gap-1 sm:min-w-[7rem] sm:flex-1">
-              <div className="flex items-center justify-between gap-1">
-                <span className="text-[11px] font-medium" style={{ color: "var(--motehalo-text-secondary)" }}>{t("codex:degrade.setup.modelLabel")}</span>
-                <div className="flex items-center gap-2">
-                  {!customModelMode && (
-                    <button
-                      type="button"
-                      disabled={loadingModels || starting}
-                      onClick={onRefreshModels}
-                      title={t("codex:degrade.setup.refreshModelsTitle")}
-                      className="inline-flex cursor-pointer items-center gap-0.5 text-[10px] hover:underline disabled:opacity-50"
-                      style={{ color: "var(--motehalo-text-secondary)" }}
-                    >
-                      <RefreshCw size={9} className={loadingModels ? "animate-spin" : ""} />
-                      {t("codex:degrade.setup.refreshBtn")}
-                    </button>
-                  )}
-                  <button type="button" onClick={() => setCustomModelMode((v) => !v)} className="cursor-pointer text-[10px] underline" style={{ color: "var(--motehalo-accent)" }}>
-                    {customModelMode ? t("codex:degrade.setup.useList") : t("codex:degrade.setup.manualInput")}
-                  </button>
-                </div>
-              </div>
-              {customModelMode ? (
-                <MoteHaloInput data-testid="codex-degrade-model-input" value={model} disabled={starting} onChange={(e) => setModelRaw(e.target.value)} placeholder={t("codex:degrade.setup.modelPlaceholder")} />
-              ) : (
-                <select
-                  data-testid="codex-degrade-model-select"
-                  value={model}
-                  disabled={starting}
-                  onChange={(e) => {
-                    const next = resolveDegradeSelection(models, e.target.value, effortRaw);
-                    setModelRaw(next.model);
-                    if (next.effort !== effortRaw) setEffortRaw(next.effort);
-                  }}
-                  className="h-8 rounded-[8px] px-2 text-xs outline-none"
-                  style={{ backgroundColor: "var(--motehalo-surface)", color: "var(--motehalo-text-primary)", border: "1px solid var(--motehalo-border)" }}
-                >
-                  {models.map((p) => (<option key={p.id} value={p.id}>{p.displayName || p.id}</option>))}
-                  {!models.some((p) => p.id === model) && <option value={model}>{model}</option>}
-                </select>
-              )}
-            </label>
-
-            <label className="flex flex-col gap-1 sm:min-w-[7rem] sm:flex-1">
-              <span className="text-[11px] font-medium" style={{ color: "var(--motehalo-text-secondary)" }}>{t("codex:degrade.setup.effortLabel")}</span>
-              <select
-                data-testid="codex-degrade-effort-select"
-                value={effort}
-                disabled={starting}
-                onChange={(e) => setEffortRaw(e.target.value)}
-                className="h-8 rounded-[8px] px-2 text-xs outline-none"
-                style={{ backgroundColor: "var(--motehalo-surface)", color: "var(--motehalo-text-primary)", border: "1px solid var(--motehalo-border)" }}
-              >
-                {availableEfforts.map((item) => (<option key={item} value={item}>{EFFORT_LABELS[item] ?? item}</option>))}
-              </select>
-            </label>
-
-            <label className="flex flex-col gap-1 sm:min-w-max sm:flex-1">
-              <span className="text-[11px] font-medium" style={{ color: "var(--motehalo-text-secondary)" }}>{t("codex:degrade.setup.concurrencyLabel")}</span>
-              <select
-                data-testid="codex-degrade-concurrency-select"
-                value={String(concurrency)}
-                disabled={starting}
-                onChange={(e) => setConcurrencyRaw(e.target.value)}
-                className="h-8 rounded-[8px] px-2 text-xs outline-none"
-                style={{ backgroundColor: "var(--motehalo-surface)", color: "var(--motehalo-text-primary)", border: "1px solid var(--motehalo-border)" }}
-              >
-                {CODEX_DEGRADE_CONCURRENCY_OPTIONS.map(({ value, label }) => (
-                  <option key={value} value={value}>{label}</option>
-                ))}
-              </select>
-            </label>
-          </div>
-
-          <div className="flex flex-wrap items-center justify-between gap-2 px-0.5">
-            <div className="flex items-center gap-2">
-              <MoteHaloSwitch checked={refreshAfter} onChange={setRefreshAfter} ariaLabel={t("codex:degrade.setup.refreshAfterAria")} />
-              <span className="text-[11px]" style={{ color: "var(--motehalo-text-secondary)" }}>{t("codex:degrade.setup.refreshAfterLabel")}</span>
-            </div>
-            {concurrency > 1 && (
-              <span className="inline-flex items-center gap-1 text-[10.5px]" style={{ color: "var(--motehalo-warning)" }}>
-                <AlertTriangle size={11} />
-                {t("codex:degrade.setup.sameIpWarn")}
-              </span>
             )}
           </div>
+
+          <CodexDegradeParamsCard
+            models={models}
+            model={model}
+            effort={effort}
+            effortRaw={effortRaw}
+            availableEfforts={availableEfforts}
+            concurrency={concurrency}
+            refreshAfter={refreshAfter}
+            customModelMode={customModelMode}
+            loadingModels={loadingModels}
+            starting={starting}
+            onRefreshModels={onRefreshModels}
+            onToggleCustomModel={() => setCustomModelMode((v) => !v)}
+            onChangeModel={setModelRaw}
+            onChangeEffort={setEffortRaw}
+            onChangeConcurrency={setConcurrencyRaw}
+            onChangeRefreshAfter={setRefreshAfter}
+          />
         </div>
 
         <CodexDegradeAccountPicker

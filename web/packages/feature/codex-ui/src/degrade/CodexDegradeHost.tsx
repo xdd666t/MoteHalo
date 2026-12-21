@@ -1,8 +1,15 @@
 import "../locales/zh-CN";
 import React, { useCallback, useEffect, useMemo, useState } from "react";
-import { Loader2, Minus, ShieldCheck, X } from "lucide-react";
+import { ArrowUpCircle, CheckCircle2, Loader2, Minus, RefreshCw, ShieldCheck, X } from "lucide-react";
 import { useAppEnvironment, useTraceBool, useTraceString } from "@motehalo/app-desktop-ipc";
-import { MoteHaloBadge, MoteHaloButton, MoteHaloDialogFrame, showMoteHaloToast } from "@motehalo/core-design-system";
+import {
+  MoteHaloBadge,
+  MoteHaloButton,
+  MoteHaloDialogFrame,
+  MoteHaloSegmentedTabs,
+  showMoteHaloToast,
+  type SegmentedTabItem,
+} from "@motehalo/core-design-system";
 import { t, useAppLocale } from "@motehalo/core-i18n";
 import { useAIStore, usePlatformSnapshot } from "@motehalo/ai-sdk";
 import { isCliInstallBusy, isCliReadyAndCompatible } from "../cli/CodexCliBanner";
@@ -36,6 +43,140 @@ import {
   syncActiveDegradeFromBackend,
   useCodexDegradeStore,
 } from "./useCodexDegradeStore";
+
+type HostTab = "setup" | "results" | "history";
+
+const CodexDegradeHostHeader: React.FC<{
+  readonly cliReady: boolean;
+  readonly cliStatus: CodexCLIStatus | null;
+  readonly checkingUpdate: boolean;
+  readonly hostTabs: readonly SegmentedTabItem<HostTab>[];
+  readonly view: HostTab;
+  readonly setupDisabled: boolean;
+  readonly hasActive: boolean;
+  readonly onInstallCli: () => void;
+  readonly onCheckUpdate: () => void;
+  readonly onTabChange: (next: HostTab) => void;
+  readonly onMinimize: () => void;
+}> = ({
+  cliReady,
+  cliStatus,
+  checkingUpdate,
+  hostTabs,
+  view,
+  setupDisabled,
+  hasActive,
+  onInstallCli,
+  onCheckUpdate,
+  onTabChange,
+  onMinimize,
+}) => (
+  <div
+    className="grid shrink-0 grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-3 px-5 py-2.5"
+    style={{ borderBottom: "1px solid var(--motehalo-border)" }}
+  >
+    <div className="flex min-w-0 items-center gap-2.5">
+      <span
+        className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-[9px]"
+        style={{ backgroundColor: "var(--motehalo-accent-soft)", color: "var(--motehalo-accent)" }}
+      >
+        <ShieldCheck size={16} />
+      </span>
+      <div className="min-w-0">
+        <div className="flex min-w-0 items-center gap-1.5">
+          <h2 className="truncate text-[14.5px] font-semibold leading-snug tracking-tight" style={{ color: "var(--motehalo-text-primary)" }}>
+            {t("codex:degrade.host.title")}
+          </h2>
+          {cliReady && cliStatus?.updateAvailable && cliStatus.latestVersion ? (
+            <button
+              type="button"
+              data-testid="codex-degrade-cli-ready"
+              onClick={onInstallCli}
+              className="inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-medium transition-opacity hover:opacity-85"
+              style={{
+                backgroundColor: "var(--motehalo-accent-soft)",
+                color: "var(--motehalo-accent)",
+                border: "1px solid var(--motehalo-accent-ring)",
+              }}
+            >
+              <ArrowUpCircle size={10} />
+              {t("codex:degrade.host.cliUpdateBadge", { version: cliStatus.latestVersion })}
+            </button>
+          ) : cliReady ? (
+            <button
+              type="button"
+              data-testid="codex-degrade-cli-ready"
+              disabled={checkingUpdate}
+              onClick={onCheckUpdate}
+              title={t("codex:degrade.host.cliCheckUpdateTitle")}
+              className="group inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-medium transition-colors hover:brightness-95 disabled:opacity-60"
+              style={{
+                backgroundColor: "var(--motehalo-success-soft)",
+                color: "var(--motehalo-success)",
+              }}
+            >
+              {checkingUpdate ? (
+                <Loader2 size={10} className="animate-spin" />
+              ) : (
+                <CheckCircle2 size={10} className="group-hover:hidden" />
+              )}
+              {!checkingUpdate && <RefreshCw size={10} className="hidden group-hover:inline" />}
+              <span className="tabular-nums">
+                {cliStatus?.version
+                  ? t("codex:degrade.host.cliReadyBadge", { version: cliStatus.version })
+                  : t("codex:degrade.host.cliReadyLabel")}
+              </span>
+            </button>
+          ) : (
+            <MoteHaloBadge tone="neutral">{t("codex:degrade.host.badge")}</MoteHaloBadge>
+          )}
+        </div>
+        <p className="truncate text-[11px] leading-snug" style={{ color: "var(--motehalo-text-tertiary)" }}>
+          {t("codex:degrade.host.subtitle")}
+        </p>
+      </div>
+    </div>
+
+    <div className="flex shrink-0 items-center justify-center">
+      <MoteHaloSegmentedTabs
+        variant="subtle"
+        size="sm"
+        className="flex-nowrap"
+        items={hostTabs}
+        value={view}
+        onChange={(next) => {
+          if (next === "setup" && setupDisabled) return;
+          onTabChange(next);
+        }}
+      />
+    </div>
+
+    <div className="flex shrink-0 items-center justify-end gap-1">
+      <button
+        type="button"
+        data-testid="codex-degrade-minimize-btn"
+        aria-label={t("codex:degrade.host.minimizeAria")}
+        title={t("codex:degrade.host.minimizeAria")}
+        onClick={onMinimize}
+        className="motehalo-focus-ring inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-[8px] transition-colors hover:bg-[var(--motehalo-surface-subtle)]"
+        style={{ color: "var(--motehalo-text-secondary)" }}
+      >
+        <Minus size={15} />
+      </button>
+      <button
+        type="button"
+        data-testid="codex-degrade-close-btn"
+        aria-label={t("codex:degrade.host.closeAria")}
+        title={hasActive ? t("codex:degrade.host.closeKeepPill") : t("codex:degrade.host.closePlain")}
+        onClick={onMinimize}
+        className="motehalo-focus-ring inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-[8px] transition-colors hover:bg-[var(--motehalo-surface-subtle)]"
+        style={{ color: "var(--motehalo-text-secondary)" }}
+      >
+        <X size={16} />
+      </button>
+    </div>
+  </div>
+);
 
 export const CodexDegradeHost: React.FC = () => {
   useAppLocale();
@@ -209,127 +350,54 @@ export const CodexDegradeHost: React.FC = () => {
 
   const displayBatch = view === "results" ? (inspectBatch ?? active) : null;
   const isShowingActive = Boolean(displayBatch && active && displayBatch.id === active.id);
+  const cliReady = !checkingCli && !cliInstalling && isCliReadyAndCompatible(cliStatus);
+  const concurrencyVal = normalizeCodexDegradeConcurrency(concurrencyRaw);
+  const plannedCalls =
+    selectedIds.length * ((activeBenchmark?.id ?? "animation") === "modeltrace" ? 3 : 1);
+
+  const hostTabs: SegmentedTabItem<HostTab>[] = [
+    { id: "setup", label: t("codex:degrade.host.tabSetup"), testId: "codex-degrade-tab-setup" },
+  ];
+  if (active) {
+    hostTabs.push({
+      id: "results",
+      label: inspectBatch ? t("codex:degrade.host.tabHistoryView") : t("codex:degrade.host.tabResults"),
+      icon: activeRunning ? <Loader2 size={11} className="animate-spin" /> : undefined,
+      count: active.items.length > 0 ? active.items.length : undefined,
+      testId: "codex-degrade-tab-results",
+    });
+  }
+  hostTabs.push({ id: "history", label: t("codex:degrade.host.tabHistory"), testId: "codex-degrade-tab-history" });
 
   const customHeader = (
-    <div
-      className="grid shrink-0 grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-3 px-5 py-3"
-      style={{ borderBottom: "1px solid var(--motehalo-border)" }}
-    >
-      <div className="flex min-w-0 items-center gap-2.5">
-        <span
-          className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-[9px]"
-          style={{ backgroundColor: "var(--motehalo-accent-soft)", color: "var(--motehalo-accent)" }}
-        >
-          <ShieldCheck size={16} />
-        </span>
-        <div className="min-w-0">
-          <div className="flex items-center gap-1.5">
-            <h2 className="truncate text-[14.5px] font-semibold tracking-tight" style={{ color: "var(--motehalo-text-primary)" }}>
-              {t("codex:degrade.host.title")}
-            </h2>
-            <MoteHaloBadge tone="success">{t("codex:degrade.host.badge")}</MoteHaloBadge>
-          </div>
-          <p className="truncate text-[11px]" style={{ color: "var(--motehalo-text-tertiary)" }}>
-            {t("codex:degrade.host.subtitle")}
-          </p>
-        </div>
-      </div>
-
-      {/* 中央分段 Tab：新建检测 / 当前结果 / 检测记录 */}
-      <div
-        role="tablist"
-        aria-label={t("codex:degrade.host.tabsAria")}
-        className="inline-flex h-8 shrink-0 items-center gap-0.5 rounded-[9px] p-0.5"
-        style={{ backgroundColor: "var(--motehalo-surface-subtle)", border: "1px solid var(--motehalo-border)" }}
-      >
-        <button
-          type="button"
-          role="tab"
-          aria-selected={view === "setup"}
-          disabled={setupDisabled}
-          data-testid="codex-degrade-tab-setup"
-          onClick={() => setDegradeView("setup")}
-          className="inline-flex h-[26px] cursor-pointer items-center rounded-[7px] px-2.5 text-[11.5px] font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-45"
-          style={{
-            backgroundColor: view === "setup" ? "var(--motehalo-surface)" : "transparent",
-            color: view === "setup" ? "var(--motehalo-accent)" : "var(--motehalo-text-secondary)",
-            boxShadow: view === "setup" ? "var(--motehalo-shadow-pill)" : undefined,
-          }}
-        >
-          {t("codex:degrade.host.tabSetup")}
-        </button>
-
-        {active && (
-          <button
-            type="button"
-            role="tab"
-            aria-selected={view === "results"}
-            data-testid="codex-degrade-tab-results"
-            onClick={() => setDegradeView("results")}
-            className="inline-flex h-[26px] cursor-pointer items-center gap-1.5 rounded-[7px] px-2.5 text-[11.5px] font-medium transition-colors"
-            style={{
-              backgroundColor: view === "results" ? "var(--motehalo-surface)" : "transparent",
-              color: view === "results" ? "var(--motehalo-accent)" : "var(--motehalo-text-secondary)",
-              boxShadow: view === "results" ? "var(--motehalo-shadow-pill)" : undefined,
-            }}
-          >
-            {activeRunning && <Loader2 size={11} className="animate-spin" />}
-            <span>{inspectBatch ? t("codex:degrade.host.tabHistoryView") : t("codex:degrade.host.tabResults")}</span>
-          </button>
-        )}
-
-        <button
-          type="button"
-          role="tab"
-          aria-selected={view === "history"}
-          data-testid="codex-degrade-tab-history"
-          onClick={() => setDegradeView("history")}
-          className="inline-flex h-[26px] cursor-pointer items-center rounded-[7px] px-2.5 text-[11.5px] font-medium transition-colors"
-          style={{
-            backgroundColor: view === "history" ? "var(--motehalo-surface)" : "transparent",
-            color: view === "history" ? "var(--motehalo-accent)" : "var(--motehalo-text-secondary)",
-            boxShadow: view === "history" ? "var(--motehalo-shadow-pill)" : undefined,
-          }}
-        >
-          {t("codex:degrade.host.tabHistory")}
-        </button>
-      </div>
-
-      {/* 右侧操作：最小化（收起为左下角浮窗）与关闭（同样优雅收起） */}
-      <div className="flex shrink-0 items-center justify-end gap-1">
-        <button
-          type="button"
-          data-testid="codex-degrade-minimize-btn"
-          aria-label={t("codex:degrade.host.minimizeAria")}
-          title={t("codex:degrade.host.minimizeAria")}
-          onClick={minimizeDegradeDialog}
-          className="motehalo-focus-ring inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-[8px] transition-colors hover:bg-[var(--motehalo-surface-subtle)]"
-          style={{ color: "var(--motehalo-text-secondary)" }}
-        >
-          <Minus size={15} />
-        </button>
-        <button
-          type="button"
-          data-testid="codex-degrade-close-btn"
-          aria-label={t("codex:degrade.host.closeAria")}
-          title={active ? t("codex:degrade.host.closeKeepPill") : t("codex:degrade.host.closePlain")}
-          onClick={minimizeDegradeDialog}
-          className="motehalo-focus-ring inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-[8px] transition-colors hover:bg-[var(--motehalo-surface-subtle)]"
-          style={{ color: "var(--motehalo-text-secondary)" }}
-        >
-          <X size={16} />
-        </button>
-      </div>
-    </div>
+    <CodexDegradeHostHeader
+      cliReady={cliReady}
+      cliStatus={cliStatus}
+      checkingUpdate={checkingUpdate}
+      hostTabs={hostTabs}
+      view={view}
+      setupDisabled={setupDisabled}
+      hasActive={Boolean(active)}
+      onInstallCli={() => void handleInstallCli()}
+      onCheckUpdate={() => void handleCheckUpdate()}
+      onTabChange={setDegradeView}
+      onMinimize={minimizeDegradeDialog}
+    />
   );
 
   const footerNode =
     view === "setup" ? (
       <div className="flex w-full items-center justify-between gap-2">
-        <span className="text-[11px]" style={{ color: "var(--motehalo-text-tertiary)" }}>
-          {t("codex:degrade.host.footerSummary", { count: selectedIds.length })}
+        <span className="truncate text-[11px] tabular-nums" style={{ color: "var(--motehalo-text-tertiary)" }}>
+          {selectedIds.length > 0
+            ? t("codex:degrade.host.footerSummary", {
+                count: selectedIds.length,
+                calls: plannedCalls,
+                concurrency: concurrencyVal,
+              })
+            : t("codex:degrade.host.footerEmpty")}
         </span>
-        <div className="flex items-center gap-2">
+        <div className="flex shrink-0 items-center gap-2">
           <MoteHaloButton variant="secondary" onClick={minimizeDegradeDialog}>
             {t("codex:degrade.host.closeBtn")}
           </MoteHaloButton>
@@ -346,6 +414,14 @@ export const CodexDegradeHost: React.FC = () => {
       </div>
     ) : undefined;
 
+  const isResultsView = view === "results" && Boolean(displayBatch);
+  const dialogMaxWidth = isResultsView ? "min(1240px, 96vw)" : "min(1140px, 95vw)";
+  const dialogHeight = isResultsView ? "min(860px, 94vh)" : "min(780px, 92vh)";
+  const dialogMaxHeight = isResultsView ? "94vh" : "92vh";
+  const dialogBodyClass = isResultsView
+    ? "flex min-h-0 flex-1 flex-col overflow-hidden px-3 py-2.5"
+    : "flex min-h-0 flex-1 flex-col overflow-hidden px-4 py-3.5";
+
   return (
     <>
       <MoteHaloDialogFrame
@@ -355,10 +431,11 @@ export const CodexDegradeHost: React.FC = () => {
         customHeader={customHeader}
         size="xl"
         tier="modal"
-        maxWidth="min(980px, 94vw)"
-        fixedHeight="min(680px, 86vh)"
+        maxWidth={dialogMaxWidth}
+        fixedHeight={dialogHeight}
+        surfaceStyle={{ maxHeight: dialogMaxHeight }}
         scrollable={false}
-        bodyClassName="flex min-h-0 flex-1 flex-col overflow-hidden px-5 py-4"
+        bodyClassName={dialogBodyClass}
         testId="codex-degrade-dialog"
         footer={footerNode}
       >

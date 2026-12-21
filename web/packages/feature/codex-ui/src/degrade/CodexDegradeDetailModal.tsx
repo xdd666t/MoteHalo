@@ -1,7 +1,14 @@
 import "../locales/zh-CN";
 import React, { useEffect, useState } from "react";
-import { AlertTriangle, Check, Copy, Download, ShieldAlert, X } from "lucide-react";
-import { MoteHaloBadge, MoteHaloButton, MoteHaloDialogFrame, showMoteHaloToast } from "@motehalo/core-design-system";
+import { Check, Copy, Download, ShieldAlert, ShieldCheck, X } from "lucide-react";
+import {
+  MoteHaloBadge,
+  MoteHaloButton,
+  MoteHaloDialogFrame,
+  MoteHaloSegmentedTabs,
+  showMoteHaloToast,
+  type SegmentedTabItem,
+} from "@motehalo/core-design-system";
 import { t, useAppLocale } from "@motehalo/core-i18n";
 import type { CodexDegradeArtifact, CodexDegradeItem } from "../types";
 import { CODEX_DEGRADE_TAG } from "./engine/degradeTagHelper";
@@ -41,8 +48,9 @@ export const CodexDegradeDetailModal: React.FC<CodexDegradeDetailModalProps> = (
   useAppLocale();
   const hasHtml = Boolean(artifact?.html);
   const hasTrace = Boolean(traceReport);
+  type DetailTab = "preview" | "trace" | "raw" | "html";
   // @ephemeral-state: 详情灯箱内临时查看页签
-  const [tab, setTab] = useState<"preview" | "trace" | "raw" | "html">(
+  const [tab, setTab] = useState<DetailTab>(
     hasHtml ? "preview" : hasTrace ? "trace" : "raw",
   );
   const [copied, setCopied] = useState(false);
@@ -82,34 +90,106 @@ export const CodexDegradeDetailModal: React.FC<CodexDegradeDetailModalProps> = (
     showMoteHaloToast(t("codex:degrade.detail.exportedHtml"));
   };
 
+  const tabItems: SegmentedTabItem<DetailTab>[] = [];
+  if (hasHtml) {
+    tabItems.push({ id: "preview", label: t("codex:degrade.detail.tabPreview"), testId: "codex-degrade-detail-tab-preview" });
+  }
+  if (hasTrace) {
+    tabItems.push({ id: "trace", label: t("codex:degrade.detail.tabTrace"), testId: "codex-degrade-detail-tab-trace" });
+  }
+  tabItems.push({ id: "raw", label: t("codex:degrade.detail.tabRaw"), testId: "codex-degrade-detail-tab-raw" });
+  if (hasHtml) {
+    tabItems.push({ id: "html", label: t("codex:degrade.detail.tabHtml"), testId: "codex-degrade-detail-tab-html" });
+  }
+
+  const subtitleText = item
+    ? [
+        item.responseModel
+          ? t("codex:degrade.detail.responseModel", { model: item.responseModel })
+          : t("codex:degrade.detail.cliReadonly"),
+        item.usage?.totalTokens ? `${item.usage.totalTokens} tokens` : "",
+        item.startedAt && item.finishedAt
+          ? t("codex:degrade.detail.elapsed", { sec: ((item.finishedAt - item.startedAt) / 1000).toFixed(1) })
+          : "",
+      ]
+        .filter(Boolean)
+        .join(" · ")
+    : undefined;
+
+  const customHeader = (
+    <div
+      className="grid shrink-0 grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-3 px-5 py-2.5"
+      style={{ borderBottom: "1px solid var(--motehalo-border)" }}
+    >
+      <div className="min-w-0">
+        <h2
+          className="truncate text-[14.5px] font-semibold leading-snug tracking-tight"
+          style={{ color: "var(--motehalo-text-primary)" }}
+        >
+          {t("codex:degrade.detail.title", { label: accountLabel })}
+        </h2>
+        {subtitleText && (
+          <p
+            className="truncate text-[11px] leading-snug tabular-nums"
+            style={{ color: "var(--motehalo-text-tertiary)" }}
+          >
+            {subtitleText}
+          </p>
+        )}
+      </div>
+
+      <div className="flex shrink-0 items-center justify-center" data-testid="codex-degrade-detail-tabs">
+        <MoteHaloSegmentedTabs
+          variant="subtle"
+          size="sm"
+          className="flex-nowrap"
+          items={tabItems}
+          value={effectiveTab}
+          onChange={setTab}
+        />
+      </div>
+
+      <div className="flex min-w-0 shrink-0 items-center justify-end gap-2">
+        {(hasDegradeTag || score) && (
+          <div className="flex min-w-0 items-center gap-1.5">
+            {hasDegradeTag && <MoteHaloBadge tone="danger">#{CODEX_DEGRADE_TAG}</MoteHaloBadge>}
+            {score && (
+              <MoteHaloBadge tone={score.status === "passed" ? "success" : score.status === "partial" ? "warning" : "danger"}>
+                {t("codex:degrade.detail.scoreBadge", { passed: score.passed, total: score.total })}
+              </MoteHaloBadge>
+            )}
+          </div>
+        )}
+        <button
+          type="button"
+          aria-label={t("codex:degrade.detail.close")}
+          onClick={onClose}
+          className="motehalo-focus-ring inline-flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-[8px] transition-colors hover:bg-[var(--motehalo-surface-subtle)]"
+          style={{ color: "var(--motehalo-text-secondary)" }}
+        >
+          <X size={16} />
+        </button>
+      </div>
+    </div>
+  );
+
   return (
     <MoteHaloDialogFrame
       open={Boolean(open && item)}
       onClose={onClose}
       title={t("codex:degrade.detail.title", { label: accountLabel })}
-      subtitle={
-        item
-          ? [
-              item.responseModel
-                ? t("codex:degrade.detail.responseModel", { model: item.responseModel })
-                : t("codex:degrade.detail.cliReadonly"),
-              item.usage?.totalTokens ? `${item.usage.totalTokens} tokens` : "",
-              item.startedAt && item.finishedAt
-                ? t("codex:degrade.detail.elapsed", { sec: ((item.finishedAt - item.startedAt) / 1000).toFixed(1) })
-                : "",
-            ]
-              .filter(Boolean)
-              .join(" · ")
-          : undefined
-      }
+      customHeader={customHeader}
       tier="lightbox"
-      size="lg"
-      maxWidth="min(860px, 92vw)"
-      fixedHeight="min(640px, 84vh)"
+      size="xl"
+      maxWidth="min(1200px, 96vw)"
+      fixedHeight="min(860px, 94vh)"
+      surfaceStyle={{ maxHeight: "94vh" }}
+      scrollable={false}
+      bodyClassName="flex min-h-0 flex-1 flex-col overflow-hidden p-3"
       testId="codex-degrade-detail-modal"
       footer={
-        <div className="flex w-full items-center justify-between gap-2">
-          <div className="flex flex-wrap items-center gap-1.5">
+        <div className="flex w-full items-center justify-between gap-3">
+          <div className="flex shrink-0 items-center gap-1.5">
             {onToggleDegradeTag && accountExists && (
               <MoteHaloButton
                 size="sm"
@@ -149,148 +229,88 @@ export const CodexDegradeDetailModal: React.FC<CodexDegradeDetailModalProps> = (
               </MoteHaloButton>
             )}
           </div>
-          <MoteHaloButton size="sm" variant="primary" onClick={onClose}>
+          {effectiveTab === "preview" && artifact?.html ? (
+            <div
+              className="hidden min-w-0 flex-1 items-center justify-center gap-1.5 px-2 text-[11px] sm:flex"
+              style={{ color: "var(--motehalo-text-tertiary)" }}
+              title={t("codex:degrade.detail.sandboxNotice")}
+            >
+              <ShieldCheck size={12} className="shrink-0 opacity-80" />
+              <span className="truncate">{t("codex:degrade.detail.sandboxNotice")}</span>
+            </div>
+          ) : (
+            <div className="flex-1" />
+          )}
+          <MoteHaloButton size="sm" variant="primary" className="shrink-0" onClick={onClose}>
             {t("codex:degrade.detail.close")}
           </MoteHaloButton>
         </div>
       }
     >
-      <div className="flex h-full min-h-0 flex-col gap-3">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="inline-flex items-center gap-1 rounded-[9px] p-0.5" style={{ backgroundColor: "var(--motehalo-surface-subtle)", border: "1px solid var(--motehalo-border)" }}>
-            {hasHtml && (
-              <button
-                type="button"
-                onClick={() => setTab("preview")}
-                className="h-7 cursor-pointer rounded-[7px] px-2.5 text-xs font-medium"
-                style={{
-                  backgroundColor: effectiveTab === "preview" ? "var(--motehalo-surface)" : "transparent",
-                  color: effectiveTab === "preview" ? "var(--motehalo-accent)" : "var(--motehalo-text-secondary)",
-                }}
-              >
-                {t("codex:degrade.detail.tabPreview")}
-              </button>
-            )}
-            {hasTrace && (
-              <button
-                type="button"
-                onClick={() => setTab("trace")}
-                className="h-7 cursor-pointer rounded-[7px] px-2.5 text-xs font-medium"
-                style={{
-                  backgroundColor: effectiveTab === "trace" ? "var(--motehalo-surface)" : "transparent",
-                  color: effectiveTab === "trace" ? "var(--motehalo-accent)" : "var(--motehalo-text-secondary)",
-                }}
-              >
-                {t("codex:degrade.detail.tabTrace")}
-              </button>
-            )}
-            <button
-              type="button"
-              onClick={() => setTab("raw")}
-              className="h-7 cursor-pointer rounded-[7px] px-2.5 text-xs font-medium"
-              style={{
-                backgroundColor: effectiveTab === "raw" ? "var(--motehalo-surface)" : "transparent",
-                color: effectiveTab === "raw" ? "var(--motehalo-accent)" : "var(--motehalo-text-secondary)",
-              }}
-            >
-              {t("codex:degrade.detail.tabRaw")}
-            </button>
-            {hasHtml && (
-              <button
-                type="button"
-                onClick={() => setTab("html")}
-                className="h-7 cursor-pointer rounded-[7px] px-2.5 text-xs font-medium"
-                style={{
-                  backgroundColor: effectiveTab === "html" ? "var(--motehalo-surface)" : "transparent",
-                  color: effectiveTab === "html" ? "var(--motehalo-accent)" : "var(--motehalo-text-secondary)",
-                }}
-              >
-                {t("codex:degrade.detail.tabHtml")}
-              </button>
-            )}
-          </div>
-
-          <div className="flex items-center gap-1.5">
-            {hasDegradeTag && <MoteHaloBadge tone="danger">#{CODEX_DEGRADE_TAG}</MoteHaloBadge>}
-            {score && (
-              <MoteHaloBadge tone={score.status === "passed" ? "success" : score.status === "partial" ? "warning" : "danger"}>
-                {t("codex:degrade.detail.scoreBadge", { passed: score.passed, total: score.total })}
-              </MoteHaloBadge>
-            )}
-          </div>
-        </div>
-
-        {effectiveTab === "preview" && artifact?.html ? (
-          <div className="flex min-h-0 flex-1 flex-col gap-1.5">
-            <div className="flex items-center gap-1.5 text-[11px]" style={{ color: "var(--motehalo-text-tertiary)" }}>
-              <AlertTriangle size={12} />
-              <span>{t("codex:degrade.detail.sandboxNotice")}</span>
-            </div>
-            <iframe
-              title={t("codex:degrade.detail.iframeTitle")}
-              sandbox="allow-scripts"
-              srcDoc={buildDegradeSandboxDocument(artifact.html)}
-              className="min-h-0 w-full flex-1 rounded-[10px] bg-white"
-              style={{ border: "1px solid var(--motehalo-border)" }}
-            />
-          </div>
-        ) : effectiveTab === "trace" && traceReport ? (
-          <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto pr-1 text-xs">
-            <div
-              className="flex flex-wrap items-center justify-between gap-2 rounded-[10px] px-3 py-2.5"
-              style={{ backgroundColor: "var(--motehalo-surface-subtle)", border: "1px solid var(--motehalo-border)" }}
-            >
-              <div>
-                <div className="font-semibold" style={{ color: "var(--motehalo-text-primary)" }}>
-                  {t("codex:degrade.detail.traceTop1", {
-                    name: traceReport.predictionName,
-                    pct: (traceReport.probability * 100).toFixed(1),
-                  })}
-                </div>
-                <div className="text-[11px]" style={{ color: "var(--motehalo-text-tertiary)" }}>
-                  {t("codex:degrade.detail.traceFamily", {
-                    family: traceReport.familyPredictionName,
-                    pct: (traceReport.familyProbability * 100).toFixed(1),
-                    used: traceReport.usedOutputs,
-                  })}
-                </div>
+      {effectiveTab === "preview" && artifact?.html ? (
+        <iframe
+          title={t("codex:degrade.detail.iframeTitle")}
+          sandbox="allow-scripts"
+          srcDoc={buildDegradeSandboxDocument(artifact.html, { fitToViewport: true })}
+          className="min-h-0 w-full flex-1 rounded-[10px] bg-white"
+          style={{ border: "1px solid var(--motehalo-border)" }}
+        />
+      ) : effectiveTab === "trace" && traceReport ? (
+        <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto p-1 text-xs">
+          <div
+            className="flex flex-wrap items-center justify-between gap-2 rounded-[10px] px-3 py-2.5"
+            style={{ backgroundColor: "var(--motehalo-surface-subtle)", border: "1px solid var(--motehalo-border)" }}
+          >
+            <div>
+              <div className="font-semibold" style={{ color: "var(--motehalo-text-primary)" }}>
+                {t("codex:degrade.detail.traceTop1", {
+                  name: traceReport.predictionName,
+                  pct: (traceReport.probability * 100).toFixed(1),
+                })}
+              </div>
+              <div className="text-[11px]" style={{ color: "var(--motehalo-text-tertiary)" }}>
+                {t("codex:degrade.detail.traceFamily", {
+                  family: traceReport.familyPredictionName,
+                  pct: (traceReport.familyProbability * 100).toFixed(1),
+                  used: traceReport.usedOutputs,
+                })}
               </div>
             </div>
-            <div className="flex flex-col gap-1.5">
-              {traceReport.results.slice(0, 8).map((cand) => {
-                const pct = Math.max(0, Math.min(100, cand.probability * 100));
-                return (
-                  <div key={cand.model} className="flex items-center gap-2.5 text-[11px]">
-                    <span className="w-40 truncate font-mono" style={{ color: "var(--motehalo-text-primary)" }}>
-                      {cand.displayName}
-                    </span>
-                    <div className="h-2 flex-1 overflow-hidden rounded-full" style={{ backgroundColor: "var(--motehalo-surface-subtle)" }}>
-                      <div
-                        className="h-full rounded-full"
-                        style={{ width: `${pct}%`, backgroundColor: "var(--motehalo-accent)" }}
-                      />
-                    </div>
-                    <span className="w-12 text-right font-mono tabular-nums" style={{ color: "var(--motehalo-text-secondary)" }}>
-                      {pct.toFixed(1)}%
-                    </span>
-                  </div>
-                );
-              })}
-            </div>
           </div>
-        ) : (
-          <pre
-            className="min-h-0 flex-1 overflow-auto rounded-[10px] p-3 font-mono text-[11.5px] leading-relaxed whitespace-pre-wrap break-words select-text"
-            style={{
-              backgroundColor: "var(--motehalo-surface-subtle)",
-              color: "var(--motehalo-text-primary)",
-              border: "1px solid var(--motehalo-border)",
-            }}
-          >
-            {effectiveTab === "html" && artifact?.html ? artifact.html : rawText || t("codex:degrade.detail.emptyOutput")}
-          </pre>
-        )}
-      </div>
+          <div className="flex flex-col gap-1.5">
+            {traceReport.results.slice(0, 8).map((cand) => {
+              const pct = Math.max(0, Math.min(100, cand.probability * 100));
+              return (
+                <div key={cand.model} className="flex items-center gap-2.5 text-[11px]">
+                  <span className="w-40 truncate font-mono" style={{ color: "var(--motehalo-text-primary)" }}>
+                    {cand.displayName}
+                  </span>
+                  <div className="h-2 flex-1 overflow-hidden rounded-full" style={{ backgroundColor: "var(--motehalo-surface-subtle)" }}>
+                    <div
+                      className="h-full rounded-full"
+                      style={{ width: `${pct}%`, backgroundColor: "var(--motehalo-accent)" }}
+                    />
+                  </div>
+                  <span className="w-12 text-right font-mono tabular-nums" style={{ color: "var(--motehalo-text-secondary)" }}>
+                    {pct.toFixed(1)}%
+                  </span>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      ) : (
+        <pre
+          className="min-h-0 flex-1 overflow-auto rounded-[10px] p-3.5 font-mono text-[11.5px] leading-relaxed whitespace-pre-wrap break-words select-text"
+          style={{
+            backgroundColor: "var(--motehalo-surface-subtle)",
+            color: "var(--motehalo-text-primary)",
+            border: "1px solid var(--motehalo-border)",
+          }}
+        >
+          {effectiveTab === "html" && artifact?.html ? artifact.html : rawText || t("codex:degrade.detail.emptyOutput")}
+        </pre>
+      )}
     </MoteHaloDialogFrame>
   );
 };

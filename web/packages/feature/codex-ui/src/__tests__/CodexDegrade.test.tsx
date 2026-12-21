@@ -242,9 +242,13 @@ describe("Codex 降智检测与浮窗交互", () => {
       </AppEnvironmentProvider>,
     );
     await screen.findByTestId("codex-degrade-cli-ready");
-    await screen.findByRole("option", { name: "GPT-6.2-Sol" });
-    expect(screen.getByTestId<HTMLSelectElement>("codex-degrade-model-select").value).toBe(model);
-    expect(screen.getByTestId<HTMLSelectElement>("codex-degrade-effort-select").value).toBe(effort);
+    const modelTrigger = screen.getByTestId("codex-degrade-model-select");
+    const expectedModelLabel = model === "gpt-6.3-astra" ? "GPT-6.3-Astra" : "GPT-6.2-Sol";
+    const expectedEffortLabel = ({ low: "低 (low)", medium: "中 (medium)", high: "高 (high)" } as Record<string, string>)[effort] ?? effort;
+    await waitFor(() => {
+      expect(modelTrigger.textContent).toContain(expectedModelLabel);
+    });
+    expect(screen.getByTestId("codex-degrade-effort-select").textContent).toContain(expectedEffortLabel);
     fireEvent.click(screen.getByTestId("codex-degrade-start-btn"));
     await waitFor(() => {
       expect(callMock).toHaveBeenCalledWith("codex.degradeStart", expect.objectContaining({ model, reasoningEffort: effort }));
@@ -323,20 +327,24 @@ describe("Codex 降智检测与浮窗交互", () => {
     });
 
     // 2. 选择「牛奶遗传推理」并勾选账号，点击开始检测
-    const modelSelect = screen.getByTestId("codex-degrade-model-select") as HTMLSelectElement;
-    expect(modelSelect.value).toBe("gpt-6.3-astra");
-    fireEvent.change(modelSelect, { target: { value: "gpt-6.2-sol" } });
-    expect(modelSelect.value).toBe("gpt-6.2-sol");
-    const concurrency = screen.getByRole<HTMLSelectElement>("combobox", { name: "同时检测账号数" });
-    expect(concurrency.value).toBe("1");
-    expect(Array.from(concurrency.options, (option) => [option.value, option.label])).toEqual([
-      ["1", "每次检测 1 个账号（推荐）"],
-      ["2", "最多同时检测 2 个账号"],
-      ["3", "最多同时检测 3 个账号"],
-      ["5", "最多同时检测 5 个账号"],
+    const modelSelect = screen.getByTestId("codex-degrade-model-select");
+    await waitFor(() => {
+      expect(modelSelect.textContent).toContain("GPT-6.3 Astra");
+    });
+    fireEvent.click(modelSelect);
+    fireEvent.click(await screen.findByRole("option", { name: "GPT-6.2 Sol" }));
+    expect(modelSelect.textContent).toContain("GPT-6.2 Sol");
+    const concurrency = screen.getByRole("combobox", { name: "同时检测账号数" });
+    expect(concurrency.textContent).toContain("每次检测 1 个账号（推荐）");
+    fireEvent.click(concurrency);
+    expect((await screen.findAllByRole("option")).map((option) => option.textContent)).toEqual([
+      "每次检测 1 个账号（推荐）",
+      "最多同时检测 2 个账号",
+      "最多同时检测 3 个账号",
+      "最多同时检测 5 个账号",
     ]);
-    fireEvent.change(concurrency, { target: { value: "5" } });
-    expect(concurrency.selectedOptions[0]?.label).toBe("最多同时检测 5 个账号");
+    fireEvent.click(screen.getByRole("option", { name: "最多同时检测 5 个账号" }));
+    expect(concurrency.textContent).toContain("最多同时检测 5 个账号");
     expect(traceManager.get("codex.degrade_concurrency")).toBe("5");
     fireEvent.click(screen.getByTestId("codex-degrade-bench-milk"));
     fireEvent.click(screen.getByTestId("codex-degrade-acc-acc-deg-1"));
@@ -413,6 +421,12 @@ describe("Codex 降智检测与浮窗交互", () => {
     const sandboxDoc = buildDegradeSandboxDocument("<html><body>ok</body></html>");
     expect(sandboxDoc).toContain("connect-src 'none'");
     expect(sandboxDoc).toContain("RTCPeerConnection");
+    expect(sandboxDoc).not.toContain("transform-origin");
+
+    const fitSandboxDoc = buildDegradeSandboxDocument("<html><body>ok</body></html>", { fitToViewport: true });
+    expect(fitSandboxDoc).toContain("connect-src 'none'");
+    expect(fitSandboxDoc).toContain("transform-origin");
+    expect(fitSandboxDoc).toContain("window.innerHeight");
 
     const bank = await loadModelTraceBank();
     const seq = Array.from({ length: 300 }, (_, i) => ((i * 73 + 17) % 355) + 1).join(", ");
@@ -497,10 +511,44 @@ describe("Codex 降智检测与浮窗交互", () => {
     });
     expect(iframe.getAttribute("sandbox")).toBe("allow-scripts");
     expect(iframe.getAttribute("srcdoc") ?? "").toContain("connect-src 'none'");
+    expect(iframe.getAttribute("srcdoc") ?? "").toContain("transform-origin");
 
     fireEvent.click(iframe.parentElement!);
     const detailModal = await waitFor(() => screen.getByTestId("codex-degrade-detail-modal"));
     expect(detailModal).toBeTruthy();
+    expect(detailModal.style.maxWidth).toBe("min(1200px, 96vw)");
+    expect(detailModal.style.height).toBe("min(860px, 94vh)");
+    expect(detailModal.style.maxHeight).toBe("94vh");
+
+    // 验证 Tab 已移入弹窗顶栏中央，预览 iframe 启用一屏自适应且保留不透明沙盒
+    const headerTabs = screen.getByTestId("codex-degrade-detail-tabs");
+    expect(detailModal.contains(headerTabs)).toBe(true);
+    const modalBody = detailModal.querySelector('[data-modal-body="true"]');
+    expect(modalBody?.contains(headerTabs)).toBe(false);
+    const detailIframe = modalBody?.querySelector("iframe");
+    expect(detailIframe).toBeTruthy();
+    expect(detailIframe?.getAttribute("sandbox")).toBe("allow-scripts");
+    expect(detailIframe?.getAttribute("srcdoc") ?? "").toContain("connect-src 'none'");
+    expect(detailIframe?.getAttribute("srcdoc") ?? "").toContain("transform-origin");
+
+    // 验证切到「HTML 源码」页签正常工作且不报错
+    fireEvent.click(screen.getByTestId("codex-degrade-detail-tab-html"));
+    expect(modalBody?.querySelector("pre")?.textContent).toContain("id='pelican'");
+    fireEvent.click(screen.getByTestId("codex-degrade-detail-tab-preview"));
+    expect(modalBody?.querySelector("iframe")).toBeTruthy();
+
+    // 验证结果页支持标准(3×2) / 紧凑(4×2)密度切换且持久化到 OperationTrace
+    fireEvent.click(detailModal.querySelector('button[aria-label="关闭"]')!);
+    const resultsDialog = await waitFor(() => screen.getByTestId("codex-degrade-dialog"));
+    expect(resultsDialog.style.maxWidth).toBe("min(1240px, 96vw)");
+    expect(resultsDialog.style.height).toBe("min(860px, 94vh)");
+    const grid = screen.getByTestId("codex-degrade-results-grid");
+    expect(grid.getAttribute("data-density")).toBe("standard");
+    expect(grid.style.gridTemplateColumns).toContain("350px");
+    fireEvent.click(screen.getByTestId("codex-degrade-density-compact"));
+    expect(traceManager.get("codex.degrade_result_density")).toBe("compact");
+    expect(grid.getAttribute("data-density")).toBe("compact");
+    expect(grid.style.gridTemplateColumns).toContain("260px");
   });
 
   it("tags degraded accounts with 降智 in one click, clears tags, and excludes 降智 in Config popover", async () => {

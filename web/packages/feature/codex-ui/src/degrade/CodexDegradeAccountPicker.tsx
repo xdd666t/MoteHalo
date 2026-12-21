@@ -1,6 +1,6 @@
 import "../locales/zh-CN";
 import React from "react";
-import { Search, Shield } from "lucide-react";
+import { Check, Search, Shield, X } from "lucide-react";
 import { MoteHaloBadge } from "@motehalo/core-design-system";
 import { t, useAppLocale } from "@motehalo/core-i18n";
 import { maskIdentity, planBadgeTone, quotaTone, type PublicAccountEnvelope } from "@motehalo/ai-sdk";
@@ -43,24 +43,33 @@ export const CodexDegradeAccountPicker: React.FC<{
   onChangeSelectedIds,
 }) => {
   useAppLocale();
+  const dupLabels = React.useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const acc of eligibleAccounts) {
+      const key = `${maskIdentity(acc.identity || acc.displayName || acc.id, privacyMode)}|${acc.payload?.accountName ?? ""}`;
+      counts.set(key, (counts.get(key) ?? 0) + 1);
+    }
+    return counts;
+  }, [eligibleAccounts, privacyMode]);
+
   return (
   <div
-    className="flex min-h-0 flex-col gap-2 rounded-[11px] p-2.5"
+    className="flex shrink-0 flex-col gap-2 rounded-[12px] p-2.5 lg:min-h-0 lg:shrink"
     style={{ backgroundColor: "var(--motehalo-surface-subtle)", border: "1px solid var(--motehalo-border)" }}
   >
-    <div className="flex items-center justify-between gap-2">
-      <span className="inline-flex items-center gap-1.5 text-[11.5px] font-semibold" style={{ color: "var(--motehalo-text-primary)" }}>
-        <Shield size={12} style={{ color: "var(--motehalo-accent)" }} />
+    <div className="flex flex-wrap items-center justify-between gap-1.5 px-0.5">
+      <span className="inline-flex items-center gap-1.5 text-[12px] font-semibold tabular-nums" style={{ color: "var(--motehalo-text-primary)" }}>
+        <Shield size={13} style={{ color: "var(--motehalo-accent)" }} />
         {t("codex:degrade.picker.heading", { selected: selectedIds.length, total: eligibleAccounts.length })}
       </span>
-      <div className="flex items-center gap-1">
+      <div className="flex flex-wrap items-center gap-1">
         {hasAnyTaggedDegraded && nonDegradedIds.length > 0 && (
           <button
             type="button"
             disabled={starting}
             data-testid="codex-degrade-select-non-degraded"
             onClick={() => onChangeSelectedIds(nonDegradedIds)}
-            className="h-6 cursor-pointer rounded-[6px] px-2 text-[10.5px] font-medium transition-colors hover:bg-[var(--motehalo-surface)]"
+            className="h-6 cursor-pointer rounded-full px-2 text-[10.5px] font-medium transition-colors hover:bg-[var(--motehalo-surface)]"
             style={{ color: "var(--motehalo-accent)", border: "1px solid var(--motehalo-border)" }}
           >
             {t("codex:degrade.picker.excludeTag", { tag: CODEX_DEGRADE_TAG, count: nonDegradedIds.length })}
@@ -71,10 +80,21 @@ export const CodexDegradeAccountPicker: React.FC<{
             type="button"
             disabled={starting}
             onClick={() => onChangeSelectedIds(fullQuotaIds)}
-            className="h-6 cursor-pointer rounded-[6px] px-2 text-[10.5px] font-medium transition-colors hover:bg-[var(--motehalo-surface)]"
+            className="h-6 cursor-pointer rounded-full px-2 text-[10.5px] font-medium transition-colors hover:bg-[var(--motehalo-surface)]"
             style={{ color: "var(--motehalo-success)", border: "1px solid var(--motehalo-border)" }}
           >
             {t("codex:degrade.picker.onlyFull", { count: fullQuotaIds.length })}
+          </button>
+        )}
+        {selectedIds.length > 0 && !allFilteredSelected && (
+          <button
+            type="button"
+            disabled={starting}
+            onClick={() => onChangeSelectedIds([])}
+            className="h-6 cursor-pointer rounded-full px-2 text-[10.5px] font-medium transition-colors hover:bg-[var(--motehalo-surface)]"
+            style={{ color: "var(--motehalo-text-tertiary)", border: "1px solid var(--motehalo-border)" }}
+          >
+            {t("codex:degrade.picker.clearSelection")}
           </button>
         )}
         <button
@@ -86,7 +106,7 @@ export const CodexDegradeAccountPicker: React.FC<{
             if (allFilteredSelected) onChangeSelectedIds(selectedIds.filter((id) => !vis.has(id)));
             else onChangeSelectedIds(Array.from(new Set([...selectedIds, ...vis])));
           }}
-          className="h-6 cursor-pointer rounded-[6px] px-2 text-[10.5px] font-medium transition-colors hover:bg-[var(--motehalo-surface)]"
+          className="h-6 cursor-pointer rounded-full px-2 text-[10.5px] font-medium transition-colors hover:bg-[var(--motehalo-surface)]"
           style={{ color: "var(--motehalo-text-secondary)", border: "1px solid var(--motehalo-border)" }}
         >
           {allFilteredSelected ? t("codex:degrade.picker.unselectAll") : t("codex:degrade.picker.selectAll")}
@@ -95,7 +115,7 @@ export const CodexDegradeAccountPicker: React.FC<{
     </div>
 
     <div
-      className="flex h-8 shrink-0 items-center rounded-[8px] px-2.5"
+      className="flex h-8 shrink-0 items-center rounded-[9px] px-2.5 transition-colors focus-within:border-[var(--motehalo-accent)]"
       style={{ backgroundColor: "var(--motehalo-surface)", border: "1px solid var(--motehalo-border)" }}
     >
       <Search size={12} className="mr-1.5 shrink-0" style={{ color: "var(--motehalo-text-tertiary)" }} />
@@ -108,17 +128,31 @@ export const CodexDegradeAccountPicker: React.FC<{
         className="h-full min-w-0 flex-1 bg-transparent text-xs outline-none placeholder:text-[var(--motehalo-text-tertiary)]"
         style={{ color: "var(--motehalo-text-primary)" }}
       />
+      {accountSearch && (
+        <button
+          type="button"
+          aria-label={t("codex:degrade.picker.clearSearchAria")}
+          onClick={() => onSearchChange("")}
+          className="ml-1 inline-flex h-4 w-4 shrink-0 cursor-pointer items-center justify-center rounded-full hover:bg-[var(--motehalo-surface-subtle)]"
+          style={{ color: "var(--motehalo-text-tertiary)" }}
+        >
+          <X size={10} />
+        </button>
+      )}
     </div>
 
-    <div className="flex min-h-0 flex-1 flex-col gap-1.5 overflow-y-auto pr-0.5">
+    <div className="flex max-h-[260px] flex-col gap-1.5 overflow-y-auto pr-0.5 lg:min-h-0 lg:max-h-none lg:flex-1">
       {filteredAccounts.length === 0 ? (
-        <div className="py-10 text-center text-[11px]" style={{ color: "var(--motehalo-text-tertiary)" }}>
-          {t("codex:degrade.picker.empty")}
+        <div className="flex flex-1 items-center justify-center py-10 text-center text-[11px]" style={{ color: "var(--motehalo-text-tertiary)" }}>
+          {eligibleAccounts.length === 0 ? t("codex:degrade.picker.empty") : t("codex:degrade.picker.noMatches")}
         </div>
       ) : (
         filteredAccounts.map((acc) => {
           const checked = selectedSet.has(acc.id);
           const email = maskIdentity(acc.identity || acc.displayName || acc.id, privacyMode);
+          const dupKey = `${email}|${acc.payload?.accountName ?? ""}`;
+          const isDuplicate = (dupLabels.get(dupKey) ?? 0) > 1;
+          const shortId = acc.id.slice(-4);
           const plan = codexPlanLabel(acc);
           const hPct = resolveHourlyPct(acc, nowMs);
           const wPct = resolveWeeklyPct(acc, nowMs);
@@ -127,13 +161,16 @@ export const CodexDegradeAccountPicker: React.FC<{
             <label
               key={acc.id}
               data-testid={`codex-degrade-acc-${acc.id}`}
-              className="flex cursor-pointer items-center justify-between gap-2 rounded-[8px] px-2.5 py-2 transition-colors"
+              className="group flex cursor-pointer items-center justify-between gap-2 rounded-[9px] px-2.5 py-2 transition-all hover:border-[var(--motehalo-border-strong)] hover:bg-[var(--motehalo-surface)]"
               style={{
                 backgroundColor: checked ? "var(--motehalo-surface)" : "transparent",
                 border: checked ? "1px solid var(--motehalo-accent)" : "1px solid var(--motehalo-border)",
+                boxShadow: checked
+                  ? "0 0 0 2px var(--motehalo-accent-soft), var(--motehalo-shadow-pill)"
+                  : undefined,
               }}
             >
-              <div className="flex min-w-0 items-center gap-2">
+              <div className="flex min-w-0 items-center gap-2.5">
                 <input
                   type="checkbox"
                   checked={checked}
@@ -141,10 +178,34 @@ export const CodexDegradeAccountPicker: React.FC<{
                   onChange={() =>
                     onChangeSelectedIds(checked ? selectedIds.filter((id) => id !== acc.id) : [...selectedIds, acc.id])
                   }
-                  className="h-3.5 w-3.5 shrink-0 accent-[var(--motehalo-accent)]"
+                  className="sr-only"
                 />
+                <span
+                  aria-hidden="true"
+                  className="inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-[5px] transition-colors"
+                  style={
+                    checked
+                      ? { backgroundColor: "var(--motehalo-accent)", color: "var(--motehalo-on-accent)" }
+                      : {
+                          backgroundColor: "var(--motehalo-surface)",
+                          border: "1.5px solid var(--motehalo-border-strong)",
+                        }
+                  }
+                >
+                  {checked && <Check size={10} strokeWidth={3} />}
+                </span>
                 <div className="min-w-0">
-                  <div className="truncate text-[11.5px] font-medium" style={{ color: "var(--motehalo-text-primary)" }}>{email}</div>
+                  <div className="flex items-center gap-1 truncate text-[11.5px] font-medium" style={{ color: "var(--motehalo-text-primary)" }}>
+                    <span className="truncate">{email}</span>
+                    {isDuplicate && (
+                      <span
+                        className="shrink-0 rounded px-1 font-mono text-[9.5px]"
+                        style={{ backgroundColor: "var(--motehalo-surface-hover)", color: "var(--motehalo-text-tertiary)" }}
+                      >
+                        #{shortId}
+                      </span>
+                    )}
+                  </div>
                   {acc.payload?.accountName && (
                     <div className="truncate text-[10px]" style={{ color: "var(--motehalo-text-tertiary)" }}>{acc.payload.accountName}</div>
                   )}
@@ -168,7 +229,10 @@ export const CodexDegradeAccountPicker: React.FC<{
         })
       )}
     </div>
-    <div className="text-[10px] leading-4" style={{ color: "var(--motehalo-text-tertiary)" }}>
+    <div
+      className="shrink-0 pt-2 text-[10px] leading-4"
+      style={{ color: "var(--motehalo-text-tertiary)", borderTop: "1px solid var(--motehalo-border)" }}
+    >
       {t("codex:degrade.picker.note")}
     </div>
   </div>

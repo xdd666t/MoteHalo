@@ -1,13 +1,12 @@
 import "../../locales/zh-CN";
-import React, { useCallback, useEffect, useState } from "react";
-import { FolderOpen, Loader2, RefreshCw, RotateCcw, Trash2 } from "lucide-react";
+import React, { useCallback, useEffect, useMemo, useState } from "react";
+import { FolderOpen, Loader2, RefreshCw, RotateCcw, Search, Trash2, X } from "lucide-react";
 import { useAppEnvironment } from "@motehalo/app-desktop-ipc";
 import {
   MoteHaloBadge,
   MoteHaloButton,
   MoteHaloConfirmDialog,
   MoteHaloIconButton,
-  MoteHaloInput,
   showMoteHaloToast,
 } from "@motehalo/core-design-system";
 import { formatLocaleDateTime, t, useAppLocale } from "@motehalo/core-i18n";
@@ -55,6 +54,8 @@ export const CodexDegradeHistoryTab: React.FC<CodexDegradeHistoryTabProps> = ({
   const [retentionInput, setRetentionInput] = useState("7");
   const [savingRetention, setSavingRetention] = useState(false);
   const [clearConfirmOpen, setClearConfirmOpen] = useState(false);
+  // @ephemeral-state: 历史记录弹窗内临时筛选词
+  const [searchQuery, setSearchQuery] = useState("");
 
   const loadHistory = useCallback(
     async (offset: number) => {
@@ -161,27 +162,64 @@ export const CodexDegradeHistoryTab: React.FC<CodexDegradeHistoryTabProps> = ({
     }
   };
 
+  const filteredItems = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    if (!q) return items;
+    return items.filter((sum) => {
+      const bench = findDegradeBenchmark(sum.benchmarkId);
+      const st = statusMeta(sum.status);
+      return [bench?.title ?? sum.benchmarkId, sum.model, sum.effort, st.label]
+        .join(" ")
+        .toLowerCase()
+        .includes(q);
+    });
+  }, [items, searchQuery]);
+
   return (
     <div className="flex h-full min-h-0 flex-col gap-3 text-xs">
       <div
-        className="flex flex-wrap items-center justify-between gap-2 rounded-[11px] px-3.5 py-2.5"
+        className="flex flex-wrap items-center justify-between gap-2.5 rounded-[12px] px-3.5 py-2.5"
         style={{
           backgroundColor: "var(--motehalo-surface-subtle)",
           border: "1px solid var(--motehalo-border)",
         }}
       >
-        <div className="flex flex-col gap-0.5">
-          <span className="font-semibold" style={{ color: "var(--motehalo-text-primary)" }}>
-            {t("codex:degrade.history.title")}
-          </span>
-          <span className="text-[10.5px]" style={{ color: "var(--motehalo-text-tertiary)" }}>
-            {t("codex:degrade.history.subtitle")}
-          </span>
+        <div
+          className="flex h-8 min-w-[200px] flex-1 max-w-[320px] items-center rounded-[9px] px-2.5 transition-colors focus-within:border-[var(--motehalo-accent)]"
+          style={{ backgroundColor: "var(--motehalo-surface)", border: "1px solid var(--motehalo-border)" }}
+        >
+          <Search size={12} className="mr-1.5 shrink-0" style={{ color: "var(--motehalo-text-tertiary)" }} />
+          <input
+            type="text"
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            placeholder={t("codex:degrade.history.searchPlaceholder")}
+            className="h-full min-w-0 flex-1 bg-transparent text-xs outline-none placeholder:text-[var(--motehalo-text-tertiary)]"
+            style={{ color: "var(--motehalo-text-primary)" }}
+          />
+          {searchQuery && (
+            <button
+              type="button"
+              aria-label={t("codex:degrade.history.clearSearchAria")}
+              onClick={() => setSearchQuery("")}
+              className="ml-1 inline-flex h-4 w-4 shrink-0 cursor-pointer items-center justify-center rounded-full hover:bg-[var(--motehalo-surface-subtle)]"
+              style={{ color: "var(--motehalo-text-tertiary)" }}
+            >
+              <X size={10} />
+            </button>
+          )}
         </div>
 
         <div className="flex flex-wrap items-center gap-1.5">
-          <div className="w-[72px]">
-            <MoteHaloInput
+          <div
+            className="inline-flex h-8 items-center gap-1.5 rounded-[9px] px-2.5"
+            style={{ backgroundColor: "var(--motehalo-surface)", border: "1px solid var(--motehalo-border)" }}
+            title={t("codex:degrade.history.subtitle")}
+          >
+            <span className="text-[11px]" style={{ color: "var(--motehalo-text-tertiary)" }}>
+              {t("codex:degrade.history.retentionLabel")}
+            </span>
+            <input
               type="number"
               min={1}
               max={3650}
@@ -189,21 +227,31 @@ export const CodexDegradeHistoryTab: React.FC<CodexDegradeHistoryTabProps> = ({
               disabled={savingRetention}
               onChange={(e) => setRetentionInput(e.target.value)}
               aria-label={t("codex:degrade.history.daysAria")}
+              className="h-5 w-[44px] rounded-[5px] px-1 text-center font-mono text-[11.5px] tabular-nums outline-none focus:ring-1 focus:ring-[var(--motehalo-accent)]"
+              style={{
+                backgroundColor: "var(--motehalo-surface-subtle)",
+                color: "var(--motehalo-text-primary)",
+                border: "1px solid var(--motehalo-border)",
+              }}
             />
+            <span className="text-[11px]" style={{ color: "var(--motehalo-text-secondary)" }}>
+              {t("codex:degrade.history.daysUnit")}
+            </span>
+            <button
+              type="button"
+              disabled={savingRetention || retentionInput === String(retentionDays)}
+              onClick={() => void handleSaveRetention()}
+              className="ml-0.5 inline-flex h-5 cursor-pointer items-center rounded-[5px] px-2 text-[10.5px] font-medium transition-colors hover:bg-[var(--motehalo-accent-soft)] disabled:cursor-not-allowed disabled:opacity-40"
+              style={{
+                backgroundColor: "var(--motehalo-surface-subtle)",
+                color: "var(--motehalo-accent)",
+              }}
+            >
+              {t("codex:degrade.history.save")}
+            </button>
           </div>
-          <span className="text-[11px]" style={{ color: "var(--motehalo-text-secondary)" }}>
-            {t("codex:degrade.history.daysUnit")}
-          </span>
-          <MoteHaloButton
-            size="sm"
-            variant="secondary"
-            disabled={savingRetention || retentionInput === String(retentionDays)}
-            onClick={() => void handleSaveRetention()}
-          >
-            {t("codex:degrade.history.save")}
-          </MoteHaloButton>
           <MoteHaloIconButton
-            size="sm"
+            size="md"
             title={t("codex:degrade.history.refreshTitle")}
             aria-label={t("codex:degrade.history.refreshAria")}
             disabled={loading}
@@ -214,6 +262,7 @@ export const CodexDegradeHistoryTab: React.FC<CodexDegradeHistoryTabProps> = ({
           <MoteHaloButton
             size="sm"
             variant="danger"
+            className="h-8"
             disabled={loading || savingRetention || items.length === 0}
             onClick={() => setClearConfirmOpen(true)}
           >
@@ -224,28 +273,30 @@ export const CodexDegradeHistoryTab: React.FC<CodexDegradeHistoryTabProps> = ({
 
       <div className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto pr-0.5">
         {loading && items.length === 0 ? (
-          <div className="flex items-center justify-center py-12 text-[11px]" style={{ color: "var(--motehalo-text-tertiary)" }}>
+          <div className="flex flex-1 items-center justify-center py-12 text-[11px]" style={{ color: "var(--motehalo-text-tertiary)" }}>
             <Loader2 size={14} className="mr-1.5 animate-spin" />
             {t("codex:degrade.history.loading")}
           </div>
-        ) : items.length === 0 ? (
+        ) : filteredItems.length === 0 ? (
           <div
-            className="rounded-[11px] py-12 text-center text-[11px]"
+            className="flex flex-1 items-center justify-center rounded-[12px] py-12 text-center text-[11.5px]"
             style={{ backgroundColor: "var(--motehalo-surface-subtle)", color: "var(--motehalo-text-tertiary)" }}
           >
-            {t("codex:degrade.history.empty")}
+            {items.length === 0 ? t("codex:degrade.history.empty") : t("codex:degrade.history.noMatches")}
           </div>
         ) : (
-          items.map((sum) => {
+          filteredItems.map((sum) => {
             const bench = findDegradeBenchmark(sum.benchmarkId);
             const st = statusMeta(sum.status);
             const busy = busyId === sum.id;
             const running = sum.status === "running" || sum.status === "cancelling";
+            const pct = sum.total > 0 ? Math.min(100, Math.round((sum.completed / sum.total) * 100)) : 0;
             return (
               <div
                 key={sum.id}
                 data-testid={`codex-degrade-history-${sum.id}`}
-                className="flex flex-wrap items-center justify-between gap-2 rounded-[10px] px-3 py-2.5"
+                onClick={() => { if (!busy) void handleOpenBatch(sum.id); }}
+                className="flex cursor-pointer flex-wrap items-center justify-between gap-2 rounded-[11px] px-3.5 py-2.5 transition-all hover:border-[var(--motehalo-border-strong)] hover:shadow-[var(--motehalo-shadow-pill)]"
                 style={{
                   backgroundColor: "var(--motehalo-surface)",
                   border: "1px solid var(--motehalo-border)",
@@ -253,23 +304,34 @@ export const CodexDegradeHistoryTab: React.FC<CodexDegradeHistoryTabProps> = ({
               >
                 <div className="min-w-0 flex-1">
                   <div className="flex flex-wrap items-center gap-1.5">
-                    <span className="truncate font-semibold" style={{ color: "var(--motehalo-text-primary)" }}>
+                    <span className="truncate text-[12.5px] font-semibold" style={{ color: "var(--motehalo-text-primary)" }}>
                       {bench?.title ?? sum.benchmarkId}
                     </span>
                     <MoteHaloBadge tone="neutral">{sum.model}</MoteHaloBadge>
                     <MoteHaloBadge tone="neutral">{sum.effort}</MoteHaloBadge>
                     <MoteHaloBadge tone={st.tone}>{st.label}</MoteHaloBadge>
                   </div>
-                  <div className="mt-1 flex flex-wrap items-center gap-2 font-mono text-[10.5px]" style={{ color: "var(--motehalo-text-tertiary)" }}>
+                  <div className="mt-1.5 flex flex-wrap items-center gap-3 font-mono text-[10.5px] tabular-nums" style={{ color: "var(--motehalo-text-tertiary)" }}>
                     <span>{formatLocaleDateTime(sum.createdAt)}</span>
-                    <span>
-                      {t("codex:degrade.history.progress", { done: sum.completed, total: sum.total })}
-                      {sum.failed > 0 ? t("codex:degrade.history.failedSuffix", { count: sum.failed }) : ""}
+                    <span className="inline-flex items-center gap-1.5">
+                      <span className="h-1.5 w-16 overflow-hidden rounded-full" style={{ backgroundColor: "var(--motehalo-surface-hover)" }}>
+                        <span
+                          className="block h-full rounded-full"
+                          style={{
+                            width: `${pct}%`,
+                            backgroundColor: sum.failed > 0 ? "var(--motehalo-warning)" : running ? "var(--motehalo-accent)" : "var(--motehalo-success)",
+                          }}
+                        />
+                      </span>
+                      <span>
+                        {t("codex:degrade.history.progress", { done: sum.completed, total: sum.total })}
+                        {sum.failed > 0 ? t("codex:degrade.history.failedSuffix", { count: sum.failed }) : ""}
+                      </span>
                     </span>
                   </div>
                 </div>
 
-                <div className="flex shrink-0 items-center gap-1.5">
+                <div className="flex shrink-0 items-center gap-1.5" onClick={(e) => e.stopPropagation()}>
                   <MoteHaloButton
                     size="sm"
                     variant="secondary"

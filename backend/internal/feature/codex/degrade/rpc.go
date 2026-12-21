@@ -38,6 +38,7 @@ func MergeTraceDefaults(dst map[string]string) map[string]string {
 	dst["codex.degrade_reasoning_effort"] = DefaultDegradeEffort
 	dst["codex.degrade_concurrency"] = "1"
 	dst["codex.degrade_refresh_after"] = "false"
+	dst["codex.degrade_result_density"] = "standard"
 	return dst
 }
 

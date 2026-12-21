@@ -12,8 +12,105 @@ const SANDBOX_LOCKDOWN = `(() => {
   }
 })()`;
 
-export function buildDegradeSandboxDocument(html: string): string {
-  return `<meta http-equiv="Content-Security-Policy" content="${SANDBOX_CSP}"><meta name="referrer" content="no-referrer"><script>${SANDBOX_LOCKDOWN}</script>${html}`;
+export interface DegradeSandboxOptions {
+  readonly fitToViewport?: boolean;
+}
+
+const SANDBOX_FIT_SCRIPT = `(() => {
+  const MIN_SCALE = 0.2;
+  const FIT_PROPS = ['width', 'height', 'overflow', 'transform-origin', 'transform'];
+  let rafId = 0;
+  let origStyles = null;
+
+  const snapshotStyles = (docEl) => {
+    const saved = {};
+    for (const prop of FIT_PROPS) {
+      saved[prop] = [docEl.style.getPropertyValue(prop), docEl.style.getPropertyPriority(prop)];
+    }
+    return saved;
+  };
+
+  const restoreStyles = (docEl, saved) => {
+    if (!saved) return;
+    for (const prop of FIT_PROPS) {
+      const [val, prio] = saved[prop];
+      if (val) {
+        docEl.style.setProperty(prop, val, prio);
+      } else {
+        docEl.style.removeProperty(prop);
+      }
+    }
+  };
+
+  const measureNaturalSize = (docEl, body) => {
+    const bodyRect = body.getBoundingClientRect();
+    const bs = getComputedStyle(body);
+    const marginX = (parseFloat(bs.marginLeft) || 0) + (parseFloat(bs.marginRight) || 0);
+    const marginY = (parseFloat(bs.marginTop) || 0) + (parseFloat(bs.marginBottom) || 0);
+    const rawW = Math.max(docEl.scrollWidth, body.scrollWidth + marginX, Math.ceil(bodyRect.width) + marginX);
+    const rawH = Math.max(docEl.scrollHeight, body.scrollHeight + marginY, Math.ceil(bodyRect.height) + marginY);
+    return { rawW, rawH };
+  };
+
+  const applyFit = () => {
+    rafId = 0;
+    const docEl = document.documentElement;
+    const body = document.body;
+    if (!docEl || !body) return;
+    const vw = window.innerWidth;
+    const vh = window.innerHeight;
+    if (vw <= 0 || vh <= 0) return;
+
+    if (origStyles) {
+      restoreStyles(docEl, origStyles);
+    } else {
+      origStyles = snapshotStyles(docEl);
+    }
+
+    docEl.style.setProperty('overflow', 'hidden', 'important');
+    const { rawW, rawH } = measureNaturalSize(docEl, body);
+    if (rawW <= vw + 1 && rawH <= vh + 1) {
+      restoreStyles(docEl, origStyles);
+      return;
+    }
+
+    const scale = Math.max(MIN_SCALE, Math.min(1, vw / rawW, vh / rawH));
+    const tx = Math.max(0, (vw - rawW * scale) / 2);
+    const ty = Math.max(0, (vh - rawH * scale) / 2);
+
+    docEl.style.setProperty('width', rawW + 'px', 'important');
+    docEl.style.setProperty('height', rawH + 'px', 'important');
+    docEl.style.setProperty('transform-origin', '0 0', 'important');
+    docEl.style.setProperty(
+      'transform',
+      'translate(' + tx.toFixed(2) + 'px, ' + ty.toFixed(2) + 'px) scale(' + scale.toFixed(5) + ')',
+      'important',
+    );
+  };
+
+  const scheduleFit = () => {
+    if (rafId) cancelAnimationFrame(rafId);
+    rafId = requestAnimationFrame(applyFit);
+  };
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', scheduleFit, { once: true });
+  } else {
+    scheduleFit();
+  }
+  window.addEventListener('load', () => {
+    scheduleFit();
+    setTimeout(scheduleFit, 120);
+  }, { once: true });
+  window.addEventListener('resize', scheduleFit);
+  if (document.fonts && document.fonts.ready) {
+    document.fonts.ready.then(scheduleFit).catch(() => {});
+  }
+})();`;
+
+export function buildDegradeSandboxDocument(html: string, options?: DegradeSandboxOptions): string {
+  const fitScript = options?.fitToViewport ? `<script>${SANDBOX_FIT_SCRIPT}</script>` : "";
+  return `<meta http-equiv="Content-Security-Policy" content="${SANDBOX_CSP}"><meta name="referrer" content="no-referrer"><script>${SANDBOX_LOCKDOWN}</script>${fitScript}${html}`;
 }
 
 export function downloadDegradeHtmlFile(filename: string, html: string): void {

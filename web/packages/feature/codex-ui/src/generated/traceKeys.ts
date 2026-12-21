@@ -8,6 +8,7 @@ export const CODEXTraceDefaults = {
   "codex.degrade_model": "gpt-6.3-astra",
   "codex.degrade_reasoning_effort": "high",
   "codex.degrade_refresh_after": "false",
+  "codex.degrade_result_density": "standard",
   "codex.revproxy_advanced": "false",
   "codex.revproxy_card_hidden": "false",
   "codex.revproxy_columns": "default",
@@ -35,6 +36,7 @@ export const CODEXTraceKeys = {
   codexDegradeModel: "codex.degrade_model",
   codexDegradeReasoningEffort: "codex.degrade_reasoning_effort",
   codexDegradeRefreshAfter: "codex.degrade_refresh_after",
+  codexDegradeResultDensity: "codex.degrade_result_density",
   codexRevproxyAdvanced: "codex.revproxy_advanced",
   codexRevproxyCardHidden: "codex.revproxy_card_hidden",
   codexRevproxyColumns: "codex.revproxy_columns",
@@ -61,6 +63,7 @@ declare module "@motehalo/core-persistence" {
     "codex.degrade_model": string;
     "codex.degrade_reasoning_effort": string;
     "codex.degrade_refresh_after": string;
+    "codex.degrade_result_density": string;
     "codex.revproxy_advanced": string;
     "codex.revproxy_card_hidden": string;
     "codex.revproxy_columns": string;
