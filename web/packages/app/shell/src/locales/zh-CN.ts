@@ -69,6 +69,13 @@ export const shellZhCN = {
     remove: "移除",
     addToSidebar: "添加到侧边栏",
   },
+  legacyHost: {
+    notice: "当前仍由旧版 Mote 主程序启动，已自动启用兼容模式。请切换至新版 MoteHalo 主程序完成升级。",
+    switchBtn: "重启至 MoteHalo",
+    openDirBtn: "打开安装目录",
+    manualHint: "已定位安装目录，请退出当前窗口后手动运行 MoteHalo 主程序。",
+    launchFailed: "未能自动拉起 MoteHalo 主程序，请打开安装目录手动运行 MoteHalo.exe。",
+  },
 } as const;
 
 registerI18nNamespace({

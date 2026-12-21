@@ -267,3 +267,83 @@ func TestDarwinUpdateBundlePreservesAppBundleRootForMyGo(t *testing.T) {
 		}
 	}
 }
+
+func TestUpdateBundlesIncludeLegacyForwardersWithoutPollutingDist(t *testing.T) {
+	root := t.TempDir()
+	if err := os.WriteFile(filepath.Join(root, "mygo.config.ts"), []byte("import { defineConfig } from \"mygo-cli\";\n\nexport default defineConfig({\n  name: \"MoteHalo\",\n  version: \"0.2.59\",\n});\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if code := GenerateMygoUpdateKeypair(root, false); code != 0 {
+		t.Fatalf("GenerateMygoUpdateKeypair failed: %d", code)
+	}
+
+	winDist := filepath.Join(root, "dist", "windows")
+	legacyWinDir := filepath.Join(root, "dist", "cross", "legacy-windows-amd64")
+	if err := os.MkdirAll(filepath.Join(winDist, "web-dist"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(legacyWinDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	_ = os.WriteFile(filepath.Join(winDist, "MoteHalo.exe"), []byte("new-motehalo"), 0o755)
+	_ = os.WriteFile(filepath.Join(winDist, "web-dist", "index.html"), []byte("<html>new</html>"), 0o644)
+	_ = os.WriteFile(filepath.Join(legacyWinDir, "Mote.exe"), []byte("forwarder-stub"), 0o755)
+
+	winFiles, err := BuildMygoUpdateBundle(root, "0.2.59", "- fix", false)
+	if err != nil {
+		t.Fatalf("BuildMygoUpdateBundle failed: %v", err)
+	}
+	if _, statErr := os.Stat(filepath.Join(winDist, "Mote.exe")); !os.IsNotExist(statErr) {
+		t.Fatalf("fresh dist/windows must not contain Mote.exe")
+	}
+	winEntries := readTarGzEntries(t, winFiles[0])
+	if string(winEntries["Mote.exe"]) != "forwarder-stub" {
+		t.Fatalf("expected Mote.exe forwarder inside windows update archive, got keys=%v", len(winEntries))
+	}
+
+	linuxDist := filepath.Join(root, "dist", "linux-amd64")
+	if err := os.MkdirAll(linuxDist, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	_ = os.WriteFile(filepath.Join(linuxDist, "motehalo"), []byte("linux-bin"), 0o755)
+	linuxFiles, err := BuildMygoUpdateBundleForTarget(root, "linux-amd64", "", "0.2.59", "- fix", false)
+	if err != nil {
+		t.Fatalf("BuildMygoUpdateBundleForTarget linux-amd64 failed: %v", err)
+	}
+	linuxEntries := readTarGzEntries(t, linuxFiles[0])
+	if !strings.Contains(string(linuxEntries["mote"]), "MOTEHALO_LEGACY_FORWARDER_V1") {
+		t.Fatalf("expected linux mote forwarder script in update archive, got %q", string(linuxEntries["mote"]))
+	}
+}
+
+func readTarGzEntries(t *testing.T, archivePath string) map[string][]byte {
+	t.Helper()
+	f, err := os.Open(archivePath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer f.Close()
+	gz, err := gzip.NewReader(f)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer gz.Close()
+	tr := tar.NewReader(gz)
+	out := map[string][]byte{}
+	for {
+		hdr, rErr := tr.Next()
+		if rErr == io.EOF {
+			return out
+		}
+		if rErr != nil {
+			t.Fatal(rErr)
+		}
+		if hdr.Typeflag == tar.TypeReg {
+			data, err := io.ReadAll(tr)
+			if err != nil {
+				t.Fatal(err)
+			}
+			out[path.Clean(hdr.Name)] = data
+		}
+	}
+}

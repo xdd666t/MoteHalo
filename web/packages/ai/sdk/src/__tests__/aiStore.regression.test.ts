@@ -147,6 +147,7 @@ describe("createAIStore safety regression guardrails", () => {
     const res = await store.getState().loadPlatform("alpha");
     expect(res).toBeNull();
     expect(store.getState().loadingPlatforms.alpha).toBe(false);
+    expect(store.getState().platformErrors.alpha).toBe("rpc timeout");
     expect(store.getState().lastError).toBe("rpc timeout");
 
     await expect(store.getState().refreshAccount("alpha", "acc_1", true)).rejects.toThrow("rpc timeout");

@@ -323,6 +323,16 @@ func buildWindowsGoStage(ctx context.Context, repoRoot, distDir, exeOut string, 
 		}
 		return 1
 	}
+	// Compile legacy Mote.exe forwarder solely into dist/cross/legacy-windows-amd64 (never dist/windows)
+	// so fresh installers stay clean while update archives seamlessly upgrade Mote.exe users.
+	legacyDir := filepath.Join(repoRoot, "dist", "cross", "legacy-windows-amd64")
+	if err := os.MkdirAll(legacyDir, 0o755); err == nil {
+		forwarderOut := filepath.Join(legacyDir, "Mote.exe")
+		if err := cliutil.RunStreamingContext(ctx, backendDir, buildEnv, "go", "build", "-trimpath", "-ldflags=-s -w -H=windowsgui", "-o", forwarderOut, "./cmd/mote-forwarder"); err != nil && ctx.Err() == nil {
+			fmt.Fprint(os.Stderr, i18n.T("cliRelease.pkgbuild.buildExeGoFailed", err))
+			return 1
+		}
+	}
 	copyWindowsDistIcon(repoRoot, distDir)
 	return 0
 }

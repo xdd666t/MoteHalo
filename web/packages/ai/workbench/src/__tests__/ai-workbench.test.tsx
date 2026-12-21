@@ -216,6 +216,56 @@ describe("@motehalo/ai-workbench", () => {
     clearAIPlatformPlugins();
   });
 
+  it("renders error card with retry button instead of infinite skeleton when loadPlatform fails", async () => {
+    clearAIPlatformPlugins();
+    let fail = true;
+    const backend = {
+      call: vi.fn(async (method: string) => {
+        if (method === "ai.getPlatformSnapshot") {
+          if (fail) throw new Error("method MoteHalo.Invoke is not bound");
+          return MOCK_SNAP;
+        }
+        return MOCK_OVERVIEW;
+      }),
+      subscribe: vi.fn(() => () => {}),
+      onStatusChange: vi.fn(() => () => {}),
+      getStatus: () => "connected",
+    } as unknown as BackendClient;
+
+    registerAIPlatformPlugin({
+      id: "demo",
+      displayName: "Demo AI",
+      shortName: "Demo",
+      route: "/ai/demo",
+      brandColorLight: "#2563EB",
+      brandColorDark: "#60A5FA",
+      order: 1,
+      renderIcon: () => <span data-testid="demo-icon">D</span>,
+      renderAccountCard: (ctx) => <div data-testid={`custom-card-${ctx.account.id}`}>{ctx.account.projection.title}</div>,
+    });
+
+    render(
+      <AppEnvironmentProvider value={{ backend, traceManager: fakeTraceManager }}>
+        <AIRuntimeProvider>
+          <StandardPlatformWorkbench platform="demo" />
+        </AIRuntimeProvider>
+      </AppEnvironmentProvider>,
+    );
+
+    await waitFor(() => {
+      expect(screen.getByTestId("aihub-load-error")).toBeTruthy();
+    });
+    expect(screen.queryByTestId("aihub-loading-skeleton")).toBeNull();
+    expect(screen.getByText("method MoteHalo.Invoke is not bound")).toBeTruthy();
+
+    fail = false;
+    screen.getByText("重试").click();
+    await waitFor(() => {
+      expect(screen.getByTestId("custom-card-acc-1")).toBeTruthy();
+    });
+    clearAIPlatformPlugins();
+  });
+
   it("renders dual-track ProgressBanner with visible and hidden tracks and real labels", () => {
     render(
       <ProgressBanner

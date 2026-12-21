@@ -143,6 +143,7 @@ jobs:
           compression-level: 1
           path: |
             dist/cross/windows-amd64
+            dist/cross/legacy-windows-amd64
             dist/cross/assets
 
       - name: Upload macOS binaries (arm64 + amd64)

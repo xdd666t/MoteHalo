@@ -6,7 +6,7 @@ import {
   ChevronDown,
   Download,
   Edit3,
-  Info,
+  FileText,
   Loader2,
   MoreHorizontal,
   Play,
@@ -113,7 +113,7 @@ export const AccountOverflowMenu: React.FC<AccountOverflowMenuProps> = ({
         )}
         {onOpenDetail && (
           <OverflowMenuItem
-            icon={<Info size={13} />}
+            icon={<FileText size={13} />}
             label={resolvedDetailLabel}
             testId={detailTestId}
             onClick={() => runAction(onOpenDetail)}
@@ -307,7 +307,7 @@ export const AccountCardFooter: React.FC<AccountCardFooterProps> = ({
         aria-label={resolvedDetailLabel}
         onClick={onOpenDetail}
       >
-        <Info size={13} />
+        <FileText size={13} />
       </MoteHaloIconButton>
       {onRefresh && (
         <MoteHaloIconButton

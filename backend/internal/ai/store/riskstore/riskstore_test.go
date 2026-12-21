@@ -91,3 +91,64 @@ func TestRiskTimelineTransitionsAndUnionMerge(t *testing.T) {
 		t.Fatalf("expected note merged into semantic match, got %q", merged[0].Note)
 	}
 }
+
+func TestLocalEnvironmentNoiseFilteredAndCleaned(t *testing.T) {
+	db := openTestDB(t)
+	ctx := context.Background()
+
+	// Seed a stale false-positive auto event and a manual note mentioning the same code.
+	if err := insertEventExec(ctx, db, spi.AccountRiskEvent{
+		ID: "rk_noise_auto", Platform: "plat_a", AccountID: "acc_noise",
+		Kind: spi.RiskKindTriggered, ReasonCode: "DEMO_CLI_ISOLATION_MISMATCH",
+		Summary: "CLI 未确认使用隔离文件存储或运行身份与目标账号不一致，已拒绝写入以防串号",
+		Source: spi.RiskSourceAuto, OccurredAt: 1000, LastObservedAt: 1000, UpdatedAt: 1000,
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := AddManualEvent(ctx, db, spi.AddAccountRiskEventInput{
+		Platform: "plat_a", AccountID: "acc_noise", Kind: spi.RiskKindManualNote,
+		ReasonCode: "DEMO_CLI_ISOLATION_MISMATCH", Summary: "人工排查记录",
+	}, 2000); err != nil {
+		t.Fatal(err)
+	}
+
+	listed, err := ListEvents(ctx, db, "plat_a", "acc_noise", 50)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(listed) != 1 || listed[0].Source != spi.RiskSourceManual {
+		t.Fatalf("expected only manual event visible, got %+v", listed)
+	}
+	portable, err := ListPortableByAccount(ctx, db, "plat_a", 50, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if items := portable["plat_a\x00acc_noise"]; len(items) != 1 || items[0].Source != spi.RiskSourceManual {
+		t.Fatalf("expected auto noise excluded from portable sync, got %+v", items)
+	}
+	// Syncing the same noise event from an older device must be ignored.
+	if err = MergeSyncedEvents(ctx, db, "plat_a", "acc_noise", []spi.PortableRiskEvent{{
+		ID: "rk_noise_remote", Kind: spi.RiskKindTriggered, ReasonCode: "DEMO_CLI_ISOLATION_MISMATCH",
+		Summary: "已拒绝写入以防串号", Source: spi.RiskSourceAuto, OccurredAt: 3000, UpdatedAt: 3000,
+	}}, false); err != nil {
+		t.Fatal(err)
+	}
+	var totalRows int
+	if err = db.QueryRowContext(ctx, `SELECT count(*) FROM ai_account_risk_events WHERE account_id = 'acc_noise' AND id = 'rk_noise_remote'`).Scan(&totalRows); err != nil {
+		t.Fatal(err)
+	}
+	if totalRows != 0 {
+		t.Fatalf("expected incoming remote noise event to be skipped")
+	}
+	// Next auto recovery transition must remove the stale noise row instead of appending a fake recovered event.
+	changed, err := RecordAutoTransition(ctx, db, "plat_a", "acc_noise", risk.Signal{AtRisk: false}, 4000)
+	if err != nil || !changed {
+		t.Fatalf("expected stale noise deletion: changed=%v err=%v", changed, err)
+	}
+	if err = db.QueryRowContext(ctx, `SELECT count(*) FROM ai_account_risk_events WHERE account_id = 'acc_noise' AND source = ?`, spi.RiskSourceAuto).Scan(&totalRows); err != nil {
+		t.Fatal(err)
+	}
+	if totalRows != 0 {
+		t.Fatalf("expected 0 auto rows after cleanup, got %d", totalRows)
+	}
+}

@@ -24,6 +24,7 @@ import (
 	"motehalo/backend/internal/core/i18n"
 	"motehalo/backend/internal/core/platform"
 	"motehalo/backend/internal/desktophost"
+	"motehalo/backend/internal/desktophost/legacyhandoff"
 	_ "motehalo/backend/internal/desktophost/locales"
 	"motehalo/backend/internal/desktophost/staticfs"
 	"motehalo/backend/internal/desktophost/taskbar"
@@ -317,6 +318,24 @@ func dispatchHelperMode(flags desktopFlags) bool {
 	return false
 }
 
+func resolvePathsAndAcquireLock(app *mygo.Application, flags desktopFlags, explicitSilent, wasOpenedAtLogin bool) (foundation.AppPaths, bool) {
+	if !flags.smokeVerify && !flags.noWindow {
+		legacyhandoff.PrepareBeforeDataInit(flags.dataRoot)
+	}
+	paths, err := foundation.ResolveAppPaths(flags.dataRoot)
+	if err != nil {
+		fmt.Fprint(os.Stderr, i18n.T("desktophost.desktopBin.initDataDirFailed", err))
+		os.Exit(1)
+	}
+	if !acquireSingleInstanceOrWake(app, paths.DataDir, flags, explicitSilent, wasOpenedAtLogin) {
+		return foundation.AppPaths{}, false
+	}
+	if !flags.smokeVerify && !flags.noWindow {
+		legacyhandoff.FinalizeAfterLock()
+	}
+	return paths, true
+}
+
 func main() {
 	platform.ApplyProcessRuntimeHygiene()
 	if loc, ok := i18n.ParseLocale(os.Getenv("MOTEHALO_LANG")); ok {
@@ -335,12 +354,8 @@ func main() {
 
 	wasOpenedAtLogin := app.WasOpenedAtLogin()
 	explicitSilent := flags.silent || flags.startup || flags.noWindow || desktophost.HasSilentLaunchArg(os.Args[1:])
-	paths, err := foundation.ResolveAppPaths(flags.dataRoot)
-	if err != nil {
-		fmt.Fprint(os.Stderr, i18n.T("desktophost.desktopBin.initDataDirFailed", err))
-		os.Exit(1)
-	}
-	if !acquireSingleInstanceOrWake(app, paths.DataDir, flags, explicitSilent, wasOpenedAtLogin) {
+	paths, ok := resolvePathsAndAcquireLock(app, flags, explicitSilent, wasOpenedAtLogin)
+	if !ok {
 		return
 	}
 	if !flags.smokeVerify {

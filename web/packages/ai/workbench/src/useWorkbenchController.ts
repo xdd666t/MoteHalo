@@ -41,6 +41,7 @@ function useWorkbenchStoreBindings(cleanPlatform: string) {
     switchSessionMinimized: () => Boolean(storeApi.getState().switchSession?.minimized),
     overview: useAIStore((s) => s.overview),
     loading: useAIStore((s) => Boolean(s.loadingPlatforms[cleanPlatform])),
+    loadError: useAIStore((s) => s.platformErrors[cleanPlatform] ?? null),
     loadPlatform: useAIStore((s) => s.loadPlatform),
     refreshingAll: useAIStore((s) => s.refreshingAll),
     reconciling: useAIStore((s) => s.reconciling),

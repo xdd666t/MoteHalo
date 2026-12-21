@@ -107,6 +107,8 @@ export const workbenchCoreZhCN = {
     importLocalPlatform: "读取本机 {{name}}",
     importLocalAll: "一键读取本机客户端",
     oauthLogin: "OAuth 登录",
+    loadErrorTitle: "加载平台数据失败",
+    loadErrorDesc: "未能连接到后台服务或读取账号数据，请重试或检查是否从旧版主程序启动。",
   },
   toolbar: {
     viewGrid: "卡片",

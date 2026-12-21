@@ -67,6 +67,13 @@ export const shellEnUS = {
     remove: "Remove",
     addToSidebar: "Pin to Sidebar",
   },
+  legacyHost: {
+    notice: "Running under the legacy Mote executable (compatibility mode active). Switch to MoteHalo to complete the upgrade.",
+    switchBtn: "Switch to MoteHalo",
+    openDirBtn: "Open Install Folder",
+    manualHint: "Opened the install folder. Close this window and launch MoteHalo manually.",
+    launchFailed: "Could not launch MoteHalo automatically. Open the install folder and run MoteHalo.exe manually.",
+  },
 } as const;
 
 export default shellEnUS;

@@ -47,4 +47,25 @@ func TestClassifyAccountRiskAndNoiseFilter(t *testing.T) {
 	if okSig.AtRisk {
 		t.Fatalf("expected healthy account not at risk, got %+v", okSig)
 	}
+
+	// 5. Local CLI isolation guard / local CLI IO errors -> not server-side risk
+	isolationAcc := spi.StoredAccount{
+		Status:     "active",
+		QuotaError: "CLI 未确认使用隔离文件存储或运行身份与目标账号不一致，已拒绝写入以防串号",
+		Payload:    json.RawMessage(`{"errorReason":"DEMO_CLI_ISOLATION_MISMATCH"}`),
+	}
+	isolationSig := ClassifyAccount(isolationAcc, spi.AccountProjection{Health: "abnormal", StatusWarning: isolationAcc.QuotaError})
+	if isolationSig.AtRisk {
+		t.Fatalf("expected local isolation guard not to be classified as risk, got %+v", isolationSig)
+	}
+	for _, code := range []string{"DEMO_QUOTA_CLI_IO", "DEMO_QUOTA_PROXY_MISSING", "DEMO_QUOTA_CLI_TIMEOUT"} {
+		cliAcc := spi.StoredAccount{
+			Status:     "active",
+			QuotaError: "local helper failed",
+			Payload:    json.RawMessage(`{"errorReason":"` + code + `"}`),
+		}
+		if got := ClassifyAccount(cliAcc, spi.AccountProjection{Health: "abnormal"}); got.AtRisk {
+			t.Fatalf("expected local CLI error %s to be filtered out, got %+v", code, got)
+		}
+	}
 }

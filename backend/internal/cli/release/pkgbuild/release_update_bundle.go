@@ -236,7 +236,8 @@ func BuildMygoUpdateBundleForTarget(repoRoot, target, sourceDir, version, notes 
 	archiveName := fmt.Sprintf("MoteHalo-%s-%s.tar.gz", version, cleanTarget)
 	manifestName := fmt.Sprintf("update-%s.json", cleanTarget)
 	archivePath := filepath.Join(outDir, archiveName)
-	size, digest, err := writeTarGz(archivePath, sourceDir, preserveTopDir)
+	extras := resolveLegacyForwarderEntries(repoRoot, cleanTarget)
+	size, digest, err := writeTarGz(archivePath, sourceDir, preserveTopDir, extras...)
 	if err != nil {
 		return nil, fmt.Errorf("%s: %w", i18n.T("cliRelease.pkgbuild.updateArchiveFailed", cleanTarget), err)
 	}
@@ -357,10 +358,38 @@ func sha256FileHex(path string) (string, error) {
 	return fmt.Sprintf("%x", h.Sum(nil)), nil
 }
 
+type extraTarEntry struct {
+	name string
+	data []byte
+	mode int64
+}
+
+const linuxLegacyMoteForwarderScript = `#!/bin/sh
+# MOTEHALO_LEGACY_FORWARDER_V1
+DIR="$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)"
+MOTEHALO_FROM_LEGACY_MOTE=1 exec "$DIR/motehalo" "$@"
+`
+
+func resolveLegacyForwarderEntries(repoRoot, cleanTarget string) []extraTarEntry {
+	switch cleanTarget {
+	case "windows-amd64":
+		forwarderPath := filepath.Join(repoRoot, "dist", "cross", "legacy-windows-amd64", "Mote.exe")
+		raw, err := os.ReadFile(forwarderPath)
+		if err != nil || len(raw) == 0 {
+			return nil
+		}
+		return []extraTarEntry{{name: "Mote.exe", data: raw, mode: 0o755}}
+	case "linux-amd64", "linux-arm64":
+		return []extraTarEntry{{name: "mote", data: []byte(linuxLegacyMoteForwarderScript), mode: 0o755}}
+	default:
+		return nil
+	}
+}
+
 // writeTarGz 将 dir 下的全部文件写入 gzip 压缩的 tar，返回归档大小与 SHA-256 摘要。
 // 当 preserveTopDir 为 true 时（macOS .app bundle），归档保留顶层目录名（如 MoteHalo.app/...），
 // 以满足 mygo Updater stageBundle 对顶层单一 .app 目录的硬性校验。
-func writeTarGz(archivePath, dir string, preserveTopDir bool) (int64, []byte, error) {
+func writeTarGz(archivePath, dir string, preserveTopDir bool, extras ...extraTarEntry) (int64, []byte, error) {
 	cleanDir := filepath.Clean(dir)
 	baseDir := cleanDir
 	if preserveTopDir {
@@ -373,6 +402,7 @@ func writeTarGz(archivePath, dir string, preserveTopDir bool) (int64, []byte, er
 	sum := sha256.New()
 	gz, _ := gzip.NewWriterLevel(io.MultiWriter(f, sum), gzip.DefaultCompression)
 	tw := tar.NewWriter(gz)
+	seen := make(map[string]bool)
 	walkErr := filepath.WalkDir(cleanDir, func(p string, d fs.DirEntry, err error) error {
 		if err != nil {
 			return err
@@ -400,6 +430,7 @@ func writeTarGz(archivePath, dir string, preserveTopDir bool) (int64, []byte, er
 			return err
 		}
 		hdr.Name = filepath.ToSlash(rel)
+		seen[hdr.Name] = true
 		if d.IsDir() {
 			hdr.Name += "/"
 			hdr.Mode = 0o755
@@ -421,6 +452,9 @@ func writeTarGz(archivePath, dir string, preserveTopDir bool) (int64, []byte, er
 		}
 		return closeErr
 	})
+	if walkErr == nil {
+		walkErr = appendExtraTarEntries(tw, extras, seen)
+	}
 	if err := firstError(walkErr, tw.Close(), gz.Close(), f.Close()); err != nil {
 		return 0, nil, err
 	}
@@ -429,6 +463,33 @@ func writeTarGz(archivePath, dir string, preserveTopDir bool) (int64, []byte, er
 		return 0, nil, err
 	}
 	return st.Size(), sum.Sum(nil), nil
+}
+
+func appendExtraTarEntries(tw *tar.Writer, extras []extraTarEntry, seen map[string]bool) error {
+	for _, entry := range extras {
+		name := filepath.ToSlash(strings.TrimPrefix(strings.TrimSpace(entry.name), "./"))
+		if name == "" || seen[name] {
+			continue
+		}
+		mode := entry.mode
+		if mode == 0 {
+			mode = 0o644
+		}
+		hdr := &tar.Header{
+			Name:     name,
+			Mode:     mode,
+			Size:     int64(len(entry.data)),
+			Typeflag: tar.TypeReg,
+		}
+		if err := tw.WriteHeader(hdr); err != nil {
+			return err
+		}
+		if _, err := tw.Write(entry.data); err != nil {
+			return err
+		}
+		seen[name] = true
+	}
+	return nil
 }
 
 func firstError(errs ...error) error {
@@ -447,7 +508,7 @@ func shouldMarkTarEntryExecutable(slashName string) bool {
 		return true
 	}
 	switch norm {
-	case "motehalo", "motehalo-cli", "MoteHalo", "AppRun":
+	case "motehalo", "motehalo-cli", "mote", "MoteHalo", "AppRun":
 		return true
 	default:
 		return false

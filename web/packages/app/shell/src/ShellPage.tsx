@@ -24,6 +24,7 @@ import { normalizeSettingsSnapshot } from "@motehalo/domain";
 import { MoteHaloErrorBoundary, useMoteHaloTheme, WindowControls } from "@motehalo/core-design-system";
 import { CommandPaletteDialog } from "./CommandPaletteDialog";
 import { GlobalDropOverlay } from "./GlobalDropOverlay";
+import { LegacyHostBanner } from "./LegacyHostBanner";
 import { buildSideNavSections, ShellSidebarModes, ShellTestTags } from "./ShellContracts";
 import { ShellFooter } from "./ShellFooter";
 import { ShellLayoutSpec } from "./ShellSpecs";
@@ -459,6 +460,8 @@ const ShellPageContent: React.FC<{
               )}
             </div>
           </header>
+
+          <LegacyHostBanner />
 
           {/* 主工作区（Keep-Alive 零闪烁切换，100% 独立纵滚） */}
           <main className="relative min-h-0 min-w-0 flex-1 overflow-hidden select-text">

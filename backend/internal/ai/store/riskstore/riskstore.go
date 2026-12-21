@@ -30,6 +30,12 @@ func scanEvent(scanner interface{ Scan(dest ...any) error }) (spi.AccountRiskEve
 
 func normPlat(p string) string { return strings.ToLower(strings.TrimSpace(p)) }
 
+func isNoiseAutoEvent(ev spi.AccountRiskEvent) bool {
+	return ev.Source != spi.RiskSourceManual &&
+		ev.Kind != spi.RiskKindManualNote &&
+		risk.IsLocalEnvironmentNoise(ev.ReasonCode, ev.Summary, ev.RawDetail)
+}
+
 // ListEvents 按时间倒序返回单个账号的完整风控时间线。
 func ListEvents(ctx context.Context, db *sql.DB, platform, accountID string, limit int) ([]spi.AccountRiskEvent, error) {
 	if limit <= 0 || limit > spi.MaxLocalRiskEventsPerAccount {
@@ -49,6 +55,9 @@ func ListEvents(ctx context.Context, db *sql.DB, platform, accountID string, lim
 		ev, sErr := scanEvent(rows)
 		if sErr != nil {
 			return nil, sErr
+		}
+		if isNoiseAutoEvent(ev) {
+			continue
 		}
 		out = append(out, ev)
 	}
@@ -80,6 +89,9 @@ func ListPortableByAccount(ctx context.Context, db *sql.DB, platformFilter strin
 		ev, sErr := scanEvent(rows)
 		if sErr != nil {
 			return nil, sErr
+		}
+		if isNoiseAutoEvent(ev) {
+			continue
 		}
 		key := ev.Platform + "\x00" + ev.AccountID
 		if len(out[key]) >= maxPerAccount {
@@ -166,13 +178,19 @@ func handleAtRiskTransition(ctx context.Context, db *sql.DB, plat, aid string, l
 		return false, err
 	}
 	if openRisk {
-		dur := max(int64(0), nowMs-latest.OccurredAt)
-		if _, err := db.ExecContext(
-			ctx,
-			`UPDATE ai_account_risk_events SET resolved_at = ?, duration_ms = ?, updated_at = ? WHERE id = ?`,
-			nowMs, dur, nowMs, latest.ID,
-		); err != nil {
-			return false, err
+		if isNoiseAutoEvent(latest) {
+			if _, err := db.ExecContext(ctx, `DELETE FROM ai_account_risk_events WHERE id = ?`, latest.ID); err != nil {
+				return false, err
+			}
+		} else {
+			dur := max(int64(0), nowMs-latest.OccurredAt)
+			if _, err := db.ExecContext(
+				ctx,
+				`UPDATE ai_account_risk_events SET resolved_at = ?, duration_ms = ?, updated_at = ? WHERE id = ?`,
+				nowMs, dur, nowMs, latest.ID,
+			); err != nil {
+				return false, err
+			}
 		}
 	}
 	ev := spi.AccountRiskEvent{
@@ -199,6 +217,10 @@ func handleRecoveryTransition(ctx context.Context, db *sql.DB, plat, aid string,
 	openRisk := hasLatest && risk.IsEpisodeKind(latest.Kind) && latest.ResolvedAt == 0
 	if !openRisk {
 		return false, nil
+	}
+	if isNoiseAutoEvent(latest) {
+		_, err := db.ExecContext(ctx, `DELETE FROM ai_account_risk_events WHERE id = ?`, latest.ID)
+		return err == nil, err
 	}
 	dur := max(int64(0), nowMs-latest.OccurredAt)
 	if _, err := db.ExecContext(
@@ -347,6 +369,9 @@ func mergeOneSyncedEvent(
 ) error {
 	cleanID := strings.TrimSpace(inc.ID)
 	if cleanID == "" || strings.TrimSpace(inc.Kind) == "" || inc.OccurredAt <= 0 {
+		return nil
+	}
+	if inc.Source != spi.RiskSourceManual && inc.Kind != spi.RiskKindManualNote && risk.IsLocalEnvironmentNoise(inc.ReasonCode, inc.Summary) {
 		return nil
 	}
 	if existing, ok := byID[cleanID]; ok {

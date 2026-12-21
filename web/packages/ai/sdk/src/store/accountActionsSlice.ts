@@ -71,18 +71,26 @@ function createSnapshotSyncActions(backend: BackendClient, set: AISetState, get:
       const key = platform.trim().toLowerCase();
       const existing = platformInFlight.get(key);
       if (existing && !force) return existing;
-      set((s) => ({ loadingPlatforms: { ...s.loadingPlatforms, [key]: true } }));
+      set((s) => ({
+        loadingPlatforms: { ...s.loadingPlatforms, [key]: true },
+        platformErrors: { ...s.platformErrors, [key]: null },
+      }));
       let req: Promise<PlatformSnapshot | null> | undefined;
       req = (async () => {
         try {
           const res = await backend.call("ai.getPlatformSnapshot", { platform: key });
           applyPlatformSnapshot(set, res);
-          set((s) => ({ loadingPlatforms: { ...s.loadingPlatforms, [key]: false } }));
-          return res;
-        } catch (err) {
           set((s) => ({
             loadingPlatforms: { ...s.loadingPlatforms, [key]: false },
-            lastError: err instanceof Error ? err.message : String(err),
+            platformErrors: { ...s.platformErrors, [key]: null },
+          }));
+          return res;
+        } catch (err) {
+          const msg = err instanceof Error ? err.message : String(err);
+          set((s) => ({
+            loadingPlatforms: { ...s.loadingPlatforms, [key]: false },
+            platformErrors: { ...s.platformErrors, [key]: msg },
+            lastError: msg,
           }));
           return null;
         } finally {

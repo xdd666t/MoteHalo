@@ -62,6 +62,26 @@ var transientNoiseTokens = []string{
 	"代理连接失败",
 }
 
+var localSafetyNoiseTokens = []string{
+	"isolation_mismatch",
+	"isolation mismatch",
+	"quota_cli_io",
+	"quota_cli_outdated",
+	"quota_cli_required",
+	"quota_cli_timeout",
+	"quota_cli_invalid_response",
+	"quota_proxy_missing",
+	"quota_proxy_bridge",
+	// @i18n-ignore: 匹配上游/本机保护提示关键字
+	"未确认使用隔离文件存储",
+	// @i18n-ignore: 匹配上游/本机保护提示关键字
+	"运行身份与目标账号不一致",
+	// @i18n-ignore: 匹配上游/本机保护提示关键字
+	"已拒绝写入以防串号",
+	// @i18n-ignore: 匹配上游/本机保护提示关键字
+	"以防串号",
+}
+
 var bannedTokens = []string{
 	"account_disabled",
 	"account disabled",
@@ -142,6 +162,15 @@ func IsTransientNetworkNoise(text string) bool {
 	return containsAny(low, transientNoiseTokens)
 }
 
+// IsLocalEnvironmentNoise 判断错误码或文本是否属于本机 CLI 环境/隔离防串号保护（非上游账号风控）。
+func IsLocalEnvironmentNoise(parts ...string) bool {
+	low := strings.ToLower(strings.Join(parts, " "))
+	if strings.TrimSpace(low) == "" {
+		return false
+	}
+	return containsAny(low, localSafetyNoiseTokens)
+}
+
 // ClassifyAccount 综合账号持久化字段与标准投影，判定其当前是否处于真实账号侧风控/封禁/需重登状态。
 func ClassifyAccount(acc spi.StoredAccount, proj spi.AccountProjection) Signal {
 	probe := inspectRawFields(acc.Payload, acc.Quota)
@@ -161,7 +190,7 @@ func ClassifyAccount(acc spi.StoredAccount, proj spi.AccountProjection) Signal {
 	if !hardFlag && proj.Health != "abnormal" {
 		return Signal{}
 	}
-	if !hardFlag && IsTransientNetworkNoise(rawDetail) {
+	if !hardFlag && (IsTransientNetworkNoise(rawDetail) || IsLocalEnvironmentNoise(probe.ErrorReason, rawDetail)) {
 		return Signal{}
 	}
 

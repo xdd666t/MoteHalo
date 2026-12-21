@@ -23,6 +23,7 @@ export function createAIStore(backend: BackendClient): AIStoreApi {
     platforms: {},
     loadingOverview: false,
     loadingPlatforms: {},
+    platformErrors: {},
     reconciling: false,
     refreshingAll: false,
     batchBusy: false,

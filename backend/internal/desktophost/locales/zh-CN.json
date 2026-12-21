@@ -48,5 +48,8 @@
     "startRuntimeFailed": "启动 MoteHalo 运行时失败: %v\n",
     "runtimeExitedAbnormal": "MoteHalo 运行时异常退出: %v\n",
     "indexHTMLNotFound": "未找到 index.html，已检查: %v"
+  },
+  "legacyHandoff": {
+    "unlockerMenuLabel": "使用 MoteHalo 解除占用 / 强制删除"
   }
 }

@@ -11,7 +11,7 @@ import {
   type PlatformSubTab,
 } from "@motehalo/ai-sdk";
 import { openPlatformUsageWindow, usageLastAccountTraceKey } from "@motehalo/ai-usage";
-import { AIHubLoadingSkeleton } from "./components/AIHubLoadingSkeleton";
+import { AIHubLoadErrorCard, AIHubLoadingSkeleton } from "./components/AIHubLoadingSkeleton";
 import { BatchActionBar } from "./components/BatchActionBar";
 import { ClientSyncWarningBanner } from "./components/ClientSyncWarningBanner";
 import { PlatformToolbar } from "./components/toolbar/PlatformToolbar";
@@ -50,6 +50,8 @@ export const StandardPlatformWorkbench: React.FC<StandardPlatformWorkbenchProps>
     plugin,
     snapshot,
     loading,
+    loadError,
+    loadPlatform,
     filter,
     patchFilter,
     resetFilter,
@@ -323,8 +325,15 @@ export const StandardPlatformWorkbench: React.FC<StandardPlatformWorkbenchProps>
           onDismissDrift={() => dismissExternalDrift(cleanPlatform)}
         />
         {aboveGrid}
-        {(loading && !snapshot) || !snapshot ? (
-          <AIHubLoadingSkeleton />
+        {!snapshot ? (
+          !loading && loadError ? (
+            <AIHubLoadErrorCard
+              error={loadError}
+              onRetry={() => void loadPlatform(cleanPlatform, true)}
+            />
+          ) : (
+            <AIHubLoadingSkeleton />
+          )
         ) : subTab === "instances" ? (
           <InstancesPanel platform={cleanPlatform} snapshot={snapshot} />
         ) : subTab === "automation" ? (

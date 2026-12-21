@@ -48,5 +48,8 @@
     "startRuntimeFailed": "Failed to start MoteHalo runtime: %v\n",
     "runtimeExitedAbnormal": "MoteHalo runtime exited abnormally: %v\n",
     "indexHTMLNotFound": "index.html not found; checked: %v"
+  },
+  "legacyHandoff": {
+    "unlockerMenuLabel": "Unlock / Force Delete with MoteHalo"
   }
 }

@@ -53,14 +53,28 @@ function resolveMyGoRuntime(): MyGoRuntimeBridge | null {
   return null;
 }
 
+const PRIMARY_IPC_INVOKE = "MoteHalo.Invoke";
+const LEGACY_IPC_INVOKE = "Mote.Invoke";
+const PRIMARY_EVENT_NAME = "motehalo:event";
+const LEGACY_EVENT_NAME = "mote:event";
+
+function isMethodNotBoundError(err: unknown, serviceMethod: string): boolean {
+  const msg = err instanceof Error ? err.message : String(err ?? "");
+  return msg.toLowerCase().includes(`method ${serviceMethod.toLowerCase()} is not bound`);
+}
+
 export class BackendClient {
   private readonly baseUrl: string;
   private httpBaseUrl = "";
   private sessionToken = "";
   private endpointHydratePromise: Promise<void> | null = null;
+  private ipcServiceMethod = PRIMARY_IPC_INVOKE;
+  private legacyHost = false;
+  private legacyProbePromise: Promise<boolean> | null = null;
+  private readonly legacyHostListeners = new Set<() => void>();
   private reqCounter = 0;
   private eventSource: EventSource | null = null;
-  private mygoEventUnsub: (() => void) | null = null;
+  private mygoEventUnsubs: Array<() => void> = [];
   private closed = false;
   private readonly topicListeners = new Map<string, Set<(payload: unknown) => void>>();
 
@@ -108,10 +122,48 @@ export class BackendClient {
     await this.endpointHydratePromise;
   }
 
+  public isLegacyMoteHost(): boolean {
+    return this.legacyHost;
+  }
+
+  public subscribeLegacyHost(listener: () => void): () => void {
+    this.legacyHostListeners.add(listener);
+    return () => {
+      this.legacyHostListeners.delete(listener);
+    };
+  }
+
+  private async probeLegacyMoteHost(mygo: MyGoRuntimeBridge): Promise<boolean> {
+    if (this.legacyHost) return true;
+    if (!this.legacyProbePromise) {
+      this.legacyProbePromise = mygo
+        .call(LEGACY_IPC_INVOKE, "host.windowStatus", {})
+        .then(() => {
+          this.ipcServiceMethod = LEGACY_IPC_INVOKE;
+          this.legacyHost = true;
+          this.ensureEventStream();
+          for (const listener of this.legacyHostListeners) {
+            try {
+              listener();
+            } catch {
+              // 单个监听器异常不影响其余订阅者
+            }
+          }
+          return true;
+        })
+        .catch(() => false)
+        .finally(() => {
+          this.legacyProbePromise = null;
+        });
+    }
+    return this.legacyProbePromise;
+  }
+
   private buildAuthHeaders(extra?: HeadersInit): Headers {
     const headers = new Headers(extra);
-    if (this.sessionToken && !headers.has("X-MoteHalo-Token")) {
-      headers.set("X-MoteHalo-Token", this.sessionToken);
+    const tokenHeader = this.legacyHost ? "X-Mote-Token" : "X-MoteHalo-Token";
+    if (this.sessionToken && !headers.has(tokenHeader)) {
+      headers.set(tokenHeader, this.sessionToken);
     }
     return headers;
   }
@@ -211,7 +263,17 @@ export class BackendClient {
   ): Promise<T> {
     const mygo = resolveMyGoRuntime();
     if (mygo) {
-      return mygo.call<T>("MoteHalo.Invoke", method, params ?? {});
+      if (this.ipcServiceMethod === PRIMARY_IPC_INVOKE) {
+        try {
+          return await mygo.call<T>(PRIMARY_IPC_INVOKE, method, params ?? {});
+        } catch (err) {
+          if (isMethodNotBoundError(err, PRIMARY_IPC_INVOKE) && (await this.probeLegacyMoteHost(mygo))) {
+            return mygo.call<T>(LEGACY_IPC_INVOKE, method, params ?? {});
+          }
+          throw err;
+        }
+      }
+      return mygo.call<T>(this.ipcServiceMethod, method, params ?? {});
     }
 
     this.reqCounter += 1;
@@ -255,18 +317,22 @@ export class BackendClient {
   }
 
   private ensureEventStream(): void {
-    if (this.closed || this.mygoEventUnsub || this.eventSource || typeof window === "undefined") {
+    if (this.closed || this.mygoEventUnsubs.length > 0 || this.eventSource || typeof window === "undefined") {
       return;
     }
     const mygo = resolveMyGoRuntime();
     if (mygo?.on) {
-      this.mygoEventUnsub = mygo.on("motehalo:event", (raw) => {
+      const handleRaw = (raw: unknown) => {
         if (!raw || typeof raw !== "object") return;
         const ev = raw as { topic?: string; payload?: unknown };
         if (typeof ev.topic === "string") {
           this.dispatchEvent(ev.topic, ev.payload);
         }
-      });
+      };
+      this.mygoEventUnsubs = [
+        mygo.on(PRIMARY_EVENT_NAME, handleRaw),
+        mygo.on(LEGACY_EVENT_NAME, handleRaw),
+      ];
       return;
     }
     if (typeof EventSource === "function") {
@@ -299,10 +365,13 @@ export class BackendClient {
 
   public close(): void {
     this.closed = true;
-    this.mygoEventUnsub?.();
-    this.mygoEventUnsub = null;
+    for (const unsub of this.mygoEventUnsubs) {
+      unsub();
+    }
+    this.mygoEventUnsubs = [];
     this.eventSource?.close();
     this.eventSource = null;
     this.topicListeners.clear();
+    this.legacyHostListeners.clear();
   }
 }

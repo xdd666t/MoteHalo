@@ -182,6 +182,19 @@ func planCrossCompileJobs(repoRoot, outRoot, version string, targets []crossComp
 			crossCompileBuildJob{target: tgt, pkgPath: "./cmd/motehalo-desktop", outPath: filepath.Join(targetDir, tgt.AppOutName), ldflags: appLdflags, label: tgt.ID + "/desktop"},
 			crossCompileBuildJob{target: tgt, pkgPath: "./cmd/motehalo-cli", outPath: filepath.Join(targetDir, tgt.CLIOutName), ldflags: cliLdflags, label: tgt.ID + "/cli"},
 		)
+		if tgt.ID == "windows-amd64" {
+			legacyDir := filepath.Join(outRoot, "legacy-windows-amd64")
+			if err := os.MkdirAll(legacyDir, 0o755); err != nil {
+				return nil, fmt.Errorf("%s: %w", i18n.T("cliRelease.release.mkdirDirFailed", legacyDir), err)
+			}
+			jobs = append(jobs, crossCompileBuildJob{
+				target:  tgt,
+				pkgPath: "./cmd/mote-forwarder",
+				outPath: filepath.Join(legacyDir, "Mote.exe"),
+				ldflags: "-s -w -H=windowsgui",
+				label:   "windows-amd64/legacy-forwarder",
+			})
+		}
 	}
 	return jobs, nil
 }

@@ -107,6 +107,8 @@ export const workbenchCoreEnUS = {
     importLocalPlatform: "Read Local {{name}}",
     importLocalAll: "Read Local Clients",
     oauthLogin: "OAuth Sign-in",
+    loadErrorTitle: "Failed to load platform data",
+    loadErrorDesc: "Could not reach the background service or read account data. Retry or verify the app was launched from the latest MoteHalo executable.",
   },
   toolbar: {
     viewGrid: "Cards",

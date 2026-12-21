@@ -63,6 +63,7 @@ export interface AIStoreState {
   readonly platforms: Readonly<Record<string, PlatformSnapshot>>;
   readonly loadingOverview: boolean;
   readonly loadingPlatforms: Readonly<Record<string, boolean>>;
+  readonly platformErrors: Readonly<Record<string, string | null>>;
   readonly reconciling: boolean;
   readonly refreshingAll: boolean;
   readonly batchBusy: boolean;

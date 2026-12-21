@@ -20,7 +20,11 @@ export function applyPlatformSnapshot(set: AISetState, snap: PlatformSnapshot): 
   set((s) => {
     const cur = s.platforms[key];
     if (cur && cur.revision > snap.revision) return {};
-    return { platforms: { ...s.platforms, [key]: snap }, lastError: null };
+    return {
+      platforms: { ...s.platforms, [key]: snap },
+      platformErrors: { ...s.platformErrors, [key]: null },
+      lastError: null,
+    };
   });
   return snap;
 }
