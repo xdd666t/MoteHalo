@@ -36,6 +36,7 @@ import {
   ensureDegradePolling,
   minimizeDegradeDialog,
   receiveDegradeBatch,
+  setDegradeAnimationPrompt,
   setDegradeCustomPrompt,
   setDegradeSelectedAccounts,
   setDegradeView,
@@ -145,24 +146,29 @@ const CodexDegradeHostHeader: React.FC<{
         items={hostTabs}
         value={view}
         onChange={(next) => {
-          if (next === "setup" && setupDisabled) return;
+          if (next === "setup" && setupDisabled) {
+            showMoteHaloToast(t("codex:degrade.host.setupDisabledToast"));
+            return;
+          }
           onTabChange(next);
         }}
       />
     </div>
 
     <div className="flex shrink-0 items-center justify-end gap-1">
-      <button
-        type="button"
-        data-testid="codex-degrade-minimize-btn"
-        aria-label={t("codex:degrade.host.minimizeAria")}
-        title={t("codex:degrade.host.minimizeAria")}
-        onClick={onMinimize}
-        className="motehalo-focus-ring inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-[8px] transition-colors hover:bg-[var(--motehalo-surface-subtle)]"
-        style={{ color: "var(--motehalo-text-secondary)" }}
-      >
-        <Minus size={15} />
-      </button>
+      {hasActive && (
+        <button
+          type="button"
+          data-testid="codex-degrade-minimize-btn"
+          aria-label={t("codex:degrade.host.minimizeAria")}
+          title={t("codex:degrade.host.minimizeAria")}
+          onClick={onMinimize}
+          className="motehalo-focus-ring inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-[8px] transition-colors hover:bg-[var(--motehalo-surface-subtle)]"
+          style={{ color: "var(--motehalo-text-secondary)" }}
+        >
+          <Minus size={15} />
+        </button>
+      )}
       <button
         type="button"
         data-testid="codex-degrade-close-btn"
@@ -190,6 +196,7 @@ export const CodexDegradeHost: React.FC = () => {
   const inspectBatch = useCodexDegradeStore((s) => s.inspectBatch);
   const selectedIds = useCodexDegradeStore((s) => s.selectedAccountIds);
   const customPrompt = useCodexDegradeStore((s) => s.customPrompt);
+  const animationPrompt = useCodexDegradeStore((s) => s.animationPrompt);
   const starting = useCodexDegradeStore((s) => s.starting);
 
   const [benchmarkIdRaw, setBenchmarkIdRaw] = useTraceString(CODEXTraceKeys.codexDegradeBenchmarkId);
@@ -310,9 +317,9 @@ export const CodexDegradeHost: React.FC = () => {
   const effectivePrompt = useMemo(() => {
     if (!activeBenchmark) return customPrompt.trim();
     if (activeBenchmark.id === "custom") return customPrompt.trim();
-    if (activeBenchmark.id === "animation" && customPrompt.trim()) return customPrompt.trim();
+    if (activeBenchmark.id === "animation") return animationPrompt.trim() || activeBenchmark.prompt;
     return activeBenchmark.prompt;
-  }, [activeBenchmark, customPrompt]);
+  }, [activeBenchmark, customPrompt, animationPrompt]);
 
   const activeRunning = isCodexDegradeRunning(active);
   const setupDisabled = starting || activeRunning;
@@ -349,7 +356,9 @@ export const CodexDegradeHost: React.FC = () => {
   };
 
   const displayBatch = view === "results" ? (inspectBatch ?? active) : null;
+  const isHistoryView = view === "results" && Boolean(inspectBatch);
   const isShowingActive = Boolean(displayBatch && active && displayBatch.id === active.id);
+  const activeTabValue: HostTab = isHistoryView ? "history" : view;
   const cliReady = !checkingCli && !cliInstalling && isCliReadyAndCompatible(cliStatus);
   const concurrencyVal = normalizeCodexDegradeConcurrency(concurrencyRaw);
   const plannedCalls =
@@ -361,7 +370,7 @@ export const CodexDegradeHost: React.FC = () => {
   if (active) {
     hostTabs.push({
       id: "results",
-      label: inspectBatch ? t("codex:degrade.host.tabHistoryView") : t("codex:degrade.host.tabResults"),
+      label: t("codex:degrade.host.tabResults"),
       icon: activeRunning ? <Loader2 size={11} className="animate-spin" /> : undefined,
       count: active.items.length > 0 ? active.items.length : undefined,
       testId: "codex-degrade-tab-results",
@@ -375,7 +384,7 @@ export const CodexDegradeHost: React.FC = () => {
       cliStatus={cliStatus}
       checkingUpdate={checkingUpdate}
       hostTabs={hostTabs}
-      view={view}
+      view={activeTabValue}
       setupDisabled={setupDisabled}
       hasActive={Boolean(active)}
       onInstallCli={() => void handleInstallCli()}
@@ -414,14 +423,6 @@ export const CodexDegradeHost: React.FC = () => {
       </div>
     ) : undefined;
 
-  const isResultsView = view === "results" && Boolean(displayBatch);
-  const dialogMaxWidth = isResultsView ? "min(1240px, 96vw)" : "min(1140px, 95vw)";
-  const dialogHeight = isResultsView ? "min(860px, 94vh)" : "min(780px, 92vh)";
-  const dialogMaxHeight = isResultsView ? "94vh" : "92vh";
-  const dialogBodyClass = isResultsView
-    ? "flex min-h-0 flex-1 flex-col overflow-hidden px-3 py-2.5"
-    : "flex min-h-0 flex-1 flex-col overflow-hidden px-4 py-3.5";
-
   return (
     <>
       <MoteHaloDialogFrame
@@ -431,11 +432,11 @@ export const CodexDegradeHost: React.FC = () => {
         customHeader={customHeader}
         size="xl"
         tier="modal"
-        maxWidth={dialogMaxWidth}
-        fixedHeight={dialogHeight}
-        surfaceStyle={{ maxHeight: dialogMaxHeight }}
+        maxWidth="min(1240px, 96vw)"
+        fixedHeight="min(860px, 94vh)"
+        surfaceStyle={{ maxHeight: "94vh" }}
         scrollable={false}
-        bodyClassName={dialogBodyClass}
+        bodyClassName="flex min-h-0 flex-1 flex-col overflow-hidden px-4 py-3"
         testId="codex-degrade-dialog"
         footer={footerNode}
       >
@@ -446,6 +447,7 @@ export const CodexDegradeHost: React.FC = () => {
             privacyMode={privacyMode}
             selectedIds={selectedIds}
             customPrompt={customPrompt}
+            animationPrompt={animationPrompt}
             starting={setupDisabled}
             checkingCli={checkingCli}
             checkingUpdate={checkingUpdate}
@@ -455,6 +457,8 @@ export const CodexDegradeHost: React.FC = () => {
             onRefreshModels={() => void catalog.refresh()}
             onChangeSelectedIds={setDegradeSelectedAccounts}
             onChangeCustomPrompt={setDegradeCustomPrompt}
+            onChangeAnimationPrompt={setDegradeAnimationPrompt}
+            onStart={() => void handleStart()}
             onProbeCli={() => void probeCliStatus()}
             onInstallCli={() => void handleInstallCli()}
             onCancelInstallCli={() => void handleCancelInstallCli()}
@@ -466,13 +470,14 @@ export const CodexDegradeHost: React.FC = () => {
           <CodexDegradeResultsTab
             batch={displayBatch}
             isActiveBatch={isShowingActive}
+            isHistoryView={isHistoryView}
             privacyMode={privacyMode}
             onCancel={() => {
               void cancelDegradeBatch(env.backend, displayBatch.id).catch((err) => {
                 showMoteHaloToast(err instanceof Error ? err.message : t("codex:degrade.host.cancelFailed"));
               });
             }}
-            onNewTest={() => setDegradeView("setup")}
+            onBackToHistory={() => setDegradeView("history")}
             onDismissActive={() => {
               void dismissDegradeBatch(env.backend, displayBatch.id).catch((err) => {
                 showMoteHaloToast(err instanceof Error ? err.message : t("codex:degrade.host.dismissFailed"));
@@ -483,6 +488,7 @@ export const CodexDegradeHost: React.FC = () => {
 
         {view === "history" && (
           <CodexDegradeHistoryTab
+            activeRunning={activeRunning}
             onPatchReusePrefs={(b: CodexDegradeBatch) => {
               setBenchmarkIdRaw(b.benchmarkId);
               setModelRaw(b.model);

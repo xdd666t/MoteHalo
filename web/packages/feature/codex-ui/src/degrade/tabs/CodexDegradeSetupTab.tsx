@@ -60,6 +60,7 @@ export interface CodexDegradeSetupTabProps {
   readonly privacyMode: boolean;
   readonly selectedIds: readonly string[];
   readonly customPrompt: string;
+  readonly animationPrompt: string;
   readonly starting: boolean;
   readonly checkingCli: boolean;
   readonly checkingUpdate: boolean;
@@ -69,6 +70,8 @@ export interface CodexDegradeSetupTabProps {
   readonly onRefreshModels: () => void;
   readonly onChangeSelectedIds: (next: readonly string[]) => void;
   readonly onChangeCustomPrompt: (next: string) => void;
+  readonly onChangeAnimationPrompt: (next: string) => void;
+  readonly onStart: () => void;
   readonly onProbeCli: () => void;
   readonly onInstallCli: () => void;
   readonly onCancelInstallCli: () => void;
@@ -78,6 +81,7 @@ export interface CodexDegradeSetupTabProps {
 const CodexDegradeParamsCard: React.FC<{
   readonly models: readonly CodexModelOption[];
   readonly model: string;
+  readonly modelRaw: string;
   readonly effort: string;
   readonly effortRaw: string;
   readonly availableEfforts: readonly string[];
@@ -95,6 +99,7 @@ const CodexDegradeParamsCard: React.FC<{
 }> = ({
   models,
   model,
+  modelRaw,
   effort,
   effortRaw,
   availableEfforts,
@@ -136,8 +141,9 @@ const CodexDegradeParamsCard: React.FC<{
             )}
             <button
               type="button"
+              disabled={starting}
               onClick={onToggleCustomModel}
-              className="cursor-pointer text-[10px] font-medium hover:underline"
+              className="cursor-pointer text-[10px] font-medium hover:underline disabled:opacity-50"
               style={{ color: "var(--motehalo-accent)" }}
             >
               {customModelMode ? t("codex:degrade.setup.useList") : t("codex:degrade.setup.manualInput")}
@@ -147,10 +153,10 @@ const CodexDegradeParamsCard: React.FC<{
         {customModelMode ? (
           <MoteHaloInput
             data-testid="codex-degrade-model-input"
-            value={model}
+            value={modelRaw}
             disabled={starting}
             onChange={(e) => onChangeModel(e.target.value)}
-            placeholder={t("codex:degrade.setup.modelPlaceholder")}
+            placeholder={model || t("codex:degrade.setup.modelPlaceholder")}
           />
         ) : (
           <MoteHaloSelect
@@ -211,7 +217,7 @@ const CodexDegradeParamsCard: React.FC<{
       style={{ borderTop: "1px solid var(--motehalo-border)" }}
     >
       <div className="flex items-center gap-2">
-        <MoteHaloSwitch checked={refreshAfter} onChange={onChangeRefreshAfter} ariaLabel={t("codex:degrade.setup.refreshAfterAria")} />
+        <MoteHaloSwitch checked={refreshAfter} disabled={starting} onChange={onChangeRefreshAfter} ariaLabel={t("codex:degrade.setup.refreshAfterAria")} />
         <span className="text-[11px]" style={{ color: "var(--motehalo-text-secondary)" }}>
           {t("codex:degrade.setup.refreshAfterLabel")}
         </span>
@@ -235,6 +241,7 @@ export const CodexDegradeSetupTab: React.FC<CodexDegradeSetupTabProps> = ({
   privacyMode,
   selectedIds,
   customPrompt,
+  animationPrompt,
   starting,
   checkingCli,
   checkingUpdate,
@@ -244,6 +251,8 @@ export const CodexDegradeSetupTab: React.FC<CodexDegradeSetupTabProps> = ({
   onRefreshModels,
   onChangeSelectedIds,
   onChangeCustomPrompt,
+  onChangeAnimationPrompt,
+  onStart,
   onProbeCli,
   onInstallCli,
   onCancelInstallCli,
@@ -261,8 +270,6 @@ export const CodexDegradeSetupTab: React.FC<CodexDegradeSetupTabProps> = ({
   // @ephemeral-state: 弹窗新建检测账号过滤词
   const [accountSearch, setAccountSearch] = useState("");
   const [customModelMode, setCustomModelMode] = useState(false);
-  // @ephemeral-state: 可编辑题型（非 custom）的本地编辑标记
-  const [animationEdited, setAnimationEdited] = useState(false);
   // @ephemeral-state: 参考解法折叠面板展开态
   const [refOpen, setRefOpen] = useState(false);
 
@@ -270,7 +277,7 @@ export const CodexDegradeSetupTab: React.FC<CodexDegradeSetupTabProps> = ({
   const { model, effort, availableEfforts } = resolveDegradeSelection(models, modelRaw, effortRaw);
   const concurrency = normalizeCodexDegradeConcurrency(concurrencyRaw);
 
-  const nowMs = Date.now();
+  const nowMs = useMemo(() => Date.now(), [accounts, visibleAccounts]);
 
   const eligibleAccounts = useMemo(() => {
     const base = visibleAccounts.length > 0 ? visibleAccounts : accounts;
@@ -313,11 +320,12 @@ export const CodexDegradeSetupTab: React.FC<CodexDegradeSetupTabProps> = ({
   const hasAnyTaggedDegraded = nonDegradedIds.length < eligibleAccounts.length;
   const allFilteredSelected = filteredAccounts.length > 0 && filteredAccounts.every((a) => selectedSet.has(a.id));
 
+  const animationModified = activeBenchmark.id === "animation" && animationPrompt.trim().length > 0 && animationPrompt !== activeBenchmark.prompt;
   const displayedPrompt =
     activeBenchmark.id === "custom"
       ? customPrompt
-      : activeBenchmark.id === "animation" && (animationEdited || customPrompt.trim().length > 0)
-        ? customPrompt
+      : activeBenchmark.id === "animation"
+        ? animationPrompt || activeBenchmark.prompt
         : activeBenchmark.prompt;
 
   const showCliBanner =
@@ -367,8 +375,10 @@ export const CodexDegradeSetupTab: React.FC<CodexDegradeSetupTabProps> = ({
                   <button
                     key={cat.id}
                     type="button"
+                    aria-pressed={active}
+                    disabled={starting}
                     onClick={() => setCategoryFilter(cat.id)}
-                    className="h-6 shrink-0 cursor-pointer rounded-full px-2.5 text-[11px] font-medium whitespace-nowrap transition-all"
+                    className="h-6 shrink-0 cursor-pointer rounded-full px-2.5 text-[11px] font-medium whitespace-nowrap transition-all disabled:opacity-50"
                     style={{
                       backgroundColor: active ? "var(--motehalo-surface)" : "transparent",
                       color: active ? "var(--motehalo-accent)" : "var(--motehalo-text-secondary)",
@@ -396,13 +406,12 @@ export const CodexDegradeSetupTab: React.FC<CodexDegradeSetupTabProps> = ({
                 <button
                   key={b.id}
                   type="button"
+                  aria-pressed={selected}
                   disabled={starting}
                   data-testid={`codex-degrade-bench-${b.id}`}
                   onClick={() => {
                     setBenchmarkIdRaw(b.id);
-                    setAnimationEdited(false);
                     setRefOpen(false);
-                    if (b.id === "animation") onChangeCustomPrompt("");
                   }}
                   className="motehalo-focus-ring group flex cursor-pointer flex-col gap-1.5 rounded-[10px] px-3 py-2.5 text-left transition-all hover:border-[var(--motehalo-border-strong)] hover:bg-[var(--motehalo-surface)] disabled:opacity-60"
                   style={{
@@ -458,6 +467,18 @@ export const CodexDegradeSetupTab: React.FC<CodexDegradeSetupTabProps> = ({
                   {!activeBenchmark.editablePrompt && <Lock size={9} />}
                   {activeBenchmark.editablePrompt ? t("codex:degrade.setup.promptEditable") : t("codex:degrade.setup.promptLocked")}
                 </span>
+                {animationModified && (
+                  <button
+                    type="button"
+                    disabled={starting}
+                    data-testid="codex-degrade-reset-prompt"
+                    onClick={() => onChangeAnimationPrompt("")}
+                    className="cursor-pointer text-[10px] font-medium hover:underline disabled:opacity-50"
+                    style={{ color: "var(--motehalo-accent)" }}
+                  >
+                    {t("codex:degrade.setup.resetPrompt")}
+                  </button>
+                )}
               </div>
               <div className="flex items-center gap-2">
                 <span className="text-[10.5px]" style={{ color: "var(--motehalo-text-tertiary)" }}>
@@ -499,9 +520,16 @@ export const CodexDegradeSetupTab: React.FC<CodexDegradeSetupTabProps> = ({
                 readOnly={!activeBenchmark.editablePrompt}
                 disabled={starting}
                 value={displayedPrompt}
+                title={activeBenchmark.editablePrompt ? t("codex:degrade.setup.promptShortcutHint") : undefined}
+                onKeyDown={(e) => {
+                  if ((e.ctrlKey || e.metaKey) && e.key === "Enter" && !starting && selectedIds.length > 0) {
+                    e.preventDefault();
+                    onStart();
+                  }
+                }}
                 onChange={(e) => {
-                  if (activeBenchmark.id === "animation") setAnimationEdited(true);
-                  onChangeCustomPrompt(e.target.value);
+                  if (activeBenchmark.id === "animation") onChangeAnimationPrompt(e.target.value);
+                  else onChangeCustomPrompt(e.target.value);
                 }}
                 placeholder={t("codex:degrade.setup.promptPlaceholder")}
                 className="w-full resize-none rounded-[10px] px-3 py-2 font-mono text-[11px] leading-relaxed outline-none transition-colors focus:border-[var(--motehalo-accent)]"
@@ -515,7 +543,7 @@ export const CodexDegradeSetupTab: React.FC<CodexDegradeSetupTabProps> = ({
             )}
             {refOpen && hasRefInfo && (
               <div
-                className="flex flex-col gap-1 rounded-[10px] px-3 py-2 text-[10.5px] leading-relaxed"
+                className="flex max-h-[96px] flex-col gap-1 overflow-y-auto rounded-[10px] px-3 py-2 text-[10.5px] leading-relaxed"
                 style={{
                   backgroundColor: "var(--motehalo-surface-subtle)",
                   border: "1px solid var(--motehalo-border)",
@@ -536,6 +564,7 @@ export const CodexDegradeSetupTab: React.FC<CodexDegradeSetupTabProps> = ({
           <CodexDegradeParamsCard
             models={models}
             model={model}
+            modelRaw={modelRaw}
             effort={effort}
             effortRaw={effortRaw}
             availableEfforts={availableEfforts}

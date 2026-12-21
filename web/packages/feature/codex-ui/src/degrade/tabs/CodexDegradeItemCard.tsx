@@ -17,7 +17,7 @@ import {
 import { useAppEnvironment } from "@motehalo/app-desktop-ipc";
 import { MoteHaloBadge, MoteHaloButton, showMoteHaloToast } from "@motehalo/core-design-system";
 import { maskIdentity, planBadgeTone } from "@motehalo/ai-sdk";
-import type { CodexDegradeArtifact, CodexDegradeBatch, CodexDegradeItem } from "../../types";
+import type { CodexDegradeBatch, CodexDegradeItem } from "../../types";
 import { formatCodexWindowShortLabel } from "../../codexHelpers";
 import { CODEX_DEGRADE_TAG } from "../engine/degradeTagHelper";
 import { analyzeModelTraceOutputs, loadModelTraceBank, type ModelTraceReport } from "../engine/modeltraceCore";
@@ -60,12 +60,8 @@ export interface CodexDegradeItemCardProps {
   readonly isTaggedDegraded: boolean;
   readonly tagBusy: boolean;
   readonly onToggleDegradeTag: (accountId: string, label: string, taggedNow: boolean) => void;
-  readonly onTraceFamilyChange: (cacheKey: string, familyPrediction: string | null) => void;
-  readonly onOpenDetail: (
-    item: CodexDegradeItem,
-    artifact: CodexDegradeArtifact | null,
-    traceReport: ModelTraceReport | null,
-  ) => void;
+  readonly onTraceReportChange: (cacheKey: string, report: ModelTraceReport | null) => void;
+  readonly onOpenDetail: (item: CodexDegradeItem) => void;
 }
 
 export const CodexDegradeItemCard: React.FC<CodexDegradeItemCardProps> = ({
@@ -78,7 +74,7 @@ export const CodexDegradeItemCard: React.FC<CodexDegradeItemCardProps> = ({
   isTaggedDegraded,
   tagBusy,
   onToggleDegradeTag,
-  onTraceFamilyChange,
+  onTraceReportChange,
   onOpenDetail,
 }) => {
   useAppLocale();
@@ -135,8 +131,8 @@ export const CodexDegradeItemCard: React.FC<CodexDegradeItemCardProps> = ({
   const canToggleTag = accountExists && item.status !== "queued" && item.status !== "running";
 
   useEffect(() => {
-    onTraceFamilyChange(cacheKey, traceReport?.familyPrediction ?? null);
-  }, [cacheKey, traceReport?.familyPrediction, onTraceFamilyChange]);
+    onTraceReportChange(cacheKey, traceReport);
+  }, [cacheKey, traceReport, onTraceReportChange]);
 
   const handleRetry = async () => {
     if (retrying) return;
@@ -150,12 +146,13 @@ export const CodexDegradeItemCard: React.FC<CodexDegradeItemCardProps> = ({
     }
   };
 
+  const isCancelledLike = item.status === "cancelled" || item.status === "interrupted";
   const borderColor =
     item.status === "failed"
       ? "var(--motehalo-danger)"
       : item.status === "running"
         ? "var(--motehalo-accent)"
-        : item.reroutedFrom || modelMismatch
+        : isCancelledLike || item.reroutedFrom || modelMismatch
           ? "var(--motehalo-warning)"
           : "var(--motehalo-border)";
 
@@ -277,8 +274,8 @@ export const CodexDegradeItemCard: React.FC<CodexDegradeItemCardProps> = ({
         <div
           className={`flex ${previewHeightCls} shrink-0 flex-col justify-between gap-2 rounded-[9px] p-2.5 text-[11px]`}
           style={{
-            backgroundColor: "var(--motehalo-danger-soft)",
-            color: "var(--motehalo-danger)",
+            backgroundColor: isCancelledLike ? "var(--motehalo-warning-soft)" : "var(--motehalo-danger-soft)",
+            color: isCancelledLike ? "var(--motehalo-warning)" : "var(--motehalo-danger)",
           }}
         >
           <div className="flex items-start gap-1.5 overflow-y-auto">
@@ -301,7 +298,7 @@ export const CodexDegradeItemCard: React.FC<CodexDegradeItemCardProps> = ({
       ) : artifact?.html ? (
         <button
           type="button"
-          onClick={() => onOpenDetail(item, artifact, traceReport)}
+          onClick={() => onOpenDetail(item)}
           className={`motehalo-focus-ring group relative ${previewHeightCls} w-full shrink-0 cursor-pointer overflow-hidden rounded-[9px] bg-white text-left`}
           style={{ border: "1px solid var(--motehalo-border)" }}
         >
@@ -319,7 +316,7 @@ export const CodexDegradeItemCard: React.FC<CodexDegradeItemCardProps> = ({
       ) : batch.benchmarkId === "modeltrace" ? (
         <button
           type="button"
-          onClick={() => onOpenDetail(item, artifact, traceReport)}
+          onClick={() => onOpenDetail(item)}
           className={`motehalo-focus-ring flex ${previewHeightCls} w-full shrink-0 cursor-pointer flex-col justify-between rounded-[9px] p-2.5 text-left text-[11px] transition-colors hover:brightness-[0.98]`}
           style={{ backgroundColor: "var(--motehalo-surface-subtle)", border: "1px solid var(--motehalo-border)" }}
         >
@@ -367,7 +364,7 @@ export const CodexDegradeItemCard: React.FC<CodexDegradeItemCardProps> = ({
       ) : (
         <button
           type="button"
-          onClick={() => onOpenDetail(item, artifact, traceReport)}
+          onClick={() => onOpenDetail(item)}
           className={`motehalo-focus-ring flex ${previewHeightCls} w-full shrink-0 cursor-pointer flex-col gap-1.5 overflow-hidden rounded-[9px] p-2.5 text-left text-[11px] transition-colors hover:border-[var(--motehalo-border-strong)]`}
           style={{ backgroundColor: "var(--motehalo-surface-subtle)", border: "1px solid var(--motehalo-border)" }}
         >
@@ -454,7 +451,7 @@ export const CodexDegradeItemCard: React.FC<CodexDegradeItemCardProps> = ({
               variant="secondary"
               className={isCompact ? "h-6 px-2 text-[10.5px]" : ""}
               icon={<Eye size={isCompact ? 10 : 11} />}
-              onClick={() => onOpenDetail(item, artifact, traceReport)}
+              onClick={() => onOpenDetail(item)}
             >
               {isCompact ? t("codex:degrade.results.compactDetail") : t("codex:degrade.results.viewDetail")}
             </MoteHaloButton>

@@ -38,10 +38,12 @@ function statusMeta(status: CodexDegradeBatchSummary["status"]): {
 }
 
 export interface CodexDegradeHistoryTabProps {
+  readonly activeRunning: boolean;
   readonly onPatchReusePrefs: (batch: CodexDegradeBatch) => void;
 }
 
 export const CodexDegradeHistoryTab: React.FC<CodexDegradeHistoryTabProps> = ({
+  activeRunning,
   onPatchReusePrefs,
 }) => {
   useAppLocale();
@@ -49,7 +51,7 @@ export const CodexDegradeHistoryTab: React.FC<CodexDegradeHistoryTabProps> = ({
   const [items, setItems] = useState<readonly CodexDegradeBatchSummary[]>([]);
   const [hasMore, setHasMore] = useState(false);
   const [loading, setLoading] = useState(false);
-  const [busyId, setBusyId] = useState<string | null>(null);
+  const [busyState, setBusyState] = useState<{ id: string; action: "view" | "reuse" | "delete" } | null>(null);
   const [retentionDays, setRetentionDays] = useState(7);
   const [retentionInput, setRetentionInput] = useState("7");
   const [savingRetention, setSavingRetention] = useState(false);
@@ -110,40 +112,46 @@ export const CodexDegradeHistoryTab: React.FC<CodexDegradeHistoryTabProps> = ({
   };
 
   const handleOpenBatch = async (id: string) => {
-    setBusyId(id);
+    setBusyState({ id, action: "view" });
     try {
       const batch = await env.backend.call("codex.degradeGetBatch", { batchId: id });
       showDegradeHistoryBatch(batch);
     } catch (err) {
       showMoteHaloToast(err instanceof Error ? err.message : t("codex:degrade.history.getBatchFailed"));
     } finally {
-      setBusyId(null);
+      setBusyState(null);
     }
   };
 
   const handleReuseBatch = async (id: string) => {
-    setBusyId(id);
+    if (activeRunning) {
+      showMoteHaloToast(t("codex:degrade.history.reuseBlockedTitle"));
+      return;
+    }
+    setBusyState({ id, action: "reuse" });
     try {
       const batch = await env.backend.call("codex.degradeGetBatch", { batchId: id });
-      onPatchReusePrefs(batch);
-      reuseDegradeBatchConfig(batch);
+      if (reuseDegradeBatchConfig(batch)) {
+        onPatchReusePrefs(batch);
+      }
     } catch (err) {
       showMoteHaloToast(err instanceof Error ? err.message : t("codex:degrade.history.getConfigFailed"));
     } finally {
-      setBusyId(null);
+      setBusyState(null);
     }
   };
 
   const handleDeleteBatch = async (id: string) => {
-    setBusyId(id);
+    setBusyState({ id, action: "delete" });
     try {
       await env.backend.call("codex.degradeDelete", { batchId: id });
       clearDegradeDeletedBatch(id);
       setItems((prev) => prev.filter((it) => it.id !== id));
+      showMoteHaloToast(t("codex:degrade.history.deletedToast"));
     } catch (err) {
       showMoteHaloToast(err instanceof Error ? err.message : t("codex:degrade.history.deleteFailed"));
     } finally {
-      setBusyId(null);
+      setBusyState(null);
     }
   };
 
@@ -226,6 +234,12 @@ export const CodexDegradeHistoryTab: React.FC<CodexDegradeHistoryTabProps> = ({
               value={retentionInput}
               disabled={savingRetention}
               onChange={(e) => setRetentionInput(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter" && !savingRetention && retentionInput.trim() !== String(retentionDays)) {
+                  e.preventDefault();
+                  void handleSaveRetention();
+                }
+              }}
               aria-label={t("codex:degrade.history.daysAria")}
               className="h-5 w-[44px] rounded-[5px] px-1 text-center font-mono text-[11.5px] tabular-nums outline-none focus:ring-1 focus:ring-[var(--motehalo-accent)]"
               style={{
@@ -239,7 +253,7 @@ export const CodexDegradeHistoryTab: React.FC<CodexDegradeHistoryTabProps> = ({
             </span>
             <button
               type="button"
-              disabled={savingRetention || retentionInput === String(retentionDays)}
+              disabled={savingRetention || retentionInput.trim() === String(retentionDays)}
               onClick={() => void handleSaveRetention()}
               className="ml-0.5 inline-flex h-5 cursor-pointer items-center rounded-[5px] px-2 text-[10.5px] font-medium transition-colors hover:bg-[var(--motehalo-accent-soft)] disabled:cursor-not-allowed disabled:opacity-40"
               style={{
@@ -279,16 +293,22 @@ export const CodexDegradeHistoryTab: React.FC<CodexDegradeHistoryTabProps> = ({
           </div>
         ) : filteredItems.length === 0 ? (
           <div
-            className="flex flex-1 items-center justify-center rounded-[12px] py-12 text-center text-[11.5px]"
+            className="flex flex-1 flex-col items-center justify-center gap-2 rounded-[12px] py-12 text-center text-[11.5px]"
             style={{ backgroundColor: "var(--motehalo-surface-subtle)", color: "var(--motehalo-text-tertiary)" }}
           >
-            {items.length === 0 ? t("codex:degrade.history.empty") : t("codex:degrade.history.noMatches")}
+            <span>{items.length === 0 ? t("codex:degrade.history.empty") : t("codex:degrade.history.noMatches")}</span>
+            {items.length > 0 && searchQuery && (
+              <MoteHaloButton size="sm" variant="secondary" onClick={() => setSearchQuery("")}>
+                {t("codex:degrade.history.clearSearchBtn")}
+              </MoteHaloButton>
+            )}
           </div>
         ) : (
           filteredItems.map((sum) => {
             const bench = findDegradeBenchmark(sum.benchmarkId);
             const st = statusMeta(sum.status);
-            const busy = busyId === sum.id;
+            const busy = busyState?.id === sum.id;
+            const busyAction = busy ? busyState.action : null;
             const running = sum.status === "running" || sum.status === "cancelling";
             const pct = sum.total > 0 ? Math.min(100, Math.round((sum.completed / sum.total) * 100)) : 0;
             return (
@@ -336,7 +356,7 @@ export const CodexDegradeHistoryTab: React.FC<CodexDegradeHistoryTabProps> = ({
                     size="sm"
                     variant="secondary"
                     disabled={busy}
-                    icon={<FolderOpen size={11} />}
+                    icon={busyAction === "view" ? <Loader2 size={11} className="animate-spin" /> : <FolderOpen size={11} />}
                     onClick={() => void handleOpenBatch(sum.id)}
                   >
                     {t("codex:degrade.history.view")}
@@ -344,8 +364,9 @@ export const CodexDegradeHistoryTab: React.FC<CodexDegradeHistoryTabProps> = ({
                   <MoteHaloButton
                     size="sm"
                     variant="secondary"
-                    disabled={busy || running}
-                    icon={<RotateCcw size={11} />}
+                    disabled={busy || running || activeRunning}
+                    title={activeRunning ? t("codex:degrade.history.reuseBlockedTitle") : undefined}
+                    icon={busyAction === "reuse" ? <Loader2 size={11} className="animate-spin" /> : <RotateCcw size={11} />}
                     onClick={() => void handleReuseBatch(sum.id)}
                   >
                     {t("codex:degrade.history.reuse")}
@@ -358,7 +379,7 @@ export const CodexDegradeHistoryTab: React.FC<CodexDegradeHistoryTabProps> = ({
                     disabled={busy || running}
                     onClick={() => void handleDeleteBatch(sum.id)}
                   >
-                    <Trash2 size={12} />
+                    {busyAction === "delete" ? <Loader2 size={12} className="animate-spin" /> : <Trash2 size={12} />}
                   </MoteHaloIconButton>
                 </div>
               </div>

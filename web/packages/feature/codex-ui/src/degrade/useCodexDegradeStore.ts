@@ -17,6 +17,7 @@ export interface CodexDegradeStoreSnapshot {
   readonly inspectBatch: CodexDegradeBatch | null;
   readonly selectedAccountIds: readonly string[];
   readonly customPrompt: string;
+  readonly animationPrompt: string;
   readonly starting: boolean;
   readonly artifacts: Readonly<Record<string, CodexDegradeArtifact>>;
   readonly artifactErrors: Readonly<Record<string, string>>;
@@ -29,6 +30,7 @@ let state: CodexDegradeStoreSnapshot = {
   inspectBatch: null,
   selectedAccountIds: [],
   customPrompt: "",
+  animationPrompt: "",
   starting: false,
   artifacts: {},
   artifactErrors: {},
@@ -124,7 +126,7 @@ export function setDegradeView(view: CodexDegradeView): void {
   setState({
     visible: true,
     view,
-    ...(view === "results" ? { inspectBatch: null } : {}),
+    inspectBatch: null,
   });
 }
 
@@ -134,6 +136,10 @@ export function setDegradeSelectedAccounts(ids: readonly string[]): void {
 
 export function setDegradeCustomPrompt(prompt: string): void {
   setState({ customPrompt: prompt });
+}
+
+export function setDegradeAnimationPrompt(prompt: string): void {
+  setState({ animationPrompt: prompt });
 }
 
 export function showDegradeHistoryBatch(batch: CodexDegradeBatch): void {
@@ -146,8 +152,8 @@ export function showDegradeHistoryBatch(batch: CodexDegradeBatch): void {
   });
 }
 
-export function reuseDegradeBatchConfig(batch: CodexDegradeBatch): void {
-  if (state.starting || isCodexDegradeRunning(state.active)) return;
+export function reuseDegradeBatchConfig(batch: CodexDegradeBatch): boolean {
+  if (state.starting || isCodexDegradeRunning(state.active)) return false;
   const uniqueIds = Array.from(new Set(batch.items.map((it) => it.accountId)));
   setState({
     visible: true,
@@ -155,7 +161,9 @@ export function reuseDegradeBatchConfig(batch: CodexDegradeBatch): void {
     inspectBatch: null,
     selectedAccountIds: uniqueIds,
     ...(batch.benchmarkId === "custom" ? { customPrompt: batch.prompt } : {}),
+    ...(batch.benchmarkId === "animation" ? { animationPrompt: batch.prompt } : {}),
   });
+  return true;
 }
 
 export async function syncActiveDegradeFromBackend(backend: BackendClient): Promise<void> {
@@ -359,6 +367,7 @@ export function resetCodexDegradeStoreForTest(): void {
     inspectBatch: null,
     selectedAccountIds: [],
     customPrompt: "",
+    animationPrompt: "",
     starting: false,
     artifacts: {},
     artifactErrors: {},

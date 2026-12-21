@@ -1,6 +1,6 @@
 import "../locales/zh-CN";
-import React, { useEffect, useState } from "react";
-import { Check, Copy, Download, ShieldAlert, ShieldCheck, X } from "lucide-react";
+import React, { useEffect, useRef, useState } from "react";
+import { Check, ChevronLeft, ChevronRight, Copy, Download, ShieldAlert, ShieldCheck, X } from "lucide-react";
 import {
   MoteHaloBadge,
   MoteHaloButton,
@@ -27,6 +27,10 @@ export interface CodexDegradeDetailModalProps {
   readonly hasDegradeTag?: boolean;
   readonly accountExists?: boolean;
   readonly tagBusy?: boolean;
+  readonly navIndex?: number;
+  readonly navTotal?: number;
+  readonly onStepPrev?: () => void;
+  readonly onStepNext?: () => void;
   readonly onToggleDegradeTag?: () => void;
   readonly onCopyText: (text: string) => void;
 }
@@ -42,6 +46,10 @@ export const CodexDegradeDetailModal: React.FC<CodexDegradeDetailModalProps> = (
   hasDegradeTag = false,
   accountExists = true,
   tagBusy = false,
+  navIndex = -1,
+  navTotal = 0,
+  onStepPrev,
+  onStepNext,
   onToggleDegradeTag,
   onCopyText,
 }) => {
@@ -54,11 +62,52 @@ export const CodexDegradeDetailModal: React.FC<CodexDegradeDetailModalProps> = (
     hasHtml ? "preview" : hasTrace ? "trace" : "raw",
   );
   const [copied, setCopied] = useState(false);
+  const copyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const wasOpenRef = useRef(false);
 
   useEffect(() => {
-    setTab(hasHtml ? "preview" : hasTrace ? "trace" : "raw");
     setCopied(false);
-  }, [item?.id, hasHtml, hasTrace]);
+    if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
+  }, [item?.id]);
+
+  useEffect(() => {
+    const justOpened = open && !wasOpenRef.current;
+    wasOpenRef.current = open;
+    if (!open) return;
+    if (justOpened) {
+      setTab(hasHtml ? "preview" : hasTrace ? "trace" : "raw");
+      return;
+    }
+    setTab((prev) => {
+      if (prev === "preview" && hasHtml) return prev;
+      if (prev === "trace" && hasTrace) return prev;
+      if (prev === "html" && hasHtml) return prev;
+      if (prev === "raw") return prev;
+      return hasHtml ? "preview" : hasTrace ? "trace" : "raw";
+    });
+  }, [open, item?.id, hasHtml, hasTrace]);
+
+  useEffect(() => () => {
+    if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
+  }, []);
+
+  useEffect(() => {
+    if (!open || navTotal <= 1) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement | null;
+      const tag = target?.tagName?.toLowerCase();
+      if (tag === "input" || tag === "textarea" || tag === "select" || target?.isContentEditable) return;
+      if (e.key === "ArrowLeft" && onStepPrev) {
+        e.preventDefault();
+        onStepPrev();
+      } else if (e.key === "ArrowRight" && onStepNext) {
+        e.preventDefault();
+        onStepNext();
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [open, navTotal, onStepPrev, onStepNext]);
 
   const effectiveTab =
     tab === "preview" && !hasHtml
@@ -80,7 +129,8 @@ export const CodexDegradeDetailModal: React.FC<CodexDegradeDetailModalProps> = (
     if (!copySource) return;
     onCopyText(copySource);
     setCopied(true);
-    setTimeout(() => setCopied(false), 1500);
+    if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
+    copyTimerRef.current = setTimeout(() => setCopied(false), 1500);
   };
 
   const handleExportHtml = () => {
@@ -181,7 +231,7 @@ export const CodexDegradeDetailModal: React.FC<CodexDegradeDetailModalProps> = (
       customHeader={customHeader}
       tier="lightbox"
       size="xl"
-      maxWidth="min(1200px, 96vw)"
+      maxWidth="min(1240px, 96vw)"
       fixedHeight="min(860px, 94vh)"
       surfaceStyle={{ maxHeight: "94vh" }}
       scrollable={false}
@@ -241,9 +291,44 @@ export const CodexDegradeDetailModal: React.FC<CodexDegradeDetailModalProps> = (
           ) : (
             <div className="flex-1" />
           )}
-          <MoteHaloButton size="sm" variant="primary" className="shrink-0" onClick={onClose}>
-            {t("codex:degrade.detail.close")}
-          </MoteHaloButton>
+          <div className="flex shrink-0 items-center gap-2">
+            {navTotal > 1 && navIndex >= 0 && (
+              <div
+                title={t("codex:degrade.detail.navTitle")}
+                className="inline-flex h-8 items-center gap-0.5 rounded-[10px] px-0.5"
+                style={{ backgroundColor: "var(--motehalo-surface-subtle)", border: "1px solid var(--motehalo-border)" }}
+              >
+                <button
+                  type="button"
+                  data-testid="codex-degrade-detail-prev"
+                  aria-label={t("codex:degrade.detail.prevAria")}
+                  disabled={!onStepPrev}
+                  onClick={onStepPrev}
+                  className="motehalo-focus-ring inline-flex h-[26px] w-[26px] cursor-pointer items-center justify-center rounded-[7px] transition-colors hover:bg-[var(--motehalo-surface)] disabled:cursor-not-allowed disabled:opacity-35"
+                  style={{ color: "var(--motehalo-text-secondary)" }}
+                >
+                  <ChevronLeft size={13} />
+                </button>
+                <span className="min-w-[34px] text-center font-mono text-[11px] font-medium tabular-nums" style={{ color: "var(--motehalo-text-secondary)" }}>
+                  {navIndex + 1}/{navTotal}
+                </span>
+                <button
+                  type="button"
+                  data-testid="codex-degrade-detail-next"
+                  aria-label={t("codex:degrade.detail.nextAria")}
+                  disabled={!onStepNext}
+                  onClick={onStepNext}
+                  className="motehalo-focus-ring inline-flex h-[26px] w-[26px] cursor-pointer items-center justify-center rounded-[7px] transition-colors hover:bg-[var(--motehalo-surface)] disabled:cursor-not-allowed disabled:opacity-35"
+                  style={{ color: "var(--motehalo-text-secondary)" }}
+                >
+                  <ChevronRight size={13} />
+                </button>
+              </div>
+            )}
+            <MoteHaloButton size="sm" variant="primary" className="shrink-0" onClick={onClose}>
+              {t("codex:degrade.detail.close")}
+            </MoteHaloButton>
+          </div>
         </div>
       }
     >

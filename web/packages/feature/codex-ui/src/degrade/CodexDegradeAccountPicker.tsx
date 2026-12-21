@@ -51,6 +51,10 @@ export const CodexDegradeAccountPicker: React.FC<{
     }
     return counts;
   }, [eligibleAccounts, privacyMode]);
+  const matchesPreset = (ids: readonly string[]) =>
+    ids.length > 0 && selectedIds.length === ids.length && ids.every((id) => selectedSet.has(id));
+  const nonDegradedActive = matchesPreset(nonDegradedIds);
+  const fullQuotaActive = matchesPreset(fullQuotaIds);
 
   return (
   <div
@@ -66,11 +70,16 @@ export const CodexDegradeAccountPicker: React.FC<{
         {hasAnyTaggedDegraded && nonDegradedIds.length > 0 && (
           <button
             type="button"
+            aria-pressed={nonDegradedActive}
             disabled={starting}
             data-testid="codex-degrade-select-non-degraded"
             onClick={() => onChangeSelectedIds(nonDegradedIds)}
-            className="h-6 cursor-pointer rounded-full px-2 text-[10.5px] font-medium transition-colors hover:bg-[var(--motehalo-surface)]"
-            style={{ color: "var(--motehalo-accent)", border: "1px solid var(--motehalo-border)" }}
+            className="h-6 cursor-pointer rounded-full px-2 text-[10.5px] font-medium transition-colors hover:bg-[var(--motehalo-surface)] disabled:opacity-50"
+            style={{
+              backgroundColor: nonDegradedActive ? "var(--motehalo-accent-soft)" : undefined,
+              color: "var(--motehalo-accent)",
+              border: nonDegradedActive ? "1px solid var(--motehalo-accent-ring)" : "1px solid var(--motehalo-border)",
+            }}
           >
             {t("codex:degrade.picker.excludeTag", { tag: CODEX_DEGRADE_TAG, count: nonDegradedIds.length })}
           </button>
@@ -78,10 +87,15 @@ export const CodexDegradeAccountPicker: React.FC<{
         {fullQuotaIds.length > 0 && (
           <button
             type="button"
+            aria-pressed={fullQuotaActive}
             disabled={starting}
             onClick={() => onChangeSelectedIds(fullQuotaIds)}
-            className="h-6 cursor-pointer rounded-full px-2 text-[10.5px] font-medium transition-colors hover:bg-[var(--motehalo-surface)]"
-            style={{ color: "var(--motehalo-success)", border: "1px solid var(--motehalo-border)" }}
+            className="h-6 cursor-pointer rounded-full px-2 text-[10.5px] font-medium transition-colors hover:bg-[var(--motehalo-surface)] disabled:opacity-50"
+            style={{
+              backgroundColor: fullQuotaActive ? "var(--motehalo-success-soft)" : undefined,
+              color: "var(--motehalo-success)",
+              border: fullQuotaActive ? "1px solid var(--motehalo-success)" : "1px solid var(--motehalo-border)",
+            }}
           >
             {t("codex:degrade.picker.onlyFull", { count: fullQuotaIds.length })}
           </button>
@@ -121,14 +135,15 @@ export const CodexDegradeAccountPicker: React.FC<{
       <Search size={12} className="mr-1.5 shrink-0" style={{ color: "var(--motehalo-text-tertiary)" }} />
       <input
         type="text"
+        disabled={starting}
         data-testid="codex-degrade-account-search"
         value={accountSearch}
         onChange={(e) => onSearchChange(e.target.value)}
         placeholder={t("codex:degrade.picker.searchPlaceholder")}
-        className="h-full min-w-0 flex-1 bg-transparent text-xs outline-none placeholder:text-[var(--motehalo-text-tertiary)]"
+        className="h-full min-w-0 flex-1 bg-transparent text-xs outline-none placeholder:text-[var(--motehalo-text-tertiary)] disabled:opacity-60"
         style={{ color: "var(--motehalo-text-primary)" }}
       />
-      {accountSearch && (
+      {accountSearch && !starting && (
         <button
           type="button"
           aria-label={t("codex:degrade.picker.clearSearchAria")}
@@ -199,6 +214,7 @@ export const CodexDegradeAccountPicker: React.FC<{
                     <span className="truncate">{email}</span>
                     {isDuplicate && (
                       <span
+                        title={t("codex:degrade.picker.dupIdTitle")}
                         className="shrink-0 rounded px-1 font-mono text-[9.5px]"
                         style={{ backgroundColor: "var(--motehalo-surface-hover)", color: "var(--motehalo-text-tertiary)" }}
                       >

@@ -1,7 +1,7 @@
 import "../../locales/zh-CN";
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { t, useAppLocale } from "@motehalo/core-i18n";
-import { Grid2x2, LayoutGrid, ShieldAlert, Square, Tag, X } from "lucide-react";
+import { ArrowLeft, Grid2x2, LayoutGrid, ShieldAlert, Square, Tag, X } from "lucide-react";
 import { useAppEnvironment, useTraceString } from "@motehalo/app-desktop-ipc";
 import { MoteHaloBadge, MoteHaloButton, MoteHaloProgressBar, showMoteHaloToast } from "@motehalo/core-design-system";
 import { maskIdentity, useAIStore } from "@motehalo/ai-sdk";
@@ -9,9 +9,7 @@ import { CODEXTraceKeys } from "../../generated/traceKeys";
 import {
   countCodexDegradeCompleted,
   isCodexDegradeRunning,
-  type CodexDegradeArtifact,
   type CodexDegradeBatch,
-  type CodexDegradeItem,
 } from "../../types";
 import { resolveDegradeBenchmarkForBatch } from "../engine/benchmarks";
 import { CodexDegradeDetailModal } from "../CodexDegradeDetailModal";
@@ -23,7 +21,7 @@ import {
 } from "../engine/degradeTagHelper";
 import type { ModelTraceReport } from "../engine/modeltraceCore";
 import { gradeDegradeReply } from "../engine/scoring";
-import { useCodexDegradeStore } from "../useCodexDegradeStore";
+import { loadDegradeArtifact, useCodexDegradeStore } from "../useCodexDegradeStore";
 import { CodexDegradeItemCard } from "./CodexDegradeItemCard";
 
 function formatCompactTokens(total: number): string {
@@ -38,6 +36,7 @@ const CodexDegradeResultsSummary: React.FC<{
   readonly benchmarkTitle: string;
   readonly running: boolean;
   readonly isActiveBatch: boolean;
+  readonly isHistoryView: boolean;
   readonly doneCount: number;
   readonly totalCount: number;
   readonly pct: number;
@@ -58,13 +57,14 @@ const CodexDegradeResultsSummary: React.FC<{
   readonly onChangeFilter: (next: ResultFilterMode) => void;
   readonly onBatchTag: (ids: readonly string[], mode: "add" | "remove") => void;
   readonly onCancel: () => void;
-  readonly onNewTest: () => void;
+  readonly onBackToHistory: () => void;
   readonly onDismissActive: () => void;
 }> = ({
   batch,
   benchmarkTitle,
   running,
   isActiveBatch,
+  isHistoryView,
   doneCount,
   totalCount,
   pct,
@@ -85,7 +85,7 @@ const CodexDegradeResultsSummary: React.FC<{
   onChangeFilter,
   onBatchTag,
   onCancel,
-  onNewTest,
+  onBackToHistory,
   onDismissActive,
 }) => (
   <div
@@ -97,6 +97,22 @@ const CodexDegradeResultsSummary: React.FC<{
   >
     <div className="flex flex-wrap items-center justify-between gap-2">
       <div className="flex min-w-0 flex-wrap items-center gap-1.5">
+        {isHistoryView && (
+          <button
+            type="button"
+            data-testid="codex-degrade-back-history-btn"
+            onClick={onBackToHistory}
+            className="motehalo-focus-ring mr-0.5 inline-flex h-7 shrink-0 cursor-pointer items-center gap-1 rounded-[7px] px-2 text-[11px] font-medium transition-colors hover:brightness-95"
+            style={{
+              backgroundColor: "var(--motehalo-surface)",
+              color: "var(--motehalo-text-secondary)",
+              border: "1px solid var(--motehalo-border)",
+            }}
+          >
+            <ArrowLeft size={12} />
+            <span>{t("codex:degrade.results.backToHistory")}</span>
+          </button>
+        )}
         <span className="truncate text-[12.5px] font-semibold" style={{ color: "var(--motehalo-text-primary)" }}>
           {benchmarkTitle}
         </span>
@@ -129,6 +145,7 @@ const CodexDegradeResultsSummary: React.FC<{
             type="button"
             data-testid="codex-degrade-density-standard"
             aria-pressed={density === "standard"}
+            title={t("codex:degrade.results.densityStandardTitle")}
             onClick={() => onChangeDensity("standard")}
             className="inline-flex h-[22px] cursor-pointer items-center gap-1 rounded-full px-2 text-[10.5px] font-medium transition-colors"
             style={{
@@ -143,6 +160,7 @@ const CodexDegradeResultsSummary: React.FC<{
             type="button"
             data-testid="codex-degrade-density-compact"
             aria-pressed={density === "compact"}
+            title={t("codex:degrade.results.densityCompactTitle")}
             onClick={() => onChangeDensity("compact")}
             className="inline-flex h-[22px] cursor-pointer items-center gap-1 rounded-full px-2 text-[10.5px] font-medium transition-colors"
             style={{
@@ -165,12 +183,7 @@ const CodexDegradeResultsSummary: React.FC<{
           >
             {batch.status === "cancelling" ? t("codex:degrade.results.cancelling") : t("codex:degrade.results.cancelBtn")}
           </MoteHaloButton>
-        ) : (
-          <MoteHaloButton size="sm" variant="secondary" onClick={onNewTest}>
-            {t("codex:degrade.results.newTestBtn")}
-          </MoteHaloButton>
-        )}
-        {isActiveBatch && !running && (
+        ) : isActiveBatch ? (
           <MoteHaloButton
             size="sm"
             variant="secondary"
@@ -179,7 +192,7 @@ const CodexDegradeResultsSummary: React.FC<{
           >
             {t("codex:degrade.results.dismissBtn")}
           </MoteHaloButton>
-        )}
+        ) : null}
       </div>
     </div>
 
@@ -209,6 +222,7 @@ const CodexDegradeResultsSummary: React.FC<{
                 <button
                   key={pill.id}
                   type="button"
+                  aria-pressed={active}
                   onClick={() => onChangeFilter(pill.id)}
                   className="h-6 cursor-pointer rounded-full px-2.5 text-[10.5px] font-medium tabular-nums transition-colors"
                   style={{
@@ -280,18 +294,20 @@ const CodexDegradeResultsSummary: React.FC<{
 export interface CodexDegradeResultsTabProps {
   readonly batch: CodexDegradeBatch;
   readonly isActiveBatch: boolean;
+  readonly isHistoryView: boolean;
   readonly privacyMode: boolean;
   readonly onCancel: () => void;
-  readonly onNewTest: () => void;
+  readonly onBackToHistory: () => void;
   readonly onDismissActive: () => void;
 }
 
 export const CodexDegradeResultsTab: React.FC<CodexDegradeResultsTabProps> = ({
   batch,
   isActiveBatch,
+  isHistoryView,
   privacyMode,
   onCancel,
-  onNewTest,
+  onBackToHistory,
   onDismissActive,
 }) => {
   useAppLocale();
@@ -300,8 +316,8 @@ export const CodexDegradeResultsTab: React.FC<CodexDegradeResultsTabProps> = ({
   const batchUpdateTags = useAIStore((s) => s.batchUpdateTags);
   const artifacts = useCodexDegradeStore((s) => s.artifacts);
   const [nowMs, setNowMs] = useState(() => Date.now());
-  // @ephemeral-state: 弹窗内 ModelTrace 异步分析命中家族映射（key 为 batchId:itemId）
-  const [traceFamilyMap, setTraceFamilyMap] = useState<Record<string, string | null>>({});
+  // @ephemeral-state: 弹窗内 ModelTrace 异步分析报告映射（key 为 batchId:itemId）
+  const [traceReportMap, setTraceReportMap] = useState<Record<string, ModelTraceReport | null>>({});
   const [tagBusyMap, setTagBusyMap] = useState<Record<string, boolean>>({});
   const [batchTagBusy, setBatchTagBusy] = useState(false);
   const [densityRaw, setDensityRaw] = useTraceString(CODEXTraceKeys.codexDegradeResultDensity);
@@ -309,11 +325,12 @@ export const CodexDegradeResultsTab: React.FC<CodexDegradeResultsTabProps> = ({
   const isCompact = density === "compact";
   // @ephemeral-state: 结果页临时状态筛选
   const [filterMode, setFilterMode] = useState<ResultFilterMode>("all");
-  const [detailState, setDetailState] = useState<{
-    item: CodexDegradeItem;
-    artifact: CodexDegradeArtifact | null;
-    traceReport: ModelTraceReport | null;
-  } | null>(null);
+  const [detailItemId, setDetailItemId] = useState<string | null>(null);
+
+  useEffect(() => {
+    setFilterMode("all");
+    setDetailItemId(null);
+  }, [batch.id]);
 
   const running = isCodexDegradeRunning(batch);
   useEffect(() => {
@@ -330,10 +347,10 @@ export const CodexDegradeResultsTab: React.FC<CodexDegradeResultsTabProps> = ({
     return map;
   }, [codexAccounts]);
 
-  const handleTraceFamilyChange = useCallback((cacheKey: string, family: string | null) => {
-    setTraceFamilyMap((prev) => {
-      if ((prev[cacheKey] ?? null) === family) return prev;
-      return { ...prev, [cacheKey]: family };
+  const handleTraceReportChange = useCallback((cacheKey: string, report: ModelTraceReport | null) => {
+    setTraceReportMap((prev) => {
+      if ((prev[cacheKey] ?? null) === report) return prev;
+      return { ...prev, [cacheKey]: report };
     });
   }, []);
 
@@ -398,20 +415,13 @@ export const CodexDegradeResultsTab: React.FC<CodexDegradeResultsTabProps> = ({
         batch.benchmarkId !== "modeltrace"
           ? gradeDegradeReply(batch.benchmarkId, batch.prompt, raw)
           : null;
-      const traceFam = traceFamilyMap[cacheKey] ?? null;
-      if (
-        isCodexDegradeItemSuspicious(
-          it,
-          batch.model,
-          itemScore,
-          traceFam ? ({ familyPrediction: traceFam } as ModelTraceReport) : null,
-        )
-      ) {
+      const traceReport = traceReportMap[cacheKey] ?? null;
+      if (isCodexDegradeItemSuspicious(it, batch.model, itemScore, traceReport)) {
         out.push(it.accountId);
       }
     }
     return out;
-  }, [batch.id, batch.items, batch.benchmarkId, batch.prompt, batch.model, untaggedBatchIds, artifacts, traceFamilyMap]);
+  }, [batch.id, batch.items, batch.benchmarkId, batch.prompt, batch.model, untaggedBatchIds, artifacts, traceReportMap]);
 
   const doneCount = countCodexDegradeCompleted(batch);
   const totalCount = batch.items.length;
@@ -441,18 +451,39 @@ export const CodexDegradeResultsTab: React.FC<CodexDegradeResultsTabProps> = ({
     return out;
   }, [batch.items, batch.model, suspiciousUntaggedIds]);
 
+  const effectiveFilterMode: ResultFilterMode =
+    (filterMode === "issue" && issueItemIds.size === 0) ||
+    (filterMode === "tagged" && taggedBatchIds.length === 0)
+      ? "all"
+      : filterMode;
+
   const displayedItems = useMemo(() => {
-    if (filterMode === "all") return batch.items;
-    if (filterMode === "completed") return batch.items.filter((it) => it.status === "completed");
-    if (filterMode === "issue") return batch.items.filter((it) => issueItemIds.has(it.id));
+    if (effectiveFilterMode === "all") return batch.items;
+    if (effectiveFilterMode === "completed") return batch.items.filter((it) => it.status === "completed");
+    if (effectiveFilterMode === "issue") return batch.items.filter((it) => issueItemIds.has(it.id));
     return batch.items.filter((it) => hasCodexDegradeTag(accountTagsById.get(it.accountId)));
-  }, [batch.items, filterMode, issueItemIds, accountTagsById]);
+  }, [batch.items, effectiveFilterMode, issueItemIds, accountTagsById]);
+
+  const navigableItems = useMemo(
+    () => displayedItems.filter((it) => it.status === "completed"),
+    [displayedItems],
+  );
+  const detailItem = detailItemId ? batch.items.find((it) => it.id === detailItemId) ?? null : null;
+  const detailCacheKey = detailItem ? `${batch.id}:${detailItem.id}` : "";
+  const detailArtifact = detailCacheKey ? artifacts[detailCacheKey] ?? null : null;
+  const detailTraceReport = detailCacheKey ? traceReportMap[detailCacheKey] ?? null : null;
+  const detailNavIndex = detailItem ? navigableItems.findIndex((it) => it.id === detailItem.id) : -1;
+
+  useEffect(() => {
+    if (!detailItem || detailItem.status !== "completed" || detailArtifact) return;
+    void loadDegradeArtifact(env.backend, batch.id, detailItem.id);
+  }, [env.backend, batch.id, detailItem, detailArtifact]);
 
   const detailScore = useMemo(() => {
-    if (!detailState || batch.benchmarkId === "modeltrace") return null;
-    const reply = detailState.artifact?.rawReply ?? detailState.item.replyPreview ?? "";
+    if (!detailItem || batch.benchmarkId === "modeltrace") return null;
+    const reply = detailArtifact?.rawReply ?? detailItem.replyPreview ?? "";
     return gradeDegradeReply(batch.benchmarkId, batch.prompt, reply);
-  }, [detailState, batch.benchmarkId, batch.prompt]);
+  }, [detailItem, detailArtifact, batch.benchmarkId, batch.prompt]);
 
   return (
     <div className="flex h-full min-h-0 flex-col gap-2 text-xs">
@@ -461,6 +492,7 @@ export const CodexDegradeResultsTab: React.FC<CodexDegradeResultsTabProps> = ({
         benchmarkTitle={benchmark?.title ?? batch.benchmarkId}
         running={running}
         isActiveBatch={isActiveBatch}
+        isHistoryView={isHistoryView}
         doneCount={doneCount}
         totalCount={totalCount}
         pct={pct}
@@ -469,7 +501,7 @@ export const CodexDegradeResultsTab: React.FC<CodexDegradeResultsTabProps> = ({
         totalTokens={totalTokens}
         avgSec={avgSec}
         density={density}
-        filterMode={filterMode}
+        filterMode={effectiveFilterMode}
         completedCount={batch.items.filter((i) => i.status === "completed").length}
         issueCount={issueItemIds.size}
         taggedBatchIds={taggedBatchIds}
@@ -481,16 +513,21 @@ export const CodexDegradeResultsTab: React.FC<CodexDegradeResultsTabProps> = ({
         onChangeFilter={setFilterMode}
         onBatchTag={(ids, mode) => void handleBatchTag(ids, mode)}
         onCancel={onCancel}
-        onNewTest={onNewTest}
+        onBackToHistory={onBackToHistory}
         onDismissActive={onDismissActive}
       />
 
       {displayedItems.length === 0 ? (
         <div
-          className="flex min-h-0 flex-1 items-center justify-center rounded-[12px] text-[11.5px]"
+          className="flex min-h-0 flex-1 flex-col items-center justify-center gap-2 rounded-[12px] text-[11.5px]"
           style={{ backgroundColor: "var(--motehalo-surface-subtle)", color: "var(--motehalo-text-tertiary)" }}
         >
-          {t("codex:degrade.results.noFilteredItems")}
+          <span>{t("codex:degrade.results.noFilteredItems")}</span>
+          {effectiveFilterMode !== "all" && (
+            <MoteHaloButton size="sm" variant="secondary" onClick={() => setFilterMode("all")}>
+              {t("codex:degrade.results.showAllBtn")}
+            </MoteHaloButton>
+          )}
         </div>
       ) : (
         <div
@@ -520,10 +557,8 @@ export const CodexDegradeResultsTab: React.FC<CodexDegradeResultsTabProps> = ({
                 onToggleDegradeTag={(accId, label, taggedNow) =>
                   void handleToggleOneTag(accId, label, taggedNow)
                 }
-                onTraceFamilyChange={handleTraceFamilyChange}
-                onOpenDetail={(it, art, trace) =>
-                  setDetailState({ item: it, artifact: art, traceReport: trace })
-                }
+                onTraceReportChange={handleTraceReportChange}
+                onOpenDetail={(it) => setDetailItemId(it.id)}
               />
             );
           })}
@@ -531,29 +566,33 @@ export const CodexDegradeResultsTab: React.FC<CodexDegradeResultsTabProps> = ({
       )}
 
       <CodexDegradeDetailModal
-        open={Boolean(detailState)}
-        onClose={() => setDetailState(null)}
+        open={Boolean(detailItem)}
+        onClose={() => setDetailItemId(null)}
         accountLabel={
-          detailState
-            ? maskIdentity(detailState.item.accountEmail || detailState.item.accountId, privacyMode)
-            : ""
+          detailItem ? maskIdentity(detailItem.accountEmail || detailItem.accountId, privacyMode) : ""
         }
-        item={detailState?.item ?? null}
-        artifact={detailState?.artifact ?? null}
+        item={detailItem}
+        artifact={detailArtifact}
         score={detailScore}
-        traceReport={detailState?.traceReport ?? null}
-        accountExists={detailState ? accountTagsById.has(detailState.item.accountId) : false}
-        hasDegradeTag={
-          detailState ? hasCodexDegradeTag(accountTagsById.get(detailState.item.accountId)) : false
+        traceReport={detailTraceReport}
+        navIndex={detailNavIndex}
+        navTotal={navigableItems.length}
+        onStepPrev={
+          detailNavIndex > 0 ? () => setDetailItemId(navigableItems[detailNavIndex - 1]!.id) : undefined
         }
-        tagBusy={
-          detailState ? batchTagBusy || Boolean(tagBusyMap[detailState.item.accountId]) : false
+        onStepNext={
+          detailNavIndex >= 0 && detailNavIndex < navigableItems.length - 1
+            ? () => setDetailItemId(navigableItems[detailNavIndex + 1]!.id)
+            : undefined
         }
+        accountExists={detailItem ? accountTagsById.has(detailItem.accountId) : false}
+        hasDegradeTag={detailItem ? hasCodexDegradeTag(accountTagsById.get(detailItem.accountId)) : false}
+        tagBusy={detailItem ? batchTagBusy || Boolean(tagBusyMap[detailItem.accountId]) : false}
         onToggleDegradeTag={
-          detailState
+          detailItem
             ? () => {
-                const accId = detailState.item.accountId;
-                const label = maskIdentity(detailState.item.accountEmail || accId, privacyMode);
+                const accId = detailItem.accountId;
+                const label = maskIdentity(detailItem.accountEmail || accId, privacyMode);
                 const taggedNow = hasCodexDegradeTag(accountTagsById.get(accId));
                 void handleToggleOneTag(accId, label, taggedNow);
               }

@@ -516,7 +516,7 @@ describe("Codex 降智检测与浮窗交互", () => {
     fireEvent.click(iframe.parentElement!);
     const detailModal = await waitFor(() => screen.getByTestId("codex-degrade-detail-modal"));
     expect(detailModal).toBeTruthy();
-    expect(detailModal.style.maxWidth).toBe("min(1200px, 96vw)");
+    expect(detailModal.style.maxWidth).toBe("min(1240px, 96vw)");
     expect(detailModal.style.height).toBe("min(860px, 94vh)");
     expect(detailModal.style.maxHeight).toBe("94vh");
 
@@ -797,5 +797,297 @@ describe("Codex 降智检测与浮窗交互", () => {
     expect(card.textContent).toContain("128");
     expect(card.textContent).toContain("重路由 gpt-6.3-astra→gpt-6.2-sol");
     expect(card.textContent).toContain("<!doctype html>");
+  });
+
+  it("locks dialog dimensions across setup/history/results and keeps History tab active with back button when viewing records", async () => {
+    const historyBatch: CodexDegradeBatch = {
+      id: "99999999-9999-4999-8999-999999999901",
+      revision: 1,
+      createdAt: Date.now() - 60_000,
+      status: "completed",
+      finishedAt: Date.now() - 50_000,
+      benchmarkId: "milk",
+      prompt: "milk",
+      model: "gpt-6.2-astra",
+      effort: "high",
+      concurrency: 1,
+      refreshAfter: false,
+      transport: "cli-sandbox",
+      items: [
+        {
+          id: "99999999-9999-4999-8999-999999999911",
+          accountId: "acc-hist-1",
+          accountEmail: "hist@example.com",
+          planType: "team",
+          status: "completed",
+          hasHtml: false,
+          replyPreview: "46.24 inches",
+          startedAt: Date.now() - 59_000,
+          finishedAt: Date.now() - 55_000,
+        },
+        {
+          id: "99999999-9999-4999-8999-999999999912",
+          accountId: "acc-hist-2",
+          accountEmail: "hist2@example.com",
+          planType: "free",
+          status: "cancelled",
+          hasHtml: false,
+          startedAt: Date.now() - 54_000,
+          finishedAt: Date.now() - 50_000,
+        },
+      ],
+    };
+    const activeBatch: CodexDegradeBatch = {
+      id: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+      revision: 1,
+      createdAt: Date.now() - 10_000,
+      status: "completed",
+      finishedAt: Date.now() - 5_000,
+      benchmarkId: "animation",
+      prompt: "pelican",
+      model: "gpt-6.3-astra",
+      effort: "medium",
+      concurrency: 1,
+      refreshAfter: false,
+      transport: "cli-sandbox",
+      items: [
+        {
+          id: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+          accountId: "acc-deg-1",
+          accountEmail: "tester@example.com",
+          planType: "team",
+          status: "completed",
+          hasHtml: false,
+          replyPreview: "ok",
+          startedAt: Date.now() - 9_000,
+          finishedAt: Date.now() - 5_000,
+        },
+      ],
+    };
+    let activeResp: CodexDegradeBatch | null = null;
+    const { backend, traceManager } = createTestEnv((method) => {
+      if (method === "codex.degradeActive") return { batch: activeResp };
+      if (method === "codex.degradeHistory") {
+        return {
+          items: [
+            {
+              id: historyBatch.id,
+              createdAt: historyBatch.createdAt,
+              finishedAt: historyBatch.finishedAt,
+              status: historyBatch.status,
+              benchmarkId: historyBatch.benchmarkId,
+              model: historyBatch.model,
+              effort: historyBatch.effort,
+              total: 2,
+              completed: 1,
+              failed: 0,
+            },
+          ],
+          hasMore: false,
+          total: 1,
+        };
+      }
+      if (method === "codex.degradeGetBatch") return historyBatch;
+      if (method === "codex.degradeArtifact") return { rawReply: "46.24 inches" };
+      return undefined;
+    });
+
+    openDegradeFromToolbar();
+    const { unmount } = render(
+      <AppEnvironmentProvider value={{ backend, traceManager }}>
+        <AIStoreBoundary>
+          <CodexDegradeHost />
+        </AIStoreBoundary>
+      </AppEnvironmentProvider>,
+    );
+
+    const dialog = await waitFor(() => screen.getByTestId("codex-degrade-dialog"));
+    const expectLockedFrame = () => {
+      expect(dialog.style.maxWidth).toBe("min(1240px, 96vw)");
+      expect(dialog.style.height).toBe("min(860px, 94vh)");
+      expect(dialog.style.maxHeight).toBe("94vh");
+    };
+    expectLockedFrame();
+
+    // 1. 切到检测记录并点击查看（active 为空时）：保持检测记录高亮、不增删 Tab、不出现重复「新建检测」
+    fireEvent.click(screen.getByTestId("codex-degrade-tab-history"));
+    expectLockedFrame();
+    const historyRow = await waitFor(() => screen.getByTestId(`codex-degrade-history-${historyBatch.id}`));
+    fireEvent.click(historyRow);
+
+    const backBtn = await waitFor(() => screen.getByTestId("codex-degrade-back-history-btn"));
+    expectLockedFrame();
+    expect(screen.getByTestId("codex-degrade-tab-history").getAttribute("aria-selected")).toBe("true");
+    expect(screen.getByTestId("codex-degrade-tab-setup").getAttribute("aria-selected")).toBe("false");
+    expect(screen.queryByTestId("codex-degrade-tab-results")).toBeNull();
+    expect(screen.queryAllByRole("button", { name: "新建检测" }).length).toBe(0);
+    expect(screen.getAllByRole("tab", { name: "新建检测" }).length).toBe(1);
+
+    // 2. 点击「返回记录」回到列表
+    fireEvent.click(backBtn);
+    await waitFor(() => screen.getByTestId(`codex-degrade-history-${historyBatch.id}`));
+    expect(screen.queryByTestId("codex-degrade-back-history-btn")).toBeNull();
+
+    // 3. 再次钻取历史后，直接点顶栏「检测记录」同样回到列表
+    fireEvent.click(screen.getByTestId(`codex-degrade-history-${historyBatch.id}`));
+    await waitFor(() => screen.getByTestId("codex-degrade-back-history-btn"));
+    fireEvent.click(screen.getByTestId("codex-degrade-tab-history"));
+    await waitFor(() => screen.getByTestId(`codex-degrade-history-${historyBatch.id}`));
+
+    unmount();
+
+    // 4. 存在 active 批次时查看另一条历史记录：「当前结果」保留自身标签与计数，「检测记录」保持高亮
+    resetCodexDegradeStoreForTest();
+    activeResp = activeBatch;
+    openDegradeFromToolbar();
+    render(
+      <AppEnvironmentProvider value={{ backend, traceManager }}>
+        <AIStoreBoundary>
+          <CodexDegradeHost />
+        </AIStoreBoundary>
+      </AppEnvironmentProvider>,
+    );
+    await waitFor(() => screen.getByTestId("codex-degrade-tab-results"));
+    fireEvent.click(screen.getByTestId("codex-degrade-tab-history"));
+    fireEvent.click(await waitFor(() => screen.getByTestId(`codex-degrade-history-${historyBatch.id}`)));
+    await waitFor(() => screen.getByTestId("codex-degrade-back-history-btn"));
+    const resultsTab = screen.getByTestId("codex-degrade-tab-results");
+    expect(resultsTab.textContent).toContain("当前结果");
+    expect(resultsTab.textContent).toContain("1");
+    expect(resultsTab.getAttribute("aria-selected")).toBe("false");
+    expect(screen.getByTestId("codex-degrade-tab-history").getAttribute("aria-selected")).toBe("true");
+    fireEvent.click(resultsTab);
+    await waitFor(() => screen.getByTestId("codex-degrade-card-acc-deg-1"));
+    expect(resultsTab.getAttribute("aria-selected")).toBe("true");
+    expect(screen.queryByTestId("codex-degrade-back-history-btn")).toBeNull();
+  });
+
+  it("isolates animation/custom prompts, hides minimize without active batch, supports detail prev/next with tab persistence, and guards history reuse while running", async () => {
+    const batchTwo: CodexDegradeBatch = {
+      id: "cccccccc-cccc-4ccc-8ccc-cccccccccccc",
+      revision: 1,
+      createdAt: Date.now() - 20_000,
+      status: "completed",
+      finishedAt: Date.now() - 10_000,
+      benchmarkId: "animation",
+      prompt: "Pelican",
+      model: "gpt-6.2-sol",
+      effort: "high",
+      concurrency: 1,
+      refreshAfter: false,
+      transport: "cli-sandbox",
+      items: [
+        {
+          id: "it-a",
+          accountId: "acc-a",
+          accountEmail: "a@example.com",
+          planType: "team",
+          status: "completed",
+          hasHtml: true,
+          replyPreview: "<html><body>A</body></html>",
+          startedAt: Date.now() - 19_000,
+          finishedAt: Date.now() - 15_000,
+        },
+        {
+          id: "it-b",
+          accountId: "acc-b",
+          accountEmail: "b@example.com",
+          planType: "team",
+          status: "completed",
+          hasHtml: true,
+          replyPreview: "<html><body>B</body></html>",
+          startedAt: Date.now() - 14_000,
+          finishedAt: Date.now() - 10_000,
+        },
+      ],
+    };
+    const { backend, traceManager, callMock } = createTestEnv((method, params) => {
+      if (method === "codex.degradeActive") return { batch: null };
+      if (method === "codex.degradeHistory") {
+        return {
+          items: [
+            {
+              id: batchTwo.id,
+              createdAt: batchTwo.createdAt,
+              finishedAt: batchTwo.finishedAt,
+              status: batchTwo.status,
+              benchmarkId: batchTwo.benchmarkId,
+              model: batchTwo.model,
+              effort: batchTwo.effort,
+              total: 2,
+              completed: 2,
+              failed: 0,
+            },
+          ],
+          hasMore: false,
+          total: 1,
+        };
+      }
+      if (method === "codex.degradeGetBatch") return batchTwo;
+      if (method === "codex.degradeArtifact") {
+        const req = params as { itemId: string };
+        return req.itemId === "it-a"
+          ? { rawReply: "A", html: "<html><body>ITEM_A_HTML</body></html>" }
+          : { rawReply: "B", html: "<html><body>ITEM_B_HTML</body></html>" };
+      }
+      if (method === "codex.degradeRetentionSet") {
+        const req = params as { days: number };
+        return { days: req.days };
+      }
+      return undefined;
+    });
+
+    openDegradeFromToolbar();
+    render(
+      <AppEnvironmentProvider value={{ backend, traceManager }}>
+        <AIStoreBoundary>
+          <CodexDegradeHost />
+        </AIStoreBoundary>
+      </AppEnvironmentProvider>,
+    );
+
+    // 1. 无 active 批次时隐藏「最小化到浮窗」按钮
+    await waitFor(() => screen.getByTestId("codex-degrade-dialog"));
+    expect(screen.queryByTestId("codex-degrade-minimize-btn")).toBeNull();
+
+    // 2. 编辑动画题提示词不会覆盖自定义题提示词，且支持一键恢复默认
+    const promptInput = screen.getByTestId("codex-degrade-prompt-input") as HTMLTextAreaElement;
+    const defaultAnimPrompt = promptInput.value;
+    fireEvent.change(promptInput, { target: { value: "My edited pelican" } });
+    expect(screen.getByTestId("codex-degrade-reset-prompt")).toBeTruthy();
+
+    fireEvent.click(screen.getByTestId("codex-degrade-bench-custom"));
+    expect((screen.getByTestId("codex-degrade-prompt-input") as HTMLTextAreaElement).value).toBe("");
+    fireEvent.change(screen.getByTestId("codex-degrade-prompt-input"), { target: { value: "My custom prompt" } });
+
+    fireEvent.click(screen.getByTestId("codex-degrade-bench-animation"));
+    expect((screen.getByTestId("codex-degrade-prompt-input") as HTMLTextAreaElement).value).toBe("My edited pelican");
+    fireEvent.click(screen.getByTestId("codex-degrade-reset-prompt"));
+    expect((screen.getByTestId("codex-degrade-prompt-input") as HTMLTextAreaElement).value).toBe(defaultAnimPrompt);
+
+    // 3. 检测记录页保留天数输入框支持 Enter 保存
+    fireEvent.click(screen.getByTestId("codex-degrade-tab-history"));
+    const daysInput = await waitFor(() => screen.getByLabelText("历史保留天数"));
+    fireEvent.change(daysInput, { target: { value: "14" } });
+    fireEvent.keyDown(daysInput, { key: "Enter" });
+    await waitFor(() => {
+      expect(callMock).toHaveBeenCalledWith("codex.degradeRetentionSet", { days: 14 });
+    });
+
+    // 4. 详情灯箱支持 Prev/Next 与键盘 ← / → 切换，且保留当前「HTML 源码」页签
+    fireEvent.click(await waitFor(() => screen.getByTestId(`codex-degrade-history-${batchTwo.id}`)));
+    const cardA = await waitFor(() => screen.getByTestId("codex-degrade-card-acc-a"));
+    await waitFor(() => expect(cardA.querySelector("iframe")).toBeTruthy());
+    fireEvent.click(cardA.querySelector("iframe")!.parentElement!);
+    const modal = await waitFor(() => screen.getByTestId("codex-degrade-detail-modal"));
+    fireEvent.click(screen.getByTestId("codex-degrade-detail-tab-html"));
+    await waitFor(() => expect(modal.querySelector("pre")?.textContent).toContain("ITEM_A_HTML"));
+
+    fireEvent.click(screen.getByTestId("codex-degrade-detail-next"));
+    await waitFor(() => expect(modal.querySelector("pre")?.textContent).toContain("ITEM_B_HTML"));
+    expect(screen.getByTestId("codex-degrade-detail-tab-html").getAttribute("aria-selected")).toBe("true");
+
+    fireEvent.keyDown(window, { key: "ArrowLeft" });
+    await waitFor(() => expect(modal.querySelector("pre")?.textContent).toContain("ITEM_A_HTML"));
   });
 });
