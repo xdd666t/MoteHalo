@@ -516,9 +516,9 @@ describe("Codex 降智检测与浮窗交互", () => {
     fireEvent.click(iframe.parentElement!);
     const detailModal = await waitFor(() => screen.getByTestId("codex-degrade-detail-modal"));
     expect(detailModal).toBeTruthy();
-    expect(detailModal.style.maxWidth).toBe("min(1240px, 96vw)");
-    expect(detailModal.style.height).toBe("min(860px, 94vh)");
-    expect(detailModal.style.maxHeight).toBe("94vh");
+    expect(detailModal.style.maxWidth).toBe("min(1040px, 90vw)");
+    expect(detailModal.style.height).toBe("min(680px, 86vh)");
+    expect(detailModal.style.maxHeight).toBe("86vh");
 
     // 验证 Tab 已移入弹窗顶栏中央，预览 iframe 启用一屏自适应且保留不透明沙盒
     const headerTabs = screen.getByTestId("codex-degrade-detail-tabs");
@@ -540,15 +540,15 @@ describe("Codex 降智检测与浮窗交互", () => {
     // 验证结果页支持标准(3×2) / 紧凑(4×2)密度切换且持久化到 OperationTrace
     fireEvent.click(detailModal.querySelector('button[aria-label="关闭"]')!);
     const resultsDialog = await waitFor(() => screen.getByTestId("codex-degrade-dialog"));
-    expect(resultsDialog.style.maxWidth).toBe("min(1240px, 96vw)");
-    expect(resultsDialog.style.height).toBe("min(860px, 94vh)");
+    expect(resultsDialog.style.maxWidth).toBe("min(1040px, 90vw)");
+    expect(resultsDialog.style.height).toBe("min(680px, 86vh)");
     const grid = screen.getByTestId("codex-degrade-results-grid");
     expect(grid.getAttribute("data-density")).toBe("standard");
-    expect(grid.style.gridTemplateColumns).toContain("350px");
+    expect(grid.style.gridTemplateColumns).toContain("300px");
     fireEvent.click(screen.getByTestId("codex-degrade-density-compact"));
     expect(traceManager.get("codex.degrade_result_density")).toBe("compact");
     expect(grid.getAttribute("data-density")).toBe("compact");
-    expect(grid.style.gridTemplateColumns).toContain("260px");
+    expect(grid.style.gridTemplateColumns).toContain("225px");
   });
 
   it("tags degraded accounts with 降智 in one click, clears tags, and excludes 降智 in Config popover", async () => {
@@ -685,6 +685,10 @@ describe("Codex 降智检测与浮窗交互", () => {
 
     // 1. 客观判题失败的 acc-bad 会出现在「异常项打『降智』」快捷按钮中，一键打标
     const suspectBtn = await waitFor(() => screen.getByTestId("codex-degrade-tag-suspicious-btn"));
+    const tagSummaryRow = screen.getByTestId("codex-degrade-summary-row");
+    expect(tagSummaryRow.contains(suspectBtn)).toBe(true);
+    expect(tagSummaryRow.contains(screen.getByTestId("codex-degrade-tag-all-btn"))).toBe(true);
+    expect(tagSummaryRow.contains(screen.getByTestId("codex-degrade-density-standard"))).toBe(true);
     expect(suspectBtn.textContent).toContain("1");
     fireEvent.click(suspectBtn);
 
@@ -903,9 +907,9 @@ describe("Codex 降智检测与浮窗交互", () => {
 
     const dialog = await waitFor(() => screen.getByTestId("codex-degrade-dialog"));
     const expectLockedFrame = () => {
-      expect(dialog.style.maxWidth).toBe("min(1240px, 96vw)");
-      expect(dialog.style.height).toBe("min(860px, 94vh)");
-      expect(dialog.style.maxHeight).toBe("94vh");
+      expect(dialog.style.maxWidth).toBe("min(1040px, 90vw)");
+      expect(dialog.style.height).toBe("min(680px, 86vh)");
+      expect(dialog.style.maxHeight).toBe("86vh");
     };
     expectLockedFrame();
 
@@ -922,6 +926,10 @@ describe("Codex 降智检测与浮窗交互", () => {
     expect(screen.queryByTestId("codex-degrade-tab-results")).toBeNull();
     expect(screen.queryAllByRole("button", { name: "新建检测" }).length).toBe(0);
     expect(screen.getAllByRole("tab", { name: "新建检测" }).length).toBe(1);
+    const summaryRow = screen.getByTestId("codex-degrade-summary-row");
+    expect(summaryRow.contains(screen.getByTestId("codex-degrade-density-standard"))).toBe(true);
+    expect(summaryRow.contains(screen.getByRole("button", { name: /全部/ }))).toBe(true);
+    expect(summaryRow.contains(screen.getByRole("button", { name: /已完成/ }))).toBe(true);
 
     // 2. 点击「返回记录」回到列表
     fireEvent.click(backBtn);

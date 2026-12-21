@@ -87,209 +87,217 @@ const CodexDegradeResultsSummary: React.FC<{
   onCancel,
   onBackToHistory,
   onDismissActive,
-}) => (
-  <div
-    className="flex flex-col gap-1.5 rounded-[11px] px-3 py-2"
-    style={{
-      backgroundColor: "var(--motehalo-surface-subtle)",
-      border: "1px solid var(--motehalo-border)",
-    }}
-  >
-    <div className="flex flex-wrap items-center justify-between gap-2">
-      <div className="flex min-w-0 flex-wrap items-center gap-1.5">
-        {isHistoryView && (
-          <button
-            type="button"
-            data-testid="codex-degrade-back-history-btn"
-            onClick={onBackToHistory}
-            className="motehalo-focus-ring mr-0.5 inline-flex h-7 shrink-0 cursor-pointer items-center gap-1 rounded-[7px] px-2 text-[11px] font-medium transition-colors hover:brightness-95"
-            style={{
-              backgroundColor: "var(--motehalo-surface)",
-              color: "var(--motehalo-text-secondary)",
-              border: "1px solid var(--motehalo-border)",
-            }}
-          >
-            <ArrowLeft size={12} />
-            <span>{t("codex:degrade.results.backToHistory")}</span>
-          </button>
-        )}
-        <span className="truncate text-[12.5px] font-semibold" style={{ color: "var(--motehalo-text-primary)" }}>
-          {benchmarkTitle}
-        </span>
-        <MoteHaloBadge tone="neutral">{batch.model}</MoteHaloBadge>
-        <MoteHaloBadge tone="neutral">{batch.effort}</MoteHaloBadge>
-        <MoteHaloBadge tone={running ? "accent" : failedCount > 0 ? "warning" : "success"}>
-          {doneCount}/{totalCount} · {pct}% · {running ? t("codex:degrade.results.statusRunning") : batch.status === "cancelled" ? t("codex:degrade.results.statusCancelled") : t("codex:degrade.results.statusCompleted")}
-        </MoteHaloBadge>
-        {runningCount > 0 && <MoteHaloBadge tone="accent">{t("codex:degrade.results.kpiRunning", { count: runningCount })}</MoteHaloBadge>}
-        {totalTokens > 0 && (
-          <span className="font-mono text-[10.5px] tabular-nums" style={{ color: "var(--motehalo-text-tertiary)" }}>
-            {t("codex:degrade.results.kpiTokens", { tokens: formatCompactTokens(totalTokens) })}
-          </span>
-        )}
-        {avgSec && (
-          <span className="font-mono text-[10.5px] tabular-nums" style={{ color: "var(--motehalo-text-tertiary)" }}>
-            {t("codex:degrade.results.kpiAvgTime", { sec: avgSec })}
-          </span>
-        )}
-      </div>
-
-      <div className="flex shrink-0 items-center gap-1.5">
-        <div
-          role="group"
-          aria-label={t("codex:degrade.results.densityAria")}
-          className="inline-flex h-7 items-center gap-0.5 rounded-full p-0.5"
-          style={{ backgroundColor: "var(--motehalo-surface)", border: "1px solid var(--motehalo-border)" }}
-        >
-          <button
-            type="button"
-            data-testid="codex-degrade-density-standard"
-            aria-pressed={density === "standard"}
-            title={t("codex:degrade.results.densityStandardTitle")}
-            onClick={() => onChangeDensity("standard")}
-            className="inline-flex h-[22px] cursor-pointer items-center gap-1 rounded-full px-2 text-[10.5px] font-medium transition-colors"
-            style={{
-              backgroundColor: density === "standard" ? "var(--motehalo-accent-soft)" : "transparent",
-              color: density === "standard" ? "var(--motehalo-accent)" : "var(--motehalo-text-secondary)",
-            }}
-          >
-            <LayoutGrid size={10} />
-            {t("codex:degrade.results.densityStandard")}
-          </button>
-          <button
-            type="button"
-            data-testid="codex-degrade-density-compact"
-            aria-pressed={density === "compact"}
-            title={t("codex:degrade.results.densityCompactTitle")}
-            onClick={() => onChangeDensity("compact")}
-            className="inline-flex h-[22px] cursor-pointer items-center gap-1 rounded-full px-2 text-[10.5px] font-medium transition-colors"
-            style={{
-              backgroundColor: density === "compact" ? "var(--motehalo-accent-soft)" : "transparent",
-              color: density === "compact" ? "var(--motehalo-accent)" : "var(--motehalo-text-secondary)",
-            }}
-          >
-            <Grid2x2 size={10} />
-            {t("codex:degrade.results.densityCompact")}
-          </button>
-        </div>
-        {running ? (
-          <MoteHaloButton
-            size="sm"
-            variant="danger"
-            disabled={batch.status === "cancelling"}
-            icon={<Square size={11} />}
-            data-testid="codex-degrade-cancel-btn"
-            onClick={onCancel}
-          >
-            {batch.status === "cancelling" ? t("codex:degrade.results.cancelling") : t("codex:degrade.results.cancelBtn")}
-          </MoteHaloButton>
-        ) : isActiveBatch ? (
-          <MoteHaloButton
-            size="sm"
-            variant="secondary"
-            data-testid="codex-degrade-dismiss-active-btn"
-            onClick={onDismissActive}
-          >
-            {t("codex:degrade.results.dismissBtn")}
-          </MoteHaloButton>
-        ) : null}
-      </div>
-    </div>
-
-    <MoteHaloProgressBar
-      percent={pct}
-      tone={running ? "accent" : failedCount > 0 ? "warning" : "success"}
-      height={3}
-    />
-
-    {(hasFinishedExisting || batch.items.length > 1) && (
+}) => {
+  const hasFilters = batch.items.length > 1;
+  const hasActions = hasFinishedExisting || running || isActiveBatch;
+  return (
+    <div
+      className="flex flex-col gap-1.5 rounded-[11px] px-3 py-2"
+      style={{
+        backgroundColor: "var(--motehalo-surface-subtle)",
+        border: "1px solid var(--motehalo-border)",
+      }}
+    >
       <div
-        className="flex flex-wrap items-center justify-between gap-2 pt-1"
-        style={{ borderTop: "1px solid var(--motehalo-border)" }}
+        data-testid="codex-degrade-summary-row"
+        className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1.5"
       >
-        {batch.items.length > 1 ? (
-          <div className="flex flex-wrap items-center gap-1">
-            {([
-              { id: "all", label: `${t("codex:degrade.results.filterAll")} (${batch.items.length})` },
-              { id: "completed", label: `${t("codex:degrade.results.filterCompleted")} (${completedCount})` },
-              ...(issueCount > 0 ? [{ id: "issue", label: `${t("codex:degrade.results.filterIssue")} (${issueCount})` }] : []),
-              ...(taggedBatchIds.length > 0
-                ? [{ id: "tagged", label: `${t("codex:degrade.results.filterTagged", { tag: CODEX_DEGRADE_TAG })} (${taggedBatchIds.length})` }]
-                : []),
-            ] as readonly { readonly id: ResultFilterMode; readonly label: string }[]).map((pill) => {
-              const active = filterMode === pill.id;
-              return (
-                <button
-                  key={pill.id}
-                  type="button"
-                  aria-pressed={active}
-                  onClick={() => onChangeFilter(pill.id)}
-                  className="h-6 cursor-pointer rounded-full px-2.5 text-[10.5px] font-medium tabular-nums transition-colors"
-                  style={{
-                    backgroundColor: active ? "var(--motehalo-surface)" : "transparent",
-                    color: active ? "var(--motehalo-accent)" : "var(--motehalo-text-secondary)",
-                    border: active ? "1px solid var(--motehalo-accent-ring)" : "1px solid transparent",
-                    boxShadow: active ? "var(--motehalo-shadow-pill)" : undefined,
-                  }}
-                >
-                  {pill.label}
-                </button>
-              );
-            })}
-          </div>
-        ) : (
-          <span className="inline-flex items-center gap-1.5 text-[11px]" style={{ color: "var(--motehalo-text-secondary)" }}>
-            <Tag size={11} style={{ color: "var(--motehalo-danger)" }} />
-            <span>
-              {t("codex:degrade.results.tagQuickLabel", { tag: CODEX_DEGRADE_TAG })}
-              {taggedBatchIds.length > 0 ? t("codex:degrade.results.taggedCount", { count: taggedBatchIds.length }) : ""}
-            </span>
+        <div className="flex min-w-[240px] flex-1 items-center gap-1.5 overflow-hidden">
+          {isHistoryView && (
+            <button
+              type="button"
+              data-testid="codex-degrade-back-history-btn"
+              onClick={onBackToHistory}
+              className="motehalo-focus-ring mr-0.5 inline-flex h-7 shrink-0 cursor-pointer items-center gap-1 rounded-[7px] px-2 text-[11px] font-medium transition-colors hover:brightness-95"
+              style={{
+                backgroundColor: "var(--motehalo-surface)",
+                color: "var(--motehalo-text-secondary)",
+                border: "1px solid var(--motehalo-border)",
+              }}
+            >
+              <ArrowLeft size={12} />
+              <span>{t("codex:degrade.results.backToHistory")}</span>
+            </button>
+          )}
+          <span
+            title={benchmarkTitle}
+            className="min-w-0 truncate text-[12.5px] font-semibold"
+            style={{ color: "var(--motehalo-text-primary)" }}
+          >
+            {benchmarkTitle}
           </span>
-        )}
-        {hasFinishedExisting && (
-          <div className="flex flex-wrap items-center gap-1.5">
-            {suspiciousUntaggedIds.length > 0 && (
-              <MoteHaloButton
-                size="sm"
-                variant="danger"
-                disabled={batchTagBusy}
-                data-testid="codex-degrade-tag-suspicious-btn"
-                icon={<ShieldAlert size={11} />}
-                onClick={() => onBatchTag(suspiciousUntaggedIds, "add")}
-              >
-                {t("codex:degrade.results.tagSuspicious", { tag: CODEX_DEGRADE_TAG, count: suspiciousUntaggedIds.length })}
-              </MoteHaloButton>
-            )}
-            {untaggedBatchIds.length > 0 && (
-              <MoteHaloButton
-                size="sm"
-                variant="secondary"
-                disabled={batchTagBusy}
-                data-testid="codex-degrade-tag-all-btn"
-                icon={<Tag size={11} />}
-                onClick={() => onBatchTag(untaggedBatchIds, "add")}
-              >
-                {untaggedBatchIds.length === 1 ? t("codex:degrade.results.tagOne", { tag: CODEX_DEGRADE_TAG }) : t("codex:degrade.results.tagAll", { tag: CODEX_DEGRADE_TAG, count: untaggedBatchIds.length })}
-              </MoteHaloButton>
-            )}
-            {taggedBatchIds.length > 0 && (
-              <MoteHaloButton
-                size="sm"
-                variant="secondary"
-                disabled={batchTagBusy}
-                data-testid="codex-degrade-clear-tags-btn"
-                icon={<X size={11} />}
-                onClick={() => onBatchTag(taggedBatchIds, "remove")}
-              >
-                {t("codex:degrade.results.clearTags", { tag: CODEX_DEGRADE_TAG, count: taggedBatchIds.length })}
-              </MoteHaloButton>
-            )}
+          <MoteHaloBadge tone="neutral" className="shrink-0">{batch.model}</MoteHaloBadge>
+          <MoteHaloBadge tone="neutral" className="shrink-0">{batch.effort}</MoteHaloBadge>
+          <MoteHaloBadge tone={running ? "accent" : failedCount > 0 ? "warning" : "success"} className="shrink-0">
+            {doneCount}/{totalCount} · {pct}% · {running ? t("codex:degrade.results.statusRunning") : batch.status === "cancelled" ? t("codex:degrade.results.statusCancelled") : t("codex:degrade.results.statusCompleted")}
+          </MoteHaloBadge>
+          {runningCount > 0 && <MoteHaloBadge tone="accent" className="shrink-0">{t("codex:degrade.results.kpiRunning", { count: runningCount })}</MoteHaloBadge>}
+          {totalTokens > 0 && (
+            <span className="shrink-0 font-mono text-[10.5px] whitespace-nowrap tabular-nums" style={{ color: "var(--motehalo-text-tertiary)" }}>
+              {t("codex:degrade.results.kpiTokens", { tokens: formatCompactTokens(totalTokens) })}
+            </span>
+          )}
+          {avgSec && (
+            <span className="shrink-0 font-mono text-[10.5px] whitespace-nowrap tabular-nums" style={{ color: "var(--motehalo-text-tertiary)" }}>
+              {t("codex:degrade.results.kpiAvgTime", { sec: avgSec })}
+            </span>
+          )}
+        </div>
+
+        <div className="flex min-w-0 max-w-full flex-wrap items-center gap-1.5">
+          {hasFilters && (
+            <div
+              role="group"
+              className="inline-flex h-7 items-center gap-0.5 rounded-full p-0.5"
+              style={{ backgroundColor: "var(--motehalo-surface)", border: "1px solid var(--motehalo-border)" }}
+            >
+              {([
+                { id: "all", label: `${t("codex:degrade.results.filterAll")} (${batch.items.length})` },
+                { id: "completed", label: `${t("codex:degrade.results.filterCompleted")} (${completedCount})` },
+                ...(issueCount > 0 ? [{ id: "issue", label: `${t("codex:degrade.results.filterIssue")} (${issueCount})` }] : []),
+                ...(taggedBatchIds.length > 0
+                  ? [{ id: "tagged", label: `${t("codex:degrade.results.filterTagged", { tag: CODEX_DEGRADE_TAG })} (${taggedBatchIds.length})` }]
+                  : []),
+              ] as readonly { readonly id: ResultFilterMode; readonly label: string }[]).map((pill) => {
+                const active = filterMode === pill.id;
+                return (
+                  <button
+                    key={pill.id}
+                    type="button"
+                    aria-pressed={active}
+                    onClick={() => onChangeFilter(pill.id)}
+                    className="inline-flex h-[22px] cursor-pointer items-center rounded-full px-2 text-[10.5px] font-medium whitespace-nowrap tabular-nums transition-colors"
+                    style={{
+                      backgroundColor: active ? "var(--motehalo-accent-soft)" : "transparent",
+                      color: active ? "var(--motehalo-accent)" : "var(--motehalo-text-secondary)",
+                    }}
+                  >
+                    {pill.label}
+                  </button>
+                );
+              })}
+            </div>
+          )}
+
+          {hasFilters && (
+            <span aria-hidden="true" className="hidden h-4 w-px shrink-0 lg:inline-block" style={{ backgroundColor: "var(--motehalo-border)" }} />
+          )}
+
+          <div
+            role="group"
+            aria-label={t("codex:degrade.results.densityAria")}
+            className="inline-flex h-7 items-center gap-0.5 rounded-full p-0.5"
+            style={{ backgroundColor: "var(--motehalo-surface)", border: "1px solid var(--motehalo-border)" }}
+          >
+            <button
+              type="button"
+              data-testid="codex-degrade-density-standard"
+              aria-pressed={density === "standard"}
+              title={t("codex:degrade.results.densityStandardTitle")}
+              onClick={() => onChangeDensity("standard")}
+              className="inline-flex h-[22px] cursor-pointer items-center gap-1 rounded-full px-2 text-[10.5px] font-medium whitespace-nowrap transition-colors"
+              style={{
+                backgroundColor: density === "standard" ? "var(--motehalo-accent-soft)" : "transparent",
+                color: density === "standard" ? "var(--motehalo-accent)" : "var(--motehalo-text-secondary)",
+              }}
+            >
+              <LayoutGrid size={10} />
+              {t("codex:degrade.results.densityStandard")}
+            </button>
+            <button
+              type="button"
+              data-testid="codex-degrade-density-compact"
+              aria-pressed={density === "compact"}
+              title={t("codex:degrade.results.densityCompactTitle")}
+              onClick={() => onChangeDensity("compact")}
+              className="inline-flex h-[22px] cursor-pointer items-center gap-1 rounded-full px-2 text-[10.5px] font-medium whitespace-nowrap transition-colors"
+              style={{
+                backgroundColor: density === "compact" ? "var(--motehalo-accent-soft)" : "transparent",
+                color: density === "compact" ? "var(--motehalo-accent)" : "var(--motehalo-text-secondary)",
+              }}
+            >
+              <Grid2x2 size={10} />
+              {t("codex:degrade.results.densityCompact")}
+            </button>
           </div>
-        )}
+
+          {hasActions && (
+            <span aria-hidden="true" className="hidden h-4 w-px shrink-0 lg:inline-block" style={{ backgroundColor: "var(--motehalo-border)" }} />
+          )}
+
+          {hasFinishedExisting && suspiciousUntaggedIds.length > 0 && (
+            <MoteHaloButton
+              size="sm"
+              variant="danger"
+              className="h-7 rounded-[7px] px-2 text-[11px] whitespace-nowrap"
+              disabled={batchTagBusy}
+              data-testid="codex-degrade-tag-suspicious-btn"
+              icon={<ShieldAlert size={11} />}
+              onClick={() => onBatchTag(suspiciousUntaggedIds, "add")}
+            >
+              {t("codex:degrade.results.tagSuspicious", { tag: CODEX_DEGRADE_TAG, count: suspiciousUntaggedIds.length })}
+            </MoteHaloButton>
+          )}
+          {hasFinishedExisting && untaggedBatchIds.length > 0 && (
+            <MoteHaloButton
+              size="sm"
+              variant="secondary"
+              className="h-7 rounded-[7px] px-2 text-[11px] whitespace-nowrap"
+              disabled={batchTagBusy}
+              data-testid="codex-degrade-tag-all-btn"
+              icon={<Tag size={11} />}
+              onClick={() => onBatchTag(untaggedBatchIds, "add")}
+            >
+              {untaggedBatchIds.length === 1 ? t("codex:degrade.results.tagOne", { tag: CODEX_DEGRADE_TAG }) : t("codex:degrade.results.tagAll", { tag: CODEX_DEGRADE_TAG, count: untaggedBatchIds.length })}
+            </MoteHaloButton>
+          )}
+          {hasFinishedExisting && taggedBatchIds.length > 0 && (
+            <MoteHaloButton
+              size="sm"
+              variant="secondary"
+              className="h-7 rounded-[7px] px-2 text-[11px] whitespace-nowrap"
+              disabled={batchTagBusy}
+              data-testid="codex-degrade-clear-tags-btn"
+              icon={<X size={11} />}
+              onClick={() => onBatchTag(taggedBatchIds, "remove")}
+            >
+              {t("codex:degrade.results.clearTags", { tag: CODEX_DEGRADE_TAG, count: taggedBatchIds.length })}
+            </MoteHaloButton>
+          )}
+          {running ? (
+            <MoteHaloButton
+              size="sm"
+              variant="danger"
+              className="h-7 rounded-[7px] px-2 text-[11px] whitespace-nowrap"
+              disabled={batch.status === "cancelling"}
+              icon={<Square size={11} />}
+              data-testid="codex-degrade-cancel-btn"
+              onClick={onCancel}
+            >
+              {batch.status === "cancelling" ? t("codex:degrade.results.cancelling") : t("codex:degrade.results.cancelBtn")}
+            </MoteHaloButton>
+          ) : isActiveBatch ? (
+            <MoteHaloButton
+              size="sm"
+              variant="secondary"
+              className="h-7 rounded-[7px] px-2 text-[11px] whitespace-nowrap"
+              data-testid="codex-degrade-dismiss-active-btn"
+              onClick={onDismissActive}
+            >
+              {t("codex:degrade.results.dismissBtn")}
+            </MoteHaloButton>
+          ) : null}
+        </div>
       </div>
-    )}
-  </div>
-);
+
+      <MoteHaloProgressBar
+        percent={pct}
+        tone={running ? "accent" : failedCount > 0 ? "warning" : "success"}
+        height={3}
+      />
+    </div>
+  );
+};
 
 export interface CodexDegradeResultsTabProps {
   readonly batch: CodexDegradeBatch;
@@ -535,7 +543,7 @@ export const CodexDegradeResultsTab: React.FC<CodexDegradeResultsTabProps> = ({
           data-density={density}
           className="grid min-h-0 flex-1 overflow-y-auto pr-0.5"
           style={{
-            gridTemplateColumns: isCompact ? "repeat(auto-fill, minmax(260px, 1fr))" : "repeat(auto-fill, minmax(350px, 1fr))",
+            gridTemplateColumns: isCompact ? "repeat(auto-fill, minmax(225px, 1fr))" : "repeat(auto-fill, minmax(300px, 1fr))",
             gap: isCompact ? "8px" : "10px",
             alignContent: "start",
           }}

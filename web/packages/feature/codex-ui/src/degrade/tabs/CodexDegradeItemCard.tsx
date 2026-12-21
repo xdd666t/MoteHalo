@@ -157,7 +157,7 @@ export const CodexDegradeItemCard: React.FC<CodexDegradeItemCardProps> = ({
           : "var(--motehalo-border)";
 
   const isCompact = density === "compact";
-  const previewHeightCls = isCompact ? "h-[148px]" : "h-[168px]";
+  const previewHeightCls = isCompact ? "h-[140px]" : "h-[152px]";
   const tokenText = item.usage?.totalTokens
     ? isCompact && item.usage.totalTokens >= 1000
       ? `${(item.usage.totalTokens / 1000).toFixed(1)}k`

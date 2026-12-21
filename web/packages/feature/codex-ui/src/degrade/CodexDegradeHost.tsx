@@ -432,9 +432,9 @@ export const CodexDegradeHost: React.FC = () => {
         customHeader={customHeader}
         size="xl"
         tier="modal"
-        maxWidth="min(1240px, 96vw)"
-        fixedHeight="min(860px, 94vh)"
-        surfaceStyle={{ maxHeight: "94vh" }}
+        maxWidth="min(1040px, 90vw)"
+        fixedHeight="min(680px, 86vh)"
+        surfaceStyle={{ maxHeight: "86vh" }}
         scrollable={false}
         bodyClassName="flex min-h-0 flex-1 flex-col overflow-hidden px-4 py-3"
         testId="codex-degrade-dialog"
