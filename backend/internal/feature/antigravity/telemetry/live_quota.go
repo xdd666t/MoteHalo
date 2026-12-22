@@ -200,7 +200,7 @@ func (e *Engine) observeUpdatedBucket(
 		HistoryID: key + "::" + b.Key, Platform: proto.PlatformID, AccountKey: key,
 		Tier: normTier, PricingMode: pricingMode, TierPoolKey: agTierPoolKey(tier, period, pool),
 		BucketKey: b.Key, PoolKey: pool, Period: period, Label: b.Label,
-		RemainingFraction: nextFrac, ResetTimeMs: b.ResetAt, WindowMs: winMs,
+		RemainingFraction: nextFrac, ResetTimeMs: b.ResetAt, WindowMs: winMs, FixedCadence: period == "weekly",
 		PriorBudgetUsd: priorTierBudgetUsd(tier, period, pool), HistoryTruncated: histTrunc,
 		FirstLocalEventMs: agFirstPoolEventMs(mine, pool, cycStart, obsAtMs),
 		CrossCheckBudgetUsd: cross.BudgetUsd, CrossCheckSource: cross.Source,
@@ -236,7 +236,10 @@ func (e *Engine) reconcilePrevBucket(
 	prevProjFrac := proto.BucketFraction(prevB)
 	effAnchorAt := prevAnchorMs
 	if strat.CrossResetVirtualAnchor && prevB.ResetAt > 0 && obsAtMs >= prevB.ResetAt && prevAnchorMs < prevB.ResetAt {
-		effAnchorAt = prevB.ResetAt
+		mineDESC := usage.EnsureSortedDESC(mine)
+		effAnchorAt, _ = usage.ResolveCrossResetWindowDESCByBillingTime(mineDESC, func(ev spi.UsageEvent) bool {
+			return proto.EventPoolKey(ev.Model) == pool
+		}, prevB.ResetAt, bucketWindowMs(period), obsAtMs, period == "weekly")
 	}
 	dCost, _, dReqs, dUnp := measurePoolWindow(mine, pool, effAnchorAt, obsAtMs, rates, pricingMode)
 	kind, corrPct, blockMem := usage.ClassifyReconcileOutcome(prevAnchorFrac, prevProjFrac, nextFrac, prevB.ResetAt, b.ResetAt, dReqs)
@@ -302,7 +305,7 @@ func (e *Engine) ProjectLiveQuota(ctx context.Context, acc spi.StoredAccount, no
 		if b.ResetAt > nowMs && (validUntil == 0 || b.ResetAt < validUntil) {
 			validUntil = b.ResetAt
 		}
-		if bChanged, estReset := e.projectSingleBucket(acc.ID, key, tier, q, b, mine, idx.unattributed, matcher, strat, pricingMode, anchorAt, nowMs); bChanged {
+		if bChanged, estReset := e.projectSingleBucket(acc.ID, key, tier, b, mine, idx.unattributed, matcher, strat, pricingMode, anchorAt, nowMs); bChanged {
 			changed = true
 			if estReset > nowMs && (validUntil == 0 || estReset < validUntil) {
 				validUntil = estReset
@@ -330,7 +333,7 @@ func nextFutureEventTs(mine []spi.UsageEvent, nowMs int64) int64 {
 
 func (e *Engine) projectSingleBucket(
 	accID, key, tier string,
-	q *proto.Quota, b *proto.QuotaBucket,
+	b *proto.QuotaBucket,
 	mine, unattributed []spi.UsageEvent,
 	matcher *usage.RateMatcher,
 	strat spi.QuotaRefreshStrategySettings,
@@ -349,8 +352,7 @@ func (e *Engine) projectSingleBucket(
 		b.RemotePercentage, b.RemoteFraction = &pctCopy, &fracCopy
 	}
 
-	weeklyBlocked := period == "5h" && proto.IsGroupWeeklyActiveExhausted(q, proto.NormalizeGroupKey(*b), nowMs)
-	anchorFromReset := !weeklyBlocked && strat.CrossResetVirtualAnchor && b.ResetAt > 0 && nowMs >= b.ResetAt && anchorAt < b.ResetAt
+	anchorFromReset := strat.CrossResetVirtualAnchor && b.ResetAt > 0 && nowMs >= b.ResetAt && anchorAt < b.ResetAt
 	budUsd, budSrc, budConf, cycCost, cycTok, cycReqs := e.resolveLiveBucketBudget(key, tier, pool, period, b, rFrac, mine, unattributed, matcher, strat.BudgetSourceMode, pricingMode, anchorAt, winMs, anchorFromReset)
 
 	effAnchorAt := anchorAt
@@ -411,7 +413,7 @@ func (e *Engine) resolveLiveBucketBudget(
 		HistoryID: key + "::" + b.Key, Platform: proto.PlatformID, AccountKey: key,
 		Tier: normTier, PricingMode: pricingMode, TierPoolKey: agTierPoolKey(tier, period, pool),
 		BucketKey: b.Key, PoolKey: pool, Period: period, Label: b.Label,
-		RemainingFraction: rFrac, ResetTimeMs: b.ResetAt, WindowMs: winMs,
+		RemainingFraction: rFrac, ResetTimeMs: b.ResetAt, WindowMs: winMs, FixedCadence: period == "weekly",
 		PriorBudgetUsd: priorTierBudgetUsd(tier, period, pool), HistoryTruncated: histTrunc,
 		FirstLocalEventMs: firstEv,
 		CrossCheckBudgetUsd: cross.BudgetUsd, CrossCheckSource: cross.Source,

@@ -218,7 +218,7 @@ export const SideNavItemButton: React.FC<SideNavItemButtonProps> = ({
                 alignItems: "center",
                 justifyContent: "center",
                 boxSizing: "border-box",
-                cursor: dragging ? "grabbing" : "grab",
+                cursor: dragging ? "grabbing" : "pointer",
                 flexShrink: 0,
                 touchAction: "none",
                 transition: "opacity 120ms ease, background-color 120ms ease",

@@ -133,10 +133,27 @@ type stepModelHint struct {
 	modelName    string
 }
 
+type convDBSnapshot struct {
+	events        []spi.UsageEvent
+	timings       map[int]StepTiming
+	cpRows        []CheckpointRow
+	coveredSteps  map[int]struct{}
+	coveredReqIDs map[string]struct{}
+	modelHints    []stepModelHint
+	knownExecEnum int64
+	projName      string
+	projPath      string
+}
+
 func readConversationDBEventsFromConn(db *sql.DB, conversationID string) ([]spi.UsageEvent, bool) {
+	snap, ok := readConversationDBSnapshotFromConn(db, conversationID)
+	return snap.events, ok
+}
+
+func readConversationDBSnapshotFromConn(db *sql.DB, conversationID string) (convDBSnapshot, bool) {
 	gens, ok := readGenMetadataRows(db)
 	if !ok {
-		return nil, false
+		return convDBSnapshot{}, false
 	}
 	coveredSteps, coveredReqIDs, modelHints, knownExecEnum := collectGenHints(gens)
 	timings, cpRows, hasStatus, hasPayload := readStepTimingsAndCheckpoints(db, len(gens)*2)
@@ -152,7 +169,12 @@ func readConversationDBEventsFromConn(db *sql.DB, conversationID string) ([]spi.
 		return resolvePrecedingModel(modelHints, stepIdx, mEnum)
 	}
 	events = append(events, ExtractCheckpointEvents(db, cpRows, coveredSteps, coveredReqIDs, resolveModel, conversationID, projName, projPath, hasStatus, hasPayload)...)
-	return events, true
+	return convDBSnapshot{
+		events: events, timings: timings, cpRows: cpRows,
+		coveredSteps: coveredSteps, coveredReqIDs: coveredReqIDs,
+		modelHints: modelHints, knownExecEnum: knownExecEnum,
+		projName: projName, projPath: projPath,
+	}, true
 }
 
 func readGenMetadataRows(db *sql.DB) ([]decodedGen, bool) {

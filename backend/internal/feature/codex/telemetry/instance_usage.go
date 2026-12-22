@@ -45,10 +45,11 @@ type Engine struct {
 	LiveLog    *usage.LiveQuotaDebugLogger
 
 	liveCache    liveQuotaCache
-	keyMu        sync.RWMutex
-	keyLoaded    bool
-	keyByID      map[string]string
-	dupEmails    map[string]bool
+	keyMu          sync.RWMutex
+	keyLoaded      bool
+	keyByID        map[string]string
+	dupEmails      map[string]bool
+	legacyByScoped map[string]string
 	reconcileMu  sync.RWMutex
 	reconciles   map[string]usage.LiveReconcileRecord
 	smartMu      sync.Mutex

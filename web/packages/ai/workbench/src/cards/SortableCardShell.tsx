@@ -70,7 +70,9 @@ export const SortableCardShell: React.FC<{
         canClickSelect
           ? " cursor-pointer select-none"
           : effectiveSortable
-            ? " cursor-grab active:cursor-grabbing"
+            ? isDragging
+              ? " cursor-grabbing"
+              : " cursor-pointer"
             : ""
       }`}
       {...(effectiveSortable ? attributes : {})}

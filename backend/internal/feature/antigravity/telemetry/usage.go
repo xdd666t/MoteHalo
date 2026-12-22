@@ -144,6 +144,7 @@ func (a agAttribution) atTimeForScope(ts int64, sourceScope string) string {
 
 type agTimelineCheck struct {
 	timestamp int64
+	scope     string
 	key       string
 }
 
@@ -160,7 +161,7 @@ func (a agAttribution) apply(events []spi.UsageEvent, trackTimeline bool) []agTi
 		}
 		ev.AccountEmail = a.atTimeForScope(ev.TimestampMs, ev.SourceScope)
 		if trackTimeline {
-			rows = append(rows, agTimelineCheck{timestamp: ev.TimestampMs, key: ev.AccountEmail})
+			rows = append(rows, agTimelineCheck{timestamp: ev.TimestampMs, scope: ev.SourceScope, key: ev.AccountEmail})
 		}
 	}
 	return rows
@@ -293,27 +294,56 @@ func (e *Engine) estimateSingleSummaryBucket(b proto.QuotaBucket, key, tier, nor
 		HistoryID: key + "::" + b.Key, Platform: proto.PlatformID, AccountKey: key,
 		Tier: normTier, PricingMode: pricingMode, TierPoolKey: agTierPoolKey(tier, period, pool),
 		BucketKey: b.Key, PoolKey: pool, Period: period, Label: b.Label,
-		RemainingFraction: rFrac, ResetTimeMs: b.ResetAt, WindowMs: winMs,
+		RemainingFraction: rFrac, ResetTimeMs: b.ResetAt, WindowMs: winMs, FixedCadence: period == "weekly",
 		PriorBudgetUsd: priorTierBudgetUsd(tier, period, pool), HistoryTruncated: histTrunc,
 		FirstLocalEventMs: firstEv,
 		CrossCheckBudgetUsd: cross.BudgetUsd, CrossCheckSource: cross.Source,
 		CrossCheckWeight: cross.Weight, CrossCheckAccountOwned: cross.AccountOwned,
 	}, obsCost, obsTok, obsReqs, unp, anchorAt)
-	nowCost, nowTok, nowReqs := obsCost, obsTok, obsReqs
-	if anchorAt < nowMs {
-		nowStart := resolveCycleStart(b.ResetAt, nowMs, winMs)
-		nowCost, nowTok, nowReqs, _ = measurePoolWindow(filtered, pool, nowStart, nowMs, rates, pricingMode)
-		usage.ApplyPostAnchorSpend(&est, nowCost, nowTok, nowReqs, obsCost)
-	}
+	nowCost, nowReqs, postSpend := applyAGSummaryPostAnchor(b, period, pool, winMs, filtered, rates, pricingMode, anchorAt, nowMs, obsCost, obsTok, obsReqs, &est)
 	if period == "weekly" && b.ResetAt > nowMs && (nowCost > 0 || nowReqs > 0) {
-		e.Calibrator.RecordLocalCycleSummary(proto.PlatformID, key, b.Key, pricingMode, b.ResetAt, nowCost, nowTok, nowReqs, firstEv, nowMs, nowMs)
+		e.Calibrator.RecordLocalCycleSummary(proto.PlatformID, key, b.Key, pricingMode, b.ResetAt, nowCost, est.ObservedTokens, nowReqs, firstEv, nowMs, nowMs)
 	}
 	est.Live = b.Live
-	if b.Live != nil && b.Live.Projected && anchorAt >= nowMs {
+	if b.Live != nil && b.Live.Projected && b.Live.DeltaCostUsd+0.01 >= postSpend {
 		est.RemainingFraction = proto.BucketFraction(b)
 		est.RemainingUsd = math.Round(est.PredictedTotalUsd*est.RemainingFraction*100) / 100
 	}
 	return est, period
+}
+
+func applyAGSummaryPostAnchor(
+	b proto.QuotaBucket,
+	period, pool string,
+	winMs int64,
+	filtered []spi.UsageEvent,
+	rates []spi.PricingRate,
+	pricingMode string,
+	anchorAt, nowMs int64,
+	obsCost float64, obsTok int64, obsReqs int,
+	est *spi.BucketEstimate,
+) (float64, int, float64) {
+	if anchorAt >= nowMs {
+		return obsCost, obsReqs, 0
+	}
+	if b.ResetAt > 0 && nowMs >= b.ResetAt && anchorAt < b.ResetAt {
+		filteredDESC := usage.EnsureSortedDESC(filtered)
+		effStart, _ := usage.ResolveCrossResetWindowDESCByBillingTime(filteredDESC, func(ev spi.UsageEvent) bool {
+			return proto.EventPoolKey(ev.Model) == pool
+		}, b.ResetAt, winMs, nowMs, period == "weekly")
+		nowCost, nowTok, nowReqs, _ := measurePoolWindow(filtered, pool, effStart, nowMs, rates, pricingMode)
+		est.RemainingFraction = 1.0
+		est.RemainingUsd = est.PredictedTotalUsd
+		est.EstimatedGapCostUsd = 0
+		est.GapFraction = 0
+		est.HasRemoteGap = false
+		usage.ApplyPostAnchorSpend(est, nowCost, nowTok, nowReqs, 0)
+		return nowCost, nowReqs, math.Max(0, nowCost)
+	}
+	nowStart := resolveCycleStart(b.ResetAt, nowMs, winMs)
+	nowCost, nowTok, nowReqs, _ := measurePoolWindow(filtered, pool, nowStart, nowMs, rates, pricingMode)
+	usage.ApplyPostAnchorSpend(est, nowCost, nowTok, nowReqs, obsCost)
+	return nowCost, nowReqs, math.Max(0, nowCost-obsCost)
 }
 
 func bucketWindowMs(period string) int64 {

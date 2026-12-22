@@ -1,10 +1,12 @@
 package codex
 
 import (
+	"encoding/json"
 	"fmt"
 	"math"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -191,5 +193,176 @@ func TestCodexWeeklyResetAndNoDrop(t *testing.T) {
 		if s.MetricMode != "usd_spent_only" || s.PredictionSource == "calibrated" {
 			t.Fatalf("stale or zero denominator should stay usd_spent_only: %+v", s)
 		}
+	}
+}
+
+func TestCodexDuplicateEmailScopeSplitPreservesTierScopedMemory(t *testing.T) {
+	home := t.TempDir()
+	p := New()
+	rt, err := runtime.NewRuntimeWithHome(home, foundation.AppPaths{DataDir: home}, nil, nil, nil, nil, p)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer rt.Close()
+	ctx := t.Context()
+	now := time.Now().UnixMilli()
+	resetOld := now - 2*24*3600*1000
+	resetNow := now + 5*24*3600*1000
+
+	// 1. 仅存在 1 个 TEAM 账号时，校准记忆写在裸邮箱键 dup@example.com 下（$200）
+	teamAcc, _, err := rt.Repo.UpsertAccount(ctx, spi.UpsertAccountCmd{
+		ID: "acc_team_1", Platform: PlatformID, Identity: "dup@example.com",
+		Payload: hostenv.MustMarshalJSON(Payload{AccountID: "cacdb6a8-1111-2222-3333-444444444444", PlanType: "team"}),
+		Quota:   hostenv.MustMarshalJSON(Quota{WeeklyPresent: true, WeeklyPercentage: 100, WeeklyResetAt: resetNow, UpdatedAt: now}),
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	seedIn := usage.QuotaBucketInput{
+		HistoryID: "codex:7d:dup@example.com", Platform: PlatformID, AccountKey: "dup@example.com",
+		Tier: "TEAM", PricingMode: "standard", TierPoolKey: "codex::TEAM::codex::weekly",
+		BucketKey: "7d", PoolKey: "codex", Period: "weekly", Label: "7d",
+		ResetTimeMs: resetOld, WindowMs: proto.SevenDaysMs, PriorBudgetUsd: 240,
+		FirstLocalEventMs: resetOld - proto.SevenDaysMs + 1000,
+	}
+	seedIn.RemainingFraction = 1.0
+	p.Calibrator.ObserveAndEstimate(seedIn, 0, 0, 0, 0, resetOld-proto.SevenDaysMs+500)
+	seedIn.RemainingFraction = 0.70
+	p.Calibrator.ObserveAndEstimate(seedIn, 60.0, 2_000_000, 20, 0, resetOld-proto.SevenDaysMs+3600_000)
+
+	// 2. 新增同邮箱 FREE 账号触发 #scope 拆分：TEAM 仍应继承 $200 记忆，FREE 绝不串用
+	freeAcc, _, err := rt.Repo.UpsertAccount(ctx, spi.UpsertAccountCmd{
+		ID: "acc_free_1", Platform: PlatformID, Identity: "dup@example.com",
+		Payload: hostenv.MustMarshalJSON(Payload{AccountID: "695f18e5-aaaa-bbbb-cccc-dddddddddddd", PlanType: "free"}),
+		Quota:   hostenv.MustMarshalJSON(Quota{WeeklyPresent: true, WeeklyPercentage: 100, WeeklyResetAt: resetNow, UpdatedAt: now}),
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	sumTeam := p.BuildAccountUsageSummary(ctx, teamAcc, nil, p.PricingRates(), "standard", now)
+	if sumTeam.AccountKey != "dup@example.com#cacdb6a8" {
+		t.Fatalf("expected split scoped key for TEAM, got %q", sumTeam.AccountKey)
+	}
+	if sumTeam.PredictionSource != "ewma" || math.Abs(sumTeam.PredictedWeeklyUsd-200) > 5 {
+		t.Fatalf("expected split TEAM account to retain bare-email TEAM memory ~$200, got src=%s pred=%.2f", sumTeam.PredictionSource, sumTeam.PredictedWeeklyUsd)
+	}
+	sumFree := p.BuildAccountUsageSummary(ctx, freeAcc, nil, p.PricingRates(), "standard", now)
+	if sumFree.PredictionSource != "prior" || sumFree.PredictedWeeklyUsd > 30 {
+		t.Fatalf("expected split FREE account isolated from TEAM memory, got src=%s pred=%.2f", sumFree.PredictionSource, sumFree.PredictedWeeklyUsd)
+	}
+
+	// 3. 若再新增第二个同邮箱 TEAM 账号（同邮箱同套餐不唯一），则必须禁用裸邮箱回退避免串号
+	_, _, err = rt.Repo.UpsertAccount(ctx, spi.UpsertAccountCmd{
+		ID: "acc_team_2", Platform: PlatformID, Identity: "dup@example.com",
+		Payload: hostenv.MustMarshalJSON(Payload{AccountID: "99999999-1111-2222-3333-444444444444", PlanType: "team"}),
+		Quota:   hostenv.MustMarshalJSON(Quota{WeeklyPresent: true, WeeklyPercentage: 100, WeeklyResetAt: resetNow, UpdatedAt: now}),
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	sumTeamAmbig := p.BuildAccountUsageSummary(ctx, teamAcc, nil, p.PricingRates(), "standard", now)
+	if sumTeamAmbig.PredictionSource == "ewma" {
+		t.Fatalf("ambiguous duplicate (email, TEAM) must not fall back to bare email memory, got %+v", sumTeamAmbig)
+	}
+}
+
+func TestCodexReconcileMulti5hWindowAndWeeklyRounding(t *testing.T) {
+	home := t.TempDir()
+	p := New()
+	rt, err := runtime.NewRuntimeWithHome(home, foundation.AppPaths{DataDir: home}, nil, nil, nil, nil, p)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer rt.Close()
+	ctx := t.Context()
+
+	// 开启实时推算调试日志以断言 reconcile 统计的精确窗口请求数
+	gs := rt.Repo.GetGlobalSettings(ctx)
+	gs.RefreshStrategy.LocalCalcDebugLog = true
+	if gs.PlatformStrategies == nil {
+		gs.PlatformStrategies = make(map[string]spi.PlatformQuotaStrategyEntry)
+	}
+	ent := gs.PlatformStrategies[PlatformID]
+	ent.Strategy = gs.RefreshStrategy
+	ent.PricingMode = "standard"
+	gs.PlatformStrategies[PlatformID] = ent
+	if err := rt.Repo.SaveGlobalSettings(ctx, gs); err != nil {
+		t.Fatal(err)
+	}
+
+	now := time.Now().Truncate(time.Second)
+	nowMs := now.UnixMilli()
+	prevAnchorMs := nowMs - 14*3600*1000
+	prevResetMs := nowMs - 12*3600*1000 // 旧 5h 窗口已过期 12 小时
+	nextResetMs := nowMs + 4*3600*1000  // 最新 5h 窗口在 1 小时前开启
+
+	dir := filepath.Join(home, ".codex", "sessions")
+	if err := os.MkdirAll(dir, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	// 1 条事件在中间已过期 5h 周期（-8h），1 条事件在当前 5h 周期（-1h），且携带 25.9% 周已用（应四舍五入显示 74%）
+	wkResetSec := now.Add(5 * 24 * time.Hour).Unix()
+	lines := fmt.Sprintf(`{"type":"session_meta","timestamp":"%s","payload":{"id":"reconcile-s1","model":"gpt-6.3-astra"}}
+{"type":"event_msg","timestamp":"%s","payload":{"type":"token_count","info":{"last_token_usage":{"output_tokens":50000},"total_token_usage":{"output_tokens":50000}}}}
+{"type":"event_msg","timestamp":"%s","payload":{"type":"token_count","info":{"last_token_usage":{"output_tokens":50000},"total_token_usage":{"output_tokens":100000}},"rate_limits":{"limit_id":"codex","secondary":{"used_percent":25.9,"window_minutes":10080,"resets_at":%d}}}}
+`,
+		now.Add(-9*time.Hour).Format(time.RFC3339),
+		now.Add(-8*time.Hour).Format(time.RFC3339),
+		now.Add(-1*time.Hour).Format(time.RFC3339), wkResetSec,
+	)
+	if err := os.WriteFile(filepath.Join(dir, "rollout-reconcile.jsonl"), []byte(lines), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	prevQ := Quota{HourlyPresent: true, HourlyPercentage: 20, HourlyResetAt: prevResetMs, UpdatedAt: prevAnchorMs}
+	curQ := Quota{
+		HourlyPresent: true, HourlyPercentage: 95, HourlyResetAt: nextResetMs,
+		WeeklyPresent: true, WeeklyPercentage: 75, WeeklyUsedPercent: 25.0, WeeklyResetAt: wkResetSec * 1000,
+		UpdatedAt: nowMs - 2*3600*1000,
+	}
+	acc, _, err := rt.Repo.UpsertAccount(ctx, spi.UpsertAccountCmd{
+		Platform: PlatformID, Identity: "reconcile@example.test",
+		Payload: hostenv.MustMarshalJSON(Payload{PlanType: "team"}),
+		Quota:   hostenv.MustMarshalJSON(curQ), SetActive: true,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	// 验证 Bug #8b：周已用 25.9% 时，ProjectLiveQuota 应四舍五入为 74% 而非截断成 75%
+	projRaw, changed := p.ProjectLiveQuota(ctx, acc, nowMs)
+	if !changed {
+		t.Fatal("expected live projection update from rollout 25.9% reading")
+	}
+	var projQ Quota
+	if err := json.Unmarshal(projRaw, &projQ); err != nil {
+		t.Fatal(err)
+	}
+	if projQ.WeeklyPercentage != 74 {
+		t.Fatalf("expected rounded weekly remaining 74%% for used=25.9%%, got %d%%", projQ.WeeklyPercentage)
+	}
+
+	// 验证 Bug #6：跨多个过期 5h 窗口后触发 OnQuotaUpdated，reconcile 只应计入当前 5h 周期的 1 笔请求
+	curQ.UpdatedAt = nowMs
+	acc.Quota = hostenv.MustMarshalJSON(curQ)
+	p.OnQuotaUpdated(ctx, acc, hostenv.MustMarshalJSON(prevQ), prevAnchorMs)
+
+	logBytes, err := os.ReadFile(p.LiveLog.LogPath())
+	if err != nil {
+		t.Fatalf("read live debug log: %v", err)
+	}
+	found5h := false
+	for _, line := range strings.Split(strings.TrimSpace(string(logBytes)), "\n") {
+		var rec usage.LiveQuotaLogRecord
+		if json.Unmarshal([]byte(line), &rec) == nil && rec.Event == "reconcile" && rec.Bucket == "5h" {
+			found5h = true
+			if rec.DeltaReqs != 1 {
+				t.Fatalf("expected multi-5h reconcile to count only current cycle (1 req), got %d reqs (cost=$%.2f)", rec.DeltaReqs, rec.DeltaCostUsd)
+			}
+		}
+	}
+	if !found5h {
+		t.Fatalf("expected 5h reconcile debug record in %s", p.LiveLog.LogPath())
 	}
 }

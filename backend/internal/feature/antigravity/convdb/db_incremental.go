@@ -3,7 +3,6 @@ package convdb
 import (
 	"database/sql"
 	"os"
-	"path/filepath"
 	"strings"
 
 	"motehalo/backend/internal/ai/spi"
@@ -21,9 +20,10 @@ type tailCursor struct {
 	knownExecEnum     int64
 	timings           map[int]StepTiming
 	eventsByID        map[string]spi.UsageEvent
-	coveredSteps      map[int]struct{}
-	coveredReqIDs     map[string]struct{}
-	modelHints        []stepModelHint
+	coveredSteps       map[int]struct{}
+	coveredReqIDs      map[string]struct{}
+	pendingCheckpoints map[int]struct{}
+	modelHints         []stepModelHint
 	lastStepActive    bool
 	lastStepErr       string
 	hasStepType       bool
@@ -107,12 +107,12 @@ func (s *Scanner) readIncrementalBaseline(dbPath, conversationID string, dbSize 
 		}
 	}
 	defer cleanup()
-	all, fullOK := readConversationDBEventsFromConn(db, conversationID)
+	snap, fullOK := readConversationDBSnapshotFromConn(db, conversationID)
 	if !fullOK {
 		return nil, nil, prev, false, nil, false
 	}
-	built := buildConvTailCursor(db, dbSize, all)
-	return all, all, built, built.lastStepActive, nil, true
+	built := buildConvTailCursor(db, dbSize, snap)
+	return snap.events, snap.events, built, built.lastStepActive, nil, true
 }
 
 func advanceStepsIncremental(db *sql.DB, cur *tailCursor) ([]string, []CheckpointRow, bool) {
@@ -135,6 +135,7 @@ func advanceStatusStepsIncremental(db *sql.DB, cur *tailCursor) ([]string, []Che
 	query := "SELECT idx, " + typeExpr + ", status, metadata, " + errExpr + " FROM steps WHERE idx > ? ORDER BY idx"
 	var stepErrs []string
 	var cpRows []CheckpointRow
+	seenCP := make(map[int]bool)
 	sRows, sErr := db.Query(query, cur.lastStepIdx)
 	if sErr != nil {
 		return nil, nil, strings.Contains(strings.ToLower(sErr.Error()), "no such table")
@@ -150,6 +151,10 @@ func advanceStatusStepsIncremental(db *sql.DB, cur *tailCursor) ([]string, []Che
 		cur.timings[idx] = t
 		if cur.hasStepType && stepType == 23 {
 			cpRows = append(cpRows, CheckpointRow{Idx: idx, Status: status, Meta: m, Timing: t})
+			seenCP[idx] = true
+			if isCheckpointPending(true, status, t) {
+				cur.pendingCheckpoints[idx] = struct{}{}
+			}
 		}
 		trimmedErr := strings.TrimSpace(errDet)
 		if trimmedErr != "" {
@@ -165,6 +170,7 @@ func advanceStatusStepsIncremental(db *sql.DB, cur *tailCursor) ([]string, []Che
 	if extraErr := refreshLastStatusStep(db, cur); extraErr != "" {
 		stepErrs = append(stepErrs, extraErr)
 	}
+	cpRows = refreshPendingCheckpoints(db, cur, seenCP, cpRows)
 	return stepErrs, cpRows, true
 }
 
@@ -205,6 +211,7 @@ func advanceMetadataStepsIncremental(db *sql.DB, cur *tailCursor) ([]CheckpointR
 		return nil, strings.Contains(strings.ToLower(sErr.Error()), "no such table")
 	}
 	var cpRows []CheckpointRow
+	seenCP := make(map[int]bool)
 	for sRows.Next() {
 		var idx, stepType int
 		var meta []byte
@@ -215,6 +222,10 @@ func advanceMetadataStepsIncremental(db *sql.DB, cur *tailCursor) ([]CheckpointR
 		cur.timings[idx] = t
 		if cur.hasStepType && stepType == 23 {
 			cpRows = append(cpRows, CheckpointRow{Idx: idx, Meta: m, Timing: t})
+			seenCP[idx] = true
+			if isCheckpointPending(false, 0, t) {
+				cur.pendingCheckpoints[idx] = struct{}{}
+			}
 		}
 		if idx > cur.lastStepIdx {
 			cur.lastStepIdx = idx
@@ -230,7 +241,41 @@ func advanceMetadataStepsIncremental(db *sql.DB, cur *tailCursor) ([]CheckpointR
 			cur.lastStepActive = (t.Finished == nil && t.Completed == nil)
 		}
 	}
+	cpRows = refreshPendingCheckpoints(db, cur, seenCP, cpRows)
 	return cpRows, true
+}
+
+func isCheckpointPending(hasStatus bool, status int, t StepTiming) bool {
+	if hasStatus {
+		return status == agStepStatusRunning
+	}
+	return t.Finished == nil && t.Completed == nil
+}
+
+func refreshPendingCheckpoints(db *sql.DB, cur *tailCursor, seen map[int]bool, cpRows []CheckpointRow) []CheckpointRow {
+	for idx := range cur.pendingCheckpoints {
+		if seen[idx] {
+			continue
+		}
+		var status int
+		var meta []byte
+		var qErr error
+		if cur.hasStepStatus {
+			qErr = db.QueryRow("SELECT status, metadata FROM steps WHERE idx = ?", idx).Scan(&status, &meta)
+		} else {
+			qErr = db.QueryRow("SELECT metadata FROM steps WHERE idx = ?", idx).Scan(&meta)
+		}
+		if qErr != nil {
+			continue
+		}
+		m, t := decodeStepTiming(meta)
+		cur.timings[idx] = t
+		cpRows = append(cpRows, CheckpointRow{Idx: idx, Status: status, Meta: m, Timing: t})
+		if !isCheckpointPending(cur.hasStepStatus, status, t) {
+			delete(cur.pendingCheckpoints, idx)
+		}
+	}
+	return cpRows
 }
 
 func appendIncrementalCheckpoints(db *sql.DB, conversationID string, cur *tailCursor, cpRows []CheckpointRow, newEvents []spi.UsageEvent) []spi.UsageEvent {
@@ -267,6 +312,7 @@ func advanceGenMetadataIncremental(db *sql.DB, conversationID string, cur *tailC
 		}
 		g := decodeGenMetadataRow(idx, raw)
 		recordIncrementalGenHints(cur, g)
+		ensureGenStepTimings(db, cur, g.steps)
 		ev, valid := buildGenUsageEvent(g, conversationID, cur.projName, cur.projPath, cur.knownExecEnum, cur.timings, true)
 		if cur.knownExecEnum == 0 && g.execEnum > 0 {
 			cur.knownExecEnum = g.execEnum
@@ -312,35 +358,46 @@ func usageEventMeaningfullyEqual(a, b spi.UsageEvent) bool {
 		len(a.RetryErrors) == len(b.RetryErrors)
 }
 
-func buildConvTailCursor(db *sql.DB, dbSize int64, allEvents []spi.UsageEvent) *tailCursor {
-	hasType, hasStatus, hasPayload, hasErrDetails := probeStepSchema(db)
-	cur := &tailCursor{
-		lastGenIdx:        -1,
-		lastStepIdx:       -1,
-		lastDBSize:        dbSize,
-		timings:           make(map[int]StepTiming, 16),
-		eventsByID:        make(map[string]spi.UsageEvent, len(allEvents)),
-		coveredSteps:      make(map[int]struct{}, len(allEvents)*2),
-		coveredReqIDs:     make(map[string]struct{}, len(allEvents)),
-		hasStepType:       hasType,
-		hasStepStatus:     hasStatus,
-		hasStepPayload:    hasPayload,
-		hasStepErrDetails: hasErrDetails,
+func ensureGenStepTimings(db *sql.DB, cur *tailCursor, steps []int) {
+	for _, si := range steps {
+		if t, ok := cur.timings[si]; ok && t.Created != nil {
+			continue
+		}
+		var meta []byte
+		if db.QueryRow("SELECT metadata FROM steps WHERE idx = ?", si).Scan(&meta) == nil && len(meta) > 0 {
+			_, cur.timings[si] = decodeStepTiming(meta)
+		}
 	}
-	for i, ev := range allEvents {
+}
+
+func buildConvTailCursor(db *sql.DB, dbSize int64, snap convDBSnapshot) *tailCursor {
+	hasType, hasStatus, hasPayload, hasErrDetails := probeStepSchema(db)
+	timings := snap.timings
+	if timings == nil {
+		timings = make(map[int]StepTiming, 16)
+	}
+	coveredSteps := snap.coveredSteps
+	if coveredSteps == nil {
+		coveredSteps = make(map[int]struct{}, len(snap.events)*2)
+	}
+	coveredReqIDs := snap.coveredReqIDs
+	if coveredReqIDs == nil {
+		coveredReqIDs = make(map[string]struct{}, len(snap.events))
+	}
+	cur := &tailCursor{
+		lastGenIdx: -1, lastStepIdx: -1, lastDBSize: dbSize,
+		projName: snap.projName, projPath: snap.projPath, knownExecEnum: snap.knownExecEnum,
+		timings: timings, eventsByID: make(map[string]spi.UsageEvent, len(snap.events)),
+		coveredSteps: coveredSteps, coveredReqIDs: coveredReqIDs,
+		pendingCheckpoints: make(map[int]struct{}), modelHints: snap.modelHints,
+		hasStepType: hasType, hasStepStatus: hasStatus, hasStepPayload: hasPayload, hasStepErrDetails: hasErrDetails,
+	}
+	for _, ev := range snap.events {
 		cur.eventsByID[ev.ID] = ev
-		if ev.ID != "" {
-			cur.coveredReqIDs[ev.ID] = struct{}{}
-		}
-		if ev.StepIndex >= 0 {
-			cur.coveredSteps[ev.StepIndex] = struct{}{}
-			if ev.Model != "" {
-				cur.modelHints = append(cur.modelHints, stepModelHint{step: ev.StepIndex, genIdx: i, modelName: ev.Model})
-			}
-		}
-		if cur.projName == "" && ev.ProjectName != "" {
-			cur.projName = ev.ProjectName
-			cur.projPath = ev.ProjectPath
+	}
+	for _, cp := range snap.cpRows {
+		if _, covered := cur.coveredSteps[cp.Idx]; !covered && isCheckpointPending(hasStatus, cp.Status, cp.Timing) {
+			cur.pendingCheckpoints[cp.Idx] = struct{}{}
 		}
 	}
 	var maxGen sql.NullInt64
@@ -365,167 +422,5 @@ func initCursorLastStep(db *sql.DB, cur *tailCursor) {
 		_, t := decodeStepTiming(meta)
 		cur.timings[cur.lastStepIdx] = t
 		cur.lastStepActive = (t.Finished == nil && t.Completed == nil)
-	}
-}
-
-// mergeNewEventsDESC 将少量新增事件按时间倒序插入已排序的 cached 切片，避免每步重建 20k Map 与全量 sort.Slice。
-func mergeNewEventsDESC(existing []spi.UsageEvent, incoming []spi.UsageEvent) []spi.UsageEvent {
-	if len(incoming) == 0 {
-		return existing
-	}
-	out := existing
-	for _, ev := range incoming {
-		dupIdx, insertAt := findEventInsertPos(out, ev)
-		if dupIdx >= 0 {
-			out[dupIdx] = ev
-			continue
-		}
-		out = append(out, spi.UsageEvent{})
-		copy(out[insertAt+1:], out[insertAt:])
-		out[insertAt] = ev
-	}
-	return out
-}
-
-func findEventInsertPos(out []spi.UsageEvent, ev spi.UsageEvent) (dupIdx, insertAt int) {
-	dupIdx, insertAt = -1, len(out)
-	for i := range out {
-		if out[i].ID == ev.ID {
-			return i, insertAt
-		}
-		if insertAt == len(out) && (ev.TimestampMs > out[i].TimestampMs || (ev.TimestampMs == out[i].TimestampMs && ev.ID < out[i].ID)) {
-			insertAt = i
-		}
-		if i >= 64 && insertAt < len(out) && out[i].TimestampMs < ev.TimestampMs {
-			break
-		}
-	}
-	return dupIdx, insertAt
-}
-
-// IngestChangedPaths 仅对 OS 内核监听器上报的 1-2 个变更会话库做增量读取与缓存融合（0 次全目录 ReadDir）。
-func (s *Scanner) IngestChangedPaths(changedPaths []string, nowMs int64) (newEvents []spi.UsageEvent, turnActive bool, turnCompleted bool, errMsgs []string) {
-	if s == nil || len(changedPaths) == 0 {
-		return nil, false, false, nil
-	}
-	s.ingestMu.Lock()
-	defer s.ingestMu.Unlock()
-	s.ensureLoaded()
-
-	dbPaths := normalizeChangedDBPaths(changedPaths)
-	if len(dbPaths) == 0 {
-		return nil, false, false, nil
-	}
-	delta := CacheDelta{
-		Upserts:         make(map[string]FileEntry, len(dbPaths)),
-		ArchiveUpserts:  make(map[string][]spi.UsageEvent),
-		ArchivePruneMin: nowMs - convArchiveRetMs,
-	}
-	anyChanged := false
-	for _, dbPath := range dbPaths {
-		evs, active, completed, errs, changed := s.ingestSingleChangedDB(dbPath, nowMs, &delta)
-		if active {
-			turnActive = true
-		}
-		if completed {
-			turnCompleted = true
-		}
-		errMsgs = append(errMsgs, errs...)
-		newEvents = append(newEvents, evs...)
-		if changed {
-			anyChanged = true
-		}
-	}
-	if anyChanged {
-		s.publishIngestedEvents(newEvents, nowMs, delta)
-	}
-	return newEvents, turnActive, turnCompleted, errMsgs
-}
-
-func normalizeChangedDBPaths(changedPaths []string) []string {
-	dbPaths := make([]string, 0, len(changedPaths))
-	seen := make(map[string]struct{}, len(changedPaths))
-	for _, raw := range changedPaths {
-		p := filepath.Clean(strings.TrimSpace(raw))
-		if p == "" {
-			continue
-		}
-		low := strings.ToLower(p)
-		switch {
-		case strings.HasSuffix(low, ".db-wal"), strings.HasSuffix(low, ".db-shm"):
-			p = p[:len(p)-4]
-		case strings.HasSuffix(low, ".db"):
-		default:
-			continue
-		}
-		if !ReConvDBFile.MatchString(filepath.Base(p)) {
-			continue
-		}
-		lk := strings.ToLower(p)
-		if _, dup := seen[lk]; dup {
-			continue
-		}
-		seen[lk] = struct{}{}
-		dbPaths = append(dbPaths, p)
-	}
-	return dbPaths
-}
-
-func (s *Scanner) ingestSingleChangedDB(dbPath string, nowMs int64, delta *CacheDelta) ([]spi.UsageEvent, bool, bool, []string, bool) {
-	cacheKey := strings.ToLower(filepath.ToSlash(dbPath))
-	convID := strings.TrimSuffix(filepath.Base(dbPath), ".db")
-	stamp := convFileStamp(dbPath) + "|" + convFileStamp(dbPath+"-wal")
-
-	s.mu.Lock()
-	prevCur := s.tailCursors[cacheKey]
-	wasActive := prevCur != nil && prevCur.lastStepActive
-	s.mu.Unlock()
-
-	isColdBaseline := prevCur == nil
-	incNew, allEvs, nextCur, activeNow, stepErrs, ok := s.readConversationDBIncremental(dbPath, convID, prevCur)
-	if !ok {
-		return nil, false, false, nil, false
-	}
-	errMsgs := collectFreshIngestErrors(stepErrs, incNew, isColdBaseline, nowMs)
-
-	s.mu.Lock()
-	if s.tailCursors == nil {
-		s.tailCursors = make(map[string]*tailCursor)
-	}
-	s.tailCursors[cacheKey] = nextCur
-	if len(allEvs) > 0 {
-		ent := FileEntry{Stamp: stamp, Events: allEvs}
-		s.fileCache[cacheKey] = ent
-		delta.Upserts[cacheKey] = ent
-	}
-	changed := len(incNew) > 0 || s.cached == nil
-	s.mu.Unlock()
-	return incNew, activeNow, wasActive && !activeNow, errMsgs, changed
-}
-
-func collectFreshIngestErrors(stepErrs []string, incNew []spi.UsageEvent, isColdBaseline bool, nowMs int64) []string {
-	errMsgs := append([]string(nil), stepErrs...)
-	for _, ev := range incNew {
-		// 冷启动基线全量建游标时跳过历史陈旧错误（仅放行 30s 内新鲜报错）。
-		if isColdBaseline && (ev.TimestampMs <= 0 || nowMs-ev.TimestampMs > 30_000) {
-			continue
-		}
-		if strings.TrimSpace(ev.Error) != "" {
-			errMsgs = append(errMsgs, ev.Error)
-		}
-		errMsgs = append(errMsgs, ev.RetryErrors...)
-	}
-	return errMsgs
-}
-
-func (s *Scanner) publishIngestedEvents(newEvents []spi.UsageEvent, nowMs int64, delta CacheDelta) {
-	s.mu.Lock()
-	s.cached = mergeNewEventsDESC(s.cached, newEvents)
-	s.revision++
-	s.cachedFound = true
-	s.lastScanAt = nowMs
-	s.mu.Unlock()
-	if len(delta.Upserts) > 0 {
-		s.scheduleSaveDelta(delta)
 	}
 }

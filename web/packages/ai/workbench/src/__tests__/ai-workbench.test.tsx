@@ -3078,6 +3078,90 @@ describe("@motehalo/ai-workbench", () => {
     expect(onTableToggle).toHaveBeenCalledWith("demo", "t1");
   });
 
+  it("uses pointer cursor instead of grab hand on idle sortable cards and table rows", () => {
+    const items = [
+      {
+        platform: "demo",
+        id: "c1",
+        title: "c1@demo.test",
+        rawIdentity: "c1@demo.test",
+        planLabel: "PRO",
+        isActive: false,
+        chips: [],
+        canRefresh: false,
+        canCheckin: false,
+      },
+      {
+        platform: "demo",
+        id: "c2",
+        title: "c2@demo.test",
+        rawIdentity: "c2@demo.test",
+        planLabel: "PRO",
+        isActive: false,
+        chips: [],
+        canRefresh: false,
+        canCheckin: false,
+      },
+    ];
+    const rows = items.map(({ chips: _chips, ...rest }) => rest);
+
+    const { container } = render(
+      <>
+        <SortableCardShell id="s1" sortable isActive={false} testId="sortable-card-s1">
+          <span>card</span>
+        </SortableCardShell>
+        <CompactAccountGrid
+          singlePlatform="demo"
+          canDragSort
+          items={items}
+          selectedKeys={new Set()}
+          busyRefreshKey={null}
+          busySwitchKey={null}
+          busyCheckinId={null}
+          onReorder={vi.fn()}
+          onToggleSelect={vi.fn()}
+          onCopyIdentity={vi.fn()}
+          onOpenDetail={vi.fn()}
+          onSwitch={vi.fn()}
+          onOpenLaunchOptions={vi.fn()}
+          onRefresh={vi.fn()}
+        />
+        <CompactAccountTable
+          singlePlatform="demo"
+          canDragSort
+          rows={rows}
+          selectedKeys={new Set()}
+          busyRefreshKey={null}
+          busySwitchKey={null}
+          busyCheckinId={null}
+          onReorder={vi.fn()}
+          onToggleSelect={vi.fn()}
+          onToggleSelectAll={vi.fn()}
+          onCopyIdentity={vi.fn()}
+          onOpenDetail={vi.fn()}
+          onSwitch={vi.fn()}
+          onRefresh={vi.fn()}
+          onDelete={vi.fn()}
+        />
+      </>,
+    );
+
+    const standardCard = screen.getByTestId("sortable-card-s1");
+    expect(standardCard.classList.contains("cursor-pointer")).toBe(true);
+    expect(standardCard.classList.contains("cursor-grab")).toBe(false);
+    expect(standardCard.className).not.toContain("active:cursor-grabbing");
+
+    const compactCard = screen.getByTestId("compact-card-demo-c1");
+    expect(compactCard.classList.contains("cursor-pointer")).toBe(true);
+    expect(compactCard.classList.contains("cursor-grab")).toBe(false);
+    expect(compactCard.className).not.toContain("active:cursor-grabbing");
+
+    const tableRow = container.querySelector("tr.motehalo-account-row") as HTMLElement;
+    expect(tableRow.classList.contains("cursor-pointer")).toBe(true);
+    expect(tableRow.classList.contains("cursor-grab")).toBe(false);
+    expect(tableRow.className).not.toContain("active:cursor-grabbing");
+  });
+
   it("removes sanitized export track, uses single 6-char passphrase with visibility toggle, keeps password on copy, and shows copied state", async () => {
     const encryptedEnvelope = JSON.stringify({
       format: "motehalo-ai-encrypted-v2",

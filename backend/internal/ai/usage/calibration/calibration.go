@@ -33,23 +33,25 @@ type QuotaCheckpointInput struct {
 
 // QuotaBucketInput 是跨平台通用的单个配额桶校准输入。
 type QuotaBucketInput struct {
-	HistoryID           string
-	Platform            string
-	AccountKey          string
-	Tier                string
-	PricingMode         string
-	TierPoolKey         string
-	BucketKey           string
-	PoolKey             string
-	Period              string
-	Label               string
-	RemainingFraction   float64
-	CreditsUsed         float64
-	CreditsTotal        float64
-	ResetTimeMs         int64
-	WindowMs            int64
-	PriorBudgetUsd      float64
-	HistoryTruncated    bool
+	HistoryID              string
+	LegacyHistoryID        string
+	Platform               string
+	AccountKey             string
+	Tier                   string
+	PricingMode            string
+	TierPoolKey            string
+	BucketKey              string
+	PoolKey                string
+	Period                 string
+	Label                  string
+	RemainingFraction      float64
+	CreditsUsed            float64
+	CreditsTotal           float64
+	ResetTimeMs            int64
+	WindowMs               int64
+	FixedCadence           bool
+	PriorBudgetUsd         float64
+	HistoryTruncated       bool
 	FirstLocalEventMs      int64
 	CrossCheckBudgetUsd    float64
 	CrossCheckSource       string
@@ -308,10 +310,12 @@ func (c *QuotaCalibrator) ObserveAndEstimate(in QuotaBucketInput, obsCost float6
 }
 
 func (c *QuotaCalibrator) findOrCreateSampleLocked(in QuotaBucketInput, scopedID string, cycleStart, nowMs int64, cp quotaCheckpoint) *quotaSample {
-	idx := c.findSampleIndexLocked(scopedID, in.HistoryID, in.ResetTimeMs)
+	legacyScoped := scopedLegacyHistoryID(in)
+	idx := c.findSampleIndexLocked(scopedID, legacyScoped, in.HistoryID, in.ResetTimeMs)
 	if idx < 0 && isIdleCheckpoint(cp) {
 		for i := range c.samples {
-			if (c.samples[i].HistoryID == scopedID || c.samples[i].HistoryID == in.HistoryID) && isIdleSample(c.samples[i]) {
+			if (c.samples[i].HistoryID == scopedID || c.samples[i].HistoryID == in.HistoryID ||
+				(legacyScoped != "" && c.samples[i].HistoryID == legacyScoped)) && isIdleSample(c.samples[i]) {
 				idx = i
 				c.samples[i].HistoryID, c.samples[i].CycleStartMs, c.samples[i].ResetTimeMs = scopedID, cycleStart, in.ResetTimeMs
 				break
@@ -433,7 +437,7 @@ func (c *QuotaCalibrator) ResolveBudgetForMode(in QuotaBucketInput, obsCost floa
 		lo, hi := prior*sanityMinFactor, prior*sanityMaxFactor
 		scopedID, scopedTier := scopedHistoryID(in), scopedTierPoolKey(in)
 		c.mu.RLock()
-		mem, ok := c.lookupAccountMemoryLocked(scopedID, in.HistoryID, in.PricingMode)
+		mem, ok := c.lookupAccountMemoryForInputLocked(in, scopedID)
 		tmem, tok := calibratedMemory{}, false
 		if !ok {
 			tmem, tok = c.lookupTierMemoryLocked(scopedTier, in.TierPoolKey, in.PricingMode)
@@ -473,7 +477,7 @@ func (c *QuotaCalibrator) EstimateOnly(in QuotaBucketInput, obsCost float64, obs
 	scopedID := scopedHistoryID(in)
 	var cps []quotaCheckpoint
 	var locked bool
-	if idx := c.findSampleIndexLocked(scopedID, in.HistoryID, in.ResetTimeMs); idx >= 0 {
+	if idx := c.findSampleIndexLocked(scopedID, scopedLegacyHistoryID(in), in.HistoryID, in.ResetTimeMs); idx >= 0 {
 		s := c.samples[idx]
 		cps, locked, cycleStart = s.Checkpoints, s.RemoteGapLocked, s.CycleStartMs
 	}

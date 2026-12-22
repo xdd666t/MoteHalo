@@ -286,7 +286,7 @@ func (e *Engine) rebuildAccountCalibration(acc spi.StoredAccount, mine, allEvent
 			HistoryID: key + "::" + b.Key, Platform: proto.PlatformID, AccountKey: key,
 			Tier: proto.NormalizeSubscriptionTier(tier), PricingMode: pricingMode,
 			TierPoolKey: agTierPoolKey(tier, period, pool), BucketKey: b.Key, PoolKey: pool, Period: period, Label: b.Label,
-			RemainingFraction: rFrac, ResetTimeMs: b.ResetAt, WindowMs: winMs,
+			RemainingFraction: rFrac, ResetTimeMs: b.ResetAt, WindowMs: winMs, FixedCadence: period == "weekly",
 			PriorBudgetUsd: priorTierBudgetUsd(tier, period, pool), HistoryTruncated: histTrunc,
 			FirstLocalEventMs: agFirstPoolEventMs(mine, poolCopy, cycStart, obsAtMs),
 		}

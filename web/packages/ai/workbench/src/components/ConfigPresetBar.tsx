@@ -153,7 +153,7 @@ export const ConfigPresetBar: React.FC<ConfigPresetBarProps> = ({
             if (!managing) onSelectPreset("");
           }}
           className={`motehalo-focus-ring inline-flex h-6 items-center rounded-[7px] px-2 text-[11px] font-medium transition-colors ${
-            managing ? "cursor-default opacity-50" : "cursor-pointer"
+            managing ? "cursor-not-allowed opacity-50" : "cursor-pointer"
           }`}
           style={{
             backgroundColor: !activePresetId ? "var(--motehalo-accent-soft)" : "var(--motehalo-surface-subtle)",

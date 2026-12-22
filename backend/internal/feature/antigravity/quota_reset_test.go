@@ -29,7 +29,7 @@ func TestAntigravityWeeklyExhaustedGatingAndForbiddenNoRestore(t *testing.T) {
 		t.Fatalf("expected forbidden buckets never locally restored, got %+v", effForb)
 	}
 
-	// 2. 同组 weekly 耗尽且未到期时，阻止已到期的 5h 本地回弹为 100%
+	// 2. 同组 weekly 耗尽且未到期时，已到期 5h 按官方口径独立回满 100%，但 weekly 仍保持 0% 且账号综合评分归零
 	qBlocked := &Quota{
 		Buckets: []QuotaBucket{
 			{Key: "claude:5h", Group: "claude", Period: "5h", Percentage: 0, ResetAt: nowMs - 60_000, Exhausted: true},
@@ -37,8 +37,12 @@ func TestAntigravityWeeklyExhaustedGatingAndForbiddenNoRestore(t *testing.T) {
 		},
 	}
 	effBlocked := computeEffectiveAntigravityBuckets(qBlocked, nowMs, false)
-	if effBlocked[0].Percentage != 0 {
-		t.Fatalf("expected 5h blocked at 0%% while weekly is active-exhausted, got %d%%", effBlocked[0].Percentage)
+	if effBlocked[0].Percentage != 100 || effBlocked[1].Percentage != 0 {
+		t.Fatalf("expected expired 5h to follow official 100%% while weekly stays 0%%, got %+v", effBlocked)
+	}
+	projBlocked := New().ProjectAccount(spi.StoredAccount{ID: "wk-0", Identity: "wk0@example.com", Quota: hostenv.MustMarshalJSON(qBlocked)}, nowMs)
+	if projBlocked.Score != 0 || projBlocked.RemainingPct == nil || *projBlocked.RemainingPct != 0 {
+		t.Fatalf("expected weekly-exhausted account scored at 0 with RemainingPct=0, got score=%.1f rem=%v", projBlocked.Score, projBlocked.RemainingPct)
 	}
 
 	// 3. 同组耗尽 weekly 到期恢复后，同步解除无 ResetAt 的被阻断 5h 桶

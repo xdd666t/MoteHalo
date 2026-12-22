@@ -68,7 +68,7 @@ export const AccountCardErrorIcon: React.FC<AccountCardErrorIconProps> = ({ reas
             : undefined
         }
         className={`motehalo-focus-ring inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full transition-transform duration-150 hover:scale-105 ${
-          handleClick ? "cursor-pointer" : "cursor-help"
+          handleClick ? "cursor-pointer" : "cursor-default"
         }`}
         style={{
           backgroundColor: "var(--motehalo-danger-soft)",

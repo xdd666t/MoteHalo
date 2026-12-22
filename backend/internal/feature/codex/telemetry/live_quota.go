@@ -82,18 +82,26 @@ func (e *Engine) ResolveActiveQuotaCycle(_ context.Context, acc spi.StoredAccoun
 	return startMs, nowMs, q.WeeklyResetAt, true
 }
 
-func resolveCodexCrossWindow(cal *usage.QuotaCalibrator, key, tier, pricingMode, period string) usage.CrossWindowRef {
+func resolveCodexCrossWindow(cal *usage.QuotaCalibrator, key, legacyKey, tier, pricingMode, period string) usage.CrossWindowRef {
 	if cal == nil {
 		return usage.CrossWindowRef{}
 	}
 	pairKey := CodexTierPoolKey(tier, "pair")
 	if strings.EqualFold(period, "5h") {
-		if ref, ok := cal.ResolveCrossWindowRefScoped("codex:7d:"+key, tier, pricingMode, CodexTierPoolKey(tier, "weekly"), pairKey, true); ok {
+		legacy7d := ""
+		if legacyKey != "" {
+			legacy7d = "codex:7d:" + legacyKey
+		}
+		if ref, ok := cal.ResolveCrossWindowRefScopedWithLegacy("codex:7d:"+key, legacy7d, tier, pricingMode, CodexTierPoolKey(tier, "weekly"), pairKey, true); ok {
 			return ref
 		}
 		return usage.CrossWindowRef{}
 	}
-	if ref, ok := cal.ResolveCrossWindowRefScoped("codex:5h:"+key, tier, pricingMode, CodexTierPoolKey(tier, "5h"), pairKey, false); ok {
+	legacy5h := ""
+	if legacyKey != "" {
+		legacy5h = "codex:5h:" + legacyKey
+	}
+	if ref, ok := cal.ResolveCrossWindowRefScopedWithLegacy("codex:5h:"+key, legacy5h, tier, pricingMode, CodexTierPoolKey(tier, "5h"), pairKey, false); ok {
 		return ref
 	}
 	return usage.CrossWindowRef{}
@@ -253,7 +261,9 @@ func (e *Engine) reconcileObservedWindow(
 	prevProjFrac := usage.ClampFloat(float64(spec.prevPct)/100.0, 0, 1)
 	effAnchor := prevAnchorMs
 	if strat.CrossResetVirtualAnchor && spec.prevReset > 0 && obsAtMs >= spec.prevReset && prevAnchorMs < spec.prevReset {
-		effAnchor = spec.prevReset
+		winMs := resolveWindowSpanMs(spec.winMins, spec.defWinMs)
+		eventsDESC := usage.EnsureSortedDESC(events)
+		effAnchor, _ = usage.ResolveCrossResetWindowDESC(eventsDESC, matchAcc, spec.prevReset, winMs, obsAtMs, spec.period == "weekly")
 	}
 	dCost, _, dReqs, dUnp := usage.SumEventsWindow(events, matchAcc, nil, effAnchor, obsAtMs, rates, pricingMode)
 	kind, corrPct, blockMem := usage.ClassifyReconcileOutcome(prevAnchorFrac, prevProjFrac, nextFrac, spec.prevReset, spec.nextReset, dReqs)
@@ -375,7 +385,7 @@ func (e *Engine) projectQuotaWindow(
 		var used float64
 		readingAt, used = e.weeklyReading(q, key, mine, anchorAt, nowMs)
 		rFrac = 1 - used/100
-		rPct = 100 - int(used)
+		rPct = hostenv.ClampQuotaInt(int(math.Round(100 - used)))
 	}
 	anchorFromReset := strat.CrossResetVirtualAnchor && w.resetAt > 0 && nowMs >= w.resetAt && anchorAt < w.resetAt
 	cycCost, cycTok, cycReqs, budUsd, budSrc, budConf := e.resolveWindowBudget(q, key, tier, pricingMode, strat, idx, mine, matcher, w, rFrac, readingAt, winMs, anchorFromReset)

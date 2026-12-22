@@ -433,7 +433,13 @@ const SortableTableRow: React.FC<{
           : undefined
       }
       className={`motehalo-account-row transition-colors hover:bg-[var(--motehalo-surface-subtle)] ${
-        onRowSelect ? "cursor-pointer" : sortable ? "cursor-grab active:cursor-grabbing" : ""
+        onRowSelect
+          ? "cursor-pointer"
+          : sortable
+            ? isDragging
+              ? "cursor-grabbing"
+              : "cursor-pointer"
+            : ""
       }`}
       style={{
         transform: CSS.Transform.toString(transform),

@@ -44,6 +44,7 @@ type CachedRolloutFile struct {
 	WeeklyScanned     bool                 `json:"weeklyScanned,omitempty"`
 	WeeklyStreamV2    bool                 `json:"weeklyStreamV2,omitempty"`
 	TimingV1          bool                 `json:"timingV1,omitempty"`
+	ForkDeltaV1       bool                 `json:"forkDeltaV1,omitempty"`
 	StepStartMs       int64                `json:"stepStartMs,omitempty"`
 	StepFirstTokMs    int64                `json:"stepFirstTokMs,omitempty"`
 	StepModelEndMs    int64                `json:"stepModelEndMs,omitempty"`
@@ -229,7 +230,7 @@ func (s *Scanner) planRolloutJobs(
 	cachedHits := make(map[string][]spi.UsageEvent, len(cands))
 	for _, cf := range cands {
 		c, ok := s.files[cf.key]
-		if ok && !c.TimingV1 && len(c.Events) > 0 {
+		if ok && (!c.TimingV1 || !c.ForkDeltaV1) && len(c.Events) > 0 {
 			ok = false
 		}
 		if ok && (!c.WeeklyScanned || !c.WeeklyStreamV2) && len(c.Events) > 0 && c.Events[len(c.Events)-1].TimestampMs >= nowMs-proto.SevenDaysMs {

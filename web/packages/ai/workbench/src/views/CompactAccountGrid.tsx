@@ -388,7 +388,9 @@ const SortableCompactCard: React.FC<{
         selectionMode
           ? "cursor-pointer select-none"
           : effectiveSortable
-            ? "cursor-grab active:cursor-grabbing"
+            ? isDragging
+              ? "cursor-grabbing"
+              : "cursor-pointer"
             : ""
       }`}
       style={{

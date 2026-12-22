@@ -60,7 +60,7 @@ func (c *LiveIndex) sameAttribution(a agAttribution) bool {
 		return false
 	}
 	for _, row := range c.timeline {
-		if a.atTime(row.timestamp) != row.key {
+		if a.atTimeForScope(row.timestamp, row.scope) != row.key {
 			return false
 		}
 	}

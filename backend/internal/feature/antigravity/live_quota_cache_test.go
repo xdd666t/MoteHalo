@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"math"
 	"os"
 	"path/filepath"
 	"strings"
@@ -13,6 +14,7 @@ import (
 
 	"motehalo/backend/internal/ai/runtime"
 	"motehalo/backend/internal/ai/spi"
+	"motehalo/backend/internal/ai/usage"
 	"motehalo/backend/internal/core/foundation"
 	"motehalo/backend/internal/feature/antigravity/convdb"
 )
@@ -263,5 +265,184 @@ func BenchmarkLiveQuotaUnchanged19Accounts(b *testing.B) {
 				b.Fatal("unchanged data reprojected or reindexed")
 			}
 		}
+	}
+}
+
+func TestLiveQuotaExpired5hFollowsOfficialResetEvenWhenWeeklyExhausted(t *testing.T) {
+	p, _, _ := newTestAntigravityPlugin(t)
+	ctx := context.Background()
+	now := time.Now().UnixMilli()
+	qBytes, err := json.Marshal(Quota{
+		SubscriptionTier: "PRO",
+		UpdatedAt:        now - 30*60*1000,
+		Buckets: []QuotaBucket{
+			{Key: "gemini:5h", Group: "gemini", Period: "5h", Percentage: 0, Exhausted: true, ResetAt: now - 5*60*1000},
+			{Key: "gemini:weekly", Group: "gemini", Period: "weekly", Percentage: 0, Exhausted: true, ResetAt: now + 2*24*3600*1000},
+		},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	acc := spi.StoredAccount{ID: "wk-blocked", Identity: "wk-blocked@example.org", Quota: qBytes}
+	p.Scanner.SeedCached(now, nil)
+
+	out, changed := p.ProjectLiveQuota(ctx, acc, now)
+	if !changed {
+		t.Fatal("expected expired 5h bucket to reset to official 100% virtual anchor")
+	}
+	acc.Quota = out
+	q := decodeQuota(acc)
+	b5h, bWk := q.Buckets[0], q.Buckets[1]
+	if b5h.Percentage != 100 || b5h.Exhausted || b5h.Live == nil || !b5h.Live.AnchorFromReset {
+		t.Fatalf("expected expired 5h to display official 100%%, got %+v", b5h)
+	}
+	if bWk.Percentage != 0 || !bWk.Exhausted {
+		t.Fatalf("expected active weekly bucket to remain exhausted at 0%%, got %+v", bWk)
+	}
+	proj := p.ProjectAccount(acc, now)
+	if proj.Score != 0 || proj.RemainingPct == nil || *proj.RemainingPct != 0 {
+		t.Fatalf("expected weekly-exhausted account to keep score=0 and RemainingPct=0, got %+v", proj)
+	}
+}
+
+func TestLiveQuotaCLITimelineScopeInvalidation(t *testing.T) {
+	p, rt, _ := newTestAntigravityPlugin(t)
+	ctx := context.Background()
+	now := time.Now().UnixMilli()
+	cliA := projectionAccount("cli-a@example.org", now)
+	cliB := projectionAccount("cli-b@example.org", now)
+
+	// 桌面时间线归属 desktop，CLI 时间线归属 cli-a
+	rt.RecordUsageTimeline(PlatformID, "desktop@example.org", now-10_000, 2)
+	rt.RecordUsageTimeline(PlatformID+":cli", cliA.Identity, now-10_000, 2)
+	p.Scanner.SeedCached(now, []spi.UsageEvent{{
+		ID: "cli-ev-1", ConversationID: "cli-conv-1", TimestampMs: now - 1000,
+		Model: "claude-opus-4-6", InputTokens: 200_000, Status: "success", SourceScope: "cli",
+	}})
+
+	outA, changedA := p.ProjectLiveQuota(ctx, cliA, now)
+	if !changedA {
+		t.Fatal("expected CLI event projected onto cli-a")
+	}
+	cliA.Quota = outA
+	idx1 := p.LiveIndexRef()
+	// 再次投影不得因 CLI 与桌面时间线不同而反复重建索引
+	if _, changedAgain := p.ProjectLiveQuota(ctx, cliA, now); changedAgain || p.LiveIndexRef() != idx1 {
+		t.Fatalf("CLI timeline steady state should reuse LiveIndex without thrashing")
+	}
+
+	// 仅变更 CLI 时间线指向 cli-b（桌面时间线不变）：必须触发重建并改归属给 cli-b
+	rt.RecordUsageTimeline(PlatformID+":cli", cliB.Identity, now-5_000, 2)
+	outB, changedB := p.ProjectLiveQuota(ctx, cliB, now)
+	if !changedB || p.LiveIndexRef() == idx1 {
+		t.Fatalf("expected CLI timeline change to invalidate LiveIndex and project onto cli-b")
+	}
+	cliB.Quota = outB
+	if b := decodeQuota(cliB).Buckets[0]; b.Live == nil || b.Live.DeltaRequests != 1 {
+		t.Fatalf("expected cli-b to receive 1 CLI request after CLI timeline switch, got %+v", b.Live)
+	}
+}
+
+func TestAntigravityReconcileMulti5hWindowAndSummaryPostReset(t *testing.T) {
+	p, rt, _ := newTestAntigravityPlugin(t)
+	ctx := context.Background()
+	gs := rt.Repo.GetGlobalSettings(ctx)
+	gs.RefreshStrategy.LocalCalcDebugLog = true
+	if gs.PlatformStrategies == nil {
+		gs.PlatformStrategies = make(map[string]spi.PlatformQuotaStrategyEntry)
+	}
+	ent := gs.PlatformStrategies[PlatformID]
+	ent.Strategy = gs.RefreshStrategy
+	ent.PricingMode = "standard"
+	gs.PlatformStrategies[PlatformID] = ent
+	if err := rt.Repo.SaveGlobalSettings(ctx, gs); err != nil {
+		t.Fatal(err)
+	}
+
+	now := time.Now().UnixMilli()
+	accEmail := "multi5h@example.org"
+	prevAnchorMs := now - 14*3600*1000
+	prevResetMs := now - 12*3600*1000
+	nextResetMs := now + 4*3600*1000
+	cost3 := 3.0
+	events := []spi.UsageEvent{
+		{ID: "ev-cur", AccountEmail: accEmail, TimestampMs: now - 3600*1000, Model: "gemini-4-hydrogen-high", InputTokens: 100_000, CostUsd: &cost3, Status: "success"},
+		{ID: "ev-mid", AccountEmail: accEmail, TimestampMs: now - 8*3600*1000, Model: "gemini-4-hydrogen-high", InputTokens: 100_000, CostUsd: &cost3, Status: "success"},
+	}
+	p.Scanner.SetArchiveEvents("test-multi5h", events)
+
+	// 1. 验证 Bug #6：跨多轮过期 5h 重置后对账只统计当前周期 1 笔请求
+	prevQ, _ := json.Marshal(Quota{
+		SubscriptionTier: "PRO", UpdatedAt: prevAnchorMs,
+		Buckets: []QuotaBucket{{Key: "gemini:5h", Group: "gemini", Period: "5h", Percentage: 20, ResetAt: prevResetMs}},
+	})
+	curQ, _ := json.Marshal(Quota{
+		SubscriptionTier: "PRO", UpdatedAt: now,
+		Buckets: []QuotaBucket{{Key: "gemini:5h", Group: "gemini", Period: "5h", Percentage: 90, ResetAt: nextResetMs}},
+	})
+	acc := spi.StoredAccount{ID: "acc-m5h", Identity: accEmail, Quota: curQ}
+	p.OnQuotaUpdated(ctx, acc, prevQ, prevAnchorMs)
+
+	logBytes, err := os.ReadFile(p.LiveLog.LogPath())
+	if err != nil {
+		t.Fatalf("read debug log: %v", err)
+	}
+	found := false
+	for _, line := range strings.Split(strings.TrimSpace(string(logBytes)), "\n") {
+		var rec usage.LiveQuotaLogRecord
+		if json.Unmarshal([]byte(line), &rec) == nil && rec.Event == "reconcile" && rec.Bucket == "gemini:5h" {
+			found = true
+			if rec.DeltaReqs != 1 {
+				t.Fatalf("expected Antigravity multi-5h reconcile to count only 1 current-cycle req, got %d", rec.DeltaReqs)
+			}
+		}
+	}
+	if !found {
+		t.Fatalf("expected gemini:5h reconcile log entry")
+	}
+
+	// 2. 验证 Bug #8a：Summary 在旧 5h 锚点过期（Live==nil）后应跨重置按新周期重算（1.0 - $3/$30 = 0.90），而非从旧 20% 继续倒扣
+	staleQ, _ := json.Marshal(Quota{
+		SubscriptionTier: "PRO", UpdatedAt: now - 3*3600*1000,
+		Buckets: []QuotaBucket{
+			{Key: "gemini:5h", Group: "gemini", Period: "5h", Percentage: 20, ResetAt: now - 2*3600*1000},
+			{Key: "gemini:weekly", Group: "gemini", Period: "weekly", Percentage: 80, ResetAt: now + 5*24*3600*1000},
+		},
+	})
+	cost10 := 10.0
+	sumEvents := []spi.UsageEvent{
+		{ID: "ev-new", AccountEmail: accEmail, TimestampMs: now - 3600*1000, Model: "gemini-4-hydrogen-high", InputTokens: 100_000, CostUsd: &cost3, Status: "success"},
+		{ID: "ev-old", AccountEmail: accEmail, TimestampMs: now - 4*3600*1000, Model: "gemini-4-hydrogen-high", InputTokens: 100_000, CostUsd: &cost10, Status: "success"},
+	}
+	sumAcc := spi.StoredAccount{ID: "acc-sum", Identity: accEmail, Quota: staleQ}
+	sum := p.BuildAccountUsageSummary(ctx, sumAcc, sumEvents, p.PricingRates(), "standard", now)
+	if len(sum.Buckets) == 0 || sum.Buckets[0].BucketKey != "gemini:5h" {
+		t.Fatalf("missing gemini:5h bucket in summary: %+v", sum.Buckets)
+	}
+	b5h := sum.Buckets[0]
+	if b5h.RemainingFraction < 0.85 || b5h.RemainingFraction > 0.95 {
+		t.Fatalf("expected post-reset summary 5h remaining ~0.90 (1.0 - $3/$30), got %.4f (%+v)", b5h.RemainingFraction, b5h)
+	}
+
+	// 3. 验证 Bug #8a：当 b.Live.Projected 为最新投影（如封底至 0.05）且 anchorAt < nowMs 时，Summary 应同步对齐 Live 剩余比例
+	liveRem := 0.05
+	remotePct := 20
+	remoteFrac := 0.20
+	liveQ, _ := json.Marshal(Quota{
+		SubscriptionTier: "PRO", UpdatedAt: now - 30*60*1000,
+		Buckets: []QuotaBucket{{
+			Key: "gemini:5h", Group: "gemini", Period: "5h",
+			Percentage: 5, RemainingFraction: &liveRem,
+			RemotePercentage: &remotePct, RemoteFraction: &remoteFrac,
+			ResetAt: now + 3*3600*1000,
+			Live:    &spi.LiveQuotaWindowMeta{Projected: true, FloorClamped: true, DeltaCostUsd: 10.0, BudgetUsd: 30.0},
+		}},
+	})
+	liveEvents := []spi.UsageEvent{
+		{ID: "ev-live-1", AccountEmail: accEmail, TimestampMs: now - 5*60*1000, Model: "gemini-4-hydrogen-high", InputTokens: 100_000, CostUsd: &cost10, Status: "success"},
+	}
+	liveSum := p.BuildAccountUsageSummary(ctx, spi.StoredAccount{ID: "acc-live", Identity: accEmail, Quota: liveQ}, liveEvents, p.PricingRates(), "standard", now)
+	if len(liveSum.Buckets) == 0 || math.Abs(liveSum.Buckets[0].RemainingFraction-0.05) > 0.001 {
+		t.Fatalf("expected summary to sync fresh floor-clamped live remaining 0.05 when anchorAt < nowMs, got %+v", liveSum.Buckets)
 	}
 }

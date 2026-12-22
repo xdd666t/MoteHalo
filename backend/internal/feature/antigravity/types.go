@@ -259,7 +259,11 @@ func applyAccountBucketProjection(proj *spi.AccountProjection, q *Quota, nowMs i
 		proj.RemainingPct = hostenv.IntPtr(minAll)
 		if has5h && hasWk {
 			proj.PrimaryMetric = fmt.Sprintf("%d%%/%d%%", min5h, minWk)
-			proj.Score = float64(min5h)*0.6 + float64(minWk)*0.4
+			if minWk <= 0 {
+				proj.Score = 0
+			} else {
+				proj.Score = float64(min5h)*0.6 + float64(minWk)*0.4
+			}
 			proj.RecommendReason = fmt.Sprintf("5h %d%% · 7d %d%%", min5h, minWk)
 			proj.SecondaryScore = float64(minWk)
 		} else {

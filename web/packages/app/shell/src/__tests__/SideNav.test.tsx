@@ -63,8 +63,8 @@ describe("SideNav divider and fixed bottom utility section", () => {
     expect(Boolean(divider.compareDocumentPosition(bottomGroup) & Node.DOCUMENT_POSITION_FOLLOWING)).toBe(true);
     expect(Boolean(systoolsBtn.compareDocumentPosition(freebiesBtn) & Node.DOCUMENT_POSITION_FOLLOWING)).toBe(true);
     expect(Boolean(freebiesBtn.compareDocumentPosition(toolboxBtn) & Node.DOCUMENT_POSITION_FOLLOWING)).toBe(true);
-    expect(within(systoolsBtn).getByTestId(ShellTestTags.dragHandle("systools"))).toBeTruthy();
-    expect(within(freebiesBtn).getByTestId(ShellTestTags.dragHandle("freebies"))).toBeTruthy();
+    expect(within(systoolsBtn).getByTestId(ShellTestTags.dragHandle("systools")).style.cursor).toBe("pointer");
+    expect(within(freebiesBtn).getByTestId(ShellTestTags.dragHandle("freebies")).style.cursor).toBe("pointer");
     expect(within(toolboxBtn).queryByTestId(ShellTestTags.dragHandle("toolbox"))).toBeNull();
     expect(mainBtn.getAttribute("title")).toBe("AI 账号与额度总览");
     expect(systoolsBtn.getAttribute("title")).toBe("系统工具");

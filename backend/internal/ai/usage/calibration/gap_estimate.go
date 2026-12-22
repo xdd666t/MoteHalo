@@ -51,7 +51,7 @@ func (c *QuotaCalibrator) computeEstimateLocked(
 	}
 	sharedRate, hasSharedRate := c.lookupCreditRateLocked(in)
 	prior := effectiveCreditPrior(in, basePrior, sharedRate, hasSharedRate)
-	hist := c.aggregateHistoryCyclesLocked(scopedID, in.HistoryID, in.PricingMode, in.ResetTimeMs)
+	hist := c.aggregateHistoryCyclesLocked(in, scopedID, in.ResetTimeMs)
 	refBudget, hasEmpRef := c.resolveEmpiricalRefLocked(in, scopedID, hist, prior)
 
 	frac := clamp01(in.RemainingFraction)
@@ -65,7 +65,11 @@ func (c *QuotaCalibrator) computeEstimateLocked(
 	}
 
 	startToleranceMs := resolveRemoteStartToleranceMs(in)
-	startedRemotely := in.FirstLocalEventMs > 0 && cycleStartMs > 0 && in.FirstLocalEventMs-cycleStartMs > startToleranceMs
+	effectiveStartMs := cycleStartMs
+	if hasFullStart && pts[0].ObservedRequests == 0 && pts[0].AtMs > effectiveStartMs {
+		effectiveStartMs = pts[0].AtMs
+	}
+	startedRemotely := !in.FixedCadence && in.FirstLocalEventMs > 0 && effectiveStartMs > 0 && in.FirstLocalEventMs-effectiveStartMs > startToleranceMs
 	hasRemoteGap := remoteGapLocked ||
 		(!hasFullStart && len(pts) > 0 && pts[0].Fraction < 0.995 && pts[0].ObservedRequests == 0 && syncedOtherUsd <= 0) ||
 		(startedRemotely && syncedOtherUsd <= 0 && delta >= 0.01)
@@ -77,7 +81,7 @@ func (c *QuotaCalibrator) computeEstimateLocked(
 	var gapSegs []GapSegment
 	if delta > 0 && len(pts) >= 2 {
 		var segRemote bool
-		cleanSegs, gapSegs, segRemote = extractCleanCalibrationSegments(pts, minStepFrac, refBudget, prior, hasEmpRef)
+		cleanSegs, gapSegs, segRemote = extractCleanCalibrationSegments(pts, minStepFrac, refBudget, prior, hasEmpRef, finePrec)
 		hasRemoteGap = hasRemoteGap || segRemote
 	}
 
@@ -337,7 +341,7 @@ func (c *QuotaCalibrator) resolveFallbackBudgetLocked(in QuotaBucketInput, hist 
 	if hist.currentCycle != nil && hist.currentCycle.FinalBudgetUsd > 0 && hist.currentCycle.CleanDeltaFrac >= 0.03 {
 		return resolveCurrentCycleFallback(in, hist.currentCycle, lo, hi, prior, hist.cycleCount)
 	}
-	if mem, ok := c.lookupAccountMemoryLocked(scopedHistoryID(in), in.HistoryID, in.PricingMode); ok && mem.BudgetUsd > 0 {
+	if mem, ok := c.lookupAccountMemoryForInputLocked(in, scopedHistoryID(in)); ok && mem.BudgetUsd > 0 {
 		res.predicted = blendShortWithCrossWindow(in, clampSanity(mem.BudgetUsd, lo, hi), mem.SampleWeight, prior)
 		res.source, res.confidence = "ewma", spi.NonEmptyOr(mem.Confidence, "medium")
 		return res

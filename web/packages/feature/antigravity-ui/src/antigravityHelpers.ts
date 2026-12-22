@@ -135,11 +135,11 @@ export function getEffectiveAntigravityQuota(
 
     if (period !== "weekly") {
       if (weeklyActiveExhausted.has(grp)) {
-        const blockedPct = isBucketLocallyExpired(bucket, nowMs) ? 0 : clamped;
+        const displayPct = isBucketLocallyExpired(bucket, nowMs) ? 100 : clamped;
         return {
           bucket,
           effective: {
-            percentage: blockedPct,
+            percentage: displayPct,
             rawPercentage: clamped,
             expiredReset: false,
             predictedRestored: false,

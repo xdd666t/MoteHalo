@@ -305,8 +305,9 @@ describe("@motehalo/feature-antigravity-ui", () => {
       ],
       nowMs,
     );
-    expect(gated.buckets[0]?.effective.percentage).toBe(0);
+    expect(gated.buckets[0]?.effective.percentage).toBe(100);
     expect(gated.buckets[0]?.effective.resetLabel).toBe("受周限额阻断");
+    expect(gated.minPercentage).toBe(0);
 
     const unblocked = getEffectiveAntigravityQuota(
       [

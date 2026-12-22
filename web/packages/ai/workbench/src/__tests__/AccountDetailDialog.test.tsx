@@ -266,4 +266,32 @@ describe("AccountDetailDialog refactored 4-tab fixed modal", () => {
     fireEvent.click(screen.getByTestId("test-alert-bar-trigger"));
     expect(onOpenRisk).toHaveBeenCalledTimes(2);
   });
+
+  it("uses default cursor instead of help question mark on non-clickable error tooltip triggers", () => {
+    render(
+      <div>
+        <AccountCardHeader
+          platform="demo"
+          title="demo@example.com"
+          subtitle=""
+          copyLabel="复制"
+          errorReason="Read-only warning"
+          errorTestId="readonly-err-icon"
+          badges={null}
+          onCopyIdentity={vi.fn()}
+        />
+        <AccountCardAlertBanner
+          message="Read-only alert"
+          testId="readonly-alert-bar"
+        />
+      </div>,
+    );
+
+    const icon = screen.getByTestId("readonly-err-icon");
+    const banner = screen.getByTestId("readonly-alert-bar-trigger");
+    expect(icon.classList.contains("cursor-default")).toBe(true);
+    expect(icon.classList.contains("cursor-help")).toBe(false);
+    expect(banner.classList.contains("cursor-default")).toBe(true);
+    expect(banner.classList.contains("cursor-help")).toBe(false);
+  });
 });

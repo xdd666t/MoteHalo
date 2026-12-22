@@ -224,7 +224,7 @@ func computeTokenDelta(st *CachedRolloutFile, lastRaw, totRaw *rolloutTokJSON) (
 	}
 	if !st.HasPrev {
 		st.PrevTotal, st.HasPrev = totT, true
-		if hasLast && lastT.Input <= totT.Input && (totT.Input == lastT.Input || totT.Input == 0) {
+		if hasLast && ((lastT.Input <= totT.Input && lastT.Output <= totT.Output) || (totT.Input == 0 && totT.Output == 0)) {
 			return lastT, true
 		}
 		return totT, true
@@ -268,6 +268,7 @@ func parseRolloutIncremental(path, stamp string, size int64, prev *CachedRollout
 	state.WeeklyScanned = true
 	state.WeeklyStreamV2 = true
 	state.TimingV1 = true
+	state.ForkDeltaV1 = true
 	offset := seekRolloutStart(f, &state, startOff)
 	r := bufio.NewReaderSize(f, 64*1024)
 	for {

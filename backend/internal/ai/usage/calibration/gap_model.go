@@ -4,8 +4,6 @@ import (
 	"math"
 	"sort"
 	"strings"
-
-	"motehalo/backend/internal/core/i18n"
 )
 
 const (
@@ -66,26 +64,6 @@ func blendShortWithCrossWindow(in QuotaBucketInput, selfUsd, selfWeight, prior f
 	return round2((1.0-alpha)*selfUsd + alpha*cross)
 }
 
-// PresetShortLabel 返回账号卡片底部用量条的前置时段短标签。
-func PresetShortLabel(preset string) string {
-	switch strings.TrimSpace(preset) {
-	case "today":
-		return i18n.T("ai.usage.presetToday")
-	case "24h":
-		return "24h"
-	case "yesterday":
-		return i18n.T("ai.usage.presetYesterday")
-	case "week":
-		return i18n.T("ai.usage.presetWeek")
-	case "30d":
-		return i18n.T("ai.usage.preset30d")
-	case "all":
-		return i18n.T("ai.usage.presetAll")
-	default:
-		return i18n.T("ai.usage.presetCurrent")
-	}
-}
-
 type cleanCalibSeg struct {
 	startMs int64
 	endMs   int64
@@ -113,7 +91,7 @@ func trimPostResetCheckpoints(pts []quotaCheckpoint) []quotaCheckpoint {
 func extractCleanCalibrationSegments(
 	pts []quotaCheckpoint,
 	minStepFrac, refBudget, prior float64,
-	hasEmpRef bool,
+	hasEmpRef, finePrec bool,
 ) ([]cleanCalibSeg, []GapSegment, bool) {
 	var cleanSegs []cleanCalibSeg
 	var gapSegs []GapSegment
@@ -138,7 +116,7 @@ func extractCleanCalibrationSegments(
 		if dFrac < minStepFrac {
 			continue
 		}
-		seg, gap, remoteDetected, accepted := classifyCheckpointStep(anchor, next, dFrac, refBudget, prior, hasEmpRef)
+		seg, gap, remoteDetected, accepted := classifyCheckpointStep(anchor, next, dFrac, refBudget, prior, hasEmpRef, finePrec)
 		if remoteDetected {
 			hasRemoteGap = true
 		}
@@ -151,7 +129,7 @@ func extractCleanCalibrationSegments(
 		anchor = next
 	}
 
-	if len(cleanSegs) >= 3 {
+	if len(cleanSegs) >= 2 {
 		var extraGaps []GapSegment
 		var extraRemote bool
 		cleanSegs, extraGaps, extraRemote = filterUpperClusterOutliers(cleanSegs)
@@ -163,10 +141,28 @@ func extractCleanCalibrationSegments(
 	return cleanSegs, gapSegs, hasRemoteGap
 }
 
+func isLowRatioRemoteGap(dFrac, dCost, refBudget float64, finePrec bool) bool {
+	if refBudget <= 0 || dFrac <= 0 {
+		return false
+	}
+	if dFrac >= 0.03 {
+		return dCost/dFrac < refBudget*asymmetricLowFactor
+	}
+	if finePrec && dFrac >= 0.005 {
+		effFrac := math.Max(0.002, dFrac-0.001)
+		return dCost/effFrac < refBudget*asymmetricLowFactor
+	}
+	if !finePrec && dFrac >= 0.015 {
+		effFrac := math.Max(0.005, dFrac-0.01)
+		return dCost/effFrac < refBudget*asymmetricLowFactor
+	}
+	return false
+}
+
 func classifyCheckpointStep(
 	anchor, next quotaCheckpoint,
 	dFrac, refBudget, prior float64,
-	hasEmpRef bool,
+	hasEmpRef, finePrec bool,
 ) (cleanCalibSeg, *GapSegment, bool, bool) {
 	dReqs := next.ObservedRequests - anchor.ObservedRequests
 	dTok := next.ObservedTokens - anchor.ObservedTokens
@@ -178,7 +174,7 @@ func classifyCheckpointStep(
 		}, true, false
 	}
 	implied := dCost / dFrac
-	if dFrac >= 0.03 && implied < refBudget*asymmetricLowFactor {
+	if isLowRatioRemoteGap(dFrac, dCost, refBudget, finePrec) {
 		var gap *GapSegment
 		estLocalFrac := math.Min(dFrac, dCost/math.Max(1, refBudget))
 		if remGap := dFrac - estLocalFrac; remGap > 0.005 {
@@ -201,7 +197,33 @@ func classifyCheckpointStep(
 	}, nil, false, true
 }
 
+func filterTwoSegmentOutlier(a, b cleanCalibSeg) ([]cleanCalibSeg, []GapSegment, bool) {
+	lo, hi := a, b
+	if lo.implied > hi.implied {
+		lo, hi = b, a
+	}
+	if hi.implied <= 0 || lo.implied >= hi.implied*0.55 {
+		return []cleanCalibSeg{a, b}, nil, false
+	}
+	if !((hi.dFrac >= 0.015 && hi.dReqs >= 2) || hi.dFrac >= lo.dFrac*0.5) {
+		return []cleanCalibSeg{a, b}, nil, false
+	}
+	var gaps []GapSegment
+	if lo.dFrac >= 0.01 {
+		estLocalFrac := math.Min(lo.dFrac, lo.dCost/math.Max(1, hi.implied))
+		if remGap := lo.dFrac - estLocalFrac; remGap > 0.005 {
+			gaps = append(gaps, GapSegment{
+				StartMs: lo.startMs, EndMs: lo.endMs, DeltaFrac: round4(remGap), Kind: "suspected_remote_gap",
+			})
+		}
+	}
+	return []cleanCalibSeg{hi}, gaps, true
+}
+
 func filterUpperClusterOutliers(cleanSegs []cleanCalibSeg) ([]cleanCalibSeg, []GapSegment, bool) {
+	if len(cleanSegs) == 2 {
+		return filterTwoSegmentOutlier(cleanSegs[0], cleanSegs[1])
+	}
 	upperConsensus := weightedQuantileImplied(cleanSegs, 0.65)
 	if upperConsensus <= 0 {
 		return cleanSegs, nil, false
@@ -211,7 +233,7 @@ func filterUpperClusterOutliers(cleanSegs []cleanCalibSeg) ([]cleanCalibSeg, []G
 	hasRemoteGap := false
 	for _, s := range cleanSegs {
 		if s.implied < upperConsensus*0.55 {
-			if s.dFrac >= 0.02 {
+			if s.dFrac >= 0.01 {
 				hasRemoteGap = true
 				estLocalFrac := math.Min(s.dFrac, s.dCost/math.Max(1, upperConsensus))
 				if remGap := s.dFrac - estLocalFrac; remGap > 0.005 {

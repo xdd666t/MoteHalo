@@ -83,7 +83,7 @@ export const AccountCardAlertBanner: React.FC<AccountCardAlertBannerProps> = ({
               : undefined
           }
           className={`flex min-w-0 flex-1 items-center gap-1.5 truncate text-left ${
-            handleOpen ? "cursor-pointer hover:underline" : "cursor-help"
+            handleOpen ? "cursor-pointer hover:underline" : "cursor-default"
           }`}
           style={{ color: "var(--motehalo-danger)" }}
         >

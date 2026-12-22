@@ -91,15 +91,56 @@ func (e *Engine) refreshAccountKeyCache(ctx context.Context) {
 		return
 	}
 	byID, dupEmails := buildCodexAccountKeys(accs)
+	legacyByScoped := buildCodexLegacyCalibrationKeys(accs, byID)
 	e.keyMu.Lock()
-	changed := !e.keyLoaded || !maps.Equal(e.keyByID, byID) || !maps.Equal(e.dupEmails, dupEmails)
+	changed := !e.keyLoaded || !maps.Equal(e.keyByID, byID) || !maps.Equal(e.dupEmails, dupEmails) || !maps.Equal(e.legacyByScoped, legacyByScoped)
 	e.keyByID = byID
 	e.dupEmails = dupEmails
+	e.legacyByScoped = legacyByScoped
 	e.keyLoaded = true
 	e.keyMu.Unlock()
 	if changed {
 		e.liveCache.epoch.Add(1)
 	}
+}
+
+func buildCodexLegacyCalibrationKeys(accs []spi.StoredAccount, byID map[string]string) map[string]string {
+	tierCounts := make(map[string]int, len(accs))
+	type accMeta struct {
+		base   string
+		scoped string
+		tier   string
+	}
+	metas := make([]accMeta, 0, len(accs))
+	for _, acc := range accs {
+		base := baseCodexAccountKey(acc)
+		scoped := byID[acc.ID]
+		if base == "" || scoped == "" || scoped == base {
+			continue
+		}
+		tier := CodexNormTier(proto.DecodePayload(acc).PlanType)
+		tierCounts[base+"|"+tier]++
+		metas = append(metas, accMeta{base: base, scoped: scoped, tier: tier})
+	}
+	out := make(map[string]string, len(metas))
+	for _, m := range metas {
+		if tierCounts[m.base+"|"+m.tier] == 1 {
+			out[m.scoped+"|"+m.tier] = m.base
+		}
+	}
+	return out
+}
+
+func (e *Engine) legacyCalibrationAccountKey(key, tier string) string {
+	normKey := strings.ToLower(strings.TrimSpace(key))
+	if !strings.Contains(normKey, "#") {
+		return ""
+	}
+	e.ensureAccountKeyCacheLoaded()
+	e.keyMu.RLock()
+	legacy := e.legacyByScoped[normKey+"|"+CodexNormTier(tier)]
+	e.keyMu.RUnlock()
+	return legacy
 }
 
 func (e *Engine) invalidateAccountKeyCache() {

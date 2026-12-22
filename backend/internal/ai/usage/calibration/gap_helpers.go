@@ -4,7 +4,6 @@ import (
 	"fmt"
 	"math"
 	"sort"
-	"strings"
 
 	"motehalo/backend/internal/ai/spi"
 	"motehalo/backend/internal/core/i18n"
@@ -105,9 +104,14 @@ type histAggregate struct {
 	prevShiftEvent      bool
 }
 
-func (c *QuotaCalibrator) aggregateHistoryCyclesLocked(scopedID, legacyID, pricingMode string, currentResetMs int64) histAggregate {
+func (c *QuotaCalibrator) aggregateHistoryCyclesLocked(in QuotaBucketInput, scopedID string, currentResetMs int64) histAggregate {
 	var agg histAggregate
 	records := c.cycleLedger[scopedID]
+	if len(records) == 0 {
+		if legacyScoped := scopedLegacyHistoryID(in); legacyScoped != "" && legacyScoped != scopedID {
+			records = c.cycleLedger[legacyScoped]
+		}
+	}
 	var past []cycleLedgerRecord
 	for _, r := range records {
 		if currentResetMs > 0 && absInt64(r.ResetTimeMs-currentResetMs) <= 10*60*1000 {
@@ -123,29 +127,7 @@ func (c *QuotaCalibrator) aggregateHistoryCyclesLocked(scopedID, legacyID, prici
 		past = append(past, r)
 	}
 	sort.Slice(past, func(i, j int) bool { return past[i].ResetTimeMs > past[j].ResetTimeMs })
-
-	if len(past) >= 2 {
-		var oldC, oldD, oldCrC, oldCr float64
-		for _, r := range past[1:] {
-			ageW := 1.0
-			if currentResetMs > r.ResetTimeMs && r.ResetTimeMs > 0 {
-				weeks := float64(currentResetMs-r.ResetTimeMs) / float64(7*24*3600*1000)
-				ageW = math.Pow(0.5, weeks/cycleDecayHalfLifeWeeks)
-			}
-			oldC += ageW * r.CleanCostUsd
-			oldD += ageW * r.CleanDeltaFrac
-			if r.CleanDeltaCredits > 0 && r.UsdPer100Credits > 0 {
-				oldCrC += ageW * r.CleanCostUsd
-				oldCr += ageW * r.CleanDeltaCredits
-			}
-		}
-		if oldD >= 0.10 {
-			agg.olderBaseline = oldC / oldD
-		}
-		if oldCr >= 20 {
-			agg.olderBaselineUsd100 = round4((oldCrC / oldCr) * 100.0)
-		}
-	}
+	agg.olderBaseline, agg.olderBaselineUsd100 = computeOlderCycleBaseline(past, currentResetMs)
 
 	shiftAtten := 1.0
 	var crCostSum float64
@@ -176,7 +158,7 @@ func (c *QuotaCalibrator) aggregateHistoryCyclesLocked(scopedID, legacyID, prici
 	}
 
 	if len(records) == 0 && agg.cycleCount == 0 {
-		if mem, ok := c.lookupAccountMemoryLocked(scopedID, legacyID, pricingMode); ok && mem.BudgetUsd > 0 {
+		if mem, ok := c.lookupAccountMemoryForInputLocked(in, scopedID); ok && mem.BudgetUsd > 0 {
 			seedDelta := mem.CleanDeltaFrac
 			if seedDelta <= 0 {
 				seedDelta = math.Min(0.25, math.Max(0.06, mem.SampleWeight))
@@ -201,6 +183,33 @@ func (c *QuotaCalibrator) aggregateHistoryCyclesLocked(scopedID, legacyID, prici
 		agg.baselineUsdPer100 = round4((crCostSum / agg.weightCredits) * 100.0)
 	}
 	return agg
+}
+
+func computeOlderCycleBaseline(past []cycleLedgerRecord, currentResetMs int64) (olderBase, olderUsd100 float64) {
+	if len(past) < 2 {
+		return 0, 0
+	}
+	var oldC, oldD, oldCrC, oldCr float64
+	for _, r := range past[1:] {
+		ageW := 1.0
+		if currentResetMs > r.ResetTimeMs && r.ResetTimeMs > 0 {
+			weeks := float64(currentResetMs-r.ResetTimeMs) / float64(7*24*3600*1000)
+			ageW = math.Pow(0.5, weeks/cycleDecayHalfLifeWeeks)
+		}
+		oldC += ageW * r.CleanCostUsd
+		oldD += ageW * r.CleanDeltaFrac
+		if r.CleanDeltaCredits > 0 && r.UsdPer100Credits > 0 {
+			oldCrC += ageW * r.CleanCostUsd
+			oldCr += ageW * r.CleanDeltaCredits
+		}
+	}
+	if oldD >= 0.10 {
+		olderBase = oldC / oldD
+	}
+	if oldCr >= 20 {
+		olderUsd100 = round4((oldCrC / oldCr) * 100.0)
+	}
+	return olderBase, olderUsd100
 }
 
 func (c *QuotaCalibrator) resolveEmpiricalRefLocked(in QuotaBucketInput, scopedID string, hist histAggregate, prior float64) (ref float64, isEmpirical bool) {
@@ -291,97 +300,4 @@ func FormatBucketCalibrationNote(b spi.BucketEstimate) string {
 	default:
 		return i18n.T("ai.usage.noteDefault")
 	}
-}
-
-// WindowAnchorCandidate 描述单个账号已激活配额窗口的起点指纹（用于重装后历史归属恢复）。
-type WindowAnchorCandidate struct {
-	AccountKey    string
-	PoolKey       string
-	WindowStartMs int64
-}
-
-// MatchWindowStartAnchors 通过 5h/7d 官方配额窗口精确起点与本机未归属事件时间戳匹配，
-// 跳过窗口起点间距 < 120s 的模糊候选以避免多号误归属，仅产出高置信度历史时间线锚点。
-func MatchWindowStartAnchors(
-	candidates []WindowAnchorCandidate,
-	events []spi.UsageEvent,
-	poolOfModel func(string) string,
-) []spi.UsageTimelineHint {
-	if len(candidates) == 0 || len(events) == 0 {
-		return nil
-	}
-	const (
-		ambiguityGapMs = 120_000
-		matchWindowMs  = 90_000
-		leadBufferMs   = 5_000
-	)
-	valid := make([]WindowAnchorCandidate, 0, len(candidates))
-	for _, c := range candidates {
-		k := strings.ToLower(strings.TrimSpace(c.AccountKey))
-		if k == "" || c.WindowStartMs <= 0 {
-			continue
-		}
-		valid = append(valid, WindowAnchorCandidate{
-			AccountKey:    k,
-			PoolKey:       strings.ToLower(strings.TrimSpace(c.PoolKey)),
-			WindowStartMs: c.WindowStartMs,
-		})
-	}
-	if len(valid) == 0 {
-		return nil
-	}
-
-	unambiguous := make([]WindowAnchorCandidate, 0, len(valid))
-	for i, c := range valid {
-		ambiguous := false
-		for j, other := range valid {
-			if i == j || other.AccountKey == c.AccountKey {
-				continue
-			}
-			if c.PoolKey != "" && other.PoolKey != "" && c.PoolKey != other.PoolKey {
-				continue
-			}
-			if absInt64(c.WindowStartMs-other.WindowStartMs) < ambiguityGapMs {
-				ambiguous = true
-				break
-			}
-		}
-		if !ambiguous {
-			unambiguous = append(unambiguous, c)
-		}
-	}
-
-	var hints []spi.UsageTimelineHint
-	for _, c := range unambiguous {
-		bestDiff := int64(matchWindowMs + 1)
-		bestTs := int64(0)
-		for _, ev := range events {
-			if ev.TimestampMs <= 0 || strings.TrimSpace(ev.AccountEmail) != "" {
-				continue
-			}
-			if c.PoolKey != "" && poolOfModel != nil {
-				if ep := strings.ToLower(strings.TrimSpace(poolOfModel(ev.Model))); ep != "" && ep != c.PoolKey {
-					continue
-				}
-			}
-			diff := absInt64(ev.TimestampMs - c.WindowStartMs)
-			if diff <= matchWindowMs && diff < bestDiff {
-				bestDiff = diff
-				bestTs = ev.TimestampMs
-			}
-		}
-		if bestTs > 0 {
-			since := bestTs - leadBufferMs
-			if since < 1 {
-				since = 1
-			}
-			hints = append(hints, spi.UsageTimelineHint{
-				AccountKey: c.AccountKey,
-				SinceMs:    since,
-				Source:     "window_fingerprint",
-			})
-		}
-	}
-	sort.Slice(hints, func(i, j int) bool { return hints[i].SinceMs < hints[j].SinceMs })
-	return hints
 }

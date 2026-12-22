@@ -70,7 +70,7 @@ func IsBucketLocallyExpired(b QuotaBucket, nowMs int64, authoritative bool) bool
 	return true
 }
 
-func resolveEffectiveBucketPct(b QuotaBucket, period, grp string, basePct int, forbidden bool, nowMs int64, authoritative bool, weeklyActiveExhausted, weeklyExpiredRestored map[string]bool) int {
+func resolveEffectiveBucketPct(b QuotaBucket, period, grp string, basePct int, forbidden bool, nowMs int64, authoritative bool, weeklyExpiredRestored map[string]bool) int {
 	if forbidden {
 		return basePct
 	}
@@ -81,24 +81,17 @@ func resolveEffectiveBucketPct(b QuotaBucket, period, grp string, basePct int, f
 		}
 		return basePct
 	}
-	if weeklyActiveExhausted[grp] {
-		if basePct > 0 && expired {
-			return 0
-		}
-		return basePct
-	}
 	if expired || (basePct <= 0 && b.ResetAt <= 0 && weeklyExpiredRestored[grp]) {
 		return 100
 	}
 	return basePct
 }
 
-// ComputeEffectiveBuckets 执行周配额联动门控（#3387/#3388/#3448）。
+// ComputeEffectiveBuckets 计算各配额桶的有效剩余百分比：5h 到期按官方口径独立回满 100%，周额耗尽另由评分与提示层体现。
 func ComputeEffectiveBuckets(q *Quota, nowMs int64, authoritative bool) []EffectiveBucket {
 	if q == nil || len(q.Buckets) == 0 {
 		return nil
 	}
-	weeklyActiveExhausted := make(map[string]bool)
 	weeklyExpiredRestored := make(map[string]bool)
 
 	for _, b := range q.Buckets {
@@ -112,8 +105,6 @@ func ComputeEffectiveBuckets(q *Quota, nowMs int64, authoritative bool) []Effect
 		}
 		if !q.IsForbidden && IsBucketLocallyExpired(b, nowMs, authoritative) {
 			weeklyExpiredRestored[grp] = true
-		} else {
-			weeklyActiveExhausted[grp] = true
 		}
 	}
 
@@ -122,27 +113,8 @@ func ComputeEffectiveBuckets(q *Quota, nowMs int64, authoritative bool) []Effect
 		grp := NormalizeGroupKey(b)
 		period := NormalizeBucketPeriod(b)
 		basePct := BucketBasePercentage(b, authoritative)
-		pct := resolveEffectiveBucketPct(b, period, grp, basePct, q.IsForbidden, nowMs, authoritative, weeklyActiveExhausted, weeklyExpiredRestored)
+		pct := resolveEffectiveBucketPct(b, period, grp, basePct, q.IsForbidden, nowMs, authoritative, weeklyExpiredRestored)
 		out = append(out, EffectiveBucket{Bucket: b, Percentage: hostenv.ClampQuotaInt(pct), Period: period, Group: grp})
 	}
 	return out
-}
-
-func IsGroupWeeklyActiveExhausted(q *Quota, group string, nowMs int64) bool {
-	if q == nil {
-		return false
-	}
-	target := strings.ToLower(strings.TrimSpace(group))
-	for _, b := range q.Buckets {
-		if NormalizeBucketPeriod(b) != "weekly" || NormalizeGroupKey(b) != target {
-			continue
-		}
-		pct, _ := RemoteBucketAnchor(b)
-		if pct <= 0 || b.Exhausted {
-			if q.IsForbidden || b.ResetAt <= 0 || nowMs < b.ResetAt {
-				return true
-			}
-		}
-	}
-	return false
 }

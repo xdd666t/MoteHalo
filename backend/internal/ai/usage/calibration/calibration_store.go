@@ -54,8 +54,26 @@ func lookupMemoryMap(m map[string]calibratedMemory, scopedKey, legacyKey, pricin
 	return calibratedMemory{}, false
 }
 
+func scopedLegacyHistoryID(in QuotaBucketInput) string {
+	legacy := strings.TrimSpace(in.LegacyHistoryID)
+	if legacy == "" || legacy == strings.TrimSpace(in.HistoryID) {
+		return ""
+	}
+	return scopedHistoryID(QuotaBucketInput{HistoryID: legacy, Tier: in.Tier, PricingMode: in.PricingMode})
+}
+
 func (c *QuotaCalibrator) lookupAccountMemoryLocked(scopedID, legacyID, pricingMode string) (calibratedMemory, bool) {
 	return lookupMemoryMap(c.memories, scopedID, legacyID, pricingMode)
+}
+
+func (c *QuotaCalibrator) lookupAccountMemoryForInputLocked(in QuotaBucketInput, scopedID string) (calibratedMemory, bool) {
+	if mem, ok := c.lookupAccountMemoryLocked(scopedID, in.HistoryID, in.PricingMode); ok {
+		return mem, true
+	}
+	if legacyScoped := scopedLegacyHistoryID(in); legacyScoped != "" && legacyScoped != scopedID {
+		return c.lookupAccountMemoryLocked(legacyScoped, in.LegacyHistoryID, in.PricingMode)
+	}
+	return calibratedMemory{}, false
 }
 
 func (c *QuotaCalibrator) lookupTierMemoryLocked(scopedTier, legacyTier, pricingMode string) (calibratedMemory, bool) {
@@ -269,15 +287,22 @@ func (c *QuotaCalibrator) ResolveCrossWindowBudgetScoped(companionHistoryID, tie
 
 // ResolveCrossWindowRefScoped 按套餐与定价模式隔离查找伴随窗口实测记忆，并返回证据权重与归属标记。
 func (c *QuotaCalibrator) ResolveCrossWindowRefScoped(companionHistoryID, tier, pricingMode, companionTierPoolKey, pairKey string, isShortTarget bool) (CrossWindowRef, bool) {
+	return c.ResolveCrossWindowRefScopedWithLegacy(companionHistoryID, "", tier, pricingMode, companionTierPoolKey, pairKey, isShortTarget)
+}
+
+// ResolveCrossWindowRefScopedWithLegacy 在同套餐、同定价模式隔离下查找伴随窗口实测记忆，
+// 若带作用域账号键尚无记忆且提供了无歧义旧键，则平滑回退至同套餐旧键记忆。
+func (c *QuotaCalibrator) ResolveCrossWindowRefScopedWithLegacy(companionHistoryID, legacyCompanionHistoryID, tier, pricingMode, companionTierPoolKey, pairKey string, isShortTarget bool) (CrossWindowRef, bool) {
 	if c == nil || strings.TrimSpace(pairKey) == "" {
 		return CrossWindowRef{}, false
 	}
-	scopedComp := scopedHistoryID(QuotaBucketInput{HistoryID: companionHistoryID, Tier: tier, PricingMode: pricingMode})
+	compIn := QuotaBucketInput{HistoryID: companionHistoryID, LegacyHistoryID: legacyCompanionHistoryID, Tier: tier, PricingMode: pricingMode}
+	scopedComp := scopedHistoryID(compIn)
 	scopedTier := scopedTierPoolKey(QuotaBucketInput{TierPoolKey: companionTierPoolKey, PricingMode: pricingMode})
 
 	c.mu.RLock()
 	ratioRec, okR := c.pairRatios[strings.TrimSpace(pairKey)]
-	compMem, okM := c.lookupAccountMemoryLocked(scopedComp, companionHistoryID, pricingMode)
+	compMem, okM := c.lookupAccountMemoryForInputLocked(compIn, scopedComp)
 	var compTier calibratedMemory
 	var okT bool
 	if !okM {

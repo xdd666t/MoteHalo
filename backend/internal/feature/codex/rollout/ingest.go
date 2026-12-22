@@ -103,7 +103,7 @@ func (s *Scanner) lookupIncrementalPrev(key, stamp string, size int64) (*CachedR
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	existing, ok := s.files[key]
-	if !ok {
+	if !ok || (!existing.ForkDeltaV1 && len(existing.Events) > 0) {
 		return nil, 0, false
 	}
 	if existing.Stamp == stamp {

@@ -186,15 +186,13 @@ func (c *QuotaCalibrator) hasActiveTierMemoryLocked(tier string) bool {
 	return false
 }
 
-func (c *QuotaCalibrator) findSampleIndexLocked(scopedID, legacyID string, resetTimeMs int64) int {
-	for i := range c.samples {
-		if c.samples[i].HistoryID == scopedID && absInt64(c.samples[i].ResetTimeMs-resetTimeMs) <= 10*60*1000 {
-			return i
+func (c *QuotaCalibrator) findSampleIndexLocked(scopedID, legacyScopedID, legacyID string, resetTimeMs int64) int {
+	for _, candidate := range []string{scopedID, legacyScopedID, legacyID} {
+		if candidate == "" {
+			continue
 		}
-	}
-	if legacyID != "" && legacyID != scopedID {
 		for i := range c.samples {
-			if c.samples[i].HistoryID == legacyID && absInt64(c.samples[i].ResetTimeMs-resetTimeMs) <= 10*60*1000 {
+			if c.samples[i].HistoryID == candidate && absInt64(c.samples[i].ResetTimeMs-resetTimeMs) <= 10*60*1000 {
 				return i
 			}
 		}

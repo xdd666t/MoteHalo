@@ -177,9 +177,15 @@ func (e *Engine) buildCodexBucketInput(
 	extra []usage.QuotaCheckpointInput,
 ) usage.QuotaBucketInput {
 	tier := CodexNormTier(planType)
-	cross := resolveCodexCrossWindow(e.Calibrator, key, tier, pricingMode, period)
+	legacyKey := e.legacyCalibrationAccountKey(key, tier)
+	legacyHistoryID := ""
+	if legacyKey != "" {
+		legacyHistoryID = "codex:" + bucketKey + ":" + legacyKey
+	}
+	cross := resolveCodexCrossWindow(e.Calibrator, key, legacyKey, tier, pricingMode, period)
 	return usage.QuotaBucketInput{
 		HistoryID:              "codex:" + bucketKey + ":" + key,
+		LegacyHistoryID:        legacyHistoryID,
 		Platform:               proto.PlatformID,
 		AccountKey:             key,
 		Tier:                   tier,

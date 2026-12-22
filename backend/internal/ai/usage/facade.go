@@ -21,7 +21,7 @@ type (
 	CrossWindowRef        = calibration.CrossWindowRef
 	QuotaCalibrator       = calibration.QuotaCalibrator
 	GapSegment            = calibration.GapSegment
-	WindowAnchorCandidate = calibration.WindowAnchorCandidate
+	WindowAnchorCandidate = analytics.WindowAnchorCandidate
 )
 
 // Public Facade 函数引用：统一由 analytics / calibration 子包提供实现。
@@ -47,8 +47,8 @@ var (
 
 	NewQuotaCalibrator          = calibration.NewQuotaCalibrator
 	ApplyPostAnchorSpend        = calibration.ApplyPostAnchorSpend
-	PresetShortLabel            = calibration.PresetShortLabel
+	PresetShortLabel            = analytics.PresetShortLabel
 	EstimateWindowGapCost       = calibration.EstimateWindowGapCost
 	FormatBucketCalibrationNote = calibration.FormatBucketCalibrationNote
-	MatchWindowStartAnchors     = calibration.MatchWindowStartAnchors
+	MatchWindowStartAnchors     = analytics.MatchWindowStartAnchors
 )
