@@ -143,6 +143,11 @@ jobs:
           CGO_ENABLED: "1"
         run: go -C backend test -race -count=1 ./...
 
+      - name: Windows real desktop updater E2E tests
+        env:
+          CGO_ENABLED: "1"
+        run: go -C backend test -race -tags=e2e -count=1 -run '^TestRealDesktopExe' ./internal/desktophost/updater
+
       - name: Ensure Inno Setup 6
         run: |
           $iscc = @(

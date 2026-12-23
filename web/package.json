@@ -11,6 +11,8 @@
     "typecheck": "tsc -b",
     "build": "tsc -b && vite build",
     "test": "vitest run",
+    "test:changed": "vitest run --changed",
+    "test:watch": "vitest",
     "lint:knip": "knip --no-progress",
     "lint:duplication": "jscpd --config .jscpd.json packages",
     "preview": "vite preview --port 5180"
@@ -28,6 +30,7 @@
     "@types/react-dom": "^19.1.0",
     "@vitejs/plugin-react": "^4.4.1",
     "autoprefixer": "^10.4.21",
+    "happy-dom": "^21.0.4",
     "jscpd": "^5.4.3",
     "jsdom": "^26.1.0",
     "knip": "^6.55.0",

@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, expect, it } from "vitest";
 import { auditI18nParity, type I18nResourceTree } from "@motehalo/core-i18n";
 

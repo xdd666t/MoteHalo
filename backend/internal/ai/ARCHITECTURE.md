@@ -9,7 +9,7 @@
 ```text
 spi
  └─► hostenv
-      └─► store  (19 张规范化 ai_* SQLite 表，凭据 AES-256-GCM 封装，零旧表兼容包袱)
+      └─► store  (21 张规范化 ai_* SQLite 表，凭据 AES-256-GCM 封装，零旧表兼容包袱)
            ├─► oauth
            ├─► proxy
            ├─► fingerprint
@@ -30,6 +30,7 @@ spi
 
 - **认证与签到**：
   - `spi.OAuthCapable`：浏览器 OAuth / Device Flow 登录与回调处理
+  - `spi.TokenKeepaliveCapable`：接入后台静默 OAuth 令牌保活（TokenKeeper）
   - `spi.CheckinCapable`：每日签到、批量签到与定时自动签到
 - **多开实例与进程探测**：
   - `spi.InstanceCapable`：独立 Profile 目录初始化、启动预检、启动参数构造与写回校验
@@ -42,10 +43,12 @@ spi
   - `spi.UsageCalibrationCapable`：跨机加密备份/同步纯数值预算校准记忆
   - `spi.PricingRefreshCapable` / `spi.PricingModelResolver`：在线刷新模型价目表与专属模型计费键映射
   - `spi.LiveQuotaCapable` / `spi.LiveQuotaVerifyCapable`：本地实时配额外推、智能刷新判定、重置到期核验与低额预检
+  - `spi.LocalActivityWatchCapable` / `spi.LivePreGuardSignalCapable`：OS 内核目录活动监听与精细化预检信号
 - **自动化、刷新过滤与任务栏**：
-  - `spi.AutoGuardCapable`：低额告警与自动接棒策略评估
+  - `spi.AutoGuardCapable` / `spi.AutoGuardInspectCapable`：低额告警、自动接棒策略评估与只读候选评估视图
+  - `spi.CandidatePrewarmCapable` / `spi.TaskResumeCapable`：黄区备用号预热与切号后中断任务续跑
   - `spi.WakeupCapable`：定时保活唤醒请求
-  - `spi.RefreshFilterCapable`：控制账号是否参与后台巡检或全量刷新
+  - `spi.RefreshFilterCapable` / `spi.RefreshPacingCapable`：控制账号自动刷新参与策略、并发上限与随机抖动间隔
   - `spi.TaskbarQuotaCapable`：定制任务栏悬浮配额胶囊的主/次指标与告警状态
 - **配置、跨机迁移与专属 RPC**：
   - `spi.SettingsCapable` / `spi.SettingsSyncSanitizer`：平台配置默认值、归一化与跨机同步剥离本机路径

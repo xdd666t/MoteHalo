@@ -67,7 +67,8 @@ export default defineConfig({
     },
   },
   test: {
-    environment: "jsdom",
+    environment: "happy-dom",
+    pool: "vmThreads",
     globals: true,
     include: ["packages/**/__tests__/**/*.test.{ts,tsx}"],
     testTimeout: 20000,

@@ -1,4 +1,4 @@
-//go:build windows
+//go:build windows && e2e
 
 package updater
 
@@ -116,9 +116,9 @@ func TestRealDesktopExeMyGoPublicUpdateE2E(t *testing.T) {
 	newChunkBytes := []byte("export const CodexPage = () => 'v0.1.2';")
 	newMarkerBytes := []byte("motehalo-hot-updated-0.1.2")
 	archiveBytes, sig := buildSignedTestTarGz(t, priv, map[string][]byte{
-		"web-dist/index.html":                  newIndexBytes,
+		"web-dist/index.html":                   newIndexBytes,
 		"web-dist/assets/CodexPage-NEWHASH9.js": newChunkBytes,
-		"updated_marker.txt":                   newMarkerBytes,
+		"updated_marker.txt":                    newMarkerBytes,
 	})
 
 	var srv *httptest.Server
@@ -381,7 +381,7 @@ func TestRealDesktopExeWindowsLockedFallbackE2E(t *testing.T) {
 	}
 	newIndexBytes := []byte("<html>v0.1.2-staged-replaced</html>")
 	archiveBytes, sig := buildSignedTestTarGz(t, priv, map[string][]byte{
-		"MoteHalo.exe":            newExeBytes,
+		"MoteHalo.exe":        newExeBytes,
 		"web-dist/index.html": newIndexBytes,
 	})
 

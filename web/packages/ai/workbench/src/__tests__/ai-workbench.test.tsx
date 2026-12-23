@@ -1246,8 +1246,15 @@ describe("@motehalo/ai-workbench", () => {
       expect(screen.getByTestId("ai-more-menu")).toBeTruthy();
     });
 
-    // 等待超过原 350ms 自动弹窗计时器，确认不会自动弹出扫描窗口
-    await new Promise((resolve) => setTimeout(resolve, 450));
+    // 使用假时钟推进超过原 350ms 自动弹窗计时器，确认不会自动弹出扫描窗口且不真实等待 450ms
+    vi.useFakeTimers();
+    try {
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(450);
+      });
+    } finally {
+      vi.useRealTimers();
+    }
     expect(screen.queryByTestId("local-usage-scan-dialog")).toBeNull();
     expect(call).not.toHaveBeenCalledWith("ai.getUsageRecoveryStatus", { scope: "all" });
 

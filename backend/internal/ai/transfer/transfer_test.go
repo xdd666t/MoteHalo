@@ -232,6 +232,7 @@ func TestExportCompactStripRawAndVaultGzipRoundTrip(t *testing.T) {
 	}
 	plug := &mockSanitizingPlugin{mockTransferPlugin: mockTransferPlugin{id: "alpha"}}
 	svc := NewService(repo, env, &mockTransferHost{plugins: []spi.PlatformPlugin{plug}}, context.Background(), nil)
+	svc.sealIters = 1000
 
 	ctx := context.Background()
 	bigBlob := strings.Repeat(`{"k":"redundant-raw-billing-data"},`, 200)
@@ -734,6 +735,7 @@ func TestExportSanitizedRejectedAndEncryptedPasteSummaries(t *testing.T) {
 		&mockTransferPlugin{id: "beta"},
 	}}
 	svc := NewService(repo, env, host, context.Background(), nil)
+	svc.sealIters = 1000
 	ctx := context.Background()
 
 	if _, err := svc.ExportData(ctx, spi.ExportRequest{Mode: "sanitized"}); err == nil {
@@ -813,7 +815,9 @@ func TestSyncBundlePreservesAccountGroupAssignmentAndRemapsCollisions(t *testing
 			SecretVault: vault,
 		}
 		plug := &mockTransferPlugin{id: "alpha"}
-		return repo, NewService(repo, env, &mockTransferHost{plugins: []spi.PlatformPlugin{plug}}, ctx, nil)
+		svc := NewService(repo, env, &mockTransferHost{plugins: []spi.PlatformPlugin{plug}}, ctx, nil)
+		svc.sealIters = 1000
+		return repo, svc
 	}
 
 	// Machine A: create group "A组", assign account a1 to it, and reference it in platform settings.

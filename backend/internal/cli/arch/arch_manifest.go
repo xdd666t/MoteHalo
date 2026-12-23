@@ -47,7 +47,7 @@ func resolveDefaultManifestPath() string {
 	if !ok {
 		return ""
 	}
-	// backend/internal/cli/arch_manifest.go -> repo root
+	// backend/internal/cli/arch/arch_manifest.go -> repo root
 	return filepath.Join(filepath.Dir(file), "..", "..", "..", "..", "config", "platforms.manifest.json")
 }
 

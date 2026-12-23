@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { dismissMoteHaloDialog, MoteHaloOverlayProvider } from "@motehalo/core-design-system";
@@ -236,13 +237,17 @@ describe("showUpdatePromptDialog (Unified Imperative Facade)", () => {
       expect(screen.getByTestId("motehalo-updater-modal")).toBeTruthy();
     });
 
-    // 越过 200ms 开启防误触保护期，验证确实是 closeOnBackdrop: false 阻止关闭
-    await new Promise((resolve) => setTimeout(resolve, 250));
-
-    const overlayLayer = document.querySelector('[data-motehalo-overlay-layer="true"]');
-    expect(overlayLayer).toBeTruthy();
-    fireEvent.mouseDown(overlayLayer!);
-    fireEvent.click(overlayLayer!);
+    // 越过 200ms 开启防误触保护期（模拟时钟推进，避免真实 sleep 250ms），验证确实是 closeOnBackdrop: false 阻止关闭
+    const realNow = Date.now();
+    const nowSpy = vi.spyOn(Date, "now").mockReturnValue(realNow + 250);
+    try {
+      const overlayLayer = document.querySelector('[data-motehalo-overlay-layer="true"]');
+      expect(overlayLayer).toBeTruthy();
+      fireEvent.mouseDown(overlayLayer!);
+      fireEvent.click(overlayLayer!);
+    } finally {
+      nowSpy.mockRestore();
+    }
 
     expect(onClose).not.toHaveBeenCalled();
     expect(screen.getByTestId("motehalo-updater-modal")).toBeTruthy();

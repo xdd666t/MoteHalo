@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, expect, it } from "vitest";
 import { createAIStore, DefaultGlobalAISettings, type GlobalAISettings, type PlatformSnapshot } from "../index";
 

@@ -108,7 +108,7 @@ func (s *Service) CreateBackup(ctx context.Context, trigger, format, passphrase 
 
 	var data []byte
 	if normFmt == "encrypted" {
-		data, err = SealWithPassphrase(plain, passphrase)
+		data, err = sealWithPassphraseIters(plain, passphrase, s.sealIters)
 		if err == nil {
 			var envMap map[string]any
 			if json.Unmarshal(data, &envMap) == nil {

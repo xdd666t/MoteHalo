@@ -13,6 +13,50 @@ import (
 	"motehalo/backend/internal/core/process"
 )
 
+// VerifyTimings 控制切号后客户端确认阶段的轮询与稳定窗口（仅在隔离测试环境或显式覆盖时缩短）。
+type VerifyTimings struct {
+	Deadline           time.Duration
+	StableWindow       time.Duration
+	PollInterval       time.Duration
+	StablePollInterval time.Duration
+}
+
+// SetVerifyTimingsForTest 覆盖确认阶段超时与轮询间隔（仅用于隔离测试确定性加速，零生产副作用）。
+func (s *SwitchSafety) SetVerifyTimingsForTest(t VerifyTimings) {
+	if s == nil {
+		return
+	}
+	s.verifyTimingMu.Lock()
+	cp := t
+	s.verifyTiming = &cp
+	s.verifyTimingMu.Unlock()
+}
+
+func (s *SwitchSafety) effectiveVerifyTimings() VerifyTimings {
+	if s != nil {
+		s.verifyTimingMu.RLock()
+		custom := s.verifyTiming
+		s.verifyTimingMu.RUnlock()
+		if custom != nil {
+			return *custom
+		}
+		if s.env != nil && s.env.IsolatedHost() {
+			return VerifyTimings{
+				Deadline:           3 * time.Second,
+				StableWindow:       60 * time.Millisecond,
+				PollInterval:       10 * time.Millisecond,
+				StablePollInterval: 15 * time.Millisecond,
+			}
+		}
+	}
+	return VerifyTimings{
+		Deadline:           9 * time.Second,
+		StableWindow:       2 * time.Second,
+		PollInterval:       250 * time.Millisecond,
+		StablePollInterval: time.Second,
+	}
+}
+
 func ClientRunning(st spi.ClientStatus, id string) bool {
 	return clientRunningForTarget(st, "", id)
 }
@@ -125,7 +169,8 @@ func (r *SwitchSafety) confirmSwitch(ctx context.Context, plug spi.PlatformPlugi
 		return nil
 	}
 	needGUIRunning := restart && !cliTarget
-	deadline := time.Now().Add(9 * time.Second)
+	vt := r.effectiveVerifyTimings()
+	deadline := time.Now().Add(vt.Deadline)
 	var stable time.Time
 	for {
 		st, id, err := r.probeSwitch(ctx, plug, a.ID)
@@ -150,15 +195,15 @@ func (r *SwitchSafety) confirmSwitch(ctx context.Context, plug spi.PlatformPlugi
 			if stable.IsZero() {
 				stable = time.Now()
 			}
-			if time.Since(stable) >= 2*time.Second {
+			if time.Since(stable) >= vt.StableWindow {
 				res.ClientReady = true
 				res.Message = i18n.T("ai.automation.verifyRestarted")
 				return nil
 			}
 		}
-		delay := 250 * time.Millisecond
+		delay := vt.PollInterval
 		if !stable.IsZero() {
-			delay = time.Second
+			delay = vt.StablePollInterval
 		}
 		select {
 		case <-ctx.Done():

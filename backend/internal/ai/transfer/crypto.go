@@ -25,9 +25,9 @@ const (
 	EncryptedEnvelopeFormatV2       = "motehalo-ai-encrypted-v2"
 	legacyEncryptedEnvelopeFormatV2 = "mote-ai-encrypted-v2"
 	pbkdf2Iterations                = 200_000
-	maxZipTotalBytes          = 64 * 1024 * 1024
-	maxZipEntries             = 256
-	maxZipEntryBytes          = 32 * 1024 * 1024
+	maxZipTotalBytes                = 64 * 1024 * 1024
+	maxZipEntries                   = 256
+	maxZipEntryBytes                = 32 * 1024 * 1024
 )
 
 type EncryptedEnvelopeV2 struct {
@@ -43,6 +43,13 @@ type EncryptedEnvelopeV2 struct {
 }
 
 func SealWithPassphrase(plain []byte, passphrase string) ([]byte, error) {
+	return sealWithPassphraseIters(plain, passphrase, pbkdf2Iterations)
+}
+
+func sealWithPassphraseIters(plain []byte, passphrase string, iters int) ([]byte, error) {
+	if iters <= 0 {
+		iters = pbkdf2Iterations
+	}
 	pass := strings.TrimSpace(passphrase)
 	if len(pass) < 6 {
 		return nil, errors.New(i18n.T("ai.transfer.passphraseTooShort"))
@@ -67,7 +74,7 @@ func SealWithPassphrase(plain []byte, passphrase string) ([]byte, error) {
 	if _, err := rand.Read(nonce); err != nil {
 		return nil, err
 	}
-	key := pbkdf2.Key([]byte(pass), salt, pbkdf2Iterations, 32, sha256.New)
+	key := pbkdf2.Key([]byte(pass), salt, iters, 32, sha256.New)
 	block, err := aes.NewCipher(key)
 	if err != nil {
 		return nil, err
@@ -82,7 +89,7 @@ func SealWithPassphrase(plain []byte, passphrase string) ([]byte, error) {
 		KDF:         "PBKDF2-SHA256",
 		Cipher:      "AES-256-GCM",
 		Compression: "gzip",
-		Iterations:  pbkdf2Iterations,
+		Iterations:  iters,
 		Salt:        base64.StdEncoding.EncodeToString(salt),
 		Nonce:       base64.StdEncoding.EncodeToString(nonce),
 		Ciphertext:  base64.StdEncoding.EncodeToString(ct),

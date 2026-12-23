@@ -27,11 +27,11 @@
 
 ### 2. 本机通信隔离与最小权限（IPC / MCP / Least Privilege）
 - **实现源码**：
-  - [backend/internal/desktophost/mygo_ipc.go](../backend/internal/desktophost/mygo_ipc.go)
+  - [backend/internal/desktophost/native_bridge.go](../backend/internal/desktophost/native_bridge.go)
   - [backend/internal/app/desktopipc/server.go](../backend/internal/app/desktopipc/server.go)
   - [backend/internal/app/desktopipc/client.go](../backend/internal/app/desktopipc/client.go)
-  - [backend/internal/cli/mcp_server.go](../backend/internal/cli/mcp_server.go)
-  - [backend/internal/feature/systools/unlocker_action_windows.go](../backend/internal/feature/systools/unlocker_action_windows.go)
+  - [backend/internal/cli/mcp/mcp_server.go](../backend/internal/cli/mcp/mcp_server.go)
+  - [backend/internal/feature/systools/unlocker/unlocker_action_windows.go](../backend/internal/feature/systools/unlocker/unlocker_action_windows.go)
 - **通信边界**：
   - 桌面端 UI 与 Go 核心通过 MyGo 进程内 IPC 交互，不对外暴露公网监听端口。
   - `motehalo-cli` 与本机 `stdio MCP` 连接后台守护进程时，客户端严格校验目标地址仅允许本机回环（`127.0.0.1` / `::1` / `localhost`），并校验每次启动随机生成的 256-bit `SessionToken`（常量时间比对 `subtle.ConstantTimeCompare`）。
@@ -44,12 +44,12 @@
 ### 3. 防风控、多开隔离与切号原子回滚（Anti-Risk & Isolation）
 - **实现源码**：
   - [backend/internal/ai/hostenv/risk_guard.go](../backend/internal/ai/hostenv/risk_guard.go)
-  - [backend/internal/ai/automation/switch_safety.go](../backend/internal/ai/automation/switch_safety.go)
+  - [backend/internal/ai/automation/safety/switch_safety.go](../backend/internal/ai/automation/safety/switch_safety.go)
   - [backend/internal/ai/fingerprint/apply.go](../backend/internal/ai/fingerprint/apply.go)
   - [backend/internal/ai/proxy/bridge.go](../backend/internal/ai/proxy/bridge.go)
   - [backend/internal/feature/codex/revproxy/manager.go](../backend/internal/feature/codex/revproxy/manager.go)
   - [backend/internal/feature/codex/revproxy/engine.go](../backend/internal/feature/codex/revproxy/engine.go)
-  - [backend/internal/feature/codex/revproxy/observer.go](../backend/internal/feature/codex/revproxy/observer.go)
+  - [backend/internal/feature/codex/revproxy/meter/observer.go](../backend/internal/feature/codex/revproxy/meter/observer.go)
 - **防风控护栏**：
   - 常规使用默认直连官方并采用本地只读日志外推或保守混合策略，**默认关闭活跃账号后台定时刷新与全池后台巡检**；开启高频远端策略前弹出明确风险警告。
   - 统一经 `singleflight` 合并重复请求并由 `RiskGuardState` 强制执行平台级/账号级 `429` 指数退避。
@@ -76,7 +76,7 @@
 ### 5. 供应链透明与更新防篡改（Supply Chain & Updater）
 - **实现源码**：
   - [.github/workflows/release.yml](../.github/workflows/release.yml)
-  - [backend/internal/desktophost/mygo_updater_bridge.go](../backend/internal/desktophost/mygo_updater_bridge.go)
+  - [backend/internal/desktophost/updater/mygo_updater_bridge.go](../backend/internal/desktophost/updater/mygo_updater_bridge.go)
   - [docs/architecture/updater-release-pipeline.md](./architecture/updater-release-pipeline.md)
 - **公开构建与溯源**：所有正式 Release 产物均由 GitHub Actions 托管环境从公开源码交叉编译，并附带 `SHA256SUMS.txt` 与 Sigstore OIDC 签发的 **SLSA Build Provenance**。
 - **热更新强验签**：应用内自动更新内置 Ed25519 公钥校验归档签名，任何未签名、签名不匹配或被篡改的归档均会被直接拒绝；在 macOS `AppTranslocation` 临时隔离卷、Linux `AppImage` 或系统只读包管理目录下自动禁用原地覆盖升级。

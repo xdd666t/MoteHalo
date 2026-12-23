@@ -1,6 +1,6 @@
 # MoteHalo 多 AI 并行功能模块开发协作规范
 
-## 1. 模块所有权矩阵（与 `backend/internal/cli/arch_scope_check.go` 一致）
+## 1. 模块所有权矩阵（与 `backend/internal/cli/arch/arch_scope_check.go` 一致）
 
 每个独立业务模块由**严格一一对应的前后端双包**构成，分配给不同 AI 并行开发时物理零重叠：
 
@@ -46,6 +46,6 @@ git worktree add ../motehalo-wt-systools -b feat/systools-work
 
 仅在**首次引入一个全新的顶层模块 `<new>`** 时，由 `platform` 角色完成一次性挂接，之后该模块即可完全独立交付给专属 AI 自治迭代：
 
-1. **后端**：创建 `backend/internal/feature/<new>/`（AI 平台实现 `spi.PlatformPlugin` 及可选能力接口，非 AI 模块暴露 `Contract()` 与 `RegisterRPC()`），在 `backend/internal/app/background/feature_contracts.go`（及非 AI 模块的 `runtime_graph.go`）追加注册，并在 `backend/internal/cli/arch_*.go` 白名单登记 `<new>`。
+1. **后端**：创建 `backend/internal/feature/<new>/`（AI 平台实现 `spi.PlatformPlugin` 及可选能力接口，非 AI 模块暴露 `Contract()` 与 `RegisterRPC()`），在 `backend/internal/app/background/feature_contracts.go`（及非 AI 模块的 `runtime_graph.go`）追加注册，并在单一清单 `config/platforms.manifest.json` 登记 `<new>`（`arch` 门禁自动读取，零硬编码白名单）。
 2. **前端**：创建 `web/packages/feature/<new>-ui/`（含 `package.json`、`tsconfig.json`、`src/manifest.tsx`、`src/index.ts` 与 `src/__tests__/`），在 `web/packages/desktop-app/src/featureRegistry.ts`、`web/packages/desktop-app/package.json`、`web/tsconfig.json` 追加注册（`web/vite.config.ts` 自动扫描所有 `@motehalo/*` 包）。
 3. 运行 `go -C backend run ./cmd/motehalo-cli arch gen-contracts && go -C backend run ./cmd/motehalo-cli arch check` 确认零漂移与零越界。

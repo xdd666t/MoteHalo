@@ -109,7 +109,7 @@ func (v *SecretVault) Fingerprint(parts ...string) string {
 	return hex.EncodeToString(mac.Sum(nil)[:16])
 }
 
-// ProtectionMode 返回当前主密钥落盘保护模式（Windows 为 "windows-dpapi"，其他平台为 "file-0600"）。
+// ProtectionMode 返回当前主密钥落盘保护模式（"windows-dpapi" / "macos-keychain" / "linux-libsecret"，无密钥环或禁用时降级为 "file-0600"）。
 func (v *SecretVault) ProtectionMode() string {
 	if v == nil {
 		return ""
@@ -411,6 +411,13 @@ func GzipDecompress(data []byte, maxBytes int64) ([]byte, error) {
 
 // EncryptBytesWithPassphrase 使用 PBKDF2-SHA256 + AES-256-GCM 加密原始字节，返回原始二进制 salt/nonce/ciphertext（零 Base64 膨胀）。
 func EncryptBytesWithPassphrase(passphrase string, plaintext []byte) (salt, nonce, ciphertext []byte, iterations int, err error) {
+	return encryptBytesWithPassphraseIters(passphrase, plaintext, vaultPBKDF2Iters)
+}
+
+func encryptBytesWithPassphraseIters(passphrase string, plaintext []byte, iterations int) (salt, nonce, ciphertext []byte, usedIters int, err error) {
+	if iterations <= 0 {
+		iterations = vaultPBKDF2Iters
+	}
 	if strings.TrimSpace(passphrase) == "" {
 		return nil, nil, nil, 0, errors.New(i18n.T("core.persistence.emptyEncryptionPassphrase"))
 	}
@@ -418,7 +425,7 @@ func EncryptBytesWithPassphrase(passphrase string, plaintext []byte) (salt, nonc
 	if _, err = io.ReadFull(rand.Reader, salt); err != nil {
 		return nil, nil, nil, 0, err
 	}
-	derivedKey, err := pbkdf2.Key(sha256.New, passphrase, salt, vaultPBKDF2Iters, vaultKeyLen)
+	derivedKey, err := pbkdf2.Key(sha256.New, passphrase, salt, iterations, vaultKeyLen)
 	if err != nil {
 		return nil, nil, nil, 0, err
 	}
@@ -435,7 +442,7 @@ func EncryptBytesWithPassphrase(passphrase string, plaintext []byte) (salt, nonc
 		return nil, nil, nil, 0, err
 	}
 	sealed := gcm.Seal(nil, nonce, plaintext, nil)
-	return salt, nonce, sealed, vaultPBKDF2Iters, nil
+	return salt, nonce, sealed, iterations, nil
 }
 
 // DecryptBytesWithPassphrase 使用 PBKDF2-SHA256 + AES-256-GCM 解密原始二进制密文。

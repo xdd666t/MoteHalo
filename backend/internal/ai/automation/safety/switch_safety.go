@@ -92,6 +92,9 @@ type SwitchSafety struct {
 
 	runsMu sync.Mutex
 	runs   map[string]*switchProgressRun
+
+	verifyTimingMu sync.RWMutex
+	verifyTiming   *VerifyTimings
 }
 
 var _ spi.SwitchSafetyServices = (*SwitchSafety)(nil)

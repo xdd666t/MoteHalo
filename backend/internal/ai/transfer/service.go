@@ -42,32 +42,33 @@ type pendingImportGroup struct {
 }
 
 type pendingPreview struct {
-	ID                  string
-	CreatedAt           time.Time
-	DetectedFormat      string
-	Encrypted           bool
-	SourceLabel         string
-	ExportedAt     string
-	Commands       map[string][]spi.UpsertAccountCmd
-	RiskEvents     map[string][]spi.PortableRiskEvent
-	Groups              []pendingImportGroup
-	Tags                []spi.AccountTag
-	PlatformCfg         map[string]json.RawMessage
+	ID                string
+	CreatedAt         time.Time
+	DetectedFormat    string
+	Encrypted         bool
+	SourceLabel       string
+	ExportedAt        string
+	Commands          map[string][]spi.UpsertAccountCmd
+	RiskEvents        map[string][]spi.PortableRiskEvent
+	Groups            []pendingImportGroup
+	Tags              []spi.AccountTag
+	PlatformCfg       map[string]json.RawMessage
 	UsagePrefs        []spi.AccountUsagePref
 	CalibrationBundle spi.PortableCalibrationBundle
 	Skipped           []spi.ImportSkippedPlatform
-	Warnings       []string
+	Warnings          []string
 }
 
 // Service 统一编排全新 motehalo.ai.bundle.v2 导出、插件认领式导入、定时加密备份与 WebDAV 跨机同步（零平台分支）。
 type Service struct {
-	repo     *store.Repository
-	env      *hostenv.Env
-	host     PluginHost
-	bgCtx    context.Context
-	bgWG     *sync.WaitGroup
-	mu       sync.Mutex
-	previews map[string]*pendingPreview
+	repo      *store.Repository
+	env       *hostenv.Env
+	host      PluginHost
+	bgCtx     context.Context
+	bgWG      *sync.WaitGroup
+	mu        sync.Mutex
+	previews  map[string]*pendingPreview
+	sealIters int // 0 时使用生产默认 pbkdf2Iterations；仅单测覆盖加速非 KDF 逻辑测试。
 }
 
 func NewService(repo *store.Repository, env *hostenv.Env, host PluginHost, bgCtx context.Context, bgWG *sync.WaitGroup) *Service {
@@ -207,7 +208,7 @@ func (s *Service) ExportData(ctx context.Context, req spi.ExportRequest) (spi.Ex
 	if mErr != nil {
 		return spi.ExportResult{}, mErr
 	}
-	output, err := SealWithPassphrase(plainBytes, req.Passphrase)
+	output, err := sealWithPassphraseIters(plainBytes, req.Passphrase, s.sealIters)
 	if err != nil {
 		return spi.ExportResult{}, err
 	}
@@ -267,7 +268,7 @@ func (s *Service) ExportRecycled(ctx context.Context, recycleIDs []string, passp
 		ExportedAt: time.Now().UTC().Format(time.RFC3339), Platform: "recycled", Accounts: accs,
 	}
 	plain, _ := json.Marshal(bundle)
-	sealed, err := SealWithPassphrase(plain, passphrase)
+	sealed, err := sealWithPassphraseIters(plain, passphrase, s.sealIters)
 	if err != nil {
 		return "", false, err
 	}

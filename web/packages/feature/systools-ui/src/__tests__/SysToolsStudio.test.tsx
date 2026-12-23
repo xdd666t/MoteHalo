@@ -119,7 +119,7 @@ describe("systools-ui", () => {
       "暖米栏",
       "深色栏",
     ]);
-    expect(coolBtn.style.backgroundColor).toBe("rgb(255, 255, 255)");
+    expect(["rgb(255, 255, 255)", "#FFFFFF", "#ffffff"]).toContain(coolBtn.style.backgroundColor);
     expect(warmBtn.style.backgroundColor).toBe("transparent");
     expect(darkBtn.style.backgroundColor).toBe("transparent");
 

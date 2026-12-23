@@ -7,6 +7,7 @@ import (
 	"testing"
 	"time"
 
+	"motehalo/backend/internal/ai/automation/safety"
 	"motehalo/backend/internal/ai/spi"
 	"motehalo/backend/internal/core/foundation"
 	"motehalo/backend/internal/core/persistence"
@@ -28,32 +29,44 @@ func TestSwitchChildProcess(t *testing.T) {
 		write("ready", "running")
 	}
 	if mode == "bounce" {
-		time.Sleep(400 * time.Millisecond)
+		// Wait deterministically until parent has observed "ready" before bouncing account back.
+		for deadline := time.Now().Add(5 * time.Second); time.Now().Before(deadline); {
+			if _, err := os.Stat(filepath.Join(dir, "bounce_now")); err == nil {
+				break
+			}
+			time.Sleep(5 * time.Millisecond)
+		}
 		write("account", "old")
 	}
 	for deadline := time.Now().Add(15 * time.Second); time.Now().Before(deadline); {
 		if _, err := os.Stat(filepath.Join(dir, "stop")); err == nil {
 			return
 		}
-		time.Sleep(50 * time.Millisecond)
+		time.Sleep(10 * time.Millisecond)
 	}
 	t.Fatal("test client did not receive shutdown")
 }
 
 type controlledClient struct {
 	*fakePlugin
-	dir string
+	dir        string
+	bounceOnce bool
 }
 
 func (p *controlledClient) ReconcileClient(context.Context, []spi.StoredAccount, string) (spi.ClientStatus, string) {
 	b, err := os.ReadFile(filepath.Join(p.dir, "account"))
 	_, ready := os.Stat(filepath.Join(p.dir, "ready"))
+	if p.bounceOnce && ready == nil && string(b) == "new" {
+		p.bounceOnce = false
+		_ = os.WriteFile(filepath.Join(p.dir, "bounce_now"), []byte("1"), 0o600)
+	}
 	return spi.ClientStatus{DiskMatched: err == nil, ActiveAccountID: string(b), Running: ready == nil}, string(b)
 }
 
 func TestIsolatedSwitchClient(t *testing.T) {
 	for _, mode := range []string{"stable", "cold_start", "idle_write_only", "cli_target", "bounce", "timeout", "launch_error"} {
 		t.Run(mode, func(t *testing.T) {
+			t.Parallel()
 			dir := t.TempDir()
 			write := func(name, value string) {
 				if err := os.WriteFile(filepath.Join(dir, name), []byte(value), 0600); err != nil {
@@ -72,7 +85,7 @@ func TestIsolatedSwitchClient(t *testing.T) {
 			ctx := context.Background()
 			child := make(chan error, 1)
 			spawnedChild := false
-			p := &controlledClient{fakePlugin: &fakePlugin{id: "alpha"}, dir: dir}
+			p := &controlledClient{fakePlugin: &fakePlugin{id: "alpha"}, dir: dir, bounceOnce: mode == "bounce"}
 			p.switchHook = func(_ context.Context, a spi.StoredAccount, opts spi.SwitchOptions) (spi.SwitchResult, error) {
 				wantRestart := mode != "idle_write_only"
 				if opts.ShouldRestartClient() != wantRestart {
@@ -105,6 +118,21 @@ func TestIsolatedSwitchClient(t *testing.T) {
 				t.Fatal(err)
 			}
 			defer rt.Close()
+			if mode == "timeout" {
+				rt.Automation.Safety.SetVerifyTimingsForTest(safety.VerifyTimings{
+					Deadline:           300 * time.Millisecond,
+					StableWindow:       60 * time.Millisecond,
+					PollInterval:       10 * time.Millisecond,
+					StablePollInterval: 15 * time.Millisecond,
+				})
+			} else if mode == "bounce" {
+				rt.Automation.Safety.SetVerifyTimingsForTest(safety.VerifyTimings{
+					Deadline:           3 * time.Second,
+					StableWindow:       250 * time.Millisecond,
+					PollInterval:       10 * time.Millisecond,
+					StablePollInterval: 20 * time.Millisecond,
+				})
+			}
 			for _, id := range []string{"old", "new"} {
 				if _, _, err := rt.Repo.UpsertAccount(ctx, spi.UpsertAccountCmd{Platform: "alpha", ID: id, Identity: id, SetActive: id == "old"}); err != nil {
 					t.Fatal(err)

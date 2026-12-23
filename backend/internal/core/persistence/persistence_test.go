@@ -43,15 +43,12 @@ func TestAtomicWriteAndVaultRoundtrip(t *testing.T) {
 	}
 
 	salt, nonce, ct, iters, err := EncryptWithPassphrase("motehalo-master-pass", []byte("backup-payload"))
-	if err != nil {
-		t.Fatalf("EncryptWithPassphrase failed: %v", err)
+	if err != nil || iters != vaultPBKDF2Iters {
+		t.Fatalf("EncryptWithPassphrase failed: iters=%d err=%v", iters, err)
 	}
 	plain, err := DecryptWithPassphrase("motehalo-master-pass", salt, nonce, ct, iters)
 	if err != nil || string(plain) != "backup-payload" {
 		t.Fatalf("DecryptWithPassphrase failed: %q, err=%v", string(plain), err)
-	}
-	if _, wrongErr := DecryptWithPassphrase("wrong-pass", salt, nonce, ct, iters); wrongErr == nil {
-		t.Fatal("expected wrong passphrase to fail")
 	}
 
 	rawBig := make([]byte, 0, 8192)
@@ -62,13 +59,16 @@ func TestAtomicWriteAndVaultRoundtrip(t *testing.T) {
 	if err != nil || len(gz) >= len(rawBig)/5 {
 		t.Fatalf("GzipCompress ineffective: raw=%d gz=%d err=%v", len(rawBig), len(gz), err)
 	}
-	saltB, nonceB, ctB, itersB, err := EncryptBytesWithPassphrase("motehalo-bin-pass", gz)
+	saltB, nonceB, ctB, itersB, err := encryptBytesWithPassphraseIters("motehalo-bin-pass", gz, 1000)
 	if err != nil {
-		t.Fatalf("EncryptBytesWithPassphrase failed: %v", err)
+		t.Fatalf("encryptBytesWithPassphraseIters failed: %v", err)
 	}
 	decGz, err := DecryptBytesWithPassphrase("motehalo-bin-pass", saltB, nonceB, ctB, itersB)
 	if err != nil {
 		t.Fatalf("DecryptBytesWithPassphrase failed: %v", err)
+	}
+	if _, wrongErr := DecryptBytesWithPassphrase("wrong-pass", saltB, nonceB, ctB, itersB); wrongErr == nil {
+		t.Fatal("expected wrong passphrase to fail")
 	}
 	restored, err := GzipDecompress(decGz, 1024*1024)
 	if err != nil || string(restored) != string(rawBig) {

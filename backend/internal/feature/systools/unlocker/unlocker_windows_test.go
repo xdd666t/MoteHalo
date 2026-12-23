@@ -77,7 +77,7 @@ func TestRealFileLockScanGentleUnlockAndPermanentDelete(t *testing.T) {
 		if _, err := os.Stat(readyFile); err == nil {
 			break
 		}
-		time.Sleep(40 * time.Millisecond)
+		time.Sleep(10 * time.Millisecond)
 	}
 	if _, err := os.Stat(readyFile); err != nil {
 		t.Fatalf("lock holder child did not signal ready in time")

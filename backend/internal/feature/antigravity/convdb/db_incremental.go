@@ -12,24 +12,24 @@ const agStepStatusRunning = 2
 
 // tailCursor 保存单个活跃会话 SQLite 库的增量读取游标，避免每次 WAL 变更对 31MB+ 会话库全表重扫。
 type tailCursor struct {
-	lastGenIdx        int
-	lastStepIdx       int
-	lastDBSize        int64
-	projName          string
-	projPath          string
-	knownExecEnum     int64
-	timings           map[int]StepTiming
-	eventsByID        map[string]spi.UsageEvent
+	lastGenIdx         int
+	lastStepIdx        int
+	lastDBSize         int64
+	projName           string
+	projPath           string
+	knownExecEnum      int64
+	timings            map[int]StepTiming
+	eventsByID         map[string]spi.UsageEvent
 	coveredSteps       map[int]struct{}
 	coveredReqIDs      map[string]struct{}
 	pendingCheckpoints map[int]struct{}
 	modelHints         []stepModelHint
-	lastStepActive    bool
-	lastStepErr       string
-	hasStepType       bool
-	hasStepStatus     bool
-	hasStepPayload    bool
-	hasStepErrDetails bool
+	lastStepActive     bool
+	lastStepErr        string
+	hasStepType        bool
+	hasStepStatus      bool
+	hasStepPayload     bool
+	hasStepErrDetails  bool
 }
 
 func probeStepSchema(db *sql.DB) (hasStepType, hasStatus, hasPayload, hasErrDetails bool) {
@@ -299,18 +299,29 @@ func advanceGenMetadataIncremental(db *sql.DB, conversationID string, cur *tailC
 	if qErr != nil {
 		return nil, strings.Contains(strings.ToLower(qErr.Error()), "no such table")
 	}
-	defer rows.Close()
-	var newEvents []spi.UsageEvent
+	type rawGenRow struct {
+		idx int
+		raw []byte
+	}
+	var pending []rawGenRow
 	for rows.Next() {
-		var idx int
-		var raw []byte
-		if rows.Scan(&idx, &raw) != nil {
+		var r rawGenRow
+		if rows.Scan(&r.idx, &r.raw) != nil {
 			continue
 		}
-		if idx > cur.lastGenIdx {
-			cur.lastGenIdx = idx
+		pending = append(pending, r)
+	}
+	// 单连接 SQLite 池必须在发起 ensureGenStepTimings 二次 QueryRow 前关闭游标，避免死锁阻塞 15s。
+	_ = rows.Close()
+	if rows.Err() != nil {
+		return nil, false
+	}
+	var newEvents []spi.UsageEvent
+	for _, r := range pending {
+		if r.idx > cur.lastGenIdx {
+			cur.lastGenIdx = r.idx
 		}
-		g := decodeGenMetadataRow(idx, raw)
+		g := decodeGenMetadataRow(r.idx, r.raw)
 		recordIncrementalGenHints(cur, g)
 		ensureGenStepTimings(db, cur, g.steps)
 		ev, valid := buildGenUsageEvent(g, conversationID, cur.projName, cur.projPath, cur.knownExecEnum, cur.timings, true)
