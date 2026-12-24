@@ -36,8 +36,13 @@ const EFFORT_LABELS: Record<string, string> = {
   get ultra() { return t("codex:wakeup.effortUltra"); },
 };
 
-export function resolveDegradeSelection(models: readonly CodexModelOption[], modelRaw: string, effortRaw: string) {
-  const model = modelRaw.trim() || CODEXTraceDefaults[CODEXTraceKeys.codexDegradeModel];
+export function resolveDegradeSelection(
+  models: readonly CodexModelOption[],
+  modelRaw: string,
+  effortRaw: string,
+  defaultModel?: string,
+) {
+  const model = modelRaw.trim() || defaultModel?.trim() || CODEXTraceDefaults[CODEXTraceKeys.codexDegradeModel];
   const preset = models.find((item) => item.id === model);
   const availableEfforts = preset?.supportedEfforts.length ? preset.supportedEfforts : Object.keys(EFFORT_LABELS);
   const preferred = effortRaw.trim() || CODEXTraceDefaults[CODEXTraceKeys.codexDegradeReasoningEffort];
@@ -66,6 +71,7 @@ export interface CodexDegradeSetupTabProps {
   readonly checkingUpdate: boolean;
   readonly cliStatus: CodexCLIStatus | null;
   readonly models: readonly CodexModelOption[];
+  readonly defaultModel?: string;
   readonly loadingModels: boolean;
   readonly onRefreshModels: () => void;
   readonly onChangeSelectedIds: (next: readonly string[]) => void;
@@ -80,6 +86,7 @@ export interface CodexDegradeSetupTabProps {
 
 const CodexDegradeParamsCard: React.FC<{
   readonly models: readonly CodexModelOption[];
+  readonly defaultModel?: string;
   readonly model: string;
   readonly modelRaw: string;
   readonly effort: string;
@@ -98,6 +105,7 @@ const CodexDegradeParamsCard: React.FC<{
   readonly onChangeRefreshAfter: (next: boolean) => void;
 }> = ({
   models,
+  defaultModel,
   model,
   modelRaw,
   effort,
@@ -116,10 +124,10 @@ const CodexDegradeParamsCard: React.FC<{
   onChangeRefreshAfter,
 }) => (
   <div
-    className="flex shrink-0 flex-col gap-2.5 rounded-[12px] p-3"
+    className="flex shrink-0 flex-col gap-1.5 rounded-[12px] p-2 lg:gap-2.5 lg:p-3"
     style={{ backgroundColor: "var(--motehalo-surface-subtle)", border: "1px solid var(--motehalo-border)" }}
   >
-    <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-[minmax(0,1.2fr)_minmax(0,0.85fr)_minmax(0,1.05fr)]">
+    <div className="grid grid-cols-1 gap-2 sm:grid-cols-[minmax(0,1.2fr)_minmax(0,0.85fr)_minmax(0,1.05fr)] lg:gap-2.5">
       <div className="flex min-w-0 flex-col gap-1">
         <div className="flex items-center justify-between gap-1 px-0.5">
           <span className="text-[11px] font-medium" style={{ color: "var(--motehalo-text-secondary)" }}>
@@ -167,7 +175,7 @@ const CodexDegradeParamsCard: React.FC<{
             disabled={starting}
             style={{ backgroundColor: "var(--motehalo-surface)" }}
             onValueChange={(nextModel) => {
-              const next = resolveDegradeSelection(models, nextModel, effortRaw);
+              const next = resolveDegradeSelection(models, nextModel, effortRaw, defaultModel);
               onChangeModel(next.model);
               if (next.effort !== effortRaw) onChangeEffort(next.effort);
             }}
@@ -247,6 +255,7 @@ export const CodexDegradeSetupTab: React.FC<CodexDegradeSetupTabProps> = ({
   checkingUpdate,
   cliStatus,
   models,
+  defaultModel,
   loadingModels,
   onRefreshModels,
   onChangeSelectedIds,
@@ -274,7 +283,7 @@ export const CodexDegradeSetupTab: React.FC<CodexDegradeSetupTabProps> = ({
   const [refOpen, setRefOpen] = useState(false);
 
   const activeBenchmark = findDegradeBenchmark(benchmarkIdRaw) ?? CODEX_DEGRADE_BENCHMARKS[0]!;
-  const { model, effort, availableEfforts } = resolveDegradeSelection(models, modelRaw, effortRaw);
+  const { model, effort, availableEfforts } = resolveDegradeSelection(models, modelRaw, effortRaw, defaultModel);
   const concurrency = normalizeCodexDegradeConcurrency(concurrencyRaw);
 
   const nowMs = useMemo(() => Date.now(), [accounts, visibleAccounts]);
@@ -328,10 +337,11 @@ export const CodexDegradeSetupTab: React.FC<CodexDegradeSetupTabProps> = ({
         ? animationPrompt || activeBenchmark.prompt
         : activeBenchmark.prompt;
 
+  // CLI 已就绪且兼容时（含可升级态）仅在顶栏保留一处入口，避免新建页内双提示重复
   const showCliBanner =
     checkingCli ||
     isCliInstallBusy(cliStatus) ||
-    (cliStatus !== null && (!isCliReadyAndCompatible(cliStatus) || Boolean(cliStatus.updateAvailable)));
+    (cliStatus !== null && !isCliReadyAndCompatible(cliStatus));
   const hasRefInfo = Boolean(activeBenchmark.reference || activeBenchmark.guidance || activeBenchmark.licenseNote);
 
   return (
@@ -351,8 +361,8 @@ export const CodexDegradeSetupTab: React.FC<CodexDegradeSetupTabProps> = ({
         />
       )}
 
-      <div className="grid min-h-0 flex-1 grid-cols-1 gap-3 overflow-y-auto pr-0.5 lg:grid-cols-[minmax(0,1.22fr)_minmax(0,0.78fr)] lg:overflow-hidden lg:pr-0">
-        <div className="flex shrink-0 flex-col gap-2.5 lg:min-h-0 lg:shrink lg:overflow-hidden">
+      <div className="grid min-h-0 flex-1 grid-cols-1 gap-2 overflow-y-auto pr-0.5 lg:grid-cols-[minmax(0,1.22fr)_minmax(0,0.78fr)] lg:gap-3 lg:overflow-hidden lg:pr-0">
+        <div className="flex shrink-0 flex-col gap-1.5 lg:min-h-0 lg:shrink lg:gap-2.5 lg:overflow-hidden">
           <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 px-0.5">
             <div className="flex items-center gap-1.5">
               <span className="text-[12px] font-semibold" style={{ color: "var(--motehalo-text-primary)" }}>
@@ -393,7 +403,7 @@ export const CodexDegradeSetupTab: React.FC<CodexDegradeSetupTabProps> = ({
           </div>
 
           <div
-            className="grid max-h-[220px] grid-cols-1 gap-2 overflow-y-auto rounded-[12px] p-2 sm:grid-cols-2 lg:min-h-[140px] lg:max-h-none lg:flex-1"
+            className="grid max-h-[96px] grid-cols-1 gap-1 overflow-y-auto rounded-[12px] p-1.5 sm:grid-cols-2 lg:min-h-[140px] lg:max-h-none lg:flex-1 lg:gap-2 lg:p-2"
             style={{
               backgroundColor: "var(--motehalo-surface-subtle)",
               border: "1px solid var(--motehalo-border)",
@@ -413,7 +423,7 @@ export const CodexDegradeSetupTab: React.FC<CodexDegradeSetupTabProps> = ({
                     setBenchmarkIdRaw(b.id);
                     setRefOpen(false);
                   }}
-                  className="motehalo-focus-ring group flex cursor-pointer flex-col gap-1.5 rounded-[10px] px-3 py-2.5 text-left transition-all hover:border-[var(--motehalo-border-strong)] hover:bg-[var(--motehalo-surface)] disabled:opacity-60"
+                  className="motehalo-focus-ring group flex cursor-pointer flex-col gap-1 rounded-[10px] px-2.5 py-1.5 text-left transition-all hover:border-[var(--motehalo-border-strong)] hover:bg-[var(--motehalo-surface)] disabled:opacity-60 lg:gap-1.5 lg:px-3 lg:py-2.5"
                   style={{
                     backgroundColor: selected ? "var(--motehalo-surface)" : "transparent",
                     border: selected ? "1px solid var(--motehalo-accent)" : "1px solid var(--motehalo-border)",
@@ -443,7 +453,7 @@ export const CodexDegradeSetupTab: React.FC<CodexDegradeSetupTabProps> = ({
                       {b.source}
                     </MoteHaloBadge>
                   </div>
-                  <div className="line-clamp-2 text-[10.5px] leading-[1.45]" style={{ color: "var(--motehalo-text-tertiary)" }}>
+                  <div className="line-clamp-1 text-[10.5px] leading-[1.4] lg:line-clamp-2 lg:leading-[1.45]" style={{ color: "var(--motehalo-text-tertiary)" }}>
                     {b.summary}
                   </div>
                 </button>
@@ -532,12 +542,11 @@ export const CodexDegradeSetupTab: React.FC<CodexDegradeSetupTabProps> = ({
                   else onChangeCustomPrompt(e.target.value);
                 }}
                 placeholder={t("codex:degrade.setup.promptPlaceholder")}
-                className="w-full resize-none rounded-[10px] px-3 py-2 font-mono text-[11px] leading-relaxed outline-none transition-colors focus:border-[var(--motehalo-accent)]"
+                className="h-[44px] w-full resize-none rounded-[10px] px-3 py-1.5 font-mono text-[11px] leading-relaxed outline-none transition-colors focus:border-[var(--motehalo-accent)] lg:h-[74px] lg:py-2"
                 style={{
                   backgroundColor: activeBenchmark.editablePrompt ? "var(--motehalo-surface)" : "var(--motehalo-surface-subtle)",
                   color: "var(--motehalo-text-primary)",
                   border: "1px solid var(--motehalo-border)",
-                  height: "74px",
                 }}
               />
             )}
@@ -563,6 +572,7 @@ export const CodexDegradeSetupTab: React.FC<CodexDegradeSetupTabProps> = ({
 
           <CodexDegradeParamsCard
             models={models}
+            defaultModel={defaultModel}
             model={model}
             modelRaw={modelRaw}
             effort={effort}

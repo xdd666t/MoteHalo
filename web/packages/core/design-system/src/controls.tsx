@@ -172,7 +172,7 @@ export const MoteHaloCard: React.FC<
   <div
     {...rest}
     className={cn(
-      "rounded-[16px] transition-all duration-150",
+      "rounded-[16px] transition-[border-color,box-shadow] duration-150",
       interactive && "motehalo-card-interactive",
       className,
     )}

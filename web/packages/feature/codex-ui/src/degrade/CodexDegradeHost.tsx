@@ -72,10 +72,10 @@ const CodexDegradeHostHeader: React.FC<{
   onMinimize,
 }) => (
   <div
-    className="grid shrink-0 grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-3 px-5 py-2.5"
+    className="flex shrink-0 items-center justify-between gap-2 px-4 py-2.5 sm:gap-3 sm:px-5"
     style={{ borderBottom: "1px solid var(--motehalo-border)" }}
   >
-    <div className="flex min-w-0 items-center gap-2.5">
+    <div className="flex min-w-0 flex-1 items-center gap-2">
       <span
         className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-[9px]"
         style={{ backgroundColor: "var(--motehalo-accent-soft)", color: "var(--motehalo-accent)" }}
@@ -84,7 +84,7 @@ const CodexDegradeHostHeader: React.FC<{
       </span>
       <div className="min-w-0">
         <div className="flex min-w-0 items-center gap-1.5">
-          <h2 className="truncate text-[14.5px] font-semibold leading-snug tracking-tight" style={{ color: "var(--motehalo-text-primary)" }}>
+          <h2 className="shrink-0 whitespace-nowrap text-[14.5px] font-semibold leading-snug tracking-tight" style={{ color: "var(--motehalo-text-primary)" }}>
             {t("codex:degrade.host.title")}
           </h2>
           {cliReady && cliStatus?.updateAvailable && cliStatus.latestVersion ? (
@@ -338,7 +338,7 @@ export const CodexDegradeHost: React.FC = () => {
       showMoteHaloToast(t("codex:degrade.host.promptRequired"));
       return;
     }
-    const { model, effort } = resolveDegradeSelection(catalog.models, modelRaw, effortRaw);
+    const { model, effort } = resolveDegradeSelection(catalog.models, modelRaw, effortRaw, catalog.defaultModel);
     try {
       await startDegradeBatch(env.backend, {
         accountIds: selectedIds,
@@ -405,9 +405,6 @@ export const CodexDegradeHost: React.FC = () => {
             : t("codex:degrade.host.footerEmpty")}
         </span>
         <div className="flex shrink-0 items-center gap-2">
-          <MoteHaloButton variant="secondary" onClick={minimizeDegradeDialog}>
-            {t("codex:degrade.host.closeBtn")}
-          </MoteHaloButton>
           <MoteHaloButton
             variant="primary"
             disabled={setupDisabled || selectedIds.length === 0 || cliUnavailable || cliInstalling}
@@ -451,6 +448,7 @@ export const CodexDegradeHost: React.FC = () => {
             checkingUpdate={checkingUpdate}
             cliStatus={cliStatus}
             models={catalog.models}
+            defaultModel={catalog.defaultModel}
             loadingModels={catalog.loading}
             onRefreshModels={() => void catalog.refresh()}
             onChangeSelectedIds={setDegradeSelectedAccounts}

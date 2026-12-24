@@ -272,7 +272,7 @@ export const codexZhCN = {
     restartedSuffix: "并重启 Codex",
     noChangeToast: "历史对话提供商已一致，无需修复",
     title: "修复 Codex 历史对话提供商",
-    subtitle: "解决反代 / 中转站与正常账号互切后提示「模型提供商不可用」的问题",
+    subtitle: "对齐反代与官方账号切换后的历史对话提供商",
     rescan: "重新扫描",
     close: "关闭",
     repairing: "修复中...",

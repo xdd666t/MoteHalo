@@ -5,7 +5,7 @@ import { MoteHaloBadge } from "@motehalo/core-design-system";
 import { t, useAppLocale } from "@motehalo/core-i18n";
 import { maskIdentity, planBadgeTone, quotaTone, type PublicAccountEnvelope } from "@motehalo/ai-sdk";
 import { codexPlanLabel, getCodexWindowLabels } from "../codexHelpers";
-import { resolveHourlyPct, resolveWeeklyPct } from "../wakeup/CodexWakeupParts";
+import { buildDuplicateAccountLabelCounts, resolveHourlyPct, resolveWeeklyPct } from "../wakeup/CodexWakeupParts";
 import type { CodexPayload, CodexQuota } from "../types";
 import { CODEX_DEGRADE_TAG, hasCodexDegradeTag } from "./engine/degradeTagHelper";
 
@@ -43,14 +43,10 @@ export const CodexDegradeAccountPicker: React.FC<{
   onChangeSelectedIds,
 }) => {
   useAppLocale();
-  const dupLabels = React.useMemo(() => {
-    const counts = new Map<string, number>();
-    for (const acc of eligibleAccounts) {
-      const key = `${maskIdentity(acc.identity || acc.displayName || acc.id, privacyMode)}|${acc.payload?.accountName ?? ""}`;
-      counts.set(key, (counts.get(key) ?? 0) + 1);
-    }
-    return counts;
-  }, [eligibleAccounts, privacyMode]);
+  const dupLabels = React.useMemo(
+    () => buildDuplicateAccountLabelCounts(eligibleAccounts, privacyMode),
+    [eligibleAccounts, privacyMode],
+  );
   const matchesPreset = (ids: readonly string[]) =>
     ids.length > 0 && selectedIds.length === ids.length && ids.every((id) => selectedSet.has(id));
   const nonDegradedActive = matchesPreset(nonDegradedIds);
@@ -58,7 +54,7 @@ export const CodexDegradeAccountPicker: React.FC<{
 
   return (
   <div
-    className="flex shrink-0 flex-col gap-2 rounded-[12px] p-2.5 lg:min-h-0 lg:shrink"
+    className="flex shrink-0 flex-col gap-1.5 rounded-[12px] p-2 lg:min-h-0 lg:shrink lg:gap-2 lg:p-2.5"
     style={{ backgroundColor: "var(--motehalo-surface-subtle)", border: "1px solid var(--motehalo-border)" }}
   >
     <div className="flex flex-wrap items-center justify-between gap-1.5 px-0.5">
@@ -129,7 +125,7 @@ export const CodexDegradeAccountPicker: React.FC<{
     </div>
 
     <div
-      className="flex h-8 shrink-0 items-center rounded-[9px] px-2.5 transition-colors focus-within:border-[var(--motehalo-accent)]"
+      className="flex h-7 shrink-0 items-center rounded-[9px] px-2.5 transition-colors focus-within:border-[var(--motehalo-accent)] lg:h-8"
       style={{ backgroundColor: "var(--motehalo-surface)", border: "1px solid var(--motehalo-border)" }}
     >
       <Search size={12} className="mr-1.5 shrink-0" style={{ color: "var(--motehalo-text-tertiary)" }} />

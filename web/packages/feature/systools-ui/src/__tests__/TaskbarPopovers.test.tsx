@@ -1,8 +1,10 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { AppEnvironmentProvider, type AppEnvironment } from "@motehalo/app-desktop-ipc";
+import { setAppLocale } from "@motehalo/core-i18n";
 import { OperationTraceManager } from "@motehalo/core-persistence";
 import { systoolsFeatureManifest } from "../manifest";
+import { NetRadarTabsCard } from "../popover/NetRadarTabsCard";
 import { TaskbarNetPopover } from "../popover/TaskbarNetPopover";
 import { TaskbarPerfPopover } from "../popover/TaskbarPerfPopover";
 
@@ -55,22 +57,22 @@ describe("taskbar net & perf popovers", () => {
             memPercent: 50,
             memUsedMb: 8192,
             memTotalMb: 16384,
-            adapterName: "WLAN",
+            adapterName: "Intel(R) Wi-Fi 6E AX211 160MHz",
             timestampMs: Date.now(),
           },
           history: [
-            { uploadBps: 4096, downloadBps: 102400, cpuPercent: 8, memPercent: 49, memUsedMb: 8000, memTotalMb: 16384, adapterName: "WLAN", timestampMs: Date.now() - 1000 },
-            { uploadBps: 12288, downloadBps: 262144, cpuPercent: 10, memPercent: 50, memUsedMb: 8192, memTotalMb: 16384, adapterName: "WLAN", timestampMs: Date.now() },
+            { uploadBps: 4096, downloadBps: 102400, cpuPercent: 8, memPercent: 49, memUsedMb: 8000, memTotalMb: 16384, adapterName: "Intel(R) Wi-Fi 6E AX211 160MHz", timestampMs: Date.now() - 1000 },
+            { uploadBps: 12288, downloadBps: 262144, cpuPercent: 10, memPercent: 50, memUsedMb: 8192, memTotalMb: 16384, adapterName: "Intel(R) Wi-Fi 6E AX211 160MHz", timestampMs: Date.now() },
           ],
           unit: "bytes",
-          adapterName: "",
-          adapters: [{ name: "WLAN", description: "Wi-Fi 6", up: true, physical: true, speedMbps: 1200 }],
+          adapterName: "Intel(R) Wi-Fi 6E AX211 160MHz",
+          adapters: [{ name: "Intel(R) Wi-Fi 6E AX211 160MHz", description: "Wi-Fi 6E", up: true, physical: true, speedMbps: 2402 }],
           activeAdapter: {
-            name: "WLAN",
-            description: "Wi-Fi 6",
+            name: "Intel(R) Wi-Fi 6E AX211 160MHz",
+            description: "Wi-Fi 6E",
             ipv4: "192.168.1.42",
             gateway: "192.168.1.1",
-            speedMbps: 1200,
+            speedMbps: 2402,
             physical: true,
             isWireless: true,
           },
@@ -125,6 +127,10 @@ describe("taskbar net & perf popovers", () => {
 
     await waitFor(() => expect(screen.getByText("192.168.1.42")).toBeTruthy());
     expect(screen.getByText("chrome.exe")).toBeTruthy();
+    const adapterSelect = screen.getByTestId("net-adapter-select");
+    expect(adapterSelect.getAttribute("role")).toBe("combobox");
+    expect(adapterSelect.getAttribute("title")).toBe("Intel(R) Wi-Fi 6E AX211 160MHz (2402 Mbps)");
+    expect(document.querySelectorAll("select").length).toBe(0);
 
     fireEvent.click(screen.getByTestId("net-action-probe-latency"));
     await waitFor(() => expect(screen.getByTestId("net-latency-strip")).toBeTruthy());
@@ -234,6 +240,34 @@ describe("taskbar net & perf popovers", () => {
       expect(callSpy).toHaveBeenCalledWith("systools.openDrive", { drive: "C:" });
     } finally {
       uaSpy.mockRestore();
+    }
+  });
+
+  it("uses singular '1 rule' for hosts profile with single entry in en-US locale", async () => {
+    await setAppLocale("en-US");
+    try {
+      render(
+        <NetRadarTabsCard
+          activeTab="hosts"
+          onChangeTab={vi.fn()}
+          activeConns={[]}
+          totalListeningPorts={0}
+          filteredPorts={[]}
+          portQuery=""
+          onPortQueryChange={vi.fn()}
+          confirmKillPid={null}
+          killingPid={null}
+          onRequestKillPid={vi.fn()}
+          onConfirmKillPid={vi.fn()}
+          hostsProfiles={[{ id: "h-one", name: "Single Rule", enabled: true, entryCount: 1 }]}
+          hostsBusyId={null}
+          onToggleHosts={vi.fn()}
+        />,
+      );
+      expect(screen.getByText("1 rule")).toBeTruthy();
+      expect(screen.queryByText("1 rules")).toBeNull();
+    } finally {
+      await setAppLocale("zh-CN");
     }
   });
 });

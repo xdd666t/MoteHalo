@@ -181,7 +181,7 @@ export const DetailProfileEnvTab: React.FC<DetailProfileEnvTabProps> = ({
           <DetailMetaRow label={t("aiWorkbench:detail.rowLastUsed")} value={formatFullDateTime(account.lastUsedAt)} />
         </div>
         {fpProfile?.machineId && (
-          <div className="flex items-center gap-1.5 pt-1 font-mono text-[10.5px]" style={{ color: "var(--motehalo-text-tertiary)" }}>
+          <div className="flex items-center gap-1.5 pt-1 font-mono text-[10.5px]" style={{ color: "var(--motehalo-text-secondary)" }}>
             <Fingerprint size={11} />
             <span className="truncate">Machine ID: {fpProfile.machineId}</span>
           </div>

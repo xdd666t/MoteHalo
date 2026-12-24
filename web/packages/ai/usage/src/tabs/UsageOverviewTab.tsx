@@ -282,7 +282,7 @@ export const UsageOverviewTab: React.FC<UsageOverviewTabProps> = ({
           <div
             className="text-[26px] font-semibold leading-[1.2] tracking-[-0.025em] tabular-nums"
             style={{ color: "var(--motehalo-text-primary)" }}
-            title={t("aiUsage:overview.kpiRequestsTitle", { count: dashboard.totalRequests.toLocaleString("en-US") })}
+            title={dashboard.totalRequests === 1 ? t("aiUsage:overview.kpiRequestsTitleOne") : t("aiUsage:overview.kpiRequestsTitle", { count: dashboard.totalRequests.toLocaleString("en-US") })}
           >
             {formatCompactCount(dashboard.totalRequests)}
           </div>

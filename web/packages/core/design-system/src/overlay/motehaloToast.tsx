@@ -98,7 +98,7 @@ export const MoteHaloToaster: React.FC = () => {
 
   return (
     <Toaster
-      position="top-center"
+      position="bottom-right"
       offset={16}
       visibleToasts={4}
       closeButton

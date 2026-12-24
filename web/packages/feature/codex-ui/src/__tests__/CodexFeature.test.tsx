@@ -432,11 +432,14 @@ describe("@motehalo/feature-codex-ui", () => {
     });
     expect(screen.getByTestId("codex-wakeup-start-btn").hasAttribute("disabled")).toBe(true);
 
-    const modelSelect = screen.getByTestId("codex-wakeup-model-select") as HTMLSelectElement;
-    expect(modelSelect.value).toBe("gpt-6.3-astra");
-    fireEvent.change(modelSelect, { target: { value: "gpt-6.2-sol" } });
-    expect(modelSelect.value).toBe("gpt-6.2-sol");
+    const modelSelect = screen.getByTestId("codex-wakeup-model-select");
+    expect(modelSelect.textContent).toContain("GPT-6.3 Astra");
+    fireEvent.click(modelSelect);
+    fireEvent.click(screen.getByRole("option", { name: "GPT-6.2 Sol" }));
+    expect(modelSelect.textContent).toContain("GPT-6.2 Sol");
     fireEvent.click(screen.getByTestId("codex-wakeup-select-full"));
+    // 弹窗顶部已有 ×，底部不再重复渲染冗余「关闭」按钮
+    expect(screen.queryByRole("button", { name: "关闭" })).toBeNull();
     fireEvent.click(screen.getByTestId("codex-wakeup-start-btn"));
 
     await waitFor(() => {
@@ -454,6 +457,114 @@ describe("@motehalo/feature-codex-ui", () => {
       expect(screen.getByTestId("codex-wakeup-result-acc-full").textContent).toContain("Hi there!");
     });
     expect(refreshMock).toHaveBeenCalledTimes(1);
+  });
+
+  it("shows short id suffix on duplicate email accounts in wakeup dialog", async () => {
+    const baseNow = Date.now();
+    const callMock = vi.fn(async (method: string) => {
+      if (method === "codex.wakeupCliStatus") {
+        return { available: true, compatible: true, version: "0.174.0", message: "ok" };
+      }
+      return {};
+    });
+    const baseAcc = (id: string) => ({
+      id,
+      platform: "codex" as const,
+      identity: "dup@example.com",
+      displayName: "dup@example.com",
+      priority: 0,
+      status: "active" as const,
+      requiresReauth: false,
+      hasCredentials: true,
+      createdAt: baseNow,
+      lastUsedAt: baseNow,
+      lastRefreshedAt: baseNow,
+      payload: { authMode: "oauth" as const, planType: "PRO", accountName: "Team A" },
+      quota: { hourlyPresent: true, hourlyPercentage: 100, weeklyPresent: true, weeklyPercentage: 90 },
+      projection: {
+        id,
+        platform: "codex" as const,
+        title: "dup@example.com",
+        planLabel: "PRO",
+        tierKey: "PRO",
+        health: "healthy" as const,
+        score: 100,
+        primaryMetric: "5h 100%",
+        searchHaystack: "dup@example.com",
+        canRefresh: true,
+        canSwitch: true,
+        canCheckin: false,
+        eligibleForAuto: true,
+      },
+    });
+    const dupSnap = {
+      platform: "codex",
+      revision: 1,
+      descriptor: {
+        id: "codex",
+        displayName: "Codex",
+        shortName: "Codex",
+        microCode: "CX",
+        brandColorLight: "#111",
+        brandColorDark: "#eee",
+        glyphKind: "codex",
+        subtitle: "",
+        order: 1,
+        defaultPinned: true,
+        supportsOAuth: true,
+        supportsCheckin: false,
+        supportsUsage: false,
+        supportsLive: false,
+        supportsMulti: false,
+        supportsWakeup: true,
+      },
+      activeAccountId: "acc-dup-1a2b",
+      accounts: [baseAcc("acc-dup-1a2b"), baseAcc("acc-dup-3c4d")],
+      summary: { platform: "codex", total: 2, healthy: 2, abnormal: 0 },
+      groups: [],
+      tags: [],
+      instances: [],
+      proxies: [],
+      fingerprints: [],
+      wakeupTasks: [],
+      globalSettings: { privacyMode: false },
+      settings: { privacyMode: false, autoCheckin: false, autoRefresh: false, wakeupRiskAccepted: false },
+    };
+    const backend = {
+      call: callMock,
+      subscribe: () => () => {},
+      getState: () => ({ connected: true }),
+    } as unknown as BackendClient;
+    const traceState = new Map<string, string>();
+    const listeners = new Set<() => void>();
+    const traceManager = {
+      get: (k: string) => traceState.get(k) ?? "",
+      set: (k: string, v: string) => {
+        traceState.set(k, v);
+        listeners.forEach((notify) => notify());
+      },
+      subscribe: (notify: () => void) => {
+        listeners.add(notify);
+        return () => listeners.delete(notify);
+      },
+    } as unknown as OperationTraceManager;
+    render(
+      <AppEnvironmentProvider value={{ backend, traceManager }}>
+        <AIStoreBoundary>
+          <CodexWakeupToolbarExtra
+            ctx={{
+              snapshot: dupSnap as unknown as PlatformSnapshot<CodexPayload, CodexQuota, CodexSettings>,
+              visibleAccounts: dupSnap.accounts as unknown as PlatformSnapshot<CodexPayload, CodexQuota, CodexSettings>["accounts"],
+              partitionKey: "all",
+              refresh: vi.fn(async () => {}),
+            }}
+          />
+        </AIStoreBoundary>
+      </AppEnvironmentProvider>,
+    );
+    fireEvent.click(screen.getByTestId("codex-wakeup-toolbar-btn"));
+    expect(screen.getByTestId("codex-wakeup-dup-acc-dup-1a2b").textContent).toBe("#1a2b");
+    expect(screen.getByTestId("codex-wakeup-dup-acc-dup-3c4d").textContent).toBe("#3c4d");
   });
 
   it("offers one-click official Codex CLI installation when CLI is missing and shows live progress", async () => {

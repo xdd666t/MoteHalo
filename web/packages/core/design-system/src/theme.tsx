@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useEffect, useMemo, useState } from "react";
+import React, { createContext, useContext, useEffect, useMemo, useRef, useState } from "react";
 
 import { t } from "@motehalo/core-i18n";
 import "./locales/zh-CN";
@@ -123,10 +123,38 @@ export const MoteHaloThemeProvider: React.FC<{
   }, []);
 
   const resolvedDark = themeMode === "dark" || (themeMode === "system" && systemDark);
+  const prevResolvedDarkRef = useRef<boolean | null>(null);
 
   useEffect(() => {
     if (typeof document === "undefined") return;
     const root = document.documentElement;
+    const themeChanged =
+      prevResolvedDarkRef.current !== null && prevResolvedDarkRef.current !== resolvedDark;
+    prevResolvedDarkRef.current = resolvedDark;
+
+    let raf1 = 0;
+    let raf2 = 0;
+    let fallbackTimer = 0;
+    const clearSwitchingFlag = () => {
+      root.removeAttribute("data-theme-switching");
+      if (raf1) {
+        cancelAnimationFrame(raf1);
+        raf1 = 0;
+      }
+      if (raf2) {
+        cancelAnimationFrame(raf2);
+        raf2 = 0;
+      }
+      if (fallbackTimer) {
+        window.clearTimeout(fallbackTimer);
+        fallbackTimer = 0;
+      }
+    };
+
+    if (themeChanged) {
+      root.setAttribute("data-theme-switching", "true");
+    }
+
     root.dataset.theme = resolvedDark ? "dark" : "light";
     root.classList.toggle("dark", resolvedDark);
     const hoverHex = adjustHexBrightness(accentColor, resolvedDark ? 1.12 : 0.88);
@@ -153,6 +181,29 @@ export const MoteHaloThemeProvider: React.FC<{
     // 严格通过根字号 rem 缩放界面，严禁 :root { zoom }
     const scaledRem = (16 * Math.max(85, Math.min(130, uiScale))) / 100;
     root.style.fontSize = `${scaledRem}px`;
+
+    if (themeChanged) {
+      // 强制同步重排确保新色值在禁过渡帧内立即生效，再于双 rAF（或超时兜底）后恢复过渡
+      void root.offsetHeight;
+      if (typeof window !== "undefined" && typeof window.requestAnimationFrame === "function") {
+        raf1 = window.requestAnimationFrame(() => {
+          raf1 = 0;
+          raf2 = window.requestAnimationFrame(() => {
+            raf2 = 0;
+            clearSwitchingFlag();
+          });
+        });
+      }
+      if (typeof window !== "undefined") {
+        fallbackTimer = window.setTimeout(clearSwitchingFlag, 120);
+      }
+    }
+
+    return () => {
+      if (themeChanged) {
+        clearSwitchingFlag();
+      }
+    };
   }, [resolvedDark, accentColor, fontSize, uiScale]);
 
   const applyAppearance = React.useCallback(

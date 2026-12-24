@@ -13,6 +13,7 @@ import {
   buildSideNavSections,
   createShellStore,
   filterToolboxRoutes,
+  formatShellVersion,
   isSidebarHidden,
   isSidebarRail,
   selectSideNavItems,
@@ -591,5 +592,11 @@ describe("createShellStore sidebar & toolbox orchestration", () => {
 
     store.dispose?.();
     env.traceManager.dispose();
+  });
+
+  it("formats empty app version as dash placeholder instead of stale V0.1.0", () => {
+    expect(formatShellVersion("")).toBe("—");
+    expect(formatShellVersion("   ")).toBe("—");
+    expect(formatShellVersion("v0.2.68")).toBe("V0.2.68");
   });
 });

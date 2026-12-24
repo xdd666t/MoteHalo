@@ -2,7 +2,7 @@ import "../../locales/zh-CN";
 import React, { useEffect } from "react";
 import { useRpcQuery, useTraceString } from "@motehalo/app-desktop-ipc";
 import { maskIdentity } from "@motehalo/ai-sdk";
-import { MoteHaloProgressBar } from "@motehalo/core-design-system";
+import { MoteHaloProgressBar, MoteHaloSelect } from "@motehalo/core-design-system";
 import { t, useAppLocale } from "@motehalo/core-i18n";
 import { CODEXTraceKeys as K } from "../../generated/traceKeys";
 import { ActivityHeatmap } from "../charts/ActivityHeatmap";
@@ -23,10 +23,15 @@ const RANGES: Record<string, number> = {
 
 const OUTCOME_LABEL_KEYS: Record<string, string> = {
   ok: "codex:revproxy.tabs.analysis.outOk",
+  success: "codex:revproxy.tabs.analysis.outSuccess",
+  active: "codex:revproxy.tabs.analysis.outActive",
   error: "codex:revproxy.tabs.analysis.outError",
+  failed: "codex:revproxy.tabs.analysis.outFailed",
   rate_limit: "codex:revproxy.tabs.analysis.outRateLimit",
+  rate_limited: "codex:revproxy.tabs.analysis.outRateLimit",
   auth_error: "codex:revproxy.tabs.analysis.outAuthError",
   canceled: "codex:revproxy.tabs.analysis.outCanceled",
+  cancelled: "codex:revproxy.tabs.analysis.outCanceled",
   incomplete: "codex:revproxy.tabs.analysis.outIncomplete",
 };
 
@@ -76,7 +81,11 @@ export const CodexRevProxyAnalysisTab: React.FC<CodexRevProxyAnalysisTabProps> =
     if (field === "clientId") {
       return s.config.clients.find((c) => c.id === id)?.name ?? t("codex:revproxy.tabs.analysis.removedClient");
     }
-    return OUTCOME_LABEL_KEYS[id] ? t(OUTCOME_LABEL_KEYS[id]) : id;
+    if (field === "outcome") {
+      const normalized = id.trim().toLowerCase();
+      return OUTCOME_LABEL_KEYS[normalized] ? t(OUTCOME_LABEL_KEYS[normalized]) : id;
+    }
+    return id;
   };
 
   return (
@@ -88,18 +97,20 @@ export const CodexRevProxyAnalysisTab: React.FC<CodexRevProxyAnalysisTabProps> =
             {t("codex:revproxy.tabs.analysis.summary", { tokens: tokens(total?.tokens ?? 0), cost: usd(total?.cost ?? 0), saved: usd(total?.saved ?? 0) })}
           </small>
         </div>
-        <select
-          className="rp-select"
+        <MoteHaloSelect
+          compact
           aria-label={t("codex:revproxy.tabs.analysis.rangeAria")}
           value={Object.hasOwn(RANGES, range) ? range : "7d"}
-          onChange={(e) => setRange(e.target.value)}
+          onValueChange={setRange}
+          style={{ backgroundColor: "var(--motehalo-surface)" }}
+          className="h-[30px] w-auto min-w-[96px] rounded-[8px] pl-2.5 pr-2 text-xs"
         >
           {Object.keys(RANGES).map((k) => (
             <option key={k} value={k}>
               {t("codex:revproxy.tabs.analysis.rangeOption", { k })}
             </option>
           ))}
-        </select>
+        </MoteHaloSelect>
       </div>
 
       {total && (

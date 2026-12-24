@@ -1,14 +1,8 @@
 import React from "react";
 import { Activity, CheckCircle2, Edit3, Loader2, Plus, ShieldCheck, Trash2, XCircle } from "lucide-react";
-import { MoteHaloBadge, MoteHaloButton, MoteHaloIconButton, MoteHaloInput } from "@motehalo/core-design-system";
+import { MoteHaloBadge, MoteHaloButton, MoteHaloIconButton, MoteHaloInput, MoteHaloSelect } from "@motehalo/core-design-system";
 import { t, useAppLocale } from "@motehalo/core-i18n";
 import type { ProxyProfileView } from "@motehalo/ai-sdk";
-
-const selectStyle: React.CSSProperties = {
-  backgroundColor: "var(--motehalo-surface-subtle)",
-  color: "var(--motehalo-text-primary)",
-  border: "1px solid var(--motehalo-border)",
-};
 
 export interface ProxyPoolFormState {
   editingId?: string;
@@ -174,18 +168,18 @@ export const ProxyProfileEditorForm: React.FC<ProxyProfileEditorFormProps> = ({
     <div className="grid grid-cols-12 gap-1.5">
       <div className="col-span-4">
         <label className="mb-1 block text-[11px]" style={{ color: "var(--motehalo-text-secondary)" }}>{t("aiWorkbench:proxyPool.schemeLabel")}</label>
-        <select
+        <MoteHaloSelect
+          compact
           aria-label={t("aiWorkbench:proxyPool.schemeAria")}
           value={form.scheme}
-          onChange={(e) => onPatch({ scheme: e.target.value })}
-          className="motehalo-focus-ring h-8 w-full rounded-[8px] px-2 text-xs outline-none"
-          style={selectStyle}
+          onValueChange={(val) => onPatch({ scheme: val })}
+          className="rounded-[8px] pl-2.5 pr-2 text-xs"
         >
           <option value="socks5h">socks5h</option>
           <option value="socks5">socks5</option>
           <option value="http">http</option>
           <option value="https">https</option>
-        </select>
+        </MoteHaloSelect>
       </div>
       <div className="col-span-5">
         <label className="mb-1 block text-[11px]" style={{ color: "var(--motehalo-text-secondary)" }}>{t("aiWorkbench:proxyPool.hostLabel")}</label>

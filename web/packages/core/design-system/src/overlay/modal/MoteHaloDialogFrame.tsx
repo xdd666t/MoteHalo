@@ -29,6 +29,8 @@ export interface MoteHaloDialogFrameProps {
   readonly surfaceStyle?: React.CSSProperties;
   readonly bodyClassName?: string;
   readonly testId?: string;
+  readonly onKeyDown?: React.KeyboardEventHandler<HTMLDivElement>;
+  readonly onKeyDownCapture?: React.KeyboardEventHandler<HTMLDivElement>;
   readonly footer?: React.ReactNode;
   readonly children: React.ReactNode;
 }
@@ -60,6 +62,8 @@ export const MoteHaloDialogFrame: React.FC<MoteHaloDialogFrameProps> = ({
   surfaceStyle,
   bodyClassName,
   testId,
+  onKeyDown,
+  onKeyDownCapture,
   footer,
   children,
 }) => {
@@ -96,6 +100,8 @@ export const MoteHaloDialogFrame: React.FC<MoteHaloDialogFrameProps> = ({
       closeOnBackdrop={closeOnBackdrop}
       closeOnEscape={closeOnEscape}
       srOnlyTitle={!usesDefaultHeader}
+      onKeyDown={onKeyDown}
+      onKeyDownCapture={onKeyDownCapture}
       onNudgeChange={setNudging}
     >
       <MoteHaloDialogSurface
@@ -134,6 +140,7 @@ export interface MoteHaloConfirmDialogProps {
   readonly confirmLabel?: string;
   readonly cancelLabel?: string;
   readonly danger?: boolean;
+  readonly solidDanger?: boolean;
   readonly busy?: boolean;
   readonly onCancel: () => void;
   readonly onConfirm: () => void;
@@ -146,6 +153,7 @@ export const MoteHaloConfirmDialog: React.FC<MoteHaloConfirmDialogProps> = ({
   confirmLabel,
   cancelLabel,
   danger = false,
+  solidDanger = false,
   busy = false,
   onCancel,
   onConfirm,
@@ -168,7 +176,20 @@ export const MoteHaloConfirmDialog: React.FC<MoteHaloConfirmDialogProps> = ({
           <MoteHaloButton variant="secondary" disabled={busy} onClick={onCancel}>
             {resolvedCancel}
           </MoteHaloButton>
-          <MoteHaloButton variant={danger ? "danger" : "primary"} disabled={busy} onClick={onConfirm}>
+          <MoteHaloButton
+            variant={danger ? "danger" : "primary"}
+            disabled={busy}
+            style={
+              danger && solidDanger
+                ? {
+                    backgroundColor: "#e11d48",
+                    color: "#FFFFFF",
+                    border: "1px solid transparent",
+                  }
+                : undefined
+            }
+            onClick={onConfirm}
+          >
             {resolvedConfirm}
           </MoteHaloButton>
         </>

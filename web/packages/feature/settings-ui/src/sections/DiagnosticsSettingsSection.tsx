@@ -22,17 +22,18 @@ export interface DiagnosticsSettingsSectionProps {
   readonly onCopyText: (text: string) => Promise<void> | void;
 }
 
-type LogLevelFilter = "ALL" | "INFO" | "WARN" | "ERROR";
+type LogLevelFilter = "ALL" | "DEBUG" | "INFO" | "WARN" | "ERROR";
 
 const LEVEL_FILTERS: readonly { id: LogLevelFilter; labelKey?: string; label?: string }[] = [
   { id: "ALL", labelKey: "settings:diagnostics.all" },
+  { id: "DEBUG", label: "DEBUG" },
   { id: "INFO", label: "INFO" },
   { id: "WARN", label: "WARN" },
   { id: "ERROR", label: "ERROR" },
 ];
 
 const normalizeLogLevelFilter = (raw: string): LogLevelFilter =>
-  raw === "INFO" || raw === "WARN" || raw === "ERROR" ? raw : "ALL";
+  raw === "DEBUG" || raw === "INFO" || raw === "WARN" || raw === "ERROR" ? raw : "ALL";
 
 export const DiagnosticsSettingsSection: React.FC<DiagnosticsSettingsSectionProps> = ({
   logs,
@@ -143,7 +144,9 @@ export const DiagnosticsSettingsSection: React.FC<DiagnosticsSettingsSectionProp
                       ? "var(--motehalo-danger)"
                       : entry.level === "WARN"
                         ? "var(--motehalo-warning)"
-                        : "var(--motehalo-accent)",
+                        : entry.level === "DEBUG"
+                          ? "var(--motehalo-text-secondary)"
+                          : "var(--motehalo-accent)",
                 }}
               >
                 [{entry.level}]

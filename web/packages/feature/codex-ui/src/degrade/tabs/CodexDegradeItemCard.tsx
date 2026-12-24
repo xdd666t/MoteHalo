@@ -50,6 +50,89 @@ function itemStatusBadge(item: CodexDegradeItem): { label: string; tone: "neutra
   }
 }
 
+const DegradeItemFooter: React.FC<{
+  readonly item: CodexDegradeItem;
+  readonly isCompact: boolean;
+  readonly canToggleTag: boolean;
+  readonly tagBusy: boolean;
+  readonly isTaggedDegraded: boolean;
+  readonly accountLabel: string;
+  readonly hasHtml: boolean;
+  readonly hasScore: boolean;
+  readonly onToggleDegradeTag: (accountId: string, label: string, taggedNow: boolean) => void;
+  readonly onOpenDetail: (item: CodexDegradeItem) => void;
+}> = ({
+  item,
+  isCompact,
+  canToggleTag,
+  tagBusy,
+  isTaggedDegraded,
+  accountLabel,
+  hasHtml,
+  hasScore,
+  onToggleDegradeTag,
+  onOpenDetail,
+}) => (
+  <div className="mt-auto flex items-center justify-between gap-1.5 pt-0.5">
+    {canToggleTag ? (
+      <button
+        type="button"
+        disabled={tagBusy}
+        data-testid={`codex-degrade-tag-btn-${item.accountId}`}
+        onClick={() => onToggleDegradeTag(item.accountId, accountLabel, isTaggedDegraded)}
+        className={`motehalo-focus-ring inline-flex cursor-pointer items-center gap-1 rounded-[7px] font-medium transition-colors disabled:opacity-50 ${
+          isCompact ? "h-6 px-2 text-[10.5px]" : "h-7 px-2 text-[11px]"
+        }`}
+        style={
+          isTaggedDegraded
+            ? {
+                backgroundColor: "var(--motehalo-danger-soft)",
+                color: "var(--motehalo-danger)",
+                border: "1px solid var(--motehalo-danger)",
+              }
+            : {
+                backgroundColor: "var(--motehalo-surface-subtle)",
+                color: "var(--motehalo-text-secondary)",
+                border: "1px solid var(--motehalo-border)",
+              }
+        }
+      >
+        {tagBusy ? (
+          <Loader2 size={10} className="animate-spin" />
+        ) : isTaggedDegraded ? (
+          <X size={10} />
+        ) : (
+          <ShieldAlert size={10} style={{ color: "var(--motehalo-danger)" }} />
+        )}
+        <span>
+          {isCompact
+            ? isTaggedDegraded
+              ? t("codex:degrade.results.compactTagClear")
+              : t("codex:degrade.results.compactTagAdd")
+            : isTaggedDegraded
+              ? t("codex:degrade.results.clearTagBtn", { tag: CODEX_DEGRADE_TAG })
+              : t("codex:degrade.results.addTagBtn", { tag: CODEX_DEGRADE_TAG })}
+        </span>
+      </button>
+    ) : (
+      <span className="truncate text-[10px]" style={{ color: "var(--motehalo-text-tertiary)" }}>
+        {hasHtml ? t("codex:degrade.results.hintZoom") : hasScore ? t("codex:degrade.results.hintCheck") : t("codex:degrade.results.hintRemoved")}
+      </span>
+    )}
+    {item.status === "completed" && (
+      <MoteHaloButton
+        size="sm"
+        variant="secondary"
+        className={isCompact ? "h-6 px-2 text-[10.5px]" : ""}
+        icon={<Eye size={isCompact ? 10 : 11} />}
+        onClick={() => onOpenDetail(item)}
+      >
+        {isCompact ? t("codex:degrade.results.compactDetail") : t("codex:degrade.results.viewDetail")}
+      </MoteHaloButton>
+    )}
+  </div>
+);
+
 export interface CodexDegradeItemCardProps {
   readonly batch: CodexDegradeBatch;
   readonly item: CodexDegradeItem;
@@ -278,15 +361,20 @@ export const CodexDegradeItemCard: React.FC<CodexDegradeItemCardProps> = ({
             color: isCancelledLike ? "var(--motehalo-warning)" : "var(--motehalo-danger)",
           }}
         >
-          <div className="flex items-start gap-1.5 overflow-y-auto">
+          <div className="flex min-h-0 flex-1 items-start gap-1.5 overflow-hidden">
             <AlertCircle size={13} className="mt-0.5 shrink-0" />
-            <span className="break-words leading-relaxed">{item.error || t("codex:degrade.results.unfinished")}</span>
+            <span
+              title={item.error || undefined}
+              className={`break-words leading-[1.45] ${isCompact ? "line-clamp-4" : "line-clamp-5"}`}
+            >
+              {item.error || t("codex:degrade.results.unfinished")}
+            </span>
           </div>
           {canRetry && (
             <MoteHaloButton
               size="sm"
               variant="secondary"
-              className={`self-start ${isCompact ? "h-6 px-2 text-[10.5px]" : ""}`}
+              className={`shrink-0 self-start ${isCompact ? "h-6 px-2 text-[10.5px]" : ""}`}
               disabled={retrying}
               icon={retrying ? <Loader2 size={11} className="animate-spin" /> : <RotateCcw size={11} />}
               onClick={() => void handleRetry()}
@@ -303,12 +391,12 @@ export const CodexDegradeItemCard: React.FC<CodexDegradeItemCardProps> = ({
           style={{ border: "1px solid var(--motehalo-border)" }}
         >
           <iframe
-            title={t("codex:degrade.results.sandboxTitle", { label: accountLabel })}
+            aria-label={t("codex:degrade.results.sandboxTitle", { label: accountLabel })}
             sandbox="allow-scripts"
             srcDoc={buildDegradeSandboxDocument(artifact.html, { fitToViewport: true })}
             className="pointer-events-none h-full w-full border-0"
           />
-          <span className="absolute right-1.5 bottom-1.5 inline-flex items-center gap-1 rounded-full bg-black/65 px-2 py-0.5 text-[10px] font-medium text-white opacity-80 backdrop-blur-sm transition-opacity group-hover:opacity-100">
+          <span className="pointer-events-none absolute right-1.5 bottom-1.5 inline-flex items-center gap-1 rounded-full bg-black/65 px-2 py-0.5 text-[10px] font-medium text-white opacity-0 backdrop-blur-sm transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100">
             <Maximize2 size={9} />
             {t("codex:degrade.results.zoomPreview")}
           </span>
@@ -399,64 +487,18 @@ export const CodexDegradeItemCard: React.FC<CodexDegradeItemCardProps> = ({
       )}
 
       {item.status !== "queued" && item.status !== "running" && (
-        <div className="mt-auto flex items-center justify-between gap-1.5 pt-0.5">
-          {canToggleTag ? (
-            <button
-              type="button"
-              disabled={tagBusy}
-              data-testid={`codex-degrade-tag-btn-${item.accountId}`}
-              onClick={() => onToggleDegradeTag(item.accountId, accountLabel, isTaggedDegraded)}
-              className={`motehalo-focus-ring inline-flex cursor-pointer items-center gap-1 rounded-[7px] font-medium transition-colors disabled:opacity-50 ${
-                isCompact ? "h-6 px-2 text-[10.5px]" : "h-7 px-2 text-[11px]"
-              }`}
-              style={
-                isTaggedDegraded
-                  ? {
-                      backgroundColor: "var(--motehalo-danger-soft)",
-                      color: "var(--motehalo-danger)",
-                      border: "1px solid var(--motehalo-danger)",
-                    }
-                  : {
-                      backgroundColor: "var(--motehalo-surface-subtle)",
-                      color: "var(--motehalo-text-secondary)",
-                      border: "1px solid var(--motehalo-border)",
-                    }
-              }
-            >
-              {tagBusy ? (
-                <Loader2 size={10} className="animate-spin" />
-              ) : isTaggedDegraded ? (
-                <X size={10} />
-              ) : (
-                <ShieldAlert size={10} style={{ color: "var(--motehalo-danger)" }} />
-              )}
-              <span>
-                {isCompact
-                  ? isTaggedDegraded
-                    ? t("codex:degrade.results.compactTagClear")
-                    : t("codex:degrade.results.compactTagAdd")
-                  : isTaggedDegraded
-                    ? t("codex:degrade.results.clearTagBtn", { tag: CODEX_DEGRADE_TAG })
-                    : t("codex:degrade.results.addTagBtn", { tag: CODEX_DEGRADE_TAG })}
-              </span>
-            </button>
-          ) : (
-            <span className="truncate text-[10px]" style={{ color: "var(--motehalo-text-tertiary)" }}>
-              {artifact?.html ? t("codex:degrade.results.hintZoom") : score ? t("codex:degrade.results.hintCheck") : t("codex:degrade.results.hintRemoved")}
-            </span>
-          )}
-          {item.status === "completed" && (
-            <MoteHaloButton
-              size="sm"
-              variant="secondary"
-              className={isCompact ? "h-6 px-2 text-[10.5px]" : ""}
-              icon={<Eye size={isCompact ? 10 : 11} />}
-              onClick={() => onOpenDetail(item)}
-            >
-              {isCompact ? t("codex:degrade.results.compactDetail") : t("codex:degrade.results.viewDetail")}
-            </MoteHaloButton>
-          )}
-        </div>
+        <DegradeItemFooter
+          item={item}
+          isCompact={isCompact}
+          canToggleTag={canToggleTag}
+          tagBusy={tagBusy}
+          isTaggedDegraded={isTaggedDegraded}
+          accountLabel={accountLabel}
+          hasHtml={Boolean(artifact?.html)}
+          hasScore={Boolean(score)}
+          onToggleDegradeTag={onToggleDegradeTag}
+          onOpenDetail={onOpenDetail}
+        />
       )}
     </article>
   );

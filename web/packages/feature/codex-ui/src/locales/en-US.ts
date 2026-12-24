@@ -276,7 +276,7 @@ export const codexEnUS = {
     restartedSuffix: " and restarted Codex",
     noChangeToast: "Session providers are already aligned; no repair needed",
     title: "Repair Codex Session Providers",
-    subtitle: "Fixes 'model provider unavailable' after switching between proxy/relay and official accounts",
+    subtitle: "Align session providers after proxy/official switches",
     rescan: "Rescan",
     close: "Close",
     repairing: "Repairing...",

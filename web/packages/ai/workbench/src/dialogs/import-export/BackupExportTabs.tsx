@@ -19,6 +19,7 @@ import {
   MoteHaloIconButton,
   MoteHaloInlineFeedback,
   MoteHaloInput,
+  MoteHaloSelect,
   MoteHaloSwitch,
 } from "@motehalo/core-design-system";
 import { formatShortDateTime, type AutoBackupEntry, type AIPlatformClientPlugin } from "@motehalo/ai-sdk";
@@ -109,23 +110,21 @@ export const BackupExportTab: React.FC<BackupExportTabProps> = ({
       ) : scopedIds ? (
         <MoteHaloBadge tone="accent">{t("aiWorkbench:backup.lockedAccountsBadge", { count: scopedIds.length })}</MoteHaloBadge>
       ) : (
-        <select
+        <MoteHaloSelect
+          compact
+          aria-label={t("aiWorkbench:backup.scopeLabel")}
           value={platform}
-          onChange={(e) => onChangePlatform(e.target.value)}
-          className="h-7 rounded-[8px] px-2.5 text-xs outline-none cursor-pointer"
-          style={{
-            backgroundColor: "var(--motehalo-surface-subtle)",
-            color: "var(--motehalo-text-primary)",
-            border: "1px solid var(--motehalo-border)",
-          }}
-        >
-          <option value="all">{t("aiWorkbench:backup.scopeAllOption", { count: plugins.length })}</option>
-          {plugins.map((p) => (
-            <option key={p.id} value={p.id}>
-              {t("aiWorkbench:backup.scopeSingleOption", { name: p.displayName })}
-            </option>
-          ))}
-        </select>
+          onValueChange={onChangePlatform}
+          className="w-auto min-w-[168px]"
+          style={{ backgroundColor: "var(--motehalo-surface-subtle)" }}
+          options={[
+            { value: "all", label: t("aiWorkbench:backup.scopeAllOption", { count: plugins.length }) },
+            ...plugins.map((p) => ({
+              value: p.id,
+              label: t("aiWorkbench:backup.scopeSingleOption", { name: p.displayName }),
+            })),
+          ]}
+        />
       )}
     </div>
 
@@ -366,15 +365,18 @@ export const BackupHistoryTab: React.FC<BackupHistoryTabProps> = ({
         </label>
         <label className="flex flex-col gap-1" style={{ color: "var(--motehalo-text-secondary)" }}>
           {t("aiWorkbench:backup.formatLabel")}
-          <select
+          <MoteHaloSelect
+            compact
+            aria-label={t("aiWorkbench:backup.formatLabel")}
             value={abFormat}
-            onChange={(e) => onChangeAbFormat(e.target.value === "encrypted" ? "encrypted" : "vault")}
-            className="h-9 rounded-[8px] px-2 text-xs outline-none"
-            style={{ backgroundColor: "var(--motehalo-surface)", color: "var(--motehalo-text-primary)", border: "1px solid var(--motehalo-border)" }}
-          >
-            <option value="vault">{t("aiWorkbench:backup.formatVault")}</option>
-            <option value="encrypted">{t("aiWorkbench:backup.formatEncrypted")}</option>
-          </select>
+            onValueChange={(v) => onChangeAbFormat(v === "encrypted" ? "encrypted" : "vault")}
+            className="h-9"
+            style={{ backgroundColor: "var(--motehalo-surface)" }}
+            options={[
+              { value: "vault", label: t("aiWorkbench:backup.formatVault") },
+              { value: "encrypted", label: t("aiWorkbench:backup.formatEncrypted") },
+            ]}
+          />
         </label>
       </div>
 

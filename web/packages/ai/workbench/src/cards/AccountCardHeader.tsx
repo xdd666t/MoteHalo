@@ -166,7 +166,8 @@ export const AccountCardHeader: React.FC<AccountCardHeaderProps> = ({
               {subtitleRight}
               {groupName && (
                 <span
-                  className="rounded-md px-1.5 py-0.5 text-[10px] leading-3 font-semibold"
+                  title={groupName}
+                  className="max-w-[140px] shrink truncate whitespace-nowrap rounded-md px-1.5 py-0.5 text-[10px] leading-3 font-semibold"
                   style={{ backgroundColor: "var(--motehalo-accent-soft)", color: "var(--motehalo-accent)" }}
                 >
                   {groupName}
@@ -175,7 +176,8 @@ export const AccountCardHeader: React.FC<AccountCardHeaderProps> = ({
               {(tags ?? []).map((t) => (
                 <span
                   key={t}
-                  className="rounded-md px-1.5 py-0.5 text-[10px] leading-3 font-medium"
+                  title={`#${t}`}
+                  className="max-w-[120px] shrink truncate whitespace-nowrap rounded-md px-1.5 py-0.5 text-[10px] leading-3 font-medium"
                   style={{ backgroundColor: "var(--motehalo-surface-subtle)", color: "var(--motehalo-text-secondary)" }}
                 >
                   #{t}

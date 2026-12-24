@@ -33,7 +33,7 @@ function statusMeta(status: CodexDegradeBatchSummary["status"]): {
     case "cancelled":
       return { label: t("codex:degrade.history.stCancelled"), tone: "warning" };
     case "interrupted":
-      return { label: t("codex:degrade.history.stInterrupted"), tone: "danger" };
+      return { label: t("codex:degrade.history.stInterrupted"), tone: "warning" };
   }
 }
 

@@ -62,6 +62,8 @@ export const workbenchDialogsZhCN = {
     switchHistoryEmpty: "当前设备暂无该账号的切号历史。",
     triggerExternal: "外部变更",
     triggerAuto: "自动切号",
+    triggerRollback: "快照回滚",
+    triggerTray: "托盘切号",
     triggerManual: "手动切号",
     switchReasonFallback: "切换至该账号",
     recentCheckinsTitle: "近期签到 ({{count}})",
@@ -268,6 +270,8 @@ export const workbenchDialogsZhCN = {
   },
   groupTags: {
     dialogTitle: "分组与标签",
+    platformLabel: "平台",
+    platformSelectAria: "选择要管理的平台",
     tabGroups: "账号分组",
     tabTags: "自定义标签",
     newGroupPlaceholder: "新建 {{label}} 分组名称",

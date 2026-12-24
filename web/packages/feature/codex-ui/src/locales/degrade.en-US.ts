@@ -129,7 +129,7 @@ export const codexDegradeEnUS = {
     closeKeepPill: "Close dialog and keep floating pill",
     closePlain: "Close dialog",
     footerSummary: "{{count}} OAuth accounts · ~{{calls}} calls · concurrency {{concurrency}}",
-    footerEmpty: "Select at least 1 OAuth account on the right",
+    footerEmpty: "Select at least 1 OAuth account to test",
     cliReadyBadge: "CLI v{{version}}",
     cliReadyLabel: "CLI ready",
     cliUpdateBadge: "Update v{{version}}",
@@ -172,7 +172,7 @@ export const codexDegradeEnUS = {
     noMatches: "No matching accounts; adjust your filter",
     pendingRefresh: "Pending",
     dupIdTitle: "Disambiguates accounts with the same email and workspace",
-    note: "Each check sends 1 prompt in an isolated sandbox (3 rounds for ModelTrace) and uses minimal normal quota.",
+    note: "Isolated sandbox sends 1 prompt (3 rounds for ModelTrace) and uses minimal quota.",
   },
   setup: {
     catAll: "All",

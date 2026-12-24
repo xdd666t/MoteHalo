@@ -7,7 +7,7 @@ import {
   type UpdaterPromptInfo,
 } from "@motehalo/domain";
 
-export type UpdatePromptStatusKind = "downloading" | "ready" | "installing" | "failed";
+export type UpdatePromptStatusKind = "available" | "downloading" | "ready" | "installing" | "failed";
 
 export interface UpdatePromptInput {
   readonly info: UpdaterPromptInfo;
@@ -42,7 +42,9 @@ export function deriveUpdatePromptView(
         ? "installing"
         : phase === "ready" || info.readyToInstall
           ? "ready"
-          : "downloading";
+          : phase === "downloading" || phase === "checking"
+            ? "downloading"
+            : "available";
 
   const rawPct = info.progressPercent;
   const progressPercent =
@@ -71,6 +73,9 @@ export function deriveUpdatePromptView(
         break;
       case "ready":
         statusBannerText = t("updater:banner.ready");
+        break;
+      case "available":
+        statusBannerText = t("updater:banner.available");
         break;
       default:
         statusBannerText = t("updater:banner.downloading");
@@ -102,6 +107,9 @@ export function deriveUpdatePromptView(
         break;
       case "downloading":
         primaryButtonText = t("updater:buttons.downloading");
+        break;
+      case "available":
+        primaryButtonText = t("updater:buttons.downloadNow");
         break;
       default:
         primaryButtonText = t("updater:buttons.installNow");
@@ -186,6 +194,14 @@ export function createUpdatePromptStore(initial: UpdatePromptInput): UpdatePromp
       if (view.isPrimaryDisabled) return;
       if (view.canRetry) {
         s.callbacks?.onRetry?.();
+        return;
+      }
+      if (view.statusKind === "available") {
+        if (s.callbacks?.onRetry) {
+          s.callbacks.onRetry();
+        } else {
+          s.onInstall();
+        }
         return;
       }
       s.onInstall();

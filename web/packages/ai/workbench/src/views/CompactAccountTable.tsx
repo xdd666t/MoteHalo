@@ -64,6 +64,34 @@ export interface CompactAccountTableProps {
   readonly onDelete: (platform: string, id: string, label: string) => void;
 }
 
+function renderQuotaSummarySegments(summaryText: string): React.ReactNode {
+  const parts = summaryText
+    .split(" · ")
+    .map((part) => part.trim())
+    .filter(Boolean);
+  if (parts.length <= 1) {
+    return (
+      <span className="truncate whitespace-nowrap" title={summaryText}>
+        {summaryText}
+      </span>
+    );
+  }
+  return (
+    <span className="flex min-w-0 flex-wrap items-center gap-x-1 gap-y-0.5" title={summaryText}>
+      {parts.map((part, idx) => (
+        <React.Fragment key={`${part}-${idx}`}>
+          {idx > 0 && (
+            <span aria-hidden="true" style={{ color: "var(--motehalo-text-tertiary)" }}>
+              ·
+            </span>
+          )}
+          <span className="whitespace-nowrap">{part}</span>
+        </React.Fragment>
+      ))}
+    </span>
+  );
+}
+
 export const CompactAccountTable: React.FC<CompactAccountTableProps> = ({
   rows,
   leadingRow,
@@ -107,7 +135,7 @@ export const CompactAccountTable: React.FC<CompactAccountTableProps> = ({
         boxShadow: "var(--motehalo-shadow-card)",
       }}
     >
-      <table className="w-full border-collapse text-left text-xs">
+      <table className="w-full min-w-[560px] table-fixed border-collapse text-left text-xs">
         <thead>
           <tr
             style={{
@@ -117,7 +145,7 @@ export const CompactAccountTable: React.FC<CompactAccountTableProps> = ({
             }}
           >
             {!hideSelection && (
-              <th className="w-9 px-3 py-2.5">
+              <th className="w-9 px-2.5 py-2.5 xl:w-10 xl:px-3">
                 <input
                   type="checkbox"
                   checked={allSelected}
@@ -127,10 +155,24 @@ export const CompactAccountTable: React.FC<CompactAccountTableProps> = ({
                 />
               </th>
             )}
-            <th className="px-3 py-2.5 font-medium">{t("aiWorkbench:views.colPlatformAccount")}</th>
-            <th className="px-3 py-2.5 font-medium">{t("aiWorkbench:views.colPlanGroup")}</th>
-            <th className="px-3 py-2.5 font-medium">{t("aiWorkbench:views.colQuotaCredits")}</th>
-            <th className="px-4 py-2.5 text-right font-medium">{t("aiWorkbench:views.colActions")}</th>
+            <th className={`${hideSelection ? "w-[44%] xl:w-[30%]" : "w-[42%] xl:w-[28%]"} px-2.5 py-2.5 font-medium xl:px-3`}>
+              {t("aiWorkbench:views.colPlatformAccount")}
+            </th>
+            <th className={`${hideSelection ? "w-[22%] xl:w-[22%]" : "w-[22%] xl:w-[20%]"} px-2.5 py-2.5 font-medium xl:px-3`}>
+              {t("aiWorkbench:views.colPlanGroup")}
+            </th>
+            <th className={`${hideSelection ? "w-[34%] xl:w-[25%]" : "w-[36%] xl:w-[24%]"} px-2.5 py-2.5 font-medium xl:px-3`}>
+              {t("aiWorkbench:views.colQuotaCredits")}
+            </th>
+            <th
+              className="sticky right-0 z-10 w-[136px] px-2.5 py-2.5 text-right font-medium xl:w-[236px] xl:px-3"
+              style={{
+                backgroundColor: "var(--motehalo-surface-subtle)",
+                borderLeft: "1px solid color-mix(in srgb, var(--motehalo-border) 55%, transparent)",
+              }}
+            >
+              {t("aiWorkbench:views.colActions")}
+            </th>
           </tr>
         </thead>
         <tbody>
@@ -147,6 +189,12 @@ export const CompactAccountTable: React.FC<CompactAccountTableProps> = ({
             const checked = selectedKeys.has(key);
             const summaryText = row.quotaSummary ?? row.primaryMetric ?? "";
             const warnText = row.statusWarn ?? row.statusWarning;
+            const showResetHint = Boolean(
+              row.resetHint && !warnText && !summaryText.includes(row.resetHint),
+            );
+            const stickyCellBg = checked
+              ? "color-mix(in srgb, var(--motehalo-accent) 10%, var(--motehalo-surface))"
+              : "var(--motehalo-surface)";
 
             return (
               <SortableTableRow
@@ -174,80 +222,58 @@ export const CompactAccountTable: React.FC<CompactAccountTableProps> = ({
                     </div>
                   </td>
                 )}
-                <td className="px-3 py-2.5">
-                  <div className="flex items-center gap-2.5">
-                    <span
-                      className="flex h-7 w-7 shrink-0 items-center justify-center rounded-[8px]"
-                      style={{ backgroundColor: softBg, color: accent }}
-                    >
-                      <PlatformBrandIcon platformId={row.platform} size={14} />
-                    </span>
-                    <div className="min-w-0">
-                      <div className="flex items-center gap-1.5">
-                        <span className="max-w-[190px] truncate font-medium" style={{ color: "var(--motehalo-text-primary)" }}>
-                          {row.title}
-                        </span>
-                        <button
-                          type="button"
-                          title={t("aiWorkbench:views.copyAccount")}
-                          aria-label={t("aiWorkbench:views.copyAccount")}
-                          onClick={() => onCopyIdentity(row.rawIdentity)}
-                          className="rounded p-0.5 opacity-55 cursor-pointer hover:opacity-100"
-                          style={{ color: "var(--motehalo-text-tertiary)" }}
-                        >
-                          <Copy size={11} />
-                        </button>
-                        {row.isActive && <MoteHaloBadge tone="success" dot>{t("aiWorkbench:views.currentBadge")}</MoteHaloBadge>}
-                      </div>
-                      <div className="flex items-center gap-1.5 text-[11px]" style={{ color: "var(--motehalo-text-tertiary)" }}>
-                        <span>{platformLabel}</span>
-                        {onOpenPlatformTab && (
-                          <button
-                            type="button"
-                            data-testid={`table-jump-${row.platform}-${row.id}`}
-                            onClick={() => onOpenPlatformTab(row.platform)}
-                            className="inline-flex items-center gap-0.5 font-medium cursor-pointer hover:underline"
-                            style={{ color: "var(--motehalo-accent)" }}
-                          >
-                            <span>{t("aiWorkbench:views.enterPlatform")}</span>
-                            <ArrowUpRight size={10} />
-                          </button>
-                        )}
-                      </div>
-                    </div>
-                  </div>
-                </td>
-                <td className="px-3 py-2.5">
-                  <div className="flex flex-wrap items-center gap-1">
-                    <MoteHaloBadge tone={planBadgeTone(row.planLabel)}>{row.planLabel}</MoteHaloBadge>
-                    {row.groupName && <MoteHaloBadge tone="neutral">{row.groupName}</MoteHaloBadge>}
-                    {(row.tags ?? []).slice(0, 2).map((t) => (
+                <CompactIdentityCell
+                  row={row}
+                  softBg={softBg}
+                  accent={accent}
+                  platformLabel={platformLabel}
+                  onCopyIdentity={onCopyIdentity}
+                  onOpenPlatformTab={onOpenPlatformTab}
+                />
+                <td className="min-w-0 overflow-hidden px-3 py-2.5">
+                  <div className="flex min-w-0 flex-wrap items-center gap-1">
+                    <MoteHaloBadge tone={planBadgeTone(row.planLabel)} className="max-w-full overflow-hidden">
+                      <span className="block truncate" title={row.planLabel}>{row.planLabel}</span>
+                    </MoteHaloBadge>
+                    {row.groupName && (
+                      <MoteHaloBadge tone="neutral" className="max-w-full overflow-hidden">
+                        <span className="block truncate" title={row.groupName}>{row.groupName}</span>
+                      </MoteHaloBadge>
+                    )}
+                    {(row.tags ?? []).slice(0, 2).map((tag) => (
                       <span
-                        key={t}
-                        className="rounded px-1.5 py-0.5 text-[10px]"
+                        key={tag}
+                        title={`#${tag}`}
+                        className="max-w-full truncate rounded px-1.5 py-0.5 text-[10px]"
                         style={{ backgroundColor: "var(--motehalo-surface-subtle)", color: "var(--motehalo-text-secondary)" }}
                       >
-                        #{t}
+                        #{tag}
                       </span>
                     ))}
                   </div>
                 </td>
-                <td className="px-3 py-2.5 font-mono tabular-nums" title={row.quotaTooltip}>
-                  <div className="flex items-center gap-2">
-                    <span style={{ color: "var(--motehalo-text-primary)" }}>{summaryText}</span>
+                <td className="min-w-0 overflow-hidden px-3 py-2.5 font-mono tabular-nums" title={row.quotaTooltip}>
+                  <div className="flex min-w-0 items-center gap-2">
+                    <div className="min-w-0 flex-1" style={{ color: "var(--motehalo-text-primary)" }}>
+                      {renderQuotaSummarySegments(summaryText)}
+                    </div>
                     {row.quotaPercent !== undefined && (
-                      <div className="hidden w-16 sm:block">
+                      <div className="hidden w-14 shrink-0 lg:block">
                         <MoteHaloProgressBar percent={row.quotaPercent} tone={quotaTone(row.quotaPercent)} height={4} />
                       </div>
                     )}
                   </div>
-                  {row.resetHint && !warnText && (
-                    <div className="mt-0.5 text-[10px]" style={{ color: "var(--motehalo-text-tertiary)" }}>
+                  {showResetHint && (
+                    <div
+                      className="mt-0.5 truncate text-[10px]"
+                      title={row.resetHint}
+                      style={{ color: "var(--motehalo-text-tertiary)" }}
+                    >
                       {row.resetHint}
                     </div>
                   )}
                   {warnText && (
-                    <div className="mt-0.5 flex max-w-[260px] items-center gap-1.5 text-[10px]" style={{ color: "var(--motehalo-danger)" }}>
+                    <div className="mt-0.5 flex min-w-0 max-w-full items-center gap-1.5 text-[10px]" style={{ color: "var(--motehalo-danger)" }}>
                       <MoteHaloTooltip
                         variant="card"
                         side="top"
@@ -274,7 +300,7 @@ export const CompactAccountTable: React.FC<CompactAccountTableProps> = ({
                             e.stopPropagation();
                             onOpenDetail(row.platform, row.id, "risk");
                           }}
-                          className="truncate text-left cursor-pointer hover:underline"
+                          className="min-w-0 truncate text-left cursor-pointer hover:underline"
                           style={{ color: "var(--motehalo-danger)" }}
                         >
                           {warnText}
@@ -284,7 +310,14 @@ export const CompactAccountTable: React.FC<CompactAccountTableProps> = ({
                     </div>
                   )}
                 </td>
-                <td className="px-4 py-2.5" onPointerDown={(e) => e.stopPropagation()}>
+                <td
+                  className="sticky right-0 z-10 px-3 py-2.5 transition-colors group-hover/row:!bg-[var(--motehalo-surface-subtle)]"
+                  style={{
+                    backgroundColor: stickyCellBg,
+                    borderLeft: "1px solid color-mix(in srgb, var(--motehalo-border) 55%, transparent)",
+                  }}
+                  onPointerDown={(e) => e.stopPropagation()}
+                >
                   <div className="flex items-center justify-end gap-1">
                     <div
                       className={`motehalo-card-switch-group ${row.isActive ? "motehalo-card-switch-group-active" : ""} ${
@@ -312,7 +345,7 @@ export const CompactAccountTable: React.FC<CompactAccountTableProps> = ({
                         ) : (
                           <Play size={11} />
                         )}
-                        {t("aiWorkbench:cards.switchBtn")}
+                        {row.isActive ? t("aiWorkbench:views.reapplyBtn") : t("aiWorkbench:cards.switchBtn")}
                       </button>
                       {onOpenLaunchOptions && (
                         <button
@@ -333,6 +366,7 @@ export const CompactAccountTable: React.FC<CompactAccountTableProps> = ({
                       <MoteHaloIconButton
                         size="sm"
                         variant="ghost"
+                        className="hidden xl:inline-flex"
                         title={t("aiWorkbench:views.exportThisAccount")}
                         aria-label={t("aiWorkbench:cards.exportAccount")}
                         onClick={() => onExport(row.platform, row.id, row.rawIdentity)}
@@ -344,6 +378,7 @@ export const CompactAccountTable: React.FC<CompactAccountTableProps> = ({
                       <MoteHaloIconButton
                         size="sm"
                         variant="ghost"
+                        className="hidden xl:inline-flex"
                         title={t("aiWorkbench:cards.refreshQuotaDefault")}
                         aria-label={t("aiWorkbench:cards.refreshQuotaDefault")}
                         disabled={refreshing}
@@ -356,6 +391,7 @@ export const CompactAccountTable: React.FC<CompactAccountTableProps> = ({
                       <MoteHaloIconButton
                         size="sm"
                         variant="ghost"
+                        className="hidden xl:inline-flex"
                         title={t("aiWorkbench:cards.editMetaDefault")}
                         aria-label={t("aiWorkbench:cards.editMetaDefault")}
                         onClick={() => onEdit(row.platform, row.id)}
@@ -374,6 +410,12 @@ export const CompactAccountTable: React.FC<CompactAccountTableProps> = ({
                             }
                           : undefined
                       }
+                      onRefresh={row.canRefresh ? () => onRefresh(row.platform, row.id) : undefined}
+                      refreshDisabled={refreshing}
+                      refreshSpinning={refreshing}
+                      onEdit={onEdit ? () => onEdit(row.platform, row.id) : undefined}
+                      onExport={onExport ? () => onExport(row.platform, row.id, row.rawIdentity) : undefined}
+                      compactOnlyExport
                       onOpenDetail={() => onOpenDetail(row.platform, row.id)}
                       onDelete={() => onDelete(row.platform, row.id, row.title)}
                     />
@@ -410,6 +452,75 @@ export const CompactAccountTable: React.FC<CompactAccountTableProps> = ({
   );
 };
 
+const CompactIdentityCell: React.FC<{
+  readonly row: UnifiedTableRow;
+  readonly softBg: string;
+  readonly accent: string;
+  readonly platformLabel: string;
+  readonly onCopyIdentity: (identity: string) => void;
+  readonly onOpenPlatformTab?: (platform: string) => void;
+}> = ({ row, softBg, accent, platformLabel, onCopyIdentity, onOpenPlatformTab }) => (
+  <td className="min-w-0 overflow-hidden px-2.5 py-2.5 xl:px-3">
+    <div className="flex min-w-0 items-center gap-2 xl:gap-2.5">
+      <span
+        className="relative flex h-7 w-7 shrink-0 items-center justify-center rounded-[8px]"
+        style={{ backgroundColor: softBg, color: accent }}
+      >
+        <PlatformBrandIcon platformId={row.platform} size={14} />
+        {row.isActive && (
+          <span
+            aria-hidden="true"
+            title={t("aiWorkbench:views.currentBadge")}
+            className="absolute -right-0.5 -bottom-0.5 h-2.5 w-2.5 rounded-full ring-2 ring-[var(--motehalo-surface)] xl:hidden"
+            style={{ backgroundColor: "var(--motehalo-success)" }}
+          />
+        )}
+      </span>
+      <div className="min-w-0 flex-1">
+        <div className="flex min-w-0 items-center gap-1.5">
+          <span
+            className="min-w-0 truncate font-medium"
+            title={row.title}
+            style={{ color: "var(--motehalo-text-primary)" }}
+          >
+            {row.title}
+          </span>
+          <button
+            type="button"
+            title={t("aiWorkbench:views.copyAccount")}
+            aria-label={t("aiWorkbench:views.copyAccount")}
+            onClick={() => onCopyIdentity(row.rawIdentity)}
+            className="shrink-0 rounded p-0.5 opacity-55 cursor-pointer hover:opacity-100"
+            style={{ color: "var(--motehalo-text-tertiary)" }}
+          >
+            <Copy size={11} />
+          </button>
+          {row.isActive && (
+            <MoteHaloBadge tone="success" dot className="hidden shrink-0 xl:inline-flex">
+              {t("aiWorkbench:views.currentBadge")}
+            </MoteHaloBadge>
+          )}
+        </div>
+        <div className="flex min-w-0 items-center gap-1.5 text-[11px]" style={{ color: "var(--motehalo-text-tertiary)" }}>
+          <span className="truncate" title={platformLabel}>{platformLabel}</span>
+          {onOpenPlatformTab && (
+            <button
+              type="button"
+              data-testid={`table-jump-${row.platform}-${row.id}`}
+              onClick={() => onOpenPlatformTab(row.platform)}
+              className="inline-flex shrink-0 items-center gap-0.5 font-medium whitespace-nowrap cursor-pointer hover:underline"
+              style={{ color: "var(--motehalo-accent)" }}
+            >
+              <span>{t("aiWorkbench:views.enterPlatform")}</span>
+              <ArrowUpRight size={10} />
+            </button>
+          )}
+        </div>
+      </div>
+    </div>
+  </td>
+);
+
 const SortableTableRow: React.FC<{
   readonly id: string;
   readonly sortable: boolean;
@@ -432,7 +543,7 @@ const SortableTableRow: React.FC<{
             }
           : undefined
       }
-      className={`motehalo-account-row transition-colors hover:bg-[var(--motehalo-surface-subtle)] ${
+      className={`group/row motehalo-account-row transition-colors hover:bg-[var(--motehalo-surface-subtle)] ${
         onRowSelect
           ? "cursor-pointer"
           : sortable

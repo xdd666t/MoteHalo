@@ -49,7 +49,7 @@ export const FileUnlockerStudio: React.FC<FileUnlockerStudioProps> = ({ initialP
         t(enabled ? "systools:unlocker.ctxEnabledToast" : "systools:unlocker.ctxDisabledToast"),
       );
     } catch (err) {
-      showMoteHaloToast(err instanceof Error ? err.message : t("systools:unlocker.ctxFailedToast"));
+      showMoteHaloToast(err instanceof Error ? err.message : t("systools:unlocker.ctxFailedToast"), { id: "systools-unlocker-ctx-error", tone: "error" });
     } finally {
       setTogglingCtx(false);
     }

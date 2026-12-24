@@ -2,7 +2,7 @@ import "../../locales/zh-CN";
 import React, { useEffect, useState } from "react";
 import { Gauge, Plus, Sparkles, Trash2, Zap } from "lucide-react";
 import { useTraceBool } from "@motehalo/app-desktop-ipc";
-import { MoteHaloBadge, MoteHaloButton, MoteHaloDialogFrame, MoteHaloInput, MoteHaloSwitch, showMoteHaloToast } from "@motehalo/core-design-system";
+import { MoteHaloBadge, MoteHaloButton, MoteHaloDialogFrame, MoteHaloInput, MoteHaloSelect, MoteHaloSwitch, showMoteHaloToast } from "@motehalo/core-design-system";
 import { t, useAppLocale } from "@motehalo/core-i18n";
 import { CODEXTraceKeys as K } from "../../generated/traceKeys";
 import type { CodexRevProxySnapshot as Snapshot, Routing } from "../types";
@@ -227,19 +227,19 @@ export const CodexRevProxyRoutingTab: React.FC<CodexRevProxyRoutingTabProps> = (
               {t("codex:revproxy.tabs.routing.claudePresetBtn")}
             </MoteHaloButton>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <MoteHaloInput
               placeholder={t("codex:revproxy.tabs.routing.aliasSrcPlaceholder")}
               value={aliasSrc}
               onChange={(e) => setAliasSrc(e.target.value)}
-              className="flex-1 font-mono text-xs"
+              className="min-w-[136px] flex-1 font-mono text-xs"
             />
             <span className="text-xs text-ink-muted">→</span>
             <MoteHaloInput
               placeholder={t("codex:revproxy.tabs.routing.aliasDstPlaceholder")}
               value={aliasDst}
               onChange={(e) => setAliasDst(e.target.value)}
-              className="flex-1 font-mono text-xs"
+              className="min-w-[136px] flex-1 font-mono text-xs"
             />
             <MoteHaloButton size="sm" variant="secondary" icon={<Plus size={12} />} onClick={addAlias}>
               {t("codex:revproxy.tabs.routing.addAlias")}
@@ -280,12 +280,15 @@ export const CodexRevProxyRoutingTab: React.FC<CodexRevProxyRoutingTabProps> = (
             <h3>{t("codex:revproxy.tabs.routing.reasoningTitle")}</h3>
           </div>
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-            <label className="flex flex-col gap-1.5">
+            <div className="flex flex-col gap-1.5">
               <span className="text-[11.5px] font-medium">{t("codex:revproxy.tabs.routing.reasoningLabel")}</span>
-              <select
-                className="rp-select w-full"
+              <MoteHaloSelect
+                compact
+                aria-label={t("codex:revproxy.tabs.routing.reasoningLabel")}
                 value={draft.defaultReasoning ?? ""}
-                onChange={(e) => setDraft({ ...draft, defaultReasoning: e.target.value })}
+                onValueChange={(val) => setDraft({ ...draft, defaultReasoning: val })}
+                style={{ backgroundColor: "var(--motehalo-surface)" }}
+                className="rounded-[8px] pl-2.5 pr-2 text-xs"
               >
                 <option value="">{t("codex:revproxy.tabs.routing.noOverride")}</option>
                 <option value="none">{t("codex:revproxy.tabs.routing.rNone")}</option>
@@ -293,7 +296,7 @@ export const CodexRevProxyRoutingTab: React.FC<CodexRevProxyRoutingTabProps> = (
                 <option value="medium">{t("codex:revproxy.tabs.routing.rMedium")}</option>
                 <option value="high">{t("codex:revproxy.tabs.routing.rHigh")}</option>
                 <option value="xhigh">{t("codex:revproxy.tabs.routing.rXhigh")}</option>
-              </select>
+              </MoteHaloSelect>
               <div className="mt-1 flex items-center justify-between text-[11px]" style={{ color: "var(--motehalo-text-secondary)" }}>
                 <span>{t("codex:revproxy.tabs.routing.forceReasoning")}</span>
                 <MoteHaloSwitch
@@ -302,20 +305,23 @@ export const CodexRevProxyRoutingTab: React.FC<CodexRevProxyRoutingTabProps> = (
                   onChange={(v) => setDraft({ ...draft, forceReasoning: v })}
                 />
               </div>
-            </label>
+            </div>
 
-            <label className="flex flex-col gap-1.5">
+            <div className="flex flex-col gap-1.5">
               <span className="text-[11.5px] font-medium">{t("codex:revproxy.tabs.routing.tierLabel")}</span>
-              <select
-                className="rp-select w-full"
+              <MoteHaloSelect
+                compact
+                aria-label={t("codex:revproxy.tabs.routing.tierLabel")}
                 value={draft.defaultServiceTier ?? ""}
-                onChange={(e) => setDraft({ ...draft, defaultServiceTier: e.target.value })}
+                onValueChange={(val) => setDraft({ ...draft, defaultServiceTier: val })}
+                style={{ backgroundColor: "var(--motehalo-surface)" }}
+                className="rounded-[8px] pl-2.5 pr-2 text-xs"
               >
                 <option value="">{t("codex:revproxy.tabs.routing.noOverride")}</option>
                 <option value="auto">{t("codex:revproxy.tabs.routing.tAuto")}</option>
                 <option value="default">{t("codex:revproxy.tabs.routing.tDefault")}</option>
                 <option value="priority">{t("codex:revproxy.tabs.routing.tPriority")}</option>
-              </select>
+              </MoteHaloSelect>
               <div className="mt-1 flex items-center justify-between text-[11px]" style={{ color: "var(--motehalo-text-secondary)" }}>
                 <span>{t("codex:revproxy.tabs.routing.forceTier")}</span>
                 <MoteHaloSwitch
@@ -324,7 +330,7 @@ export const CodexRevProxyRoutingTab: React.FC<CodexRevProxyRoutingTabProps> = (
                   onChange={(v) => setDraft({ ...draft, forceServiceTier: v })}
                 />
               </div>
-            </label>
+            </div>
           </div>
 
           <div

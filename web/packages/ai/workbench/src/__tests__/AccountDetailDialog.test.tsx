@@ -65,6 +65,26 @@ function buildMockDetail(overrides?: Partial<AccountDetailView>): AccountDetailV
           canRollback: false,
           createdAt: 1_700_001_000_000,
         },
+        {
+          id: "sw_2",
+          platform: "demo",
+          accountId: "acc_1",
+          accountLabel: "demo@example.com",
+          trigger: "rollback",
+          reason: "回滚到历史快照",
+          canRollback: false,
+          createdAt: 1_700_001_100_000,
+        },
+        {
+          id: "sw_3",
+          platform: "demo",
+          accountId: "acc_1",
+          accountLabel: "demo@example.com",
+          trigger: "tray",
+          reason: "托盘快速切号",
+          canRollback: false,
+          createdAt: 1_700_001_200_000,
+        },
       ],
       checkinLogs: [
         {
@@ -232,6 +252,8 @@ describe("AccountDetailDialog refactored 4-tab fixed modal", () => {
     fireEvent.click(screen.getByTestId("account-detail-tab-local"));
     expect(screen.getByTestId("account-detail-panel-local").textContent).toContain("绝不参与 WebDAV 跨机同步");
     expect(screen.getByTestId("account-detail-panel-local").textContent).toContain("手动切换测试");
+    expect(screen.getByTestId("account-detail-panel-local").textContent).toContain("快照回滚");
+    expect(screen.getByTestId("account-detail-panel-local").textContent).toContain("托盘切号");
     expect(screen.getByTestId("account-detail-panel-local").textContent).toContain("签到成功 +10");
 
     // Bottom footer bar has been removed
@@ -294,5 +316,23 @@ describe("AccountDetailDialog refactored 4-tab fixed modal", () => {
     expect(icon.classList.contains("cursor-help")).toBe(false);
     expect(banner.classList.contains("cursor-default")).toBe(true);
     expect(banner.classList.contains("cursor-help")).toBe(false);
+  });
+
+  it("clamps and truncates overly long group badge inside AccountCardHeader", () => {
+    const longGroup = "这是一个非常非常长用来验证折行截断的账号分组名称示例";
+    render(
+      <AccountCardHeader
+        platform="demo"
+        title="demo@example.com"
+        subtitle="Demo Platform"
+        copyLabel="复制"
+        groupName={longGroup}
+        badges={null}
+        onCopyIdentity={vi.fn()}
+      />,
+    );
+    const badge = screen.getByTitle(longGroup);
+    expect(badge.className).toContain("max-w-[140px]");
+    expect(badge.className).toContain("truncate");
   });
 });

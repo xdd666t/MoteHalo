@@ -28,6 +28,7 @@ import {
   StandardPlatformWorkbench,
 } from "../index";
 import { AccountMetaDialog } from "../dialogs/account/AccountMetaDialog";
+import { AccountFilterPopover } from "../components/AccountFilterPopover";
 import { AccountMetaWithSubDialogs } from "../dialogs/account/meta/AccountMetaSubDialogs";
 import { AutoSwitchStormBanner } from "../panels/automation/AutoSwitchStatusBanners";
 import { AutoSwitchCandidatePickerModal } from "../panels/automation/AutoSwitchCandidatePickerModal";
@@ -844,7 +845,7 @@ describe("@motehalo/ai-workbench", () => {
     };
     const { rerender } = render(<AccountMetaDialog {...baseProps} open />);
     expect((screen.getByDisplayValue("initial-note") as HTMLInputElement).value).toBe("initial-note");
-    expect((screen.getByLabelText("账号绑定代理") as HTMLSelectElement).value).toBe("inherit");
+    expect(screen.getByLabelText("账号绑定代理").textContent).toContain("跟随平台默认 / 系统代理");
 
     // Close and update proxy/notes externally, then reopen for the SAME account id
     rerender(<AccountMetaDialog {...baseProps} open={false} />);
@@ -857,7 +858,7 @@ describe("@motehalo/ai-workbench", () => {
       />,
     );
     expect((screen.getByDisplayValue("updated-note") as HTMLTextAreaElement).value).toBe("updated-note");
-    expect((screen.getByLabelText("账号绑定代理") as HTMLSelectElement).value).toBe("direct");
+    expect(screen.getByLabelText("账号绑定代理").textContent).toContain("强制直连（绕过代理）");
   });
 
   it("supports inline group creation, full custom proxy config + probe, fingerprint generation, and dirty-only Ctrl+Enter save", async () => {
@@ -929,7 +930,8 @@ describe("@motehalo/ai-workbench", () => {
     expect(groupTrigger.textContent).toContain("工作组");
 
     // Custom proxy mode + guards + live probe
-    fireEvent.change(screen.getByLabelText("账号绑定代理"), { target: { value: "custom" } });
+    fireEvent.click(screen.getByLabelText("账号绑定代理"));
+    fireEvent.click(await screen.findByText("自定义代理地址"));
     fireEvent.change(screen.getByTestId("meta-proxy-custom-url"), {
       target: { value: "socks5h://127.0.0.1:7890" },
     });
@@ -3799,4 +3801,32 @@ it("shows the retry countdown and only offers reset after suspension", () => {
   expect(screen.getByText("目标凭据回弹")).toBeTruthy();
   fireEvent.click(screen.getByTestId("guard-reset-storm-btn"));
   expect(reset).toHaveBeenCalledTimes(1);
+});
+
+it("deduplicates aliased tiers in AccountFilterPopover and sums alias counts", () => {
+  render(
+    <AccountFilterPopover
+      activePlatform="all"
+      groups={[]}
+      allTags={[]}
+      availableTiers={["PRO", "PLUS", "TEAM", "ENTERPRISE"]}
+      tierCounts={{ PRO: 2, PLUS: 3, TEAM: 1, ENTERPRISE: 4 }}
+      groupFilters={[]}
+      tierFilters={[]}
+      healthFilters={[]}
+      tagFilters={[]}
+      onToggleGroup={vi.fn()}
+      onToggleTier={vi.fn()}
+      onToggleHealth={vi.fn()}
+      onToggleTag={vi.fn()}
+      onResetFilters={vi.fn()}
+      onOpenGroupManager={vi.fn()}
+    />,
+  );
+
+  fireEvent.click(screen.getByTestId("filter-popover-trigger"));
+  expect(screen.getByTestId("filter-tier-PRO").textContent).toContain("5");
+  expect(screen.queryByTestId("filter-tier-PLUS")).toBeNull();
+  expect(screen.getByTestId("filter-tier-ENTERPRISE").textContent).toContain("5");
+  expect(screen.queryByTestId("filter-tier-TEAM")).toBeNull();
 });

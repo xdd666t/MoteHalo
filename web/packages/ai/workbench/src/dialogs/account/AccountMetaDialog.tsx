@@ -148,7 +148,7 @@ const MetaDialogHeader: React.FC<{
               </MoteHaloBadge>
             )}
           </div>
-          <div className="mt-0.5 truncate text-[11.5px]" style={{ color: "var(--motehalo-text-tertiary)" }}>
+          <div className="mt-0.5 truncate text-[12px]" style={{ color: "var(--motehalo-text-tertiary)" }}>
             {maskIdentity(rawIdentity, privacyMode)}
           </div>
         </div>

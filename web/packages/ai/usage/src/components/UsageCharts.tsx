@@ -121,7 +121,12 @@ export const UsageHeatmapCard: React.FC<{
   };
   const { containerRef, tip, showTip, hideTip } = useUsageHoverTip();
 
-  const { cellViews, ticks } = useMemo(() => {
+  const hasActivity = useMemo(
+    () => cells.some((c) => c.tokens > 0 || c.requests > 0 || c.costUsd > 0),
+    [cells],
+  );
+
+  const { cellViews, ticks, totalCols, leadSpacers } = useMemo(() => {
     let max = 0;
     for (const c of cells) {
       const v = metric === "tokens" ? c.tokens : metric === "cost" ? c.costUsd : c.requests;
@@ -129,8 +134,8 @@ export const UsageHeatmapCard: React.FC<{
     }
     const maxVal = max > 0 ? max : 1e-9;
     const len = cells.length;
-    const tickIndices =
-      len >= 5 ? [0, Math.floor(len * 0.25), Math.floor(len * 0.5), Math.floor(len * 0.75), len - 1] : [];
+    const cols = Math.min(53, Math.max(1, Math.ceil(len / 7)));
+    const spacers = Math.max(0, cols * 7 - len);
     const spanMs = len > 0 ? Math.max(0, cells[len - 1]!.endMs - cells[0]!.startMs) : 0;
     const isShort = spanMs <= 48 * 3600 * 1000;
     const pad = (n: number) => String(n).padStart(2, "0");
@@ -152,9 +157,29 @@ export const UsageHeatmapCard: React.FC<{
       const label = `${formatHeatRangeTip(c.startMs, c.endMs, isShort)}: ${fmtVal(val)}`;
       return { level, label };
     });
+    const rawTickIndices =
+      len === 0
+        ? []
+        : len === 1
+          ? [0]
+          : cols <= 8
+            ? [0, len - 1]
+            : len >= 5
+              ? [0, Math.floor(len * 0.25), Math.floor(len * 0.5), Math.floor(len * 0.75), len - 1]
+              : [0, len - 1];
+    const usedCols = new Set<number>();
+    const computedTicks: { readonly col: number; readonly label: string }[] = [];
+    for (const idx of rawTickIndices) {
+      const col = Math.floor((spacers + idx) / 7);
+      if (usedCols.has(col)) continue;
+      usedCols.add(col);
+      computedTicks.push({ col, label: fmtTick(cells[idx]!.startMs) });
+    }
     return {
       cellViews: views,
-      ticks: tickIndices.map((idx) => fmtTick(cells[idx]!.startMs)),
+      ticks: computedTicks,
+      totalCols: cols,
+      leadSpacers: spacers,
     };
   }, [cells, metric, currency, fxRate, locale]);
 
@@ -209,46 +234,89 @@ export const UsageHeatmapCard: React.FC<{
         </div>
       </div>
 
-      <div className="flex flex-col gap-1.5 overflow-x-auto">
+      {cells.length === 0 || !hasActivity ? (
         <div
-          data-testid="usage-heatmap"
-          className="grid w-full min-w-[460px] gap-[4px]"
+          data-testid="usage-heatmap-empty"
+          className="flex min-h-[104px] items-center justify-center rounded-[10px] px-4 py-6 text-center text-[12px]"
           style={{
-            gridTemplateColumns: "repeat(53, minmax(0, 1fr))",
-            gridTemplateRows: "repeat(7, minmax(0, 1fr))",
-            gridAutoFlow: "column",
-            aspectRatio: "53 / 7",
+            backgroundColor: "var(--usage-cell-empty, var(--motehalo-surface-subtle))",
+            color: "var(--motehalo-text-tertiary)",
           }}
         >
-          {cellViews.map((cell, idx) => (
-            <span
-              key={idx}
-              role="img"
-              aria-label={cell.label}
-              onMouseEnter={(e) => showTip(e.currentTarget, cell.label)}
-              className="block min-h-[7px] w-full rounded-[3px] transition-transform duration-100 hover:scale-[1.18] hover:outline hover:outline-1 hover:outline-[var(--usage-primary,var(--motehalo-accent))]"
-              style={{
-                backgroundColor:
-                  cell.level > 0
-                    ? "var(--usage-primary, var(--motehalo-accent))"
-                    : "var(--usage-cell-empty, var(--motehalo-surface-subtle))",
-                opacity: HEAT_OPACITY_LEVELS[cell.level],
-              }}
-            />
-          ))}
+          {t("aiUsage:charts.heatmapEmpty")}
         </div>
-
-        {ticks.length > 0 && (
+      ) : (
+        <div className="flex flex-col gap-1.5 overflow-x-auto">
           <div
-            className="flex min-w-[460px] items-center justify-between text-[10.5px] tabular-nums"
-            style={{ color: "var(--motehalo-text-tertiary)" }}
+            data-testid="usage-heatmap"
+            data-cols={totalCols}
+            data-lead-spacers={leadSpacers}
+            className="grid gap-[4px]"
+            style={{
+              width: totalCols < 53 ? `min(100%, ${totalCols * 18}px)` : "100%",
+              minWidth: totalCols >= 53 ? "460px" : undefined,
+              marginLeft: totalCols < 53 ? "auto" : undefined,
+              gridTemplateColumns: `repeat(${totalCols}, minmax(0, 1fr))`,
+              gridTemplateRows: "repeat(7, minmax(0, 1fr))",
+              gridAutoFlow: "column",
+              aspectRatio: `${totalCols} / 7`,
+            }}
           >
-            {ticks.map((lbl, i) => (
-              <span key={i}>{lbl}</span>
+            {leadSpacers > 0 &&
+              Array.from({ length: leadSpacers }, (_, idx) => (
+                <span key={`spacer-${idx}`} aria-hidden="true" data-heatmap-spacer="true" className="block min-h-[7px] w-full" />
+              ))}
+            {cellViews.map((cell, idx) => (
+              <span
+                key={idx}
+                role="img"
+                aria-label={cell.label}
+                onMouseEnter={(e) => showTip(e.currentTarget, cell.label)}
+                className="block min-h-[7px] w-full rounded-[3px] transition-transform duration-100 hover:scale-[1.18] hover:outline hover:outline-1 hover:outline-[var(--usage-primary,var(--motehalo-accent))]"
+                style={{
+                  backgroundColor:
+                    cell.level > 0
+                      ? "var(--usage-primary, var(--motehalo-accent))"
+                      : "var(--usage-cell-empty, var(--motehalo-surface-subtle))",
+                  opacity: HEAT_OPACITY_LEVELS[cell.level],
+                }}
+              />
             ))}
           </div>
-        )}
-      </div>
+
+          {ticks.length > 0 && (
+            <div
+              data-testid="usage-heatmap-ticks"
+              className="grid items-center text-[10.5px] tabular-nums"
+              style={{
+                width: totalCols < 53 ? `min(100%, ${totalCols * 18}px)` : "100%",
+                minWidth: totalCols >= 53 ? "460px" : undefined,
+                marginLeft: totalCols < 53 ? "auto" : undefined,
+                gridTemplateColumns: `repeat(${totalCols}, minmax(0, 1fr))`,
+                color: "var(--motehalo-text-tertiary)",
+              }}
+            >
+              {ticks.map((tick, i) => {
+                const isFirst = i === 0;
+                const isLast = i === ticks.length - 1;
+                return (
+                  <span
+                    key={`${tick.col}-${tick.label}`}
+                    style={{
+                      gridColumn: tick.col + 1,
+                      gridRow: 1,
+                      justifySelf: isLast ? "end" : isFirst ? "start" : "center",
+                    }}
+                    className="whitespace-nowrap"
+                  >
+                    {tick.label}
+                  </span>
+                );
+              })}
+            </div>
+          )}
+        </div>
+      )}
     </section>
   );
 };
@@ -343,7 +411,7 @@ export const ModelHealthTimelineCard: React.FC<{
                       : t("aiUsage:charts.bucketNoReqs");
                     const subText =
                       b && b.retryErrorCount > 0
-                        ? t("aiUsage:charts.bucketRetryErrors", { count: b.retryErrorCount })
+                        ? b.retryErrorCount === 1 ? t("aiUsage:charts.bucketRetryErrorsOne") : t("aiUsage:charts.bucketRetryErrors", { count: b.retryErrorCount })
                         : undefined;
                     return (
                       <span

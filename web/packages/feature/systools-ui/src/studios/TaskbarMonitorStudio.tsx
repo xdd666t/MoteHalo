@@ -106,7 +106,7 @@ export const TaskbarMonitorStudio: React.FC = () => {
         }
         if (toastMsg) showMoteHaloToast(toastMsg);
       } catch (err) {
-        showMoteHaloToast(err instanceof Error ? err.message : t("systools:taskbar.saveFailed"));
+        showMoteHaloToast(err instanceof Error ? err.message : t("systools:taskbar.saveFailed"), { id: "systools-taskbar-save-error", tone: "error" });
       } finally {
         if (seq === saveSeqRef.current) setSaving(false);
       }

@@ -49,7 +49,21 @@ export const ActivityHeatmap: React.FC<ActivityHeatmapProps> = ({ yearReport, on
       }
       cols.push(col);
     }
-    return { weeks: cols, monthLabels: months, peak: maxN };
+    // 过滤间隔小于 3 列的相邻月份标签，防止宽标签（如 12月 与 1月）横向碰撞重叠
+    const spacedMonths: { col: number; label: string }[] = [];
+    for (const m of months) {
+      const prev = spacedMonths[spacedMonths.length - 1];
+      if (!prev) {
+        spacedMonths.push(m);
+        continue;
+      }
+      if (m.col - prev.col < 3) {
+        if (prev.col === 0) spacedMonths[spacedMonths.length - 1] = m;
+        continue;
+      }
+      spacedMonths.push(m);
+    }
+    return { weeks: cols, monthLabels: spacedMonths, peak: maxN };
   }, [yearReport, locale]);
 
   const levelBg = (n: number): string => {
@@ -90,15 +104,22 @@ export const ActivityHeatmap: React.FC<ActivityHeatmapProps> = ({ yearReport, on
 
       <div className="overflow-x-auto pb-1">
         <div className="inline-flex flex-col gap-1">
-          <div className="flex items-center gap-[3px] pl-5 text-[10px]" style={{ color: "var(--motehalo-text-tertiary)" }}>
-            {weeks.map((_, colIdx) => {
-              const found = monthLabels.find((m) => m.col === colIdx);
-              return (
-                <span key={colIdx} className="w-[11px] shrink-0 whitespace-nowrap">
-                  {found?.label ?? ""}
+          <div className="flex gap-1.5">
+            <div className="w-[14px] shrink-0" aria-hidden="true" />
+            <div
+              className="relative h-3.5 text-[10px]"
+              style={{ width: `${Math.max(0, weeks.length * 14 - 3)}px`, color: "var(--motehalo-text-tertiary)" }}
+            >
+              {monthLabels.map((m) => (
+                <span
+                  key={`${m.col}-${m.label}`}
+                  className="absolute top-0 whitespace-nowrap leading-[14px]"
+                  style={{ left: `${m.col * 14}px` }}
+                >
+                  {m.label}
                 </span>
-              );
-            })}
+              ))}
+            </div>
           </div>
           <div className="flex gap-1.5">
             <div className="flex flex-col justify-between py-0.5 text-[9.5px]" style={{ color: "var(--motehalo-text-tertiary)" }}>

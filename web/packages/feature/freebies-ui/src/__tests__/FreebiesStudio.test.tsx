@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { AppEnvironmentProvider, type AppEnvironment } from "@motehalo/app-desktop-ipc";
 import { MoteHaloOverlayProvider } from "@motehalo/core-design-system";
@@ -6,6 +6,7 @@ import { NavigationProvider, type NavigationContextValue } from "@motehalo/core-
 import { OperationTraceManager } from "@motehalo/core-persistence";
 import { FreebiesPage } from "../FreebiesPage";
 import { freebiesFeatureManifest } from "../manifest";
+import { RadarOfferCard } from "../studios/RadarStudioParts";
 import type { FreebiesSnapshot } from "../types";
 
 const MOCK_SNAPSHOT: FreebiesSnapshot = {
@@ -203,6 +204,10 @@ describe("freebies-ui", () => {
       expect(screen.getByTestId("freebies-radar-studio")).toBeTruthy();
       expect(screen.getByText("测试公益每日签到领 100 积分")).toBeTruthy();
     });
+    const radarAllPill = screen.getByRole("button", { name: /^全部/ });
+    expect(radarAllPill.parentElement?.className).toContain("rounded-[14px]");
+    expect(radarAllPill.parentElement?.className).toContain("flex-nowrap");
+    expect(radarAllPill.parentElement?.className).toContain("overflow-x-auto");
 
     // 切换到免费 Key 保险箱
     fireEvent.click(screen.getByTestId("freebies-item-vault"));
@@ -387,5 +392,87 @@ describe("freebies-ui", () => {
     await waitFor(() => {
       expect(callSpy).toHaveBeenCalledWith("freebies.updatePolicy", { autoRefreshFeedHours: 12 });
     });
+  });
+
+  it("renders proxy lastError separately and displays disabled badge with opacity-65 and edit action", async () => {
+    const longError = "dial tcp 127.0.0.1:7890: connectex: No connection could be made because the target machine actively refused it.";
+    const proxySnapshot: FreebiesSnapshot = {
+      ...MOCK_SNAPSHOT,
+      proxies: [
+        {
+          id: "px_err",
+          name: "超长代理节点名称用于验证单行截断不穿模不覆盖右侧操作按钮",
+          scheme: "socks5h",
+          host: "very-long-proxy-hostname.internal.example.com",
+          port: 10808,
+          hasPassword: true,
+          enabled: false,
+          lastError: longError,
+          createdAt: Date.now(),
+          updatedAt: Date.now(),
+        },
+      ],
+    };
+    const callSpy = vi.fn(async (method: string) => {
+      if (method === "freebies.snapshot") return proxySnapshot;
+      return { ok: true };
+    });
+
+    const env = createMockEnv(callSpy);
+    render(
+      <AppEnvironmentProvider value={env}>
+        <NavigationProvider value={createMockNav()}>
+          <MoteHaloOverlayProvider>
+            <FreebiesPage />
+          </MoteHaloOverlayProvider>
+        </NavigationProvider>
+      </AppEnvironmentProvider>,
+    );
+
+    await waitFor(() => expect(screen.getByTestId("freebies-overview-studio")).toBeTruthy());
+    fireEvent.click(screen.getByTestId("freebies-item-policy"));
+
+    const row = await screen.findByTestId("freebies-proxy-row-px_err");
+    expect(row.getAttribute("data-disabled")).toBe("true");
+    expect(row.className).toContain("opacity-65");
+
+    expect(within(row).getByText("已停用")).toBeTruthy();
+
+    const errBlock = screen.getByTestId("freebies-proxy-error-px_err");
+    expect(errBlock.textContent).toBe(longError);
+    expect(errBlock.className).toContain("w-full");
+    expect(errBlock.className).toContain("line-clamp-2");
+    expect(errBlock.getAttribute("title")).toBe(longError);
+
+    expect(screen.getByRole("button", { name: /编辑代理/ })).toBeTruthy();
+    expect(screen.getByRole("button", { name: /删除代理/ })).toBeTruthy();
+  });
+
+  it("unifies all 5 RadarOfferCard action buttons to h-6", () => {
+    const { container } = render(
+      <RadarOfferCard
+        offer={{
+          ...MOCK_SNAPSHOT.offers[0],
+          id: "off_manual_1",
+          feedId: "manual",
+          title: "SuperLongOfferTitleWithoutAnySpacesToVerifyWrapBehavior1234567890",
+        }}
+        onToggleStar={vi.fn()}
+        onCycleTrack={vi.fn()}
+        onDeleteCustom={vi.fn()}
+        onCreateVaultKey={vi.fn()}
+        onOpenExternal={vi.fn()}
+      />,
+    );
+    const footer = container.querySelector(".border-t");
+    expect(footer).not.toBeNull();
+    const buttons = Array.from(footer!.querySelectorAll("button"));
+    expect(buttons.length).toBe(5);
+    for (const btn of buttons) {
+      expect(btn.className).toContain("h-6");
+      expect(btn.className).not.toContain("h-7");
+    }
+    const heading = container.querySelector("h3");
+    expect(heading?.className).toContain("break-words");
   });
 });

@@ -18,7 +18,7 @@ export interface SideNavItemButtonProps {
   readonly dragging?: boolean;
   readonly translationY?: number;
   readonly onSelect: () => void;
-  readonly onDragHandlePointerDown?: (e: React.PointerEvent<HTMLSpanElement>) => void;
+  readonly onDragHandlePointerDown?: (e: React.PointerEvent<HTMLButtonElement>) => void;
   readonly draggable?: boolean;
   readonly onDragStart?: (e: React.DragEvent<HTMLDivElement>) => void;
   readonly onDragOver?: (e: React.DragEvent<HTMLDivElement>) => void;
@@ -88,12 +88,6 @@ export const SideNavItemButton: React.FC<SideNavItemButtonProps> = ({
 
   const buttonNode = (
     <div
-      data-testid={ShellTestTags.item(item.routeId)}
-      role="button"
-      tabIndex={0}
-      aria-current={selected ? "page" : undefined}
-      aria-label={item.fullLabel}
-      title={iconOnly ? undefined : expandedTitle}
       draggable={draggable}
       onDragStart={onDragStart}
       onDragOver={onDragOver}
@@ -101,16 +95,7 @@ export const SideNavItemButton: React.FC<SideNavItemButtonProps> = ({
       onDragEnd={onDragEnd}
       onMouseEnter={() => setHovered(true)}
       onMouseLeave={() => setHovered(false)}
-      onFocus={() => setFocused(true)}
-      onBlur={() => setFocused(false)}
-      onKeyDown={(e) => {
-        if (e.key === "Enter" || e.key === " ") {
-          e.preventDefault();
-          onSelect();
-        }
-      }}
-      onClick={onSelect}
-      className="motehalo-focus-ring"
+      className="group/navitem"
       style={{
         position: "relative",
         width: "100%",
@@ -122,7 +107,6 @@ export const SideNavItemButton: React.FC<SideNavItemButtonProps> = ({
         alignItems: "center",
         justifyContent: iconOnly ? "center" : "flex-start",
         padding: iconOnly ? "0" : `0 ${SideNavPixelSpec.itemHorizontalPadding}px`,
-        cursor: "pointer",
         userSelect: "none",
         boxSizing: "border-box",
         transform: `translateY(${translationY}px) scale(${scale})`,
@@ -150,7 +134,21 @@ export const SideNavItemButton: React.FC<SideNavItemButtonProps> = ({
         }}
       />
 
-      {iconOnly ? (
+      <button
+        type="button"
+        data-testid={ShellTestTags.item(item.routeId)}
+        aria-current={selected ? "page" : undefined}
+        aria-label={item.fullLabel}
+        title={iconOnly ? undefined : expandedTitle}
+        onFocus={() => setFocused(true)}
+        onBlur={() => setFocused(false)}
+        onClick={onSelect}
+        className="motehalo-focus-ring flex h-full min-w-0 flex-1 items-center cursor-pointer bg-transparent border-0 p-0 text-left"
+        style={{
+          justifyContent: iconOnly ? "center" : "flex-start",
+          borderRadius: `${Math.max(4, itemRadius - 1)}px`,
+        }}
+      >
         <span
           style={{
             display: "inline-flex",
@@ -163,87 +161,79 @@ export const SideNavItemButton: React.FC<SideNavItemButtonProps> = ({
         >
           <RouteGlyph routeId={item.routeId} size={iconSize} strokeWidth={1.75} />
         </span>
-      ) : (
-        <>
-          <span
+
+        {!iconOnly && (
+          <>
+            <span style={{ width: `${SideNavPixelSpec.labelStartGap}px`, flexShrink: 0 }} />
+
+            <span
+              style={{
+                flex: 1,
+                minWidth: 0,
+                fontSize: "13px",
+                lineHeight: "18px",
+                fontWeight: selected ? 600 : 500,
+                color: labelColor,
+                whiteSpace: "nowrap",
+                overflow: "hidden",
+                textOverflow: "ellipsis",
+                transition: "color 120ms ease",
+              }}
+            >
+              {item.label}
+            </span>
+          </>
+        )}
+      </button>
+
+      {!iconOnly &&
+        (item.showDragHandle ? (
+          <button
+            type="button"
+            data-testid={ShellTestTags.dragHandle(item.routeId)}
+            aria-label={t("shell:sidebar.dragSortAria", { label: item.label })}
+            title={t("shell:sidebar.dragSortAria", { label: item.label })}
+            onMouseEnter={() => setDragHandleHovered(true)}
+            onMouseLeave={() => setDragHandleHovered(false)}
+            onPointerDown={onDragHandlePointerDown}
+            className={`motehalo-focus-ring border-0 transition-[opacity,background-color] duration-150 ${
+              dragging || dragHandleHovered
+                ? "opacity-100"
+                : "opacity-0 group-hover/navitem:opacity-85 group-focus-within/navitem:opacity-85 focus-visible:opacity-100"
+            }`}
             style={{
+              width: `${SideNavPixelSpec.dragHandleWidth}px`,
+              height: `${SideNavPixelSpec.dragHandleHeight}px`,
+              borderRadius: `${SideNavPixelSpec.dragHandleRadius}px`,
+              backgroundColor: dragHandleHovered ? "var(--motehalo-surface-hover)" : "transparent",
+              color: "var(--motehalo-text-tertiary)",
               display: "inline-flex",
               alignItems: "center",
               justifyContent: "center",
-              color: labelColor,
+              boxSizing: "border-box",
+              cursor: dragging ? "grabbing" : "pointer",
               flexShrink: 0,
-              transition: "color 120ms ease",
+              touchAction: "none",
             }}
           >
-            <RouteGlyph routeId={item.routeId} size={iconSize} strokeWidth={1.75} />
-          </span>
-
-          <span style={{ width: `${SideNavPixelSpec.labelStartGap}px`, flexShrink: 0 }} />
-
+            <GripVertical size={SideNavPixelSpec.dragHandleIconSize} strokeWidth={1.75} />
+          </button>
+        ) : item.status === SideNavItemStatus.TransientSelected ? (
           <span
             style={{
-              flex: 1,
-              minWidth: 0,
-              fontSize: "13px",
-              lineHeight: "18px",
-              fontWeight: selected ? 600 : 500,
-              color: labelColor,
-              whiteSpace: "nowrap",
-              overflow: "hidden",
-              textOverflow: "ellipsis",
-              transition: "color 120ms ease",
+              fontSize: "10px",
+              lineHeight: "14px",
+              fontWeight: 500,
+              padding: "1px 5px",
+              borderRadius: "5px",
+              backgroundColor: "var(--motehalo-surface-subtle)",
+              color: "var(--motehalo-text-tertiary)",
+              flexShrink: 0,
             }}
           >
-            {item.label}
+            {t("shell:common.temporaryBadge")}
           </span>
-
-          {item.showDragHandle ? (
-            <span
-              data-testid={ShellTestTags.dragHandle(item.routeId)}
-              role="button"
-              aria-label={t("shell:sidebar.dragSortAria", { label: item.label })}
-              title={t("shell:sidebar.dragSortAria", { label: item.label })}
-              onMouseEnter={() => setDragHandleHovered(true)}
-              onMouseLeave={() => setDragHandleHovered(false)}
-              onPointerDown={onDragHandlePointerDown}
-              onClick={(e) => e.stopPropagation()}
-              style={{
-                width: `${SideNavPixelSpec.dragHandleWidth}px`,
-                height: `${SideNavPixelSpec.dragHandleHeight}px`,
-                borderRadius: `${SideNavPixelSpec.dragHandleRadius}px`,
-                backgroundColor: dragHandleHovered ? "var(--motehalo-surface-hover)" : "transparent",
-                color: "var(--motehalo-text-tertiary)",
-                opacity: dragging || dragHandleHovered ? 1 : active ? 0.85 : 0.42,
-                display: "inline-flex",
-                alignItems: "center",
-                justifyContent: "center",
-                boxSizing: "border-box",
-                cursor: dragging ? "grabbing" : "pointer",
-                flexShrink: 0,
-                touchAction: "none",
-                transition: "opacity 120ms ease, background-color 120ms ease",
-              }}
-            >
-              <GripVertical size={SideNavPixelSpec.dragHandleIconSize} strokeWidth={1.75} />
-            </span>
-          ) : item.status === SideNavItemStatus.TransientSelected ? (
-            <span
-              style={{
-                fontSize: "10px",
-                lineHeight: "14px",
-                fontWeight: 500,
-                padding: "1px 5px",
-                borderRadius: "5px",
-                backgroundColor: "var(--motehalo-surface-subtle)",
-                color: "var(--motehalo-text-tertiary)",
-                flexShrink: 0,
-              }}
-            >
-              {t("shell:common.temporaryBadge")}
-            </span>
-          ) : null}
-        </>
-      )}
+        ) : null)}
     </div>
   );
 

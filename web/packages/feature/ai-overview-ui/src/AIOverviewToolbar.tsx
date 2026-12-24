@@ -2,6 +2,7 @@ import React, { useState } from "react";
 import {
   Archive,
   CalendarCheck2,
+  ChevronDown,
   Database,
   Eye,
   EyeOff,
@@ -70,6 +71,7 @@ export const AIOverviewToolbar: React.FC<AIOverviewToolbarProps> = ({
 }) => {
   useAppLocale();
   const [menuOpen, setMenuOpen] = useState(false);
+  const [checkinMenuOpen, setCheckinMenuOpen] = useState(false);
   const recycledCount = overview?.recycledCount ?? 0;
 
   const extraBadges = (overview?.platforms ?? [])
@@ -101,10 +103,13 @@ export const AIOverviewToolbar: React.FC<AIOverviewToolbarProps> = ({
       };
     });
 
+  const checkinTotalDone = checkinButtons.reduce((sum, b) => sum + b.done, 0);
+  const checkinTotalCapable = checkinButtons.reduce((sum, b) => sum + b.total, 0);
+
   return (
     <div
       data-testid="ai-overview-toolbar"
-      className="flex shrink-0 flex-wrap items-center justify-between gap-x-3 gap-y-1.5 rounded-[14px] px-3 py-2"
+      className="flex shrink-0 flex-wrap items-center justify-between gap-x-2 gap-y-1.5 rounded-[14px] px-2.5 py-1.5 xl:flex-nowrap xl:px-3"
       style={{
         backgroundColor: "var(--motehalo-surface)",
         border: "1px solid var(--motehalo-border)",
@@ -113,11 +118,11 @@ export const AIOverviewToolbar: React.FC<AIOverviewToolbarProps> = ({
     >
       {/* 左侧：全平台紧凑健康态势摘要 + 跨平台搜索框 */}
       <div
-        className="flex max-w-full flex-wrap items-center gap-x-3 gap-y-1.5"
+        className="flex min-w-0 max-w-full flex-wrap items-center gap-x-2 gap-y-1.5 xl:flex-nowrap xl:gap-x-2.5"
         data-testid="ai-overview-toolbar-left"
       >
         <div
-          className="flex flex-wrap items-center gap-3 text-xs"
+          className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs xl:flex-nowrap xl:gap-x-2.5"
           data-testid="ai-overview-summary-pills"
         >
           <SummaryStat label={t("aiOverview:toolbar.managedAccounts")} value={String(overview?.totalAccounts ?? 0)} />
@@ -140,23 +145,83 @@ export const AIOverviewToolbar: React.FC<AIOverviewToolbarProps> = ({
           ))}
         </div>
 
-        <ToolbarSearchInput value={searchQuery} onChange={onSearchChange} />
+        <ToolbarSearchInput
+          value={searchQuery}
+          onChange={onSearchChange}
+          placeholder={t("aiOverview:toolbar.searchPlaceholder")}
+          className="min-w-[184px] flex-1 px-2 sm:w-[208px] sm:flex-none xl:w-[216px] xl:px-2.5"
+        />
       </div>
 
-      {/* 右侧：签到快捷按钮 + 隐私/刷新 + 导入 + 更多 */}
-      <div className="ml-auto flex max-w-full flex-wrap items-center justify-end gap-1.5">
-        {checkinButtons.map((btn) => (
-          <MoteHaloButton
-            key={btn.platform}
-            size="sm"
-            variant="secondary"
-            disabled={batchBusy}
-            icon={<CalendarCheck2 size={12} />}
-            onClick={() => onCheckinAllPlatform(btn.platform)}
+      {/* 右侧：聚合签到胶囊 + 隐私/刷新 + 导入 + 更多 */}
+      <div className="ml-auto flex max-w-full shrink-0 flex-wrap items-center justify-end gap-1.5 xl:flex-nowrap">
+        {checkinButtons.length > 0 && (
+          <MoteHaloPopover
+            open={checkinMenuOpen}
+            onOpenChange={setCheckinMenuOpen}
+            side="bottom"
+            align="end"
+            sideOffset={8}
+            collisionPadding={12}
+            role="menu"
+            ariaLabel={t("aiOverview:toolbar.checkinMenuAria")}
+            testId="ai-overview-checkin-dropdown"
+            contentClassName="flex w-[224px] max-w-[calc(100vw-24px)] max-h-[min(360px,calc(100vh-88px))] flex-col gap-0.5 overflow-y-auto rounded-[12px] p-1.5"
+            contentStyle={{
+              backgroundColor: "var(--motehalo-surface)",
+              border: "1px solid var(--motehalo-border)",
+              boxShadow: "var(--motehalo-shadow-float)",
+            }}
+            trigger={
+              <button
+                type="button"
+                data-testid="ai-overview-checkin-menu"
+                aria-expanded={checkinMenuOpen}
+                aria-haspopup="menu"
+                disabled={batchBusy}
+                title={t("aiOverview:toolbar.checkinMenuAria")}
+                className="motehalo-focus-ring inline-flex h-8 shrink-0 items-center gap-1.5 rounded-[9px] px-2.5 text-xs font-medium whitespace-nowrap cursor-pointer transition-colors hover:bg-[var(--motehalo-surface-hover)] disabled:cursor-not-allowed disabled:opacity-45"
+                style={{
+                  backgroundColor: checkinMenuOpen ? "var(--motehalo-accent-soft)" : "var(--motehalo-surface-subtle)",
+                  color: checkinMenuOpen ? "var(--motehalo-accent)" : "var(--motehalo-text-secondary)",
+                  border: checkinMenuOpen ? "1px solid var(--motehalo-accent)" : "1px solid var(--motehalo-border)",
+                }}
+              >
+                <CalendarCheck2 size={13} className="shrink-0" />
+                <span className="tabular-nums">
+                  {t("aiOverview:toolbar.checkinMenuBtn", { done: checkinTotalDone, total: checkinTotalCapable })}
+                </span>
+                <ChevronDown
+                  size={12}
+                  className={`shrink-0 transition-transform duration-150 ${checkinMenuOpen ? "rotate-180" : ""}`}
+                />
+              </button>
+            }
           >
-            {t("aiOverview:toolbar.checkinAllBtn", { label: btn.label, done: btn.done, total: btn.total })}
-          </MoteHaloButton>
-        ))}
+            {checkinButtons.map((btn) => (
+              <button
+                key={btn.platform}
+                type="button"
+                role="menuitem"
+                data-testid={`ai-checkin-all-${btn.platform}`}
+                disabled={batchBusy}
+                onClick={() => {
+                  setCheckinMenuOpen(false);
+                  onCheckinAllPlatform(btn.platform);
+                }}
+                className="flex w-full items-center justify-between gap-2 rounded-[8px] px-2.5 py-1.5 text-left text-xs font-medium cursor-pointer transition-colors hover:bg-[var(--motehalo-surface-subtle)] disabled:cursor-not-allowed disabled:opacity-45"
+                style={{ color: "var(--motehalo-text-primary)" }}
+              >
+                <span className="flex min-w-0 items-center gap-2">
+                  <CalendarCheck2 size={13} className="shrink-0" style={{ color: "var(--motehalo-accent)" }} />
+                  <span className="truncate">
+                    {t("aiOverview:toolbar.checkinAllBtn", { label: btn.label, done: btn.done, total: btn.total })}
+                  </span>
+                </span>
+              </button>
+            ))}
+          </MoteHaloPopover>
+        )}
 
         <div className="flex shrink-0 items-center gap-1.5" data-testid="aihub-toolbar-actions">
           <div
@@ -200,10 +265,11 @@ export const AIOverviewToolbar: React.FC<AIOverviewToolbarProps> = ({
             side="bottom"
             align="end"
             sideOffset={8}
+            collisionPadding={12}
             role="menu"
             ariaLabel={t("aiOverview:toolbar.moreMenuAria")}
             testId="ai-more-dropdown"
-            contentClassName="flex w-[224px] flex-col gap-0.5 rounded-[12px] p-1.5"
+            contentClassName="flex w-[228px] max-w-[calc(100vw-24px)] max-h-[min(520px,calc(100vh-88px))] flex-col gap-0.5 overflow-y-auto rounded-[12px] p-1.5"
             contentStyle={{
               backgroundColor: "var(--motehalo-surface)",
               border: "1px solid var(--motehalo-border)",
@@ -317,7 +383,7 @@ const SummaryStat: React.FC<{
           ? "var(--motehalo-danger)"
           : "var(--motehalo-text-primary)";
   return (
-    <div className="inline-flex items-baseline gap-1.5">
+    <div className="inline-flex shrink-0 items-baseline gap-1 whitespace-nowrap">
       <span className="text-[11px]" style={{ color: "var(--motehalo-text-tertiary)" }}>
         {label}
       </span>

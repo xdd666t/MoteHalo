@@ -158,14 +158,14 @@ export const UsageQuotaPricingTab: React.FC<UsageQuotaPricingTabProps> = ({
                 <div
                   key={b.bucketKey}
                   data-testid={`usage-estimate-bucket-${b.bucketKey}`}
-                  className="flex flex-col gap-2 rounded-[12px] p-3.5"
+                  className="flex h-full flex-col justify-start gap-2 rounded-[12px] p-3.5"
                   style={{
                     backgroundColor: "var(--motehalo-surface-subtle)",
                     border: "1px solid var(--usage-card-border, var(--motehalo-border))",
                   }}
                 >
-                  <div className="flex items-center justify-between gap-2">
-                    <div className="flex flex-wrap items-center gap-1.5">
+                  <div className="flex min-h-[26px] items-start justify-between gap-2 md:min-h-[48px]">
+                    <div className="flex min-w-0 flex-wrap items-center gap-1.5">
                       <span className="text-[13px] font-medium" style={{ color: "var(--motehalo-text-primary)" }}>
                         {b.label}
                       </span>
@@ -175,7 +175,7 @@ export const UsageQuotaPricingTab: React.FC<UsageQuotaPricingTabProps> = ({
                       )}
                     </div>
                     <span
-                      className="text-[15px] font-semibold tracking-[-0.02em] tabular-nums"
+                      className="shrink-0 text-[15px] font-semibold tracking-[-0.02em] tabular-nums"
                       style={{ color: "var(--motehalo-text-primary)" }}
                     >
                       {remPct.toFixed(1)}%
@@ -270,7 +270,7 @@ export const UsageQuotaPricingTab: React.FC<UsageQuotaPricingTabProps> = ({
                   )}
 
                   <div
-                    className="rounded-[7px] px-2 py-1 text-[10.5px] leading-4 tabular-nums"
+                    className="mt-auto rounded-[7px] px-2 py-1 text-[10.5px] leading-4 tabular-nums"
                     style={{
                       backgroundColor: "var(--usage-card-bg, var(--motehalo-surface))",
                       color: "var(--motehalo-text-tertiary)",
@@ -321,6 +321,7 @@ export const UsageQuotaPricingTab: React.FC<UsageQuotaPricingTabProps> = ({
                 entries={creditsLedger}
                 currency={currency}
                 fxRate={fxRate}
+                className="md:col-span-2"
               />
             )}
           </div>
@@ -361,7 +362,7 @@ export const UsageQuotaPricingTab: React.FC<UsageQuotaPricingTabProps> = ({
 
           <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
             <div
-              className="flex flex-col gap-1.5 rounded-[12px] p-3"
+              className="flex h-full flex-col justify-between gap-1.5 rounded-[12px] p-3"
               style={{
                 backgroundColor: "var(--motehalo-surface-subtle)",
                 border: "1px solid var(--usage-card-border, var(--motehalo-border))",
@@ -389,7 +390,7 @@ export const UsageQuotaPricingTab: React.FC<UsageQuotaPricingTabProps> = ({
             </div>
 
             <div
-              className="flex flex-col gap-1.5 rounded-[12px] p-3"
+              className="flex h-full flex-col justify-between gap-1.5 rounded-[12px] p-3"
               style={{
                 backgroundColor: "var(--motehalo-surface-subtle)",
                 border: "1px solid var(--usage-card-border, var(--motehalo-border))",

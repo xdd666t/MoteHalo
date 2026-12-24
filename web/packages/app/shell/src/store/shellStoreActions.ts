@@ -259,7 +259,7 @@ export function createShellStoreInitialState(ctx: ShellActionContext): ShellStor
     stagingDrop: false,
     dragActive: false,
     pendingRelay: null,
-    appVersion: "0.1.0",
+    appVersion: "",
     platformKey: "windows/amd64",
     windowMaximized: false,
     clearHighlightEngine: () => {

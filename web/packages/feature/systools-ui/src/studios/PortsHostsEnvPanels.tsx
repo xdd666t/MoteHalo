@@ -70,6 +70,7 @@ const normalizeProto = (raw: string): "ALL" | "TCP" | "UDP" =>
   raw === "TCP" || raw === "UDP" ? raw : "ALL";
 
 const EMPTY_PORTS: PortEntry[] = [];
+const systoolsLoadErrorToastId = (msg: string): string => `systools-load-error:${msg}`;
 
 export const PortsPanel: React.FC = () => {
   useAppLocale();
@@ -96,15 +97,20 @@ export const PortsPanel: React.FC = () => {
 
   useEffect(() => {
     if (portsQuery.error) {
-      showMoteHaloToast(
-        portsQuery.error instanceof Error ? portsQuery.error.message : String(portsQuery.error),
-      );
+      const msg = portsQuery.error instanceof Error ? portsQuery.error.message : String(portsQuery.error);
+      showMoteHaloToast(msg, { id: systoolsLoadErrorToastId(msg), tone: "error" });
     }
   }, [portsQuery.error, portsQuery.errorUpdatedAt]);
 
   const loadPorts = useCallback(async () => {
     await portsQuery.refetch();
   }, [portsQuery]);
+
+  const errorMessage = portsQuery.error
+    ? portsQuery.error instanceof Error
+      ? portsQuery.error.message
+      : String(portsQuery.error)
+    : "";
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -129,15 +135,15 @@ export const PortsPanel: React.FC = () => {
       showMoteHaloToast(t("systools:panels.killedProc", { name: target.processName, pid: target.pid }));
       void loadPorts();
     } catch (err) {
-      showMoteHaloToast(err instanceof Error ? err.message : String(err));
+      showMoteHaloToast(err instanceof Error ? err.message : String(err), { id: "systools-ports-kill-error", tone: "error" });
     }
   };
 
   return (
-    <div className="flex h-full min-h-0 flex-col gap-3 p-4">
+    <div className="flex h-full min-h-0 min-w-0 flex-col gap-2.5 p-3.5 sm:p-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex flex-wrap items-center gap-2">
-          <MoteHaloSearchInput value={query} onChange={setQuery} placeholder={t("systools:panels.portsSearchPlaceholder")} className="w-[240px]" />
+        <div className="flex min-w-0 flex-wrap items-center gap-2">
+          <MoteHaloSearchInput value={query} onChange={setQuery} placeholder={t("systools:panels.portsSearchPlaceholder")} className="w-[180px] shrink-0 sm:w-[210px]" />
           <MoteHaloFilterPills
             value={proto}
             onChange={setProto}
@@ -147,10 +153,10 @@ export const PortsPanel: React.FC = () => {
               { id: "UDP", label: "UDP" },
             ]}
           />
-          <MoteHaloBadge tone="neutral">{t("systools:panels.portsCount", { count: filtered.length })}</MoteHaloBadge>
+          <MoteHaloBadge tone="neutral" className="shrink-0 whitespace-nowrap">{t("systools:panels.portsCount", { count: filtered.length })}</MoteHaloBadge>
         </div>
-        <div className="flex items-center gap-3 text-xs">
-          <label className="flex items-center gap-1.5">
+        <div className="flex shrink-0 items-center gap-2 text-xs">
+          <label className="flex shrink-0 items-center gap-1.5 whitespace-nowrap">
             <span style={{ color: "var(--motehalo-text-secondary)" }}>{t("systools:panels.autoRefreshPorts")}</span>
             <MoteHaloSwitch checked={autoRefresh} onChange={setAutoRefresh} ariaLabel={t("systools:panels.autoRefreshAria")} />
           </label>
@@ -160,17 +166,30 @@ export const PortsPanel: React.FC = () => {
         </div>
       </div>
 
-      <div className="min-h-0 flex-1 overflow-auto rounded-[12px]" style={{ backgroundColor: "var(--motehalo-surface)", border: "1px solid var(--motehalo-border)" }}>
+      {errorMessage && ports.length > 0 && (
+        <div
+          data-testid="ports-error-banner"
+          className="flex items-center justify-between gap-2 rounded-[10px] px-3 py-2 text-xs"
+          style={{ backgroundColor: "var(--motehalo-danger-soft)", color: "var(--motehalo-danger)" }}
+        >
+          <span className="min-w-0 truncate" title={errorMessage}>{t("systools:panels.portsLoadErrorTitle")}: {errorMessage}</span>
+          <MoteHaloButton size="sm" variant="secondary" className="h-6 shrink-0 px-2 text-[11px]" onClick={() => void loadPorts()}>
+            {t("systools:panels.portsLoadErrorRetry")}
+          </MoteHaloButton>
+        </div>
+      )}
+
+      <div className="min-h-0 min-w-0 flex-1 overflow-auto rounded-[12px]" style={{ backgroundColor: "var(--motehalo-surface)", border: "1px solid var(--motehalo-border)" }}>
         <table className="w-full text-left text-xs">
           <thead className="sticky top-0 z-10" style={{ backgroundColor: "var(--motehalo-surface-subtle)", borderBottom: "1px solid var(--motehalo-border)", color: "var(--motehalo-text-tertiary)" }}>
             <tr>
-              <th className="px-3.5 py-2.5">{t("systools:panels.colProtocol")}</th>
-              <th className="px-3 py-2.5">{t("systools:panels.colPort")}</th>
-              <th className="px-3 py-2.5">{t("systools:panels.colAddr")}</th>
-              <th className="px-3 py-2.5">{t("systools:panels.colProc")}</th>
-              <th className="px-3 py-2.5">PID</th>
-              <th className="px-3 py-2.5 text-right">{t("systools:panels.colMem")}</th>
-              <th className="px-3.5 py-2.5 text-right">{t("systools:panels.colAction")}</th>
+              <th className="whitespace-nowrap px-2.5 py-2.5 sm:px-3.5">{t("systools:panels.colProtocol")}</th>
+              <th className="whitespace-nowrap px-2 py-2.5 sm:px-3">{t("systools:panels.colPort")}</th>
+              <th className="hidden whitespace-nowrap px-3 py-2.5 lg:table-cell">{t("systools:panels.colAddr")}</th>
+              <th className="whitespace-nowrap px-2 py-2.5 sm:px-3">{t("systools:panels.colProc")}</th>
+              <th className="hidden whitespace-nowrap px-2 py-2.5 sm:px-3 lg:table-cell">PID</th>
+              <th className="hidden whitespace-nowrap px-3 py-2.5 text-right lg:table-cell">{t("systools:panels.colMem")}</th>
+              <th className="sticky right-0 whitespace-nowrap px-2.5 py-2.5 text-right sm:px-3.5" style={{ backgroundColor: "var(--motehalo-surface-subtle)" }}>{t("systools:panels.colAction")}</th>
             </tr>
           </thead>
           <tbody>
@@ -178,6 +197,33 @@ export const PortsPanel: React.FC = () => {
               <tr>
                 <td colSpan={7} className="px-4 py-12 text-center text-xs" style={{ color: "var(--motehalo-text-tertiary)" }}>
                   {t("systools:panels.portsLoading")}
+                </td>
+              </tr>
+            ) : errorMessage && ports.length === 0 ? (
+              <tr>
+                <td colSpan={7} className="px-4 py-10">
+                  <div
+                    data-testid="ports-error-state"
+                    className="mx-auto flex max-w-[400px] flex-col items-center gap-2.5 rounded-[12px] p-5 text-center"
+                    style={{ backgroundColor: "var(--motehalo-danger-soft)", border: "1px solid color-mix(in srgb, var(--motehalo-danger) 28%, transparent)" }}
+                  >
+                    <AlertTriangle size={20} style={{ color: "var(--motehalo-danger)" }} />
+                    <div className="text-xs font-semibold" style={{ color: "var(--motehalo-danger)" }}>
+                      {t("systools:panels.portsLoadErrorTitle")}
+                    </div>
+                    <div className="break-words text-[11.5px]" style={{ color: "var(--motehalo-text-secondary)" }}>
+                      {errorMessage}
+                    </div>
+                    <MoteHaloButton
+                      size="sm"
+                      variant="secondary"
+                      data-testid="ports-retry-btn"
+                      icon={<RefreshCw size={12} />}
+                      onClick={() => void loadPorts()}
+                    >
+                      {t("systools:panels.portsLoadErrorRetry")}
+                    </MoteHaloButton>
+                  </div>
                 </td>
               </tr>
             ) : filtered.length === 0 ? (
@@ -189,16 +235,16 @@ export const PortsPanel: React.FC = () => {
             ) : (
               <>
                 {filtered.slice(0, 200).map((e, idx) => (
-                  <tr key={`${e.protocol}-${e.localAddr}-${e.pid}-${idx}`} className="hover:bg-[var(--motehalo-surface-subtle)]" style={{ borderBottom: "1px solid var(--motehalo-border)" }}>
-                    <td className="px-3.5 py-2"><MoteHaloBadge tone={e.protocol === "TCP" ? "accent" : "neutral"}>{e.protocol}</MoteHaloBadge></td>
-                    <td className="px-3 py-2 font-mono font-bold tabular-nums">{e.port}</td>
-                    <td className="px-3 py-2 font-mono" style={{ color: "var(--motehalo-text-secondary)" }}>{e.localAddr}</td>
-                    <td className="px-3 py-2 font-medium">{e.processName || "-"}</td>
-                    <td className="px-3 py-2 font-mono tabular-nums" style={{ color: "var(--motehalo-text-secondary)" }}>{e.pid}</td>
-                    <td className="px-3 py-2 text-right font-mono tabular-nums" style={{ color: "var(--motehalo-text-tertiary)" }}>
+                  <tr key={`${e.protocol}-${e.localAddr}-${e.pid}-${idx}`} className="group hover:bg-[var(--motehalo-surface-subtle)]" style={{ borderBottom: "1px solid var(--motehalo-border)" }}>
+                    <td className="whitespace-nowrap px-2.5 py-2 sm:px-3.5"><MoteHaloBadge tone={e.protocol === "TCP" ? "accent" : "neutral"}>{e.protocol}</MoteHaloBadge></td>
+                    <td className="whitespace-nowrap px-2 py-2 font-mono font-bold tabular-nums sm:px-3">{e.port}</td>
+                    <td className="hidden whitespace-nowrap px-3 py-2 font-mono lg:table-cell" style={{ color: "var(--motehalo-text-secondary)" }}>{e.localAddr}</td>
+                    <td className="max-w-[130px] truncate px-2 py-2 font-medium sm:max-w-[140px] sm:px-3 lg:max-w-[240px]" title={e.processName || "-"}>{e.processName || "-"}</td>
+                    <td className="hidden whitespace-nowrap px-2 py-2 font-mono tabular-nums sm:px-3 lg:table-cell" style={{ color: "var(--motehalo-text-secondary)" }}>{e.pid}</td>
+                    <td className="hidden whitespace-nowrap px-3 py-2 text-right font-mono tabular-nums lg:table-cell" style={{ color: "var(--motehalo-text-tertiary)" }}>
                       {e.memoryKb ? `${(e.memoryKb / 1024).toFixed(1)} MB` : "-"}
                     </td>
-                    <td className="px-3.5 py-2 text-right">
+                    <td className="sticky right-0 whitespace-nowrap px-2.5 py-2 text-right group-hover:bg-[var(--motehalo-surface-subtle)] sm:px-3.5" style={{ backgroundColor: "var(--motehalo-surface)" }}>
                       {e.pid > 4 && (
                         <button
                           type="button"
@@ -228,6 +274,7 @@ export const PortsPanel: React.FC = () => {
       <MoteHaloConfirmDialog
         open={killTarget !== null}
         danger
+        solidDanger
         title={t("systools:panels.confirmKillTitle")}
         description={killTarget ? t("systools:panels.confirmKillDesc", { port: killTarget.port, name: killTarget.processName, pid: killTarget.pid }) : ""}
         confirmLabel={t("systools:panels.confirmKillBtn")}
@@ -253,7 +300,8 @@ export const HostsPanel: React.FC = () => {
       setSnap(res);
       setEditor(res.systemContent ?? "");
     } catch (err) {
-      showMoteHaloToast(err instanceof Error ? err.message : String(err));
+      const msg = err instanceof Error ? err.message : String(err);
+      showMoteHaloToast(msg, { id: systoolsLoadErrorToastId(msg), tone: "error" });
     }
   }, [env]);
 
@@ -269,7 +317,7 @@ export const HostsPanel: React.FC = () => {
       });
       setSnap(next);
     } catch (err) {
-      showMoteHaloToast(err instanceof Error ? err.message : t("systools:panels.hostsToggleFailed"));
+      showMoteHaloToast(err instanceof Error ? err.message : t("systools:panels.hostsToggleFailed"), { id: "systools-hosts-toggle-error", tone: "error" });
     }
   };
 
@@ -279,7 +327,7 @@ export const HostsPanel: React.FC = () => {
       setEditor(res.content);
       showMoteHaloToast(t("systools:panels.hostsComposed"));
     } catch (err) {
-      showMoteHaloToast(err instanceof Error ? err.message : t("systools:panels.hostsComposeFailed"));
+      showMoteHaloToast(err instanceof Error ? err.message : t("systools:panels.hostsComposeFailed"), { id: "systools-hosts-compose-error", tone: "error" });
     }
   };
 
@@ -288,14 +336,14 @@ export const HostsPanel: React.FC = () => {
       await env.backend.call("systools.flushDNS", {});
       showMoteHaloToast(t("systools:panels.hostsDnsFlushed"));
     } catch (err) {
-      showMoteHaloToast(err instanceof Error ? err.message : t("systools:panels.hostsDnsFailed"));
+      showMoteHaloToast(err instanceof Error ? err.message : t("systools:panels.hostsDnsFailed"), { id: "systools-hosts-dns-error", tone: "error" });
     }
   };
 
   return (
-    <div className="grid h-full min-h-0 grid-cols-1 gap-3.5 overflow-y-auto p-4 lg:grid-cols-12">
-      <MoteHaloCard className="flex flex-col gap-3 p-4 lg:col-span-4">
-        <div className="flex items-center justify-between">
+    <div className="grid h-full min-h-0 min-w-0 grid-cols-1 gap-3.5 overflow-y-auto p-4 lg:grid-cols-12">
+      <MoteHaloCard className="flex min-w-0 flex-col gap-3 p-4 lg:col-span-4">
+        <div className="flex flex-wrap items-center justify-between gap-2">
           <span className="text-[13px] font-semibold">{t("systools:panels.hostsLibraryTitle")}</span>
           <MoteHaloButton size="sm" variant="soft" icon={<Layers size={12} />} onClick={() => void composeEnabled()}>
             {t("systools:panels.composeEnabled")}
@@ -371,15 +419,15 @@ export const HostsPanel: React.FC = () => {
             setSnap(res);
             showMoteHaloToast(t("systools:panels.profileDeleted", { name: target.name }));
           } catch (err) {
-            showMoteHaloToast(err instanceof Error ? err.message : t("systools:panels.profileDeleteFailed"));
+            showMoteHaloToast(err instanceof Error ? err.message : t("systools:panels.profileDeleteFailed"), { id: "systools-hosts-delete-error", tone: "error" });
           }
         }}
       />
 
-      <MoteHaloCard className="flex flex-col gap-3 p-4 lg:col-span-8">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <span className="truncate font-mono text-[11px]" style={{ color: "var(--motehalo-text-tertiary)" }}>{snap?.systemPath || t("systools:panels.loading")}</span>
-          <div className="flex items-center gap-2">
+      <MoteHaloCard className="flex min-w-0 flex-col gap-3 p-4 lg:col-span-8">
+        <div className="flex min-w-0 flex-col items-stretch gap-2 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
+          <span className="min-w-0 w-full truncate font-mono text-[11px] sm:w-auto sm:min-w-[160px] sm:flex-1" title={snap?.systemPath || undefined} style={{ color: "var(--motehalo-text-tertiary)" }}>{snap?.systemPath || t("systools:panels.loading")}</span>
+          <div className="flex shrink-0 flex-wrap items-center gap-2">
             <MoteHaloButton size="sm" variant="secondary" icon={<Zap size={12} />} onClick={() => void flushDns()}>
               {t("systools:panels.flushDnsBtn")}
             </MoteHaloButton>
@@ -395,7 +443,7 @@ export const HostsPanel: React.FC = () => {
                   showMoteHaloToast(res.message || t("systools:panels.hostsApplied"));
                   void load();
                 } catch (err) {
-                  showMoteHaloToast(err instanceof Error ? err.message : String(err));
+                  showMoteHaloToast(err instanceof Error ? err.message : String(err), { id: "systools-hosts-apply-error", tone: "error" });
                 } finally {
                   setBusyAction((cur) => (cur === "apply_hosts" ? null : cur));
                 }
@@ -434,7 +482,8 @@ export const EnvVaultPanel: React.FC = () => {
       const res = await env.backend.call("systools.inspectEnv", {});
       setSnap(res);
     } catch (err) {
-      showMoteHaloToast(err instanceof Error ? err.message : t("systools:panels.envReadFailed"));
+      const msg = err instanceof Error ? err.message : t("systools:panels.envReadFailed");
+      showMoteHaloToast(msg, { id: systoolsLoadErrorToastId(msg), tone: "error" });
     }
   }, [env]);
 
@@ -449,15 +498,16 @@ export const EnvVaultPanel: React.FC = () => {
   }, [snap, query]);
 
   return (
-    <div className="flex h-full min-h-0 flex-col gap-3.5 overflow-y-auto p-4">
-      <div className="grid gap-3.5 lg:grid-cols-2">
-        <MoteHaloCard className="flex flex-col gap-2.5 p-4">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold">{t("systools:panels.userPathTitle")}</span>
+    <div className="flex h-full min-h-0 min-w-0 flex-col gap-3.5 overflow-y-auto p-4">
+      <div className="grid min-w-0 gap-3.5 lg:grid-cols-2">
+        <MoteHaloCard className="flex min-w-0 flex-col gap-2.5 p-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="min-w-0 flex-1 truncate text-xs font-semibold" title={t("systools:panels.userPathTitle")}>{t("systools:panels.userPathTitle")}</span>
             {(snap?.userDeadCount ?? 0) > 0 && (
               <MoteHaloButton
                 size="sm"
                 variant="danger"
+                className="shrink-0"
                 icon={<ShieldAlert size={12} />}
                 disabled={busyAction === "clean_dead"}
                 onClick={async () => {
@@ -469,7 +519,7 @@ export const EnvVaultPanel: React.FC = () => {
                     showMoteHaloToast(t("systools:panels.deadCleaned"));
                     void load();
                   } catch (err) {
-                    showMoteHaloToast(err instanceof Error ? err.message : t("systools:panels.deadCleanFailed"));
+                    showMoteHaloToast(err instanceof Error ? err.message : t("systools:panels.deadCleanFailed"), { id: "systools-env-clean-error", tone: "error" });
                   } finally {
                     setBusyAction((cur) => (cur === "clean_dead" ? null : cur));
                   }
@@ -479,11 +529,12 @@ export const EnvVaultPanel: React.FC = () => {
               </MoteHaloButton>
             )}
           </div>
-          <div className="flex gap-2">
-            <MoteHaloInput value={newPath} onChange={(e) => setNewPath(e.target.value)} placeholder={t("systools:panels.addPathPlaceholder")} className="h-8 text-xs" />
+          <div className="flex min-w-0 gap-2">
+            <MoteHaloInput value={newPath} onChange={(e) => setNewPath(e.target.value)} placeholder={t("systools:panels.addPathPlaceholder")} className="h-8 min-w-0 flex-1 text-xs" />
             <MoteHaloButton
               size="sm"
               variant="primary"
+              className="shrink-0"
               disabled={!newPath.trim() || busyAction === "add_path"}
               onClick={async () => {
                 if (!snap) return;
@@ -494,7 +545,7 @@ export const EnvVaultPanel: React.FC = () => {
                   showMoteHaloToast(t("systools:panels.pathAdded"));
                   void load();
                 } catch (err) {
-                  showMoteHaloToast(err instanceof Error ? err.message : t("systools:panels.pathAddFailed"));
+                  showMoteHaloToast(err instanceof Error ? err.message : t("systools:panels.pathAddFailed"), { id: "systools-env-add-error", tone: "error" });
                 } finally {
                   setBusyAction((cur) => (cur === "add_path" ? null : cur));
                 }
@@ -503,10 +554,10 @@ export const EnvVaultPanel: React.FC = () => {
               {t("systools:panels.add")}
             </MoteHaloButton>
           </div>
-          <div className="flex max-h-56 flex-col gap-1 overflow-y-auto">
+          <div className="flex max-h-56 min-w-0 flex-col gap-1 overflow-y-auto">
             {(snap?.userPathEntries ?? []).map((e, i) => (
-              <div key={e.path + i} className="flex items-center justify-between gap-2 rounded-[8px] px-2.5 py-1.5 text-xs" style={{ backgroundColor: e.exists ? "var(--motehalo-surface-subtle)" : "var(--motehalo-danger-soft)" }}>
-                <span className="truncate font-mono">{e.path}</span>
+              <div key={e.path + i} className="flex min-w-0 items-center justify-between gap-2 rounded-[8px] px-2.5 py-1.5 text-xs" style={{ backgroundColor: e.exists ? "var(--motehalo-surface-subtle)" : "var(--motehalo-danger-soft)" }}>
+                <span className="min-w-0 flex-1 truncate font-mono" title={e.path}>{e.path}</span>
                 <div className="flex shrink-0 items-center gap-1">
                   {!e.exists && <AlertTriangle size={11} className="text-red-500" />}
                   <MoteHaloIconButton
@@ -524,7 +575,7 @@ export const EnvVaultPanel: React.FC = () => {
                         showMoteHaloToast(t("systools:panels.pathRemoved"));
                         void load();
                       } catch (err) {
-                        showMoteHaloToast(err instanceof Error ? err.message : t("systools:panels.pathRemoveFailed"));
+                        showMoteHaloToast(err instanceof Error ? err.message : t("systools:panels.pathRemoveFailed"), { id: "systools-env-remove-error", tone: "error" });
                       } finally {
                         setBusyAction((cur) => (cur === "remove_path" ? null : cur));
                       }
@@ -538,33 +589,34 @@ export const EnvVaultPanel: React.FC = () => {
           </div>
         </MoteHaloCard>
 
-        <MoteHaloCard className="flex flex-col gap-2.5 p-4">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold">{t("systools:panels.sysPathTitle")}</span>
-            <MoteHaloBadge tone="accent">{t("systools:panels.entriesCount", { count: snap?.systemPathEntries?.length ?? 0 })}</MoteHaloBadge>
+        <MoteHaloCard className="flex min-w-0 flex-col gap-2.5 p-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="min-w-0 flex-1 truncate text-xs font-semibold" title={t("systools:panels.sysPathTitle")}>{t("systools:panels.sysPathTitle")}</span>
+            <MoteHaloBadge tone="accent" className="shrink-0 whitespace-nowrap">{t("systools:panels.entriesCount", { count: snap?.systemPathEntries?.length ?? 0 })}</MoteHaloBadge>
           </div>
-          <div className="flex max-h-64 flex-col gap-1 overflow-y-auto">
+          <div className="flex max-h-64 min-w-0 flex-col gap-1 overflow-y-auto">
             {(snap?.systemPathEntries ?? []).map((e, i) => (
-              <div key={e.path + i} className="flex items-center justify-between gap-2 rounded-[8px] px-2.5 py-1.5 text-xs" style={{ backgroundColor: "var(--motehalo-surface-subtle)" }}>
-                <span className="truncate font-mono">{e.path}</span>
-                <MoteHaloBadge tone={e.exists ? "success" : "warning"}>{t(e.exists ? "systools:panels.valid" : "systools:panels.missing")}</MoteHaloBadge>
+              <div key={e.path + i} className="flex min-w-0 items-center justify-between gap-2 rounded-[8px] px-2.5 py-1.5 text-xs" style={{ backgroundColor: "var(--motehalo-surface-subtle)" }}>
+                <span className="min-w-0 flex-1 truncate font-mono" title={e.path}>{e.path}</span>
+                <MoteHaloBadge tone={e.exists ? "success" : "warning"} className="shrink-0 whitespace-nowrap">{t(e.exists ? "systools:panels.valid" : "systools:panels.missing")}</MoteHaloBadge>
               </div>
             ))}
           </div>
         </MoteHaloCard>
       </div>
 
-      <MoteHaloCard className="flex flex-col gap-2.5 p-4">
+      <MoteHaloCard className="flex min-w-0 flex-col gap-2.5 p-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <span className="text-xs font-semibold">{t("systools:panels.envVarsTitle", { count: filteredVars.length })}</span>
-          <MoteHaloSearchInput value={query} onChange={setQuery} placeholder={t("systools:panels.filterVarsPlaceholder")} className="w-56" />
+          <MoteHaloSearchInput value={query} onChange={setQuery} placeholder={t("systools:panels.filterVarsPlaceholder")} className="w-full max-w-[224px] sm:w-56" />
         </div>
-        <div className="flex flex-wrap gap-2">
-          <MoteHaloInput value={newKey} onChange={(e) => setNewKey(e.target.value)} placeholder={t("systools:panels.varKeyPlaceholder")} className="h-8 w-48 font-mono text-xs" />
-          <MoteHaloInput value={newVal} onChange={(e) => setNewVal(e.target.value)} placeholder={t("systools:panels.varValPlaceholder")} className="h-8 flex-1 font-mono text-xs" />
+        <div className="flex min-w-0 flex-wrap gap-2">
+          <MoteHaloInput value={newKey} onChange={(e) => setNewKey(e.target.value)} placeholder={t("systools:panels.varKeyPlaceholder")} className="h-8 min-w-[140px] flex-1 font-mono text-xs sm:w-48 sm:flex-none" />
+          <MoteHaloInput value={newVal} onChange={(e) => setNewVal(e.target.value)} placeholder={t("systools:panels.varValPlaceholder")} className="h-8 min-w-[160px] flex-1 font-mono text-xs" />
           <MoteHaloButton
             size="sm"
             variant="primary"
+            className="shrink-0"
             disabled={!newKey.trim() || busyAction === "upsert_env"}
             onClick={async () => {
               if (busyAction === "upsert_env") return;
@@ -576,7 +628,7 @@ export const EnvVaultPanel: React.FC = () => {
                 void load();
                 showMoteHaloToast(t("systools:panels.varSaved"));
               } catch (err) {
-                showMoteHaloToast(err instanceof Error ? err.message : t("systools:panels.varSaveFailed"));
+                showMoteHaloToast(err instanceof Error ? err.message : t("systools:panels.varSaveFailed"), { id: "systools-env-upsert-error", tone: "error" });
               } finally {
                 setBusyAction((cur) => (cur === "upsert_env" ? null : cur));
               }
@@ -585,8 +637,8 @@ export const EnvVaultPanel: React.FC = () => {
             {t("systools:panels.saveUserVar")}
           </MoteHaloButton>
         </div>
-        <div className="max-h-64 overflow-y-auto rounded-[10px]" style={{ border: "1px solid var(--motehalo-border)" }}>
-          <table className="w-full text-left text-xs">
+        <div className="max-h-64 min-w-0 overflow-auto rounded-[10px]" style={{ border: "1px solid var(--motehalo-border)" }}>
+          <table className="w-full table-fixed text-left text-xs">
             <tbody>
               {filteredVars.length === 0 ? (
                 <tr>
@@ -598,10 +650,10 @@ export const EnvVaultPanel: React.FC = () => {
                 <>
                   {filteredVars.slice(0, 150).map((v) => (
                     <tr key={(v.scope ?? "") + v.key} style={{ borderBottom: "1px solid var(--motehalo-border)" }}>
-                      <td className="w-16 px-2.5 py-1.5"><MoteHaloBadge tone={v.scope === "user" ? "accent" : "neutral"}>{t(v.scope === "user" ? "systools:panels.scopeUser" : "systools:panels.scopeSystem")}</MoteHaloBadge></td>
-                      <td className="w-48 px-2.5 py-1.5 font-mono font-semibold">{v.key}</td>
-                      <td className="break-all px-2.5 py-1.5 font-mono" style={{ color: "var(--motehalo-text-secondary)" }}>{v.value}</td>
-                      <td className="w-10 px-2 py-1.5 text-right">
+                      <td className="w-[68px] px-2.5 py-1.5"><MoteHaloBadge tone={v.scope === "user" ? "accent" : "neutral"} className="whitespace-nowrap">{t(v.scope === "user" ? "systools:panels.scopeUser" : "systools:panels.scopeSystem")}</MoteHaloBadge></td>
+                      <td className="w-[32%] min-w-0 break-all px-2.5 py-1.5 font-mono font-semibold" title={v.key}>{v.key}</td>
+                      <td className="min-w-0 break-all px-2.5 py-1.5 font-mono" title={v.value} style={{ color: "var(--motehalo-text-secondary)" }}>{v.value}</td>
+                      <td className="w-[40px] px-2 py-1.5 text-right">
                         {v.scope === "user" && (
                           <MoteHaloIconButton size="sm" variant="danger" disabled={busyAction === "delete_env"} title={t("systools:panels.deleteVarTitle", { key: v.key })} onClick={() => setDeleteEnvKey(v.key)}>
                             <Trash2 size={11} />
@@ -641,7 +693,7 @@ export const EnvVaultPanel: React.FC = () => {
             showMoteHaloToast(t("systools:panels.varDeleted", { key: targetKey }));
             void load();
           } catch (err) {
-            showMoteHaloToast(err instanceof Error ? err.message : t("systools:panels.varDeleteFailed"));
+            showMoteHaloToast(err instanceof Error ? err.message : t("systools:panels.varDeleteFailed"), { id: "systools-env-delete-error", tone: "error" });
           } finally {
             setBusyAction((cur) => (cur === "delete_env" ? null : cur));
           }

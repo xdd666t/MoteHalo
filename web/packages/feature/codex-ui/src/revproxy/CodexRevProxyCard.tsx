@@ -417,13 +417,13 @@ export const CodexRevProxyCard: React.FC<{
           borderBottom: "1px solid var(--motehalo-border)",
         }}
       >
-        <td colSpan={99} className="px-3.5 py-2.5">
-          <div className="flex flex-wrap items-center justify-between gap-2.5">
-            <div className="flex min-w-0 items-center gap-2.5">
+        <td colSpan={99} className="px-3 py-2">
+          <div className="flex flex-wrap items-center justify-between gap-2 xl:flex-nowrap">
+            <div className="flex min-w-0 flex-wrap items-center gap-1.5 xl:flex-nowrap xl:gap-2">
               <span className={`${proxyIconClass} h-7 w-7 rounded-[8px]`}>
                 <Network size={14} />
               </span>
-              <span className="text-xs font-semibold" style={{ color: "var(--motehalo-text-primary)" }}>
+              <span className="shrink-0 whitespace-nowrap text-xs font-semibold" style={{ color: "var(--motehalo-text-primary)" }}>
                 {t("codex:revproxy.card.listTitle")}
               </span>
               {engineMissing ? (

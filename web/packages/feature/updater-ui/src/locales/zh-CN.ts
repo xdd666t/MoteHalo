@@ -22,11 +22,13 @@ export const updaterZhCN = {
     installing: "正在重启 MoteHalo 以应用新版...",
     ready: "已完成 Ed25519 验签与本地热替换，重启即可生效。",
     downloading: "正在后台下载并校验更新包...",
+    available: "检测到可用新版本，点击下方按钮立即下载更新。",
   },
   buttons: {
     retry: "重试检查",
     restarting: "正在重启...",
     downloading: "正在下载...",
+    downloadNow: "立即更新",
     installNow: "立即重启更新",
   },
 } as const;

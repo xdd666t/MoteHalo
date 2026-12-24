@@ -86,7 +86,7 @@ export const GroupsManagerTab: React.FC<GroupsManagerTabProps> = ({
         {t("aiWorkbench:groupTags.emptyGroups")}
       </div>
     ) : (
-      <div className="motehalo-scroll-stable flex min-h-0 flex-1 flex-col gap-1.5 overflow-y-auto pr-1 pb-1">
+      <div className="motehalo-scroll-stable flex min-h-0 flex-1 flex-col gap-1.5 overflow-y-auto pr-1 pb-3">
         {scopedGroups.map((g) => {
           const count = groupCounts ? (groupCounts[g.id] ?? 0) : undefined;
           const isConfirming = pendingDeleteId === g.id;
@@ -326,7 +326,7 @@ export const TagsManagerTab: React.FC<TagsManagerTabProps> = ({
         {t("aiWorkbench:groupTags.emptyTags")}
       </div>
     ) : (
-      <div className="motehalo-scroll-stable flex min-h-0 flex-1 flex-col gap-1.5 overflow-y-auto pr-1 pb-1">
+      <div className="motehalo-scroll-stable flex min-h-0 flex-1 flex-col gap-1.5 overflow-y-auto pr-1 pb-3">
         {scopedTags.map((tag) => {
           const count = tagCounts[tag.name] ?? 0;
           const isConfirming = pendingDeleteId === tag.id;
@@ -334,12 +334,13 @@ export const TagsManagerTab: React.FC<TagsManagerTabProps> = ({
             <div
               key={tag.id}
               data-testid={`tag-manager-row-${tag.id}`}
-              className="flex shrink-0 items-center justify-between gap-2 rounded-[10px] px-3 py-2"
+              className="flex min-h-[46px] shrink-0 items-center justify-between gap-2 rounded-[10px] px-3 py-1.5"
               style={{ backgroundColor: "var(--motehalo-surface-subtle)", border: "1px solid var(--motehalo-border)" }}
             >
               {editingId === tag.id ? (
                 <div className="flex flex-1 items-center gap-1.5">
                   <MoteHaloInput
+                    className="h-8 text-xs"
                     data-testid={`tag-manager-rename-input-${tag.id}`}
                     value={editingName}
                     onChange={(e) => onChangeEditingName(e.target.value)}

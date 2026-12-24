@@ -69,6 +69,69 @@ async function ensureExtraViewRegistered(viewKey: string): Promise<void> {
   }
 }
 
+const BootShellSkeleton: React.FC = () => (
+  <div
+    data-testid="app-boot-skeleton"
+    role="status"
+    aria-busy="true"
+    aria-label="MoteHalo"
+    className="flex h-screen w-screen overflow-hidden"
+    style={{
+      backgroundColor: "var(--motehalo-app-bg)",
+      color: "var(--motehalo-text-tertiary)",
+    }}
+  >
+    <div
+      className="hidden h-full w-[220px] shrink-0 flex-col gap-3 p-4 sm:flex"
+      style={{
+        backgroundColor: "var(--motehalo-sidebar-bg)",
+        borderRight: "1px solid var(--motehalo-border)",
+      }}
+    >
+      <div className="flex items-center gap-2.5 pb-2">
+        <div
+          className="h-7 w-7 animate-pulse rounded-[8px]"
+          style={{ backgroundColor: "var(--motehalo-surface-subtle)" }}
+        />
+        <span
+          className="text-[13px] font-semibold tracking-tight"
+          style={{ color: "var(--motehalo-text-secondary)" }}
+        >
+          MoteHalo
+        </span>
+      </div>
+      {[0, 1, 2, 3, 4].map((idx) => (
+        <div
+          key={idx}
+          className="h-8 animate-pulse rounded-[9px]"
+          style={{ backgroundColor: "var(--motehalo-surface-subtle)" }}
+        />
+      ))}
+    </div>
+    <div className="flex min-w-0 flex-1 flex-col gap-4 p-5">
+      <div
+        className="h-10 w-full animate-pulse rounded-[12px]"
+        style={{
+          backgroundColor: "var(--motehalo-surface)",
+          border: "1px solid var(--motehalo-border)",
+        }}
+      />
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+        {[0, 1, 2].map((idx) => (
+          <div
+            key={idx}
+            className="h-36 animate-pulse rounded-[14px]"
+            style={{
+              backgroundColor: "var(--motehalo-surface)",
+              border: "1px solid var(--motehalo-border)",
+            }}
+          />
+        ))}
+      </div>
+    </div>
+  </div>
+);
+
 const ThemeSynchronizer: React.FC<{ readonly children: React.ReactNode }> = ({ children }) => {
   const env = useAppEnvironment();
   const { applyAppearance } = useMoteHaloTheme();
@@ -122,7 +185,7 @@ const ThemeSynchronizer: React.FC<{ readonly children: React.ReactNode }> = ({ c
     };
   }, [env, applyAppearance]);
 
-  if (!localeReady) return null;
+  if (!localeReady) return <BootShellSkeleton />;
   return <>{children}</>;
 };
 
@@ -282,7 +345,7 @@ export const App: React.FC = () => {
                   extraViewRenderer ? extraViewRenderer() : null
                 )
               ) : (
-                <Suspense fallback={null}>
+                <Suspense fallback={<BootShellSkeleton />}>
                   <LazyMainShellRoot />
                 </Suspense>
               )}

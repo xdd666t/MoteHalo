@@ -120,7 +120,7 @@ function useWorkbenchCatalogModel(args: {
       if (acc.projection.health === "healthy" || acc.projection.health === "abnormal") {
         healthCounts[acc.projection.health] += 1;
       }
-      const tk = acc.projection.tierKey;
+      const tk = acc.projection.tierKey.trim().toUpperCase();
       if (tk) tierCounts[tk] = (tierCounts[tk] ?? 0) + 1;
       const gk = acc.groupId ? acc.groupId : "__ungrouped__";
       groupCounts[gk] = (groupCounts[gk] ?? 0) + 1;

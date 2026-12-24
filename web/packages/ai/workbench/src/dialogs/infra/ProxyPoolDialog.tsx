@@ -1,6 +1,6 @@
 import React, { useMemo, useState } from "react";
 import { Activity, Globe, Square } from "lucide-react";
-import { MoteHaloButton, MoteHaloDialogFrame } from "@motehalo/core-design-system";
+import { MoteHaloButton, MoteHaloDialogFrame, MoteHaloSelect } from "@motehalo/core-design-system";
 import { t, useAppLocale } from "@motehalo/core-i18n";
 import {
   getAIPlatformPlugin,
@@ -38,12 +38,6 @@ export interface ProxyPoolDialogProps {
   readonly onCancelProbeAll?: () => void;
   readonly onSetPlatformDefaultProxy: (platform: string, proxy: ProxyBindingConfig) => Promise<boolean>;
 }
-
-const selectStyle: React.CSSProperties = {
-  backgroundColor: "var(--motehalo-surface-subtle)",
-  color: "var(--motehalo-text-primary)",
-  border: "1px solid var(--motehalo-border)",
-};
 
 const EMPTY_FORM: ProxyPoolFormState = {
   editingId: undefined,
@@ -210,12 +204,12 @@ export const ProxyPoolDialog: React.FC<ProxyPoolDialogProps> = ({
             <span className="font-medium" style={{ color: "var(--motehalo-text-primary)" }}>{t("aiWorkbench:proxyPool.platformDefaultTitle", { label })}</span>
             <span>{t("aiWorkbench:proxyPool.platformDefaultDesc")}</span>
           </div>
-          <select
+          <MoteHaloSelect
+            compact
             aria-label={t("aiWorkbench:proxyPool.platformDefaultTitle", { label })}
             value={currentDefaultVal}
-            onChange={(e) => void handleChangePlatformDefault(e.target.value)}
-            className="motehalo-focus-ring h-7 rounded-[7px] px-2 text-[11px] outline-none"
-            style={selectStyle}
+            onValueChange={(val) => void handleChangePlatformDefault(val)}
+            className="h-7 w-auto min-w-[148px] max-w-[260px] rounded-[7px] pl-2.5 pr-2 text-[11px]"
           >
             <option value="inherit">{t("aiWorkbench:proxyPool.inheritSystem")}</option>
             <option value="direct">{t("aiWorkbench:proxyPool.forceDirect")}</option>
@@ -224,7 +218,7 @@ export const ProxyPoolDialog: React.FC<ProxyPoolDialogProps> = ({
                 {p.name} ({p.displayEndpoint})
               </option>
             ))}
-          </select>
+          </MoteHaloSelect>
         </div>
 
         <div className="grid min-h-0 flex-1 grid-cols-1 gap-3 md:grid-cols-12">

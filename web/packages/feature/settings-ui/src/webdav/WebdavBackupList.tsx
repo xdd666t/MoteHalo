@@ -54,12 +54,12 @@ export const WebdavBackupList: React.FC<WebdavBackupListProps> = ({
       >
         <span>{t("settings:webdav.backupsTitle", { count: backups.length })}</span>
       </button>
-      <div className="flex shrink-0 items-center gap-3">
+      <div className="flex shrink-0 items-center gap-2">
         <button
           type="button"
           disabled={busy || loading}
           onClick={onRefresh}
-          className="inline-flex items-center gap-1 text-xs font-medium cursor-pointer hover:underline disabled:opacity-50"
+          className="inline-flex h-6 items-center justify-center gap-1 rounded px-1.5 text-xs font-medium leading-none cursor-pointer hover:underline disabled:opacity-50"
           style={{ color: "var(--motehalo-accent)" }}
         >
           <RefreshCw size={12} className={loading ? "animate-spin" : ""} />
@@ -69,7 +69,7 @@ export const WebdavBackupList: React.FC<WebdavBackupListProps> = ({
           type="button"
           onClick={onToggle}
           aria-label={open ? t("settings:webdav.collapseListAria") : t("settings:webdav.expandListAria")}
-          className="rounded p-0.5 cursor-pointer"
+          className="inline-flex h-6 w-6 items-center justify-center rounded cursor-pointer"
           style={{ color: "var(--motehalo-text-secondary)" }}
         >
           <ChevronDown size={15} className={open ? "rotate-180 transition-transform" : "transition-transform"} />

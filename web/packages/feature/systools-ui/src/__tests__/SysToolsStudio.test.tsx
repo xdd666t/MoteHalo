@@ -1,9 +1,14 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { AppEnvironmentProvider, type AppEnvironment } from "@motehalo/app-desktop-ipc";
+import { motehaloToast } from "@motehalo/core-design-system";
+import { setAppLocale } from "@motehalo/core-i18n";
 import { OperationTraceManager } from "@motehalo/core-persistence";
+import { FileUnlockerCore } from "../studios/FileUnlockerCore";
 import { FileUnlockerStudio } from "../studios/FileUnlockerStudio";
+import { HostsPanel, PortsPanel } from "../studios/PortsHostsEnvPanels";
 import { TaskbarMonitorStudio } from "../studios/TaskbarMonitorStudio";
+import { TaskbarPreviewStage } from "../studios/TaskbarPreviewStage";
 import { systoolsFeatureManifest } from "../manifest";
 
 function createMockEnv(callSpy: ReturnType<typeof vi.fn>): AppEnvironment {
@@ -353,5 +358,203 @@ describe("systools-ui", () => {
       expect(screen.getByText("菜单栏监控")).toBeTruthy();
       expect(screen.queryByTestId("systools-item-file-unlocker")).toBeNull();
     });
+  });
+
+  it("renders PortsPanel error state instead of empty state when RPC fails and recovers on retry", async () => {
+    let shouldFail = true;
+    const callSpy = vi.fn(async (method: string) => {
+      if (method === "systools.listPorts") {
+        if (shouldFail) {
+          throw new Error("netstat unavailable");
+        }
+        return {
+          ports: [
+            { protocol: "TCP", localAddr: "127.0.0.1:8080", port: 8080, state: "LISTENING", pid: 4242, processName: "demo.exe" },
+          ],
+        };
+      }
+      return {};
+    });
+
+    const env = createMockEnv(callSpy);
+    render(
+      <AppEnvironmentProvider value={env}>
+        <PortsPanel />
+      </AppEnvironmentProvider>,
+    );
+
+    const errState = await screen.findByTestId("ports-error-state");
+    expect(errState.textContent).toContain("netstat unavailable");
+    expect(screen.queryByText("当前未检测到监听中的端口")).toBeNull();
+
+    shouldFail = false;
+    fireEvent.click(screen.getByTestId("ports-retry-btn"));
+    await waitFor(() => {
+      expect(screen.getByText("demo.exe")).toBeTruthy();
+      expect(screen.getByText("4242")).toBeTruthy();
+    });
+  });
+
+  it("applies compact spacing in FileUnlockerCore so first locking row actions stay accessible", async () => {
+    const callSpy = vi.fn(async (method: string) => {
+      if (method === "systools.unlockerScan") {
+        return {
+          targetPath: "D:\\demo\\locked.txt",
+          exists: true,
+          isDir: false,
+          isReadOnly: false,
+          sizeBytes: 1024,
+          isElevated: false,
+          hasProtectedLocks: true,
+          scanDurationMs: 12,
+          processes: [
+            {
+              pid: 9001,
+              name: "app.exe",
+              exePath: "C:\\app.exe",
+              appType: "console",
+              handles: [{ handleValue: 1, objectPath: "D:\\demo\\locked.txt", accessMask: 1, canCloseDirectly: true }],
+              handleCount: 1,
+              canUnlockWithoutAdmin: true,
+              requiresAdmin: false,
+              isCriticalSystem: false,
+              isExplorer: false,
+              source: "nt",
+            },
+          ],
+        };
+      }
+      return {};
+    });
+
+    const env = createMockEnv(callSpy);
+    const { container } = render(
+      <AppEnvironmentProvider value={env}>
+        <FileUnlockerCore targetPath="D:\demo\locked.txt" onTargetPathChange={vi.fn()} compact autoScanOnMount />
+      </AppEnvironmentProvider>,
+    );
+
+    await waitFor(() => {
+      expect(screen.getByText("app.exe")).toBeTruthy();
+      expect(screen.getByRole("button", { name: "释放句柄" })).toBeTruthy();
+      expect(screen.getByRole("button", { name: "结束进程" })).toBeTruthy();
+    });
+    expect(container.firstElementChild?.className).toContain("gap-2");
+    expect(container.firstElementChild?.className).toContain("p-2.5");
+  });
+
+  it("uses singular '1 handle' in en-US, shares load-error toast id across panels, keeps Hosts path min-width, hides PID below lg, and avoids taskbar preview collisions", async () => {
+    const errSpy = vi.spyOn(motehaloToast, "error");
+    const callSpy = vi.fn(async (method: string) => {
+      if (method === "systools.listPorts") throw new Error("IPC 0x80070005 denied");
+      if (method === "systools.hostsSnapshot") throw new Error("IPC 0x80070005 denied");
+      if (method === "systools.unlockerScan") {
+        return {
+          targetPath: "D:\\demo\\one.txt",
+          exists: true,
+          isDir: false,
+          isReadOnly: false,
+          sizeBytes: 512,
+          isElevated: false,
+          hasProtectedLocks: false,
+          scanDurationMs: 5,
+          processes: [
+            {
+              pid: 7001,
+              name: "single.exe",
+              exePath: "C:\\single.exe",
+              appType: "console",
+              handles: [{ handleValue: 1, objectPath: "D:\\demo\\one.txt", accessMask: 1, canCloseDirectly: true }],
+              handleCount: 1,
+              canUnlockWithoutAdmin: true,
+              requiresAdmin: false,
+              isCriticalSystem: false,
+              isExplorer: false,
+              source: "nt",
+            },
+          ],
+        };
+      }
+      return {};
+    });
+
+    const env = createMockEnv(callSpy);
+    await setAppLocale("en-US");
+    try {
+      const { unmount: unmountPorts } = render(
+        <AppEnvironmentProvider value={env}>
+          <PortsPanel />
+        </AppEnvironmentProvider>,
+      );
+      const errState = await screen.findByTestId("ports-error-state");
+      expect(errState.innerHTML).toContain("break-words");
+      expect(errState.innerHTML).not.toContain("break-all");
+      expect(screen.getByRole("columnheader", { name: "PID" }).className).toContain("hidden");
+      expect(screen.getByRole("columnheader", { name: "PID" }).className).toContain("lg:table-cell");
+      unmountPorts();
+
+      const { unmount: unmountHosts } = render(
+        <AppEnvironmentProvider value={env}>
+          <HostsPanel />
+        </AppEnvironmentProvider>,
+      );
+      await waitFor(() => {
+        const loadCalls = errSpy.mock.calls.filter(([msg]) => msg === "IPC 0x80070005 denied");
+        expect(loadCalls.length).toBeGreaterThanOrEqual(2);
+        const ids = loadCalls.map(([, opts]) => opts?.id);
+        expect(new Set(ids).size).toBe(1);
+        expect(ids[0]).toBe("systools-load-error:IPC 0x80070005 denied");
+      });
+      expect(document.body.innerHTML).toContain("sm:min-w-[160px]");
+      unmountHosts();
+
+      const { unmount: unmountUnlocker } = render(
+        <AppEnvironmentProvider value={env}>
+          <FileUnlockerCore targetPath="D:\demo\one.txt" onTargetPathChange={vi.fn()} compact autoScanOnMount />
+        </AppEnvironmentProvider>,
+      );
+      await waitFor(() => expect(screen.getByText("1 handle")).toBeTruthy());
+      expect(screen.queryByText("1 handles")).toBeNull();
+      unmountUnlocker();
+
+      const { unmount: unmountPreview } = render(
+        <TaskbarPreviewStage
+          config={{
+            enabled: true,
+            style: "trio",
+            dock: "tray-left",
+            theme: "auto",
+            unit: "bytes",
+            adapterName: "",
+            offsetX: 10,
+            floatX: 0,
+            floatY: 0,
+            locked: false,
+            clickThrough: false,
+            hideOnFullscreen: true,
+            autoStart: true,
+          }}
+          sample={{ uploadBps: 1024, downloadBps: 2048, cpuPercent: 12, memPercent: 45, memUsedMb: 4096, memTotalMb: 8192, adapterName: "WLAN", timestampMs: 1 }}
+          aiQuota={{ platforms: [], updatedAt: 0 }}
+          backdrop="cool"
+          onChangeBackdrop={vi.fn()}
+        />,
+      );
+      const bar = screen.getByTestId("taskbar-preview-bar");
+      expect(bar.className).not.toContain("justify-between");
+      const icons = screen.getByTestId("taskbar-preview-icons");
+      expect(icons.className).toContain("hidden");
+      expect(icons.className).toContain("lg:flex");
+      const iconChildren = Array.from(icons.children);
+      expect(iconChildren.length).toBe(4);
+      expect(iconChildren[2].className).toContain("2xl:flex");
+      expect(iconChildren[3].className).toContain("2xl:flex");
+      const capsule = screen.getByTestId("taskbar-capsule-preview");
+      expect(capsule.className).toContain("shrink-0");
+      unmountPreview();
+    } finally {
+      errSpy.mockRestore();
+      await setAppLocale("zh-CN");
+    }
   });
 });

@@ -129,7 +129,7 @@ export const codexDegradeZhCN = {
     closeKeepPill: "关闭弹窗并保留左下角浮窗",
     closePlain: "关闭弹窗",
     footerSummary: "已选 {{count}} 个 OAuth 账号 · 预计 {{calls}} 次调用 · 并发 {{concurrency}}",
-    footerEmpty: "请从右侧勾选至少 1 个待测 OAuth 账号",
+    footerEmpty: "请勾选至少 1 个待测 OAuth 账号",
     cliReadyBadge: "CLI v{{version}}",
     cliReadyLabel: "CLI 就绪",
     cliUpdateBadge: "可升级 v{{version}}",
@@ -172,7 +172,7 @@ export const codexDegradeZhCN = {
     noMatches: "没有匹配的账号，请调整筛选词",
     pendingRefresh: "待刷新",
     dupIdTitle: "用于区分同名同工作区的账号",
-    note: "每次检测经隔离沙盒发送 1 次提示词（ModelTrace 为 3 轮），仅消耗少量常规额度。",
+    note: "隔离沙盒单次发 1 条提示词（ModelTrace 3 轮），仅耗少量额度。",
   },
   setup: {
     catAll: "全部题库",

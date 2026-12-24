@@ -1,6 +1,6 @@
 import "../locales/zh-CN";
 import React, { useEffect, useState } from "react";
-import { Activity, Plus, Save, Trash2 } from "lucide-react";
+import { Activity, Pencil, Plus, Save, Trash2 } from "lucide-react";
 import { t, useAppLocale } from "@motehalo/core-i18n";
 import {
   MoteHaloBadge,
@@ -9,6 +9,7 @@ import {
   MoteHaloDialogFrame,
   MoteHaloInput,
   MoteHaloSelect,
+  MoteHaloSwitch,
 } from "@motehalo/core-design-system";
 import { FreebiesStoreContext } from "../store/freebiesStore";
 import { formatShortTime, type PolicyConfig, type ProxyView } from "../types";
@@ -32,6 +33,7 @@ export const PolicyProxyStudio: React.FC = () => {
   const [pPort, setPPort] = useState("7890");
   const [pUser, setPUser] = useState("");
   const [pPass, setPPass] = useState("");
+  const [pEnabled, setPEnabled] = useState(true);
 
   useEffect(() => {
     if (snapshot?.policy) {
@@ -55,6 +57,19 @@ export const PolicyProxyStudio: React.FC = () => {
     setPPort("7890");
     setPUser("");
     setPPass("");
+    setPEnabled(true);
+    setProxyDialogOpen(true);
+  };
+
+  const openEditProxy = (proxy: ProxyView) => {
+    setEditingProxy(proxy);
+    setPName(proxy.name);
+    setPScheme(proxy.scheme || "http");
+    setPHost(proxy.host);
+    setPPort(String(proxy.port));
+    setPUser(proxy.username ?? "");
+    setPPass("");
+    setPEnabled(proxy.enabled);
     setProxyDialogOpen(true);
   };
 
@@ -67,7 +82,7 @@ export const PolicyProxyStudio: React.FC = () => {
       port: Number(pPort) || 0,
       username: pUser.trim(),
       password: pPass || undefined,
-      enabled: true,
+      enabled: pEnabled,
     });
     if (ok) setProxyDialogOpen(false);
   };
@@ -146,30 +161,66 @@ export const PolicyProxyStudio: React.FC = () => {
           <div className="mt-3 flex flex-col gap-2">
             {(snapshot?.proxies ?? []).map((p) => {
               const busy = Boolean(busyProxyIds[p.id]);
+              const endpoint = `${p.host}:${p.port}`;
               return (
                 <div
                   key={p.id}
-                  className="flex flex-wrap items-center justify-between gap-2 rounded-[10px] px-3 py-2.5 text-xs"
+                  data-testid={`freebies-proxy-row-${p.id}`}
+                  data-disabled={p.enabled ? undefined : "true"}
+                  className={`flex flex-wrap items-start justify-between gap-2.5 rounded-[10px] px-3 py-2.5 text-xs ${p.enabled ? "" : "opacity-65"}`}
                   style={{ backgroundColor: "var(--motehalo-surface-subtle)", border: "1px solid var(--motehalo-border)" }}
                 >
-                  <div className="min-w-0 flex-1">
-                    <div className="flex items-center gap-2">
-                      <span className="font-semibold">{p.name}</span>
-                      <MoteHaloBadge tone="neutral">{(p.scheme || "http").toUpperCase()}</MoteHaloBadge>
-                      <span className="font-mono text-[11px]" style={{ color: "var(--motehalo-text-secondary)" }}>
-                        {p.host}:{p.port}
+                  <div className="flex min-w-0 flex-1 flex-col gap-1">
+                    <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
+                      <span className="min-w-0 truncate font-semibold" title={p.name}>
+                        {p.name}
                       </span>
-                      {p.hasPassword && <MoteHaloBadge tone="accent">{t("freebies:policy.authEncrypted")}</MoteHaloBadge>}
-                      {(p.lastLatencyMs ?? 0) > 0 && !p.lastError && (
-                        <MoteHaloBadge tone="success">{p.lastLatencyMs}ms</MoteHaloBadge>
+                      <MoteHaloBadge tone="neutral" className="shrink-0 whitespace-nowrap">
+                        {(p.scheme || "http").toUpperCase()}
+                      </MoteHaloBadge>
+                      {!p.enabled && (
+                        <MoteHaloBadge tone="neutral" className="shrink-0 whitespace-nowrap">
+                          {t("freebies:policy.disabledBadge")}
+                        </MoteHaloBadge>
                       )}
-                      {p.lastError && <MoteHaloBadge tone="danger">{p.lastError}</MoteHaloBadge>}
+                      {p.hasPassword && (
+                        <MoteHaloBadge tone="accent" className="shrink-0 whitespace-nowrap">
+                          {t("freebies:policy.authEncrypted")}
+                        </MoteHaloBadge>
+                      )}
+                      {(p.lastLatencyMs ?? 0) > 0 && !p.lastError && (
+                        <MoteHaloBadge tone="success" className="shrink-0 whitespace-nowrap">
+                          {p.lastLatencyMs}ms
+                        </MoteHaloBadge>
+                      )}
                     </div>
-                    <div className="mt-0.5 text-[11px]" style={{ color: "var(--motehalo-text-tertiary)" }}>
-                      {t("freebies:policy.lastTested", { time: formatShortTime(p.lastTestAt) })}
+                    <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-0.5 text-[11px]">
+                      <span
+                        className="min-w-0 truncate font-mono"
+                        title={endpoint}
+                        style={{ color: "var(--motehalo-text-secondary)" }}
+                      >
+                        {endpoint}
+                      </span>
+                      <span className="shrink-0 whitespace-nowrap" style={{ color: "var(--motehalo-text-tertiary)" }}>
+                        {t("freebies:policy.lastTested", { time: formatShortTime(p.lastTestAt) })}
+                      </span>
                     </div>
+                    {p.lastError && (
+                      <div
+                        data-testid={`freebies-proxy-error-${p.id}`}
+                        title={p.lastError}
+                        className="line-clamp-2 w-full min-w-0 break-words rounded-[7px] px-2 py-1 text-[11px] leading-4"
+                        style={{
+                          backgroundColor: "var(--motehalo-danger-soft)",
+                          color: "var(--motehalo-danger)",
+                        }}
+                      >
+                        {p.lastError}
+                      </div>
+                    )}
                   </div>
-                  <div className="flex items-center gap-1.5">
+                  <div className="flex shrink-0 items-center gap-1">
                     <MoteHaloButton
                       size="sm"
                       variant="secondary"
@@ -182,6 +233,18 @@ export const PolicyProxyStudio: React.FC = () => {
                     <MoteHaloButton
                       size="sm"
                       variant="ghost"
+                      className="px-2"
+                      aria-label={t("freebies:policy.editProxyAria", { name: p.name })}
+                      title={t("freebies:policy.editProxy")}
+                      onClick={() => openEditProxy(p)}
+                    >
+                      <Pencil size={13} />
+                    </MoteHaloButton>
+                    <MoteHaloButton
+                      size="sm"
+                      variant="ghost"
+                      className="px-2"
+                      aria-label={t("freebies:policy.deleteProxyAria", { name: p.name })}
                       style={{ color: "var(--motehalo-danger)" }}
                       onClick={() => void deleteProxy(p.id)}
                     >
@@ -198,7 +261,7 @@ export const PolicyProxyStudio: React.FC = () => {
       <MoteHaloDialogFrame
         open={proxyDialogOpen}
         onClose={() => setProxyDialogOpen(false)}
-        title={t("freebies:policy.dialogTitle")}
+        title={t(editingProxy ? "freebies:policy.editDialogTitle" : "freebies:policy.dialogTitle")}
         size="sm"
         footer={
           <>
@@ -231,6 +294,16 @@ export const PolicyProxyStudio: React.FC = () => {
             <MoteHaloInput value={pUser} onChange={(e) => setPUser(e.target.value)} placeholder={t("freebies:policy.userPlaceholder")} />
             <MoteHaloInput type="password" value={pPass} onChange={(e) => setPPass(e.target.value)} placeholder={t("freebies:policy.passPlaceholder")} />
           </div>
+          {editingProxy && (
+            <div className="flex items-center justify-between pt-1">
+              <span style={{ color: "var(--motehalo-text-secondary)" }}>{t("freebies:policy.enabledLabel")}</span>
+              <MoteHaloSwitch
+                checked={pEnabled}
+                ariaLabel={t("freebies:policy.enabledLabel")}
+                onChange={setPEnabled}
+              />
+            </div>
+          )}
         </div>
       </MoteHaloDialogFrame>
     </div>

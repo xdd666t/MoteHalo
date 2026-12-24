@@ -1,10 +1,11 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { AppEnvironmentProvider, type BackendClient } from "@motehalo/app-desktop-ipc";
 import type { OperationTraceManager } from "@motehalo/core-persistence";
 import type { OverviewSnapshot } from "@motehalo/ai-sdk";
 import { AIRuntimeProvider } from "@motehalo/ai-workbench";
 import { AIOverviewPage } from "../AIOverviewPage";
+import { buildOverviewSearchRows } from "../overviewSearchRows";
 
 afterEach(cleanup);
 
@@ -336,7 +337,9 @@ describe("AIOverviewPage (data-driven zero platform hardcode)", () => {
       expect(callMock.mock.calls.some(([m]) => m === "ai.refreshAll")).toBe(true);
     });
 
-    fireEvent.click(screen.getByRole("button", { name: /Alpha 全签/ }));
+    expect(screen.getByTestId("ai-overview-checkin-menu").textContent).toContain("签到 0/1");
+    fireEvent.click(screen.getByTestId("ai-overview-checkin-menu"));
+    fireEvent.click(screen.getByTestId("ai-checkin-all-alpha"));
     await waitFor(() => {
       expect(callMock.mock.calls.some(([m]) => m === "ai.performCheckinAll")).toBe(true);
     });
@@ -459,7 +462,84 @@ describe("AIOverviewPage (data-driven zero platform hardcode)", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "确认重启" }));
     await waitFor(() => {
-      expect(callMock).toHaveBeenCalledWith("ai.restartClient", { platform: "alpha" });
+      expect(callMock.mock.calls.some(([m, p]) => m === "ai.restartClient" && (p as { platform?: string })?.platform === "alpha")).toBe(true);
     });
+  });
+
+  it("prioritizes quota valueText over resetHint and deduplicates resetHint in overview search rows", () => {
+    const richOverview: OverviewSnapshot = {
+      ...MOCK_OVERVIEW,
+      platforms: [
+        {
+          ...MOCK_OVERVIEW.platforms[0]!,
+          accounts: [
+            {
+              ...MOCK_OVERVIEW.platforms[0]!.accounts[0]!,
+              resetHint: "5h 92% · 7d 68%",
+              quotaChips: [
+                { label: "5h", percentage: 92, valueText: "92%", resetHint: "4h32m" },
+                { label: "7d", percentage: 68, valueText: "68%", resetHint: "2d" },
+              ],
+            },
+          ],
+        },
+      ],
+    };
+    const rows = buildOverviewSearchRows(richOverview, "alice", new Map(), false, true);
+    expect(rows).toHaveLength(1);
+    expect(rows[0]!.quotaSummary).toBe("5h 92% · 7d 68%");
+    expect(rows[0]!.resetHint).toBeUndefined();
+  });
+
+  it("renders concise card footer text on dashboard overview cards", async () => {
+    const { backend } = createBackend();
+    render(
+      <AppEnvironmentProvider value={{ backend, traceManager: createStatefulTraceManager() }}>
+        <AIRuntimeProvider>
+          <AIOverviewPage />
+        </AIRuntimeProvider>
+      </AppEnvironmentProvider>,
+    );
+    const enterBtn = await screen.findByTestId("overview-enter-alpha");
+    expect(enterBtn.textContent).toBe("进入工作台");
+  });
+
+  it("shows a single primary add entry and neutral not-added badge on empty platform cards", async () => {
+    const emptyOverview: OverviewSnapshot = {
+      ...MOCK_OVERVIEW,
+      totalAccounts: 0,
+      healthyAccounts: 0,
+      abnormalAccounts: 0,
+      platforms: [
+        {
+          ...MOCK_OVERVIEW.platforms[0]!,
+          activeAccountId: "",
+          summary: { platform: "alpha", total: 0, healthy: 0, abnormal: 0 },
+          client: {
+            platform: "alpha",
+            displayName: "Alpha AI",
+            detected: true,
+            running: false,
+            clientExeExists: true,
+            diskMatched: true,
+          },
+          accounts: [],
+        },
+      ],
+    };
+    const { backend } = createBackend(emptyOverview);
+    render(
+      <AppEnvironmentProvider value={{ backend, traceManager: createStatefulTraceManager() }}>
+        <AIRuntimeProvider>
+          <AIOverviewPage />
+        </AIRuntimeProvider>
+      </AppEnvironmentProvider>,
+    );
+
+    const card = await screen.findByTestId("overview-card-alpha");
+    expect(card.textContent).toContain("未添加");
+    expect(card.textContent).not.toContain("已对账");
+    expect(within(card).getByRole("button", { name: "导入 / 添加" })).toBeTruthy();
+    expect(within(card).queryByRole("button", { name: "+ 添加" })).toBeNull();
   });
 });

@@ -30,19 +30,25 @@ export function buildOverviewSearchRows(
       { activeAccountId: card.activeAccountId, currentFirst },
     );
     for (const acc of filtered) {
-      const chips = (acc.quotaChips ?? []).map((c) => ({
-        label: c.label,
-        pct: c.percentage,
-        hint: c.resetHint ?? c.valueText,
-        tooltip: c.tooltip,
-      }));
+      const chips = (acc.quotaChips ?? []).map((c) => {
+        const displayValue = c.valueText?.trim() || `${Math.round(c.percentage)}%`;
+        return {
+          label: c.label,
+          pct: c.percentage,
+          hint: displayValue,
+          tooltip: c.tooltip,
+        };
+      });
       const summary =
         chips.length > 0
           ? chips
               .slice(0, 2)
-              .map((c) => `${c.label} ${c.hint || `${Math.round(c.pct)}%`}`)
+              .map((c) => `${c.label} ${c.hint}`)
               .join(" · ")
           : acc.primaryMetric || (acc.score >= 0 ? `${Math.round(acc.score)}%` : t("aiOverview:dashboard.pendingRefresh"));
+      const rawResetHint = acc.resetHint?.trim() || "";
+      const dedupedResetHint =
+        rawResetHint && !summary.includes(rawResetHint) ? rawResetHint : undefined;
       const tooltips = (acc.quotaChips ?? [])
         .map((c) => (c.tooltip ? `${c.label}: ${c.tooltip}` : ""))
         .filter(Boolean)
@@ -70,7 +76,7 @@ export function buildOverviewSearchRows(
                 : undefined,
         primaryMetric: acc.primaryMetric,
         secondaryMetric: acc.secondaryMetric,
-        resetHint: acc.resetHint,
+        resetHint: dedupedResetHint,
         statusWarn: acc.statusWarning,
         statusWarning: acc.statusWarning,
         chips,

@@ -3,7 +3,7 @@ import React, { useMemo, useState } from "react";
 import { Activity, CheckSquare, Loader2, RefreshCw, Search, Sliders, Square, Wand2 } from "lucide-react";
 import { useTraceString } from "@motehalo/app-desktop-ipc";
 import { maskIdentity, quotaTone, useAIStore } from "@motehalo/ai-sdk";
-import { MoteHaloBadge, MoteHaloButton, MoteHaloIconButton, MoteHaloInput, MoteHaloPopover, MoteHaloProgressBar, MoteHaloSwitch, showMoteHaloToast } from "@motehalo/core-design-system";
+import { MoteHaloBadge, MoteHaloButton, MoteHaloIconButton, MoteHaloInput, MoteHaloPopover, MoteHaloProgressBar, MoteHaloSelect, MoteHaloSwitch, showMoteHaloToast } from "@motehalo/core-design-system";
 import { getAppLocale, t, useAppLocale } from "@motehalo/core-i18n";
 import { CODEXTraceKeys as K } from "../../generated/traceKeys";
 import { formatCompactTokens, formatUsd, type CodexRevProxyPoolAccount, type CodexRevProxySnapshot, type PoolPolicy } from "../types";
@@ -222,11 +222,13 @@ export const CodexRevProxyPoolTab: React.FC<CodexRevProxyPoolTabProps> = ({
           {isAuto && (
             <>
               {groups.length > 0 && (
-                <select
+                <MoteHaloSelect
+                  compact
                   aria-label={t("codex:revproxy.tabs.pool.autoGroupAria")}
                   value={pol.includeGroups?.[0] ?? ""}
-                  onChange={(e) => patchPolicy({ includeGroups: e.target.value ? [e.target.value] : [] })}
-                  className="rp-select max-w-32"
+                  onValueChange={(val) => patchPolicy({ includeGroups: val ? [val] : [] })}
+                  style={{ backgroundColor: "var(--motehalo-surface)" }}
+                  className="h-[30px] w-auto min-w-[100px] max-w-32 rounded-[8px] pl-2.5 pr-2 text-xs"
                 >
                   <option value="">{t("codex:revproxy.tabs.pool.allGroups")}</option>
                   {groups.map((g) => (
@@ -234,14 +236,16 @@ export const CodexRevProxyPoolTab: React.FC<CodexRevProxyPoolTabProps> = ({
                       {t("codex:revproxy.tabs.pool.groupPrefix", { g })}
                     </option>
                   ))}
-                </select>
+                </MoteHaloSelect>
               )}
               {plans.length > 0 && (
-                <select
+                <MoteHaloSelect
+                  compact
                   aria-label={t("codex:revproxy.tabs.pool.autoPlanAria")}
                   value={pol.includePlans?.[0] ?? ""}
-                  onChange={(e) => patchPolicy({ includePlans: e.target.value ? [e.target.value] : [] })}
-                  className="rp-select max-w-32"
+                  onValueChange={(val) => patchPolicy({ includePlans: val ? [val] : [] })}
+                  style={{ backgroundColor: "var(--motehalo-surface)" }}
+                  className="h-[30px] w-auto min-w-[100px] max-w-32 rounded-[8px] pl-2.5 pr-2 text-xs"
                 >
                   <option value="">{t("codex:revproxy.tabs.pool.allPlans")}</option>
                   {plans.map((p) => (
@@ -249,7 +253,7 @@ export const CodexRevProxyPoolTab: React.FC<CodexRevProxyPoolTabProps> = ({
                       {t("codex:revproxy.tabs.pool.planPrefix", { p })}
                     </option>
                   ))}
-                </select>
+                </MoteHaloSelect>
               )}
               <div className="flex items-center gap-1.5 text-[11px]" style={{ color: "var(--motehalo-text-secondary)" }}>
                 <span>{t("codex:revproxy.tabs.pool.autoIsolate")}</span>
@@ -332,14 +336,21 @@ export const CodexRevProxyPoolTab: React.FC<CodexRevProxyPoolTabProps> = ({
           </button>
         ))}
         {groups.length > 0 && (
-          <select aria-label={t("codex:revproxy.tabs.pool.groupFilterAria")} value={group} onChange={(e) => setGroup(e.target.value)} className="rp-select max-w-36">
+          <MoteHaloSelect
+            compact
+            aria-label={t("codex:revproxy.tabs.pool.groupFilterAria")}
+            value={group}
+            onValueChange={setGroup}
+            style={{ backgroundColor: "var(--motehalo-surface)" }}
+            className="h-[30px] w-auto min-w-[100px] max-w-36 rounded-[8px] pl-2.5 pr-2 text-xs"
+          >
             <option value="">{t("codex:revproxy.tabs.pool.allGroups")}</option>
             {groups.map((id) => (
               <option key={id} value={id}>
                 {id}
               </option>
             ))}
-          </select>
+          </MoteHaloSelect>
         )}
       </div>
 

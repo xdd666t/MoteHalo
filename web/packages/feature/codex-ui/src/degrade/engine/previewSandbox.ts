@@ -69,12 +69,12 @@ const SANDBOX_FIT_SCRIPT = `(() => {
 
     docEl.style.setProperty('overflow', 'hidden', 'important');
     const { rawW, rawH } = measureNaturalSize(docEl, body);
-    if (rawW <= vw + 1 && rawH <= vh + 1) {
+    if (rawW <= vw - 2 && rawH <= vh - 2) {
       restoreStyles(docEl, origStyles);
       return;
     }
 
-    const scale = Math.max(MIN_SCALE, Math.min(1, vw / rawW, vh / rawH));
+    const scale = Math.max(MIN_SCALE, Math.min(1, ((vw - 4) / rawW) * 0.96, ((vh - 4) / rawH) * 0.96));
     const tx = Math.max(0, (vw - rawW * scale) / 2);
     const ty = Math.max(0, (vh - rawH * scale) / 2);
 
@@ -108,9 +108,39 @@ const SANDBOX_FIT_SCRIPT = `(() => {
   }
 })();`;
 
+const DOCTYPE_PREFIX_RE = /^(\uFEFF?\s*<!doctype\b[^>]*>)/i;
+const HEAD_OPEN_RE = /<head\b[^>]*>/i;
+const HTML_OPEN_RE = /<html\b[^>]*>/i;
+
+function findTopLevelTagEnd(source: string, tagRe: RegExp): number {
+  const match = tagRe.exec(source);
+  if (!match || match.index === undefined) return -1;
+  const before = source.slice(0, match.index);
+  if (/<(script|style|body)\b/i.test(before)) return -1;
+  const lastOpenComment = before.lastIndexOf("<!--");
+  if (lastOpenComment >= 0 && before.indexOf("-->", lastOpenComment) < 0) return -1;
+  return match.index + match[0].length;
+}
+
 export function buildDegradeSandboxDocument(html: string, options?: DegradeSandboxOptions): string {
   const fitScript = options?.fitToViewport ? `<script>${SANDBOX_FIT_SCRIPT}</script>` : "";
-  return `<meta http-equiv="Content-Security-Policy" content="${SANDBOX_CSP}"><meta name="referrer" content="no-referrer"><script>${SANDBOX_LOCKDOWN}</script>${fitScript}${html}`;
+  const injection = `<meta http-equiv="Content-Security-Policy" content="${SANDBOX_CSP}"><meta name="referrer" content="no-referrer"><script>${SANDBOX_LOCKDOWN}</script>${fitScript}`;
+  // 严格保持 <!doctype ...> 位于文档最首部，防止浏览器退回 Quirks Mode 破坏 100vh/flex 居中布局
+  const doctypeMatch = html.match(DOCTYPE_PREFIX_RE);
+  const doctypePrefix = doctypeMatch ? doctypeMatch[1]! : "";
+  const rest = doctypePrefix ? html.slice(doctypePrefix.length) : html;
+
+  const headEnd = findTopLevelTagEnd(rest, HEAD_OPEN_RE);
+  if (headEnd >= 0) {
+    return `${doctypePrefix}${rest.slice(0, headEnd)}${injection}${rest.slice(headEnd)}`;
+  }
+
+  const htmlEnd = findTopLevelTagEnd(rest, HTML_OPEN_RE);
+  if (htmlEnd >= 0) {
+    return `${doctypePrefix}${rest.slice(0, htmlEnd)}${injection}${rest.slice(htmlEnd)}`;
+  }
+
+  return `${doctypePrefix}${injection}${rest}`;
 }
 
 export function downloadDegradeHtmlFile(filename: string, html: string): void {

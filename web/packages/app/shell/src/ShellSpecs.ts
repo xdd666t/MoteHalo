@@ -186,8 +186,8 @@ export const ShellFooterPixelSpec = {
 } as const;
 
 export function formatShellVersion(version: string): string {
-  const clean = version.trim().replace(/^[vV]/, "") || "0.1.0";
-  return `V${clean}`;
+  const clean = version.trim().replace(/^[vV]/, "");
+  return clean ? `V${clean}` : "—";
 }
 
 /**

@@ -14,6 +14,15 @@ export interface BackupLocalSectionProps {
   readonly onRestored?: () => Promise<void> | void;
 }
 
+function formatMiddleTruncatePath(rawPath: string, head = 14, tail = 16): string {
+  if (!rawPath) return "--";
+  if (rawPath.length <= head + tail + 3) return rawPath;
+  const sepIdx = Math.max(rawPath.lastIndexOf("\\"), rawPath.lastIndexOf("/"));
+  const safeTail = sepIdx >= 0 && rawPath.length - sepIdx <= tail + 6 ? rawPath.slice(sepIdx) : rawPath.slice(-tail);
+  const maxHead = Math.max(8, Math.min(head, rawPath.length - safeTail.length - 3));
+  return `${rawPath.slice(0, maxHead)}…${safeTail}`;
+}
+
 export const BackupLocalSection: React.FC<BackupLocalSectionProps> = ({
   dataDir,
   enginesDir,
@@ -116,9 +125,9 @@ export const BackupLocalSection: React.FC<BackupLocalSectionProps> = ({
         <div className="text-[14px] font-semibold">{t("settings:localBackup.dirsTitle")}</div>
         <div className="grid gap-2.5 text-xs sm:grid-cols-3">
           {[
-            { label: t("settings:localBackup.dataDir"), path: dataDir },
-            { label: t("settings:localBackup.enginesDir"), path: enginesDir },
-            { label: t("settings:localBackup.backupsDir"), path: backupsDir },
+            { key: "data", label: t("settings:localBackup.dataDir"), path: dataDir },
+            { key: "engines", label: t("settings:localBackup.enginesDir"), path: enginesDir },
+            { key: "backups", label: t("settings:localBackup.backupsDir"), path: backupsDir },
           ].map((row) => (
             <div
               key={row.label}
@@ -126,8 +135,12 @@ export const BackupLocalSection: React.FC<BackupLocalSectionProps> = ({
               style={{ backgroundColor: "var(--motehalo-surface-subtle)" }}
             >
               <span style={{ color: "var(--motehalo-text-tertiary)" }}>{row.label}</span>
-              <span className="truncate font-mono text-[11px]" title={row.path}>
-                {row.path || "--"}
+              <span
+                className="block min-w-0 truncate font-mono text-[11px]"
+                title={row.path}
+                data-testid={`local-backup-dir-${row.key}`}
+              >
+                {formatMiddleTruncatePath(row.path)}
               </span>
               <MoteHaloButton
                 size="sm"
@@ -158,7 +171,7 @@ export const BackupLocalSection: React.FC<BackupLocalSectionProps> = ({
           {t("settings:localBackup.exportDesc")}
         </p>
         <div className="flex flex-wrap items-center gap-2">
-          <div className="min-w-[240px] flex-1">
+          <div className="min-w-[200px] flex-1">
             <MoteHaloInput
               type="password"
               value={backupPassphrase}
@@ -172,12 +185,25 @@ export const BackupLocalSection: React.FC<BackupLocalSectionProps> = ({
               placeholder={t("settings:localBackup.exportPassPlaceholder")}
             />
           </div>
-          <MoteHaloButton variant="primary" disabled={exportBusy} icon={<Download size={14} />} onClick={() => void handleExportBackup(true)}>
-            {exportBusy ? t("settings:localBackup.exportingBtn") : t("settings:localBackup.exportEncryptedBtn")}
-          </MoteHaloButton>
-          <MoteHaloButton variant="secondary" disabled={exportBusy} onClick={() => void handleExportBackup(false)}>
-            {t("settings:localBackup.exportPlainBtn")}
-          </MoteHaloButton>
+          <div className="flex shrink-0 flex-wrap items-center gap-2">
+            <MoteHaloButton
+              variant="primary"
+              className="whitespace-nowrap"
+              disabled={exportBusy}
+              icon={<Download size={14} />}
+              onClick={() => void handleExportBackup(true)}
+            >
+              {exportBusy ? t("settings:localBackup.exportingBtn") : t("settings:localBackup.exportEncryptedBtn")}
+            </MoteHaloButton>
+            <MoteHaloButton
+              variant="secondary"
+              className="whitespace-nowrap"
+              disabled={exportBusy}
+              onClick={() => void handleExportBackup(false)}
+            >
+              {t("settings:localBackup.exportPlainBtn")}
+            </MoteHaloButton>
+          </div>
         </div>
         {lastBackupResult && (
           <div
@@ -198,7 +224,7 @@ export const BackupLocalSection: React.FC<BackupLocalSectionProps> = ({
           <span className="text-[14px] font-semibold">{t("settings:localBackup.importTitle")}</span>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <div className="min-w-[240px] flex-1">
+          <div className="min-w-[200px] flex-1">
             <MoteHaloInput
               value={importPath}
               onChange={(e) => {
@@ -216,28 +242,36 @@ export const BackupLocalSection: React.FC<BackupLocalSectionProps> = ({
               placeholder={t("settings:localBackup.importPathPlaceholder")}
             />
           </div>
-          <MoteHaloButton
-            variant="secondary"
-            icon={<FolderOpen size={13} />}
-            onClick={async () => {
-              try {
-                const res = await env.backend.call("host.pickFile", { title: t("settings:localBackup.pickBackupTitle") });
-                if (res.path) {
-                  setImportPath(res.path);
-                  setImportPass("");
-                  setImportError(null);
-                  void handlePreviewBackup(res.path, false);
+          <div className="flex shrink-0 items-center gap-2">
+            <MoteHaloButton
+              variant="secondary"
+              className="whitespace-nowrap"
+              icon={<FolderOpen size={13} />}
+              onClick={async () => {
+                try {
+                  const res = await env.backend.call("host.pickFile", { title: t("settings:localBackup.pickBackupTitle") });
+                  if (res.path) {
+                    setImportPath(res.path);
+                    setImportPass("");
+                    setImportError(null);
+                    void handlePreviewBackup(res.path, false);
+                  }
+                } catch (err) {
+                  showMoteHaloToast(err instanceof Error ? err.message : t("settings:localBackup.pickBackupFailed"));
                 }
-              } catch (err) {
-                showMoteHaloToast(err instanceof Error ? err.message : t("settings:localBackup.pickBackupFailed"));
-              }
-            }}
-          >
-            {t("settings:localBackup.pickBackupBtn")}
-          </MoteHaloButton>
-          <MoteHaloButton variant="secondary" disabled={importBusy || !importPath.trim()} onClick={() => void handlePreviewBackup(undefined, false)}>
-            {t("settings:localBackup.verifyPreviewBtn")}
-          </MoteHaloButton>
+              }}
+            >
+              {t("settings:localBackup.pickBackupBtn")}
+            </MoteHaloButton>
+            <MoteHaloButton
+              variant="secondary"
+              className="whitespace-nowrap"
+              disabled={importBusy || !importPath.trim()}
+              onClick={() => void handlePreviewBackup(undefined, false)}
+            >
+              {t("settings:localBackup.verifyPreviewBtn")}
+            </MoteHaloButton>
+          </div>
         </div>
 
         {importPreview?.needsPassword && (

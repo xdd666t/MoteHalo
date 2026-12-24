@@ -9,7 +9,7 @@ import {
   Sparkles,
   XCircle,
 } from "lucide-react";
-import { MoteHaloBadge, MoteHaloButton, MoteHaloInput, MoteHaloSwitch } from "@motehalo/core-design-system";
+import { MoteHaloBadge, MoteHaloButton, MoteHaloInput, MoteHaloSelect, MoteHaloSwitch } from "@motehalo/core-design-system";
 import { t, useAppLocale } from "@motehalo/core-i18n";
 import type {
   DeviceFingerprintProfile,
@@ -187,6 +187,14 @@ export const AccountMetaNetworkSection: React.FC<AccountMetaNetworkSectionProps>
   const selectedFp = fingerprintSelect
     ? fingerprintProfiles.find((fp) => fp.id === fingerprintSelect)
     : undefined;
+  const selectedProxy = proxyDraft.profileId
+    ? proxyProfiles.find((p) => p.id === proxyDraft.profileId)
+    : undefined;
+  const formatProxyLabel = (p: ProxyProfileView) => {
+    const latency = p.lastProbe?.reachable ? ` · ${p.lastProbe.latencyMs}ms` : "";
+    const country = p.expectedCountry ? ` [${p.expectedCountry}]` : "";
+    return `${p.name}${country}${latency} — ${p.displayEndpoint}`;
+  };
   const showProxyAdvanced = proxyDraft.mode === "profile" || proxyDraft.mode === "custom";
 
   return (
@@ -221,20 +229,22 @@ export const AccountMetaNetworkSection: React.FC<AccountMetaNetworkSectionProps>
             <label htmlFor="meta-proxy-mode" className="mb-1 block text-[10.5px]" style={{ color: "var(--motehalo-text-secondary)" }}>
               {t("aiWorkbench:meta.proxyModeLabel")}
             </label>
-            <select
+            <MoteHaloSelect
+              compact
               id="meta-proxy-mode"
               aria-label={t("aiWorkbench:meta.proxyModeLabel")}
               disabled={disabled}
               value={proxyDraft.mode}
-              onChange={(e) => handleModeChange(e.target.value as AccountProxyMode)}
-              className="motehalo-focus-ring h-8 w-full rounded-[8px] px-2.5 text-[11.5px] outline-none"
+              onValueChange={(v) => handleModeChange(v as AccountProxyMode)}
+              className="h-8 rounded-[8px] px-2.5 text-[11.5px]"
               style={selectStyle}
-            >
-              <option value="inherit">{t("aiWorkbench:meta.proxyInherit")}</option>
-              <option value="direct">{t("aiWorkbench:meta.proxyDirect")}</option>
-              <option value="profile">{t("aiWorkbench:meta.proxyProfile")}</option>
-              <option value="custom">{t("aiWorkbench:meta.proxyCustom")}</option>
-            </select>
+              options={[
+                { value: "inherit", label: t("aiWorkbench:meta.proxyInherit") },
+                { value: "direct", label: t("aiWorkbench:meta.proxyDirect") },
+                { value: "profile", label: t("aiWorkbench:meta.proxyProfile") },
+                { value: "custom", label: t("aiWorkbench:meta.proxyCustom") },
+              ]}
+            />
           </div>
 
           {proxyDraft.mode === "profile" && (
@@ -242,26 +252,34 @@ export const AccountMetaNetworkSection: React.FC<AccountMetaNetworkSectionProps>
               <label htmlFor="meta-proxy-profile" className="mb-1 block text-[10.5px]" style={{ color: "var(--motehalo-text-secondary)" }}>
                 {t("aiWorkbench:meta.selectProxyLabel")}
               </label>
-              <select
+              <MoteHaloSelect
+                compact
                 id="meta-proxy-profile"
                 aria-label={t("aiWorkbench:meta.selectProxyLabel")}
+                title={selectedProxy ? formatProxyLabel(selectedProxy) : undefined}
                 disabled={disabled}
                 value={proxyDraft.profileId}
-                onChange={(e) => patchProxy({ profileId: e.target.value })}
-                className="motehalo-focus-ring h-8 w-full rounded-[8px] px-2.5 text-[11.5px] outline-none"
+                onValueChange={(v) => patchProxy({ profileId: v })}
+                className="h-8 rounded-[8px] px-2.5 text-[11.5px]"
                 style={selectStyle}
-              >
-                <option value="">{proxyProfiles.length === 0 ? t("aiWorkbench:meta.proxyEmptyOption") : t("aiWorkbench:meta.proxySelectOption")}</option>
-                {proxyProfiles.map((p) => {
-                  const latency = p.lastProbe?.reachable ? ` · ${p.lastProbe.latencyMs}ms` : "";
-                  const country = p.expectedCountry ? ` [${p.expectedCountry}]` : "";
-                  return (
-                    <option key={p.id} value={p.id}>
-                      {p.name} — {p.displayEndpoint}{country}{latency}
-                    </option>
-                  );
-                })}
-              </select>
+                options={[
+                  {
+                    value: "",
+                    label: proxyProfiles.length === 0 ? t("aiWorkbench:meta.proxyEmptyOption") : t("aiWorkbench:meta.proxySelectOption"),
+                  },
+                  ...proxyProfiles.map((p) => {
+                    const fullText = formatProxyLabel(p);
+                    return {
+                      value: p.id,
+                      label: (
+                        <span className="block min-w-0 truncate" title={fullText}>
+                          {fullText}
+                        </span>
+                      ),
+                    };
+                  }),
+                ]}
+              />
             </div>
           )}
 
@@ -427,22 +445,31 @@ export const AccountMetaNetworkSection: React.FC<AccountMetaNetworkSectionProps>
             <label htmlFor="meta-fingerprint-select" className="mb-1 block text-[10.5px]" style={{ color: "var(--motehalo-text-secondary)" }}>
               {t("aiWorkbench:meta.fpSelectLabel")}
             </label>
-            <select
+            <MoteHaloSelect
+              compact
               id="meta-fingerprint-select"
               aria-label={t("aiWorkbench:meta.fpSelectLabel")}
+              title={selectedFp ? `${selectedFp.name} (${selectedFp.machineId})` : undefined}
               disabled={disabled}
               value={fingerprintSelect}
-              onChange={(e) => onChangeFingerprintSelect(e.target.value)}
-              className="motehalo-focus-ring h-8 w-full rounded-[8px] px-2.5 text-[11.5px] outline-none"
+              onValueChange={onChangeFingerprintSelect}
+              className="h-8 rounded-[8px] px-2.5 text-[11.5px]"
               style={selectStyle}
-            >
-              <option value="">{t("aiWorkbench:meta.fpDefaultOption")}</option>
-              {fingerprintProfiles.map((fp) => (
-                <option key={fp.id} value={fp.id}>
-                  {fp.name} ({fp.machineId.slice(0, 8)}…)
-                </option>
-              ))}
-            </select>
+              options={[
+                { value: "", label: t("aiWorkbench:meta.fpDefaultOption") },
+                ...fingerprintProfiles.map((fp) => {
+                  const fpLabel = `${fp.name} (${fp.machineId.slice(0, 8)}…)`;
+                  return {
+                    value: fp.id,
+                    label: (
+                      <span className="block min-w-0 truncate" title={`${fp.name} (${fp.machineId})`}>
+                        {fpLabel}
+                      </span>
+                    ),
+                  };
+                }),
+              ]}
+            />
           </div>
 
           {selectedFp ? (

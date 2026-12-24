@@ -94,6 +94,7 @@ function createSettingsMockEnv(opts: MockSettingsOptions = {}) {
           entries: [
             { id: 1, timestamp: 1700000000000, level: "INFO", scope: "runtime", message: "MoteHalo 启动完成" },
             { id: 2, timestamp: 1700000001000, level: "ERROR", scope: "updater", message: "拉取更新超时" },
+            { id: 3, timestamp: 1700000002000, level: "DEBUG", scope: "proxy", message: "代理探活调试详情" },
           ],
         };
       case "webdav.snapshot":
@@ -364,8 +365,52 @@ describe("SettingsPage redesigned tabs and startup controls", () => {
     fireEvent.click(screen.getByTestId("diagnostics-level-error"));
     await waitFor(() => {
       expect(screen.queryByText("MoteHalo 启动完成")).toBeNull();
+      expect(screen.queryByText("代理探活调试详情")).toBeNull();
       expect(screen.getByText("拉取更新超时")).toBeTruthy();
     });
+
+    fireEvent.click(screen.getByTestId("diagnostics-level-debug"));
+    await waitFor(() => {
+      expect(screen.queryByText("MoteHalo 启动完成")).toBeNull();
+      expect(screen.queryByText("拉取更新超时")).toBeNull();
+      expect(screen.getByText("代理探活调试详情")).toBeTruthy();
+    });
+  });
+
+  it("positions 100% scale tick mathematically and middle-truncates local backup paths", async () => {
+    const { env, callSpy, buildSnapshot } = createSettingsMockEnv();
+    callSpy.mockImplementation(async (method: string) => {
+      if (method === "settings.snapshot") {
+        return buildSnapshot({
+          dataDir: "C:\\Users\\Administrator\\AppData\\Roaming\\MoteHalo\\data",
+          enginesDir: "C:\\Users\\Administrator\\AppData\\Roaming\\MoteHalo\\engines",
+          backupsDir: "C:\\Users\\Administrator\\AppData\\Roaming\\MoteHalo\\backups",
+        });
+      }
+      if (method === "updater.status") return { currentVersion: "0.2.0", phase: "Idle", updateEnabled: false };
+      return {};
+    });
+
+    render(
+      <MoteHaloThemeProvider>
+        <AppEnvironmentProvider value={env}>
+          <SettingsPage />
+        </AppEnvironmentProvider>
+      </MoteHaloThemeProvider>,
+    );
+
+    fireEvent.click(screen.getByTestId("settings-tab-appearance"));
+    const tick = await screen.findByTestId("appearance-scale-standard-tick");
+    expect(parseFloat(tick.style.left)).toBeCloseTo(((100 - 90) / (125 - 90)) * 100, 2);
+
+    fireEvent.click(screen.getByTestId("settings-tab-backup"));
+    fireEvent.click(await screen.findByTestId("backup-subtab-local"));
+    const dataEl = await screen.findByTestId("local-backup-dir-data");
+    const backupsEl = screen.getByTestId("local-backup-dir-backups");
+    expect(dataEl.textContent).toContain("C:\\Users\\");
+    expect(dataEl.textContent).toContain("…\\data");
+    expect(backupsEl.textContent).toContain("…\\backups");
+    expect(dataEl.getAttribute("title")).toBe("C:\\Users\\Administrator\\AppData\\Roaming\\MoteHalo\\data");
   });
 
   it("keeps encrypted backup password input open for retry when wrong password is entered", async () => {
@@ -420,7 +465,7 @@ describe("SettingsPage redesigned tabs and startup controls", () => {
     fireEvent.click(screen.getByTestId("settings-tab-backup"));
     fireEvent.click(await screen.findByTestId("backup-subtab-local"));
 
-    const pathInput = screen.getByPlaceholderText(/\.motehalo\.enc\.json/);
+    const pathInput = screen.getByPlaceholderText(/\.enc\.json/);
     fireEvent.change(pathInput, { target: { value: "C:\\MoteHalo\\backups\\sample.motehalo.enc.json" } });
     fireEvent.click(screen.getByText("校验预览"));
 

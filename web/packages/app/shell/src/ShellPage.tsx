@@ -408,7 +408,10 @@ const ShellPageContent: React.FC<{
                     color: "var(--motehalo-text-tertiary)",
                   }}
                 >
-                  v{appVersion.trim().replace(/^[vV]/, "") || "0.1.0"}
+                  {(() => {
+                    const cleanVer = appVersion.trim().replace(/^[vV]/, "");
+                    return cleanVer ? `v${cleanVer}` : "—";
+                  })()}
                 </span>
               )}
             </div>

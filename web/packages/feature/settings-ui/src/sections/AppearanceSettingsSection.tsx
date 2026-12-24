@@ -213,10 +213,16 @@ export const AppearanceSettingsSection: React.FC<AppearanceSettingsSectionProps>
             className="mt-3 w-full cursor-pointer"
             style={{ accentColor: "var(--motehalo-accent)" }}
           />
-          <div className="mt-1 flex justify-between text-[11px] tabular-nums" style={{ color: "var(--motehalo-text-tertiary)" }}>
-            <span>90%</span>
-            <span>{t("settings:appearance.scaleStandard")}</span>
-            <span>125%</span>
+          <div className="relative mt-1.5 h-4 text-[11px] tabular-nums" style={{ color: "var(--motehalo-text-tertiary)" }}>
+            <span className="absolute left-0 top-0">90%</span>
+            <span
+              data-testid="appearance-scale-standard-tick"
+              className="absolute top-0 -translate-x-1/2 whitespace-nowrap"
+              style={{ left: `${((100 - 90) / (125 - 90)) * 100}%` }}
+            >
+              {t("settings:appearance.scaleStandard")}
+            </span>
+            <span className="absolute right-0 top-0">125%</span>
           </div>
         </div>
 

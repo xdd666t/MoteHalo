@@ -30,6 +30,11 @@ export interface AccountOverflowMenuProps {
   readonly exportTestId?: string;
   readonly exportTitle?: string;
   readonly onExport?: () => void;
+  readonly compactOnlyExport?: boolean;
+  readonly onRefresh?: () => void;
+  readonly refreshDisabled?: boolean;
+  readonly refreshSpinning?: boolean;
+  readonly onEdit?: () => void;
   readonly detailLabel?: string;
   readonly detailTestId?: string;
   readonly onOpenDetail?: () => void;
@@ -47,6 +52,11 @@ export const AccountOverflowMenu: React.FC<AccountOverflowMenuProps> = ({
   exportTestId,
   exportTitle,
   onExport,
+  compactOnlyExport = false,
+  onRefresh,
+  refreshDisabled = false,
+  refreshSpinning = false,
+  onEdit,
   detailLabel,
   detailTestId,
   onOpenDetail,
@@ -66,7 +76,7 @@ export const AccountOverflowMenu: React.FC<AccountOverflowMenuProps> = ({
     fn();
   };
 
-  const hasItemsBeforeDelete = Boolean(checkin || onOpenDetail || onExport || onToggleSelect);
+  const hasItemsBeforeDelete = Boolean(checkin || onOpenDetail || onExport || onRefresh || onEdit || onToggleSelect);
 
   return (
     <div className="relative inline-flex shrink-0" onPointerDown={(e) => e.stopPropagation()}>
@@ -119,12 +129,30 @@ export const AccountOverflowMenu: React.FC<AccountOverflowMenuProps> = ({
             onClick={() => runAction(onOpenDetail)}
           />
         )}
+        {onRefresh && (
+          <OverflowMenuItem
+            icon={<RefreshCw size={13} className={refreshSpinning ? "animate-spin" : undefined} />}
+            label={t("aiWorkbench:cards.refreshQuotaDefault")}
+            disabled={refreshDisabled}
+            className="xl:hidden"
+            onClick={() => runAction(onRefresh)}
+          />
+        )}
+        {onEdit && (
+          <OverflowMenuItem
+            icon={<Edit3 size={13} />}
+            label={t("aiWorkbench:cards.editMetaDefault")}
+            className="xl:hidden"
+            onClick={() => runAction(onEdit)}
+          />
+        )}
         {onExport && (
           <OverflowMenuItem
             icon={<Download size={13} />}
             label={t("aiWorkbench:cards.exportAccount")}
             title={resolvedExportTitle}
             testId={exportTestId}
+            className={compactOnlyExport ? "xl:hidden" : undefined}
             onClick={() => runAction(onExport)}
           />
         )}
@@ -166,8 +194,9 @@ const OverflowMenuItem: React.FC<{
   readonly danger?: boolean;
   readonly disabled?: boolean;
   readonly testId?: string;
+  readonly className?: string;
   readonly onClick: () => void;
-}> = ({ icon, label, title, badge, badgeTone = "accent", danger = false, disabled = false, testId, onClick }) => (
+}> = ({ icon, label, title, badge, badgeTone = "accent", danger = false, disabled = false, testId, className = "", onClick }) => (
   <button
     type="button"
     role="menuitem"
@@ -181,7 +210,7 @@ const OverflowMenuItem: React.FC<{
         : danger
           ? "cursor-pointer hover:bg-[var(--motehalo-danger-soft)]"
           : "cursor-pointer hover:bg-[var(--motehalo-surface-subtle)]"
-    }`}
+    } ${className}`}
     style={{ color: danger ? "var(--motehalo-danger)" : "var(--motehalo-text-primary)" }}
   >
     <span className="flex min-w-0 items-center gap-2">

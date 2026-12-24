@@ -85,20 +85,20 @@ export const OverviewStudio: React.FC<OverviewStudioProps> = ({ onJumpTool }) =>
       </MoteHaloCard>
 
       {/* 3 格核心外围资产卡片 */}
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
         <MoteHaloCard
           interactive
-          className="cursor-pointer p-3.5"
+          className="min-w-0 cursor-pointer p-3.5"
           onClick={() => onJumpTool("radar")}
         >
-          <div className="text-[11px]" style={{ color: "var(--motehalo-text-tertiary)" }}>
+          <div className="truncate text-[11px]" style={{ color: "var(--motehalo-text-tertiary)" }}>
             {t("freebies:overview.radarCardTitle")}
           </div>
-          <div className="mt-1.5 flex items-baseline justify-between">
-            <span className="font-mono text-xl font-bold tabular-nums">
+          <div className="mt-1.5 flex flex-wrap items-center justify-between gap-x-2 gap-y-1.5">
+            <span className="whitespace-nowrap font-mono text-xl font-bold tabular-nums">
               ≈¥{ov?.totalCnyValue ?? 0}
             </span>
-            <MoteHaloBadge tone={(ov?.newOffersCount ?? 0) > 0 ? "accent" : "neutral"}>
+            <MoteHaloBadge tone={(ov?.newOffersCount ?? 0) > 0 ? "accent" : "neutral"} className="shrink-0 whitespace-nowrap">
               {t("freebies:overview.offersCount", { count: ov?.activeOffersCount ?? 0 })}
               {(ov?.newOffersCount ?? 0) > 0 ? t("freebies:overview.newOffersBadge", { count: ov?.newOffersCount ?? 0 }) : ""}
             </MoteHaloBadge>
@@ -107,17 +107,17 @@ export const OverviewStudio: React.FC<OverviewStudioProps> = ({ onJumpTool }) =>
 
         <MoteHaloCard
           interactive
-          className="cursor-pointer p-3.5"
+          className="min-w-0 cursor-pointer p-3.5"
           onClick={() => onJumpTool("vault")}
         >
-          <div className="text-[11px]" style={{ color: "var(--motehalo-text-tertiary)" }}>
+          <div className="truncate text-[11px]" style={{ color: "var(--motehalo-text-tertiary)" }}>
             {t("freebies:overview.vaultCardTitle")}
           </div>
-          <div className="mt-1.5 flex items-baseline justify-between">
-            <span className="font-mono text-xl font-bold tabular-nums">
+          <div className="mt-1.5 flex flex-wrap items-center justify-between gap-x-2 gap-y-1.5">
+            <span className="whitespace-nowrap font-mono text-xl font-bold tabular-nums">
               {ov?.vaultHealthyCount ?? 0}/{ov?.vaultKeysCount ?? 0}
             </span>
-            <MoteHaloBadge tone={(ov?.vaultExpiringCount ?? 0) > 0 ? "warning" : "success"}>
+            <MoteHaloBadge tone={(ov?.vaultExpiringCount ?? 0) > 0 ? "warning" : "success"} className="shrink-0 whitespace-nowrap">
               {(ov?.vaultExpiringCount ?? 0) > 0
                 ? t("freebies:overview.expiringCount", { count: ov?.vaultExpiringCount ?? 0 })
                 : t("freebies:overview.encryptedBadge")}
@@ -127,17 +127,17 @@ export const OverviewStudio: React.FC<OverviewStudioProps> = ({ onJumpTool }) =>
 
         <MoteHaloCard
           interactive
-          className="cursor-pointer p-3.5"
+          className="min-w-0 cursor-pointer p-3.5 sm:col-span-2 lg:col-span-1"
           onClick={() => onJumpTool("policy")}
         >
-          <div className="text-[11px]" style={{ color: "var(--motehalo-text-tertiary)" }}>
+          <div className="truncate text-[11px]" style={{ color: "var(--motehalo-text-tertiary)" }}>
             {t("freebies:overview.policyCardTitle")}
           </div>
-          <div className="mt-1.5 flex items-baseline justify-between">
-            <span className="font-mono text-base font-bold tabular-nums">
+          <div className="mt-1.5 flex flex-wrap items-center justify-between gap-x-2 gap-y-1.5">
+            <span className="whitespace-nowrap font-mono text-base font-bold tabular-nums">
               {t("freebies:overview.syncEveryHours", { hours: snapshot?.policy?.autoRefreshFeedHours ?? 6 })}
             </span>
-            <MoteHaloBadge tone="neutral">
+            <MoteHaloBadge tone="neutral" className="shrink-0 whitespace-nowrap">
               {t("freebies:overview.proxyCount", { count: snapshot?.proxies?.length ?? 0 })}
             </MoteHaloBadge>
           </div>
@@ -157,43 +157,46 @@ export const OverviewStudio: React.FC<OverviewStudioProps> = ({ onJumpTool }) =>
             {t("freebies:overview.noPlatforms")}
           </div>
         ) : (
-          <div className="mt-3 grid grid-cols-1 gap-2.5 md:grid-cols-2">
-            {aiPlatforms.map((plat) => {
+          <div className="mt-3 grid grid-cols-1 gap-2.5 xl:grid-cols-2">
+            {aiPlatforms.map((plat, idx) => {
               const allDone = plat.pendingCount === 0 && plat.totalAccounts > 0;
+              const spanLastOdd =
+                aiPlatforms.length >= 3 && aiPlatforms.length % 2 === 1 && idx === aiPlatforms.length - 1;
               return (
                 <div
                   key={plat.platformId}
-                  className="flex items-center justify-between gap-3 rounded-[11px] px-3.5 py-3 text-xs"
+                  className={`flex min-w-0 flex-wrap items-center justify-between gap-x-3 gap-y-2 rounded-[11px] px-3.5 py-3 text-xs lg:flex-nowrap ${spanLastOdd ? "xl:col-span-2" : ""}`}
                   style={{
                     backgroundColor: "var(--motehalo-surface-subtle)",
                     border: "1px solid var(--motehalo-border)",
                   }}
                 >
-                  <div className="min-w-0 flex-1">
-                    <div className="flex flex-wrap items-center gap-2">
+                  <div className="min-w-[160px] flex-1">
+                    <div className="flex flex-wrap items-center gap-1.5">
                       {allDone && (
                         <CheckCircle2 size={14} style={{ color: "var(--motehalo-success)" }} className="shrink-0" />
                       )}
                       <span className="text-[13px] font-semibold">{plat.displayName}</span>
-                      <MoteHaloBadge tone={allDone ? "success" : "neutral"}>
+                      <MoteHaloBadge tone={allDone ? "success" : "neutral"} className="shrink-0 whitespace-nowrap">
                         {t("freebies:overview.checkedInRatio", { done: plat.checkedInTodayCount, total: plat.totalAccounts })}
                       </MoteHaloBadge>
                       {plat.pendingCount > 0 && (
-                        <MoteHaloBadge tone="accent">{t("freebies:overview.pendingBadge", { count: plat.pendingCount })}</MoteHaloBadge>
+                        <MoteHaloBadge tone="accent" className="shrink-0 whitespace-nowrap">{t("freebies:overview.pendingBadge", { count: plat.pendingCount })}</MoteHaloBadge>
                       )}
                     </div>
-                    <div className="mt-1 flex flex-wrap items-center gap-2 text-[11px]" style={{ color: "var(--motehalo-text-tertiary)" }}>
+                    <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px]" style={{ color: "var(--motehalo-text-tertiary)" }}>
                       {plat.lastCheckinAt ? (
-                        <span>{t("freebies:overview.lastRun", { time: formatShortTime(plat.lastCheckinAt) })}</span>
+                        <span className="whitespace-nowrap">{t("freebies:overview.lastRun", { time: formatShortTime(plat.lastCheckinAt) })}</span>
                       ) : null}
                       {plat.lastMessage ? (
-                        <span className="truncate">{plat.lastMessage}</span>
+                        <span className="min-w-0 truncate" title={plat.lastMessage}>{plat.lastMessage}</span>
                       ) : null}
                     </div>
                   </div>
                   <MoteHaloButton
                     size="sm"
                     variant={allDone ? "secondary" : "soft"}
+                    className="shrink-0 whitespace-nowrap"
                     disabled={runningBatch || plat.totalAccounts === 0}
                     icon={<RefreshCw size={12} />}
                     onClick={() => void triggerAICheckinAll(plat.platformId)}

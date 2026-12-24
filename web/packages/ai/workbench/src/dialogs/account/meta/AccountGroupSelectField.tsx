@@ -472,7 +472,7 @@ export const AccountGroupSelectField: React.FC<AccountGroupSelectFieldProps> = (
       >
         <div
           ref={listRef}
-          className="motehalo-scroll-stable flex max-h-[min(274px,44vh)] scroll-py-1 flex-col gap-0.5 overflow-y-auto p-1"
+          className="motehalo-scroll-stable flex max-h-[min(274px,44vh)] scroll-py-2 flex-col gap-0.5 overflow-y-auto px-1 pt-1 pb-2.5"
         >
           <button
             type="button"

@@ -167,12 +167,11 @@ export const VaultKeyCard: React.FC<{
       <div>
         <div className="flex items-start justify-between gap-2">
           <div className="min-w-0 flex-1">
-            <div className="flex flex-wrap items-center gap-1.5">
-              <span className="truncate text-[13px] font-semibold">{k.name}</span>
-              <MoteHaloBadge tone={sb.tone} dot>{t(sb.labelKey)}</MoteHaloBadge>
-              {expText && <MoteHaloBadge tone={k.expiringSoon ? "warning" : "neutral"}>{expText}</MoteHaloBadge>}
+            <div className="flex min-w-0 items-center gap-1.5">
+              <span className="min-w-0 flex-1 truncate text-[13px] font-semibold" title={k.name}>{k.name}</span>
+              <MoteHaloBadge tone={sb.tone} dot className="shrink-0 whitespace-nowrap">{t(sb.labelKey)}</MoteHaloBadge>
             </div>
-            <div className="mt-1 truncate font-mono text-[11px]" style={{ color: "var(--motehalo-text-tertiary)" }}>{k.baseUrl}</div>
+            <div className="mt-1 truncate font-mono text-[11px]" title={k.baseUrl} style={{ color: "var(--motehalo-text-tertiary)" }}>{k.baseUrl}</div>
           </div>
           <span className="shrink-0 font-mono text-[11px]" style={{ color: "var(--motehalo-text-secondary)" }}>
             {k.keyMask || t("freebies:vault.noKey")}
@@ -180,6 +179,7 @@ export const VaultKeyCard: React.FC<{
         </div>
 
         <div className="mt-2.5 flex flex-wrap items-center gap-2 text-[11px]" style={{ color: "var(--motehalo-text-secondary)" }}>
+          {expText && <MoteHaloBadge tone={k.expiringSoon ? "warning" : "neutral"} className="shrink-0 whitespace-nowrap">{expText}</MoteHaloBadge>}
           {k.lastBalanceText && <MoteHaloBadge tone="accent">{k.lastBalanceText}</MoteHaloBadge>}
           {(k.lastModelsCount ?? 0) > 0 && <span>{t("freebies:vault.modelsCount", { count: k.lastModelsCount ?? 0 })}</span>}
           {(k.lastLatencyMs ?? 0) > 0 && <span className="font-mono">{k.lastLatencyMs}ms</span>}

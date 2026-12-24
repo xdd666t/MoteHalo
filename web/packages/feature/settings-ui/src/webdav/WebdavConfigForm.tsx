@@ -276,8 +276,8 @@ export const WebdavConfigForm: React.FC<WebdavConfigFormProps> = ({
           </div>
         </div>
 
-        <div className="flex flex-col gap-1">
-          <label className="text-xs font-medium" style={{ color: "var(--motehalo-text-secondary)" }}>
+        <div className="flex min-w-0 flex-col gap-1">
+          <label className="truncate whitespace-nowrap text-xs font-medium" style={{ color: "var(--motehalo-text-secondary)" }}>
             {t("settings:webdav.remoteDirLabel")}
           </label>
           <MoteHaloInput
@@ -291,9 +291,9 @@ export const WebdavConfigForm: React.FC<WebdavConfigFormProps> = ({
           />
         </div>
 
-        <div className="flex flex-col gap-1">
+        <div className="flex min-w-0 flex-col gap-1">
           <label
-            className="text-xs font-medium"
+            className="truncate whitespace-nowrap text-xs font-medium"
             style={{ color: "var(--motehalo-text-secondary)" }}
             title={t("settings:webdav.retentionTitle")}
           >

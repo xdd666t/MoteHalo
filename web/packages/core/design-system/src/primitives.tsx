@@ -129,7 +129,7 @@ export function MoteHaloFilterPills<T extends string>({
   return (
     <div
       className={cn(
-        "inline-flex flex-wrap items-center gap-1 rounded-full p-1",
+        "inline-flex flex-wrap items-center gap-1 rounded-[14px] p-1",
         className,
       )}
       style={{

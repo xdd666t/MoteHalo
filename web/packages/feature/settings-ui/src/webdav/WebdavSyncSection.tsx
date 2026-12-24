@@ -75,11 +75,17 @@ export const WebdavSyncSection: React.FC<WebdavSyncSectionProps> = ({ onRestored
                 color: "var(--motehalo-text-primary)",
               }}
             >
-              <div className="flex min-w-0 flex-1 items-center gap-2">
-                <CloudDownload size={15} style={{ color: "var(--motehalo-accent)" }} className="shrink-0" />
-                <span className="truncate">
-                  {t("settings:webdav.noticePrefix")}
-                  <strong className="font-mono">{notice.fileName}</strong>
+              <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-1 gap-y-0.5">
+                <CloudDownload size={15} style={{ color: "var(--motehalo-accent)" }} className="mr-1 shrink-0" />
+                <span className="shrink-0 whitespace-nowrap">{t("settings:webdav.noticePrefix")}</span>
+                <strong className="min-w-0 max-w-[240px] truncate font-mono" title={notice.fileName}>
+                  {notice.fileName}
+                </strong>
+                <span
+                  data-testid="webdav-remote-notice-meta"
+                  className="shrink-0 whitespace-nowrap"
+                  style={{ color: "var(--motehalo-text-secondary)" }}
+                >
                   {t("settings:webdav.noticeOpenParen")}
                   {formatWebdavDateTime(notice.createdAt)} · {formatBytes(notice.sizeBytes)}
                   {t("settings:webdav.noticeCloseParen")}

@@ -1,10 +1,11 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { FolderKanban, Tags } from "lucide-react";
 import type { AppEnvironment } from "@motehalo/app-desktop-ipc";
-import { MoteHaloDialogFrame, MoteHaloSegmentedTabs, useMoteHaloEscapeLayer } from "@motehalo/core-design-system";
+import { MoteHaloDialogFrame, MoteHaloSegmentedTabs, MoteHaloSelect, useMoteHaloEscapeLayer } from "@motehalo/core-design-system";
 import { t, useAppLocale } from "@motehalo/core-i18n";
 import {
   AITraceKeys,
+  PlatformBrandIcon,
   getAIPlatformPlugin,
   getAllAIPlatformPlugins,
   type AccountGroup,
@@ -133,7 +134,8 @@ export const GroupTagManagerDialog: React.FC<GroupTagManagerDialogProps> = ({
       onClose={onClose}
       title={t("aiWorkbench:groupTags.dialogTitle")}
       maxWidth="min(480px, 94vw)"
-      fixedHeight="420px"
+      fixedHeight="min(500px, 84vh)"
+      surfaceStyle={{ minHeight: "min(500px, 84vh)", maxHeight: "min(500px, 84vh)" }}
       scrollable={false}
       bodyClassName="flex min-h-0 flex-1 flex-col overflow-hidden px-5 pt-3.5 pb-2.5"
       scrollResetKey={tab}
@@ -155,23 +157,32 @@ export const GroupTagManagerDialog: React.FC<GroupTagManagerDialogProps> = ({
         className="flex min-h-0 flex-1 flex-col gap-3"
         data-testid={tab === "tags" ? "tag-manager-dialog" : "group-manager-dialog"}
       >
-        <div className="flex shrink-0 flex-wrap gap-1.5">
-          {plugins.map((p) => (
-            <button
-              key={p.id}
-              type="button"
-              data-testid={tab === "tags" ? `tag-manager-platform-${p.id}` : `group-manager-platform-${p.id}`}
-              onClick={() => setPlatform(p.id)}
-              className="h-7 rounded-[8px] px-2.5 text-xs font-semibold cursor-pointer transition-colors"
-              style={{
-                backgroundColor: platform === p.id ? "var(--motehalo-accent-soft)" : "var(--motehalo-surface-subtle)",
-                color: platform === p.id ? "var(--motehalo-accent)" : "var(--motehalo-text-secondary)",
-                border: platform === p.id ? "1px solid var(--motehalo-accent)" : "1px solid var(--motehalo-border)",
-              }}
-            >
-              {p.displayName}
-            </button>
-          ))}
+        <div className="flex shrink-0 items-center gap-2">
+          <span
+            className="shrink-0 text-[11px] font-medium"
+            style={{ color: "var(--motehalo-text-secondary)" }}
+          >
+            {t("aiWorkbench:groupTags.platformLabel")}
+          </span>
+          <div className="min-w-0 flex-1">
+            <MoteHaloSelect
+              compact
+              value={platform}
+              onValueChange={setPlatform}
+              aria-label={t("aiWorkbench:groupTags.platformSelectAria")}
+              data-testid={tab === "tags" ? "tag-manager-platform-select" : "group-manager-platform-select"}
+              className="h-8 rounded-[8px] text-xs font-medium"
+              options={plugins.map((p) => ({
+                value: p.id,
+                label: (
+                  <span className="inline-flex min-w-0 items-center gap-2">
+                    <PlatformBrandIcon platformId={p.id} size={13} />
+                    <span className="truncate">{p.displayName}</span>
+                  </span>
+                ),
+              }))}
+            />
+          </div>
         </div>
 
         {tab === "groups" ? (

@@ -160,7 +160,7 @@ export const settingsZhCN = {
     exportedFile: "备份文件：{{path}}",
     exportedDecryptor: "离线解密器：{{path}}",
     importTitle: "导入与恢复备份（恢复前强制校验预览）",
-    importPathPlaceholder: "选择 .json 或 .motehalo.enc.json 备份文件路径...",
+    importPathPlaceholder: "选择 .json 或 .enc.json 备份文件路径...",
     importPathRequired: "请先选择或输入备份文件路径",
     pickBackupTitle: "选择 MoteHalo 备份文件",
     pickBackupBtn: "选择备份",

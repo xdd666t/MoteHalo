@@ -268,7 +268,7 @@ export const CodexWakeupDialog: React.FC<CodexWakeupDialogProps> = ({
             </div>
           )}
           <div className="flex shrink-0 items-center gap-2">
-            {running ? (
+            {running && (
               <MoteHaloButton
                 variant="secondary"
                 disabled={cancelling}
@@ -278,8 +278,6 @@ export const CodexWakeupDialog: React.FC<CodexWakeupDialogProps> = ({
               >
                 {cancelling ? t("codex:wakeup.cancelling") : t("codex:wakeup.cancelBtn")}
               </MoteHaloButton>
-            ) : (
-              <MoteHaloButton variant="secondary" onClick={onClose}>{t("codex:wakeup.closeBtn")}</MoteHaloButton>
             )}
             <MoteHaloButton
               variant="primary"

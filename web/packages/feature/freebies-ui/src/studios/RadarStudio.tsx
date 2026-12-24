@@ -130,9 +130,9 @@ export const RadarStudio: React.FC<RadarStudioProps> = ({ onCreateVaultKeyFromOf
 
   return (
     <div className="flex flex-col gap-3.5 p-4" data-testid="freebies-radar-studio">
-      <MoteHaloToolbar>
+      <MoteHaloToolbar className="flex-wrap">
         <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
-          <div className="relative min-w-[180px] max-w-[300px] flex-1">
+          <div className="relative min-w-[200px] max-w-[320px] flex-1">
             <MoteHaloInput value={query} onChange={(e) => setQuery(e.target.value)} placeholder={t("freebies:radar.searchPlaceholder")} className="h-8 pr-7 text-xs" />
             {query && (
               <button type="button" aria-label={t("freebies:radar.clearSearch")} onClick={() => setQuery("")} className="absolute right-2 top-1/2 -translate-y-1/2 cursor-pointer" style={{ color: "var(--motehalo-text-tertiary)" }}>
@@ -143,6 +143,7 @@ export const RadarStudio: React.FC<RadarStudioProps> = ({ onCreateVaultKeyFromOf
           <MoteHaloFilterPills
             value={category}
             onChange={setCategory}
+            className="max-w-full flex-nowrap gap-0.5 overflow-x-auto [&_button]:px-2"
             items={[
               { id: "all", label: t("freebies:radar.filterAll"), count: counts.all },
               { id: "daily", label: t("freebies:radar.filterDaily"), count: counts.daily },

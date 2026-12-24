@@ -2,7 +2,7 @@ import "../../locales/zh-CN";
 import React, { useEffect, useRef, useState } from "react";
 import { Download, Pause, Play, RefreshCw, RotateCcw, Trash2 } from "lucide-react";
 import { maskIdentity } from "@motehalo/ai-sdk";
-import { MoteHaloBadge, MoteHaloButton, MoteHaloDialogFrame, MoteHaloDrawer, showMoteHaloToast } from "@motehalo/core-design-system";
+import { MoteHaloBadge, MoteHaloButton, MoteHaloDialogFrame, MoteHaloDrawer, MoteHaloSelect, showMoteHaloToast } from "@motehalo/core-design-system";
 import { useTraceString } from "@motehalo/app-desktop-ipc";
 import { formatLocaleDateTime, t, useAppLocale } from "@motehalo/core-i18n";
 import { CODEXTraceKeys as K } from "../../generated/traceKeys";
@@ -214,7 +214,14 @@ export const CodexRevProxyLogsTab: React.FC<Props> = ({ snapshot: s, privacyMode
           value={q.search ?? ""}
           onChange={(e) => patch({ search: e.target.value })}
         />
-        <select className="rp-select" aria-label={t("codex:revproxy.tabs.logs.outcomeAria")} value={q.outcome ?? ""} onChange={(e) => patch({ outcome: e.target.value })}>
+        <MoteHaloSelect
+          compact
+          aria-label={t("codex:revproxy.tabs.logs.outcomeAria")}
+          value={q.outcome ?? ""}
+          onValueChange={(val) => patch({ outcome: val })}
+          style={{ backgroundColor: "var(--motehalo-surface)" }}
+          className="h-[30px] w-auto min-w-[104px] rounded-[8px] pl-2.5 pr-2 text-xs"
+        >
           <option value="">{t("codex:revproxy.tabs.logs.allStatus")}</option>
           <option value="failed">{t("codex:revproxy.tabs.logs.allFailed")}</option>
           {Object.entries(outcomes)
@@ -224,29 +231,50 @@ export const CodexRevProxyLogsTab: React.FC<Props> = ({ snapshot: s, privacyMode
                 {v}
               </option>
             ))}
-        </select>
-        <select className="rp-select max-w-36" aria-label={t("codex:revproxy.tabs.logs.clientAria")} value={q.clientId ?? ""} onChange={(e) => patch({ clientId: e.target.value })}>
+        </MoteHaloSelect>
+        <MoteHaloSelect
+          compact
+          aria-label={t("codex:revproxy.tabs.logs.clientAria")}
+          value={q.clientId ?? ""}
+          onValueChange={(val) => patch({ clientId: val })}
+          style={{ backgroundColor: "var(--motehalo-surface)" }}
+          className="h-[30px] w-auto min-w-[104px] max-w-36 rounded-[8px] pl-2.5 pr-2 text-xs"
+        >
           <option value="">{t("codex:revproxy.tabs.logs.allClients")}</option>
           {s.config.clients.map((c) => (
             <option key={c.id} value={c.id}>
               {c.name}
             </option>
           ))}
-        </select>
-        <select className="rp-select max-w-40" aria-label={t("codex:revproxy.tabs.logs.accountAria")} value={q.accountId ?? ""} onChange={(e) => patch({ accountId: e.target.value })}>
+        </MoteHaloSelect>
+        <MoteHaloSelect
+          compact
+          aria-label={t("codex:revproxy.tabs.logs.accountAria")}
+          value={q.accountId ?? ""}
+          onValueChange={(val) => patch({ accountId: val })}
+          style={{ backgroundColor: "var(--motehalo-surface)" }}
+          className="h-[30px] w-auto min-w-[108px] max-w-40 rounded-[8px] pl-2.5 pr-2 text-xs"
+        >
           <option value="">{t("codex:revproxy.tabs.logs.allAccounts")}</option>
           {s.poolAccounts.map((a) => (
             <option key={a.accountId} value={a.accountId}>
               {maskIdentity(a.email, privacy)}
             </option>
           ))}
-        </select>
-        <select className="rp-select max-w-40" aria-label={t("codex:revproxy.tabs.logs.modelAria")} value={q.model ?? ""} onChange={(e) => patch({ model: e.target.value })}>
+        </MoteHaloSelect>
+        <MoteHaloSelect
+          compact
+          aria-label={t("codex:revproxy.tabs.logs.modelAria")}
+          value={q.model ?? ""}
+          onValueChange={(val) => patch({ model: val })}
+          style={{ backgroundColor: "var(--motehalo-surface)" }}
+          className="h-[30px] w-auto min-w-[108px] max-w-40 rounded-[8px] pl-2.5 pr-2 text-xs"
+        >
           <option value="">{t("codex:revproxy.tabs.logs.allModels")}</option>
           {s.modelStats.map((a) => (
-            <option key={a.model}>{a.model}</option>
+            <option key={a.model} value={a.model}>{a.model}</option>
           ))}
-        </select>
+        </MoteHaloSelect>
         <button type="button" className="rp-pill" aria-pressed={Boolean(q.minLatency)} onClick={() => patch({ minLatency: q.minLatency ? 0 : 5000 })}>
           {t("codex:revproxy.tabs.logs.slowPill")}
         </button>

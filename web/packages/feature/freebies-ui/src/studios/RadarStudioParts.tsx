@@ -50,7 +50,11 @@ export const RadarOfferCard: React.FC<{
               {offer.diffStatus === "changed" && <MoteHaloBadge tone="warning">{t("freebies:radar.diffChanged")}</MoteHaloBadge>}
               {offer.expiringSoon && countdown && <MoteHaloBadge tone="danger">{countdown}</MoteHaloBadge>}
             </div>
-            <h3 className="mt-2 line-clamp-2 text-[13px] font-semibold leading-5" style={{ color: "var(--motehalo-text-primary)" }}>
+            <h3
+              title={offer.title}
+              className="mt-2 line-clamp-2 break-words text-[13px] font-semibold leading-5 [overflow-wrap:anywhere]"
+              style={{ color: "var(--motehalo-text-primary)" }}
+            >
               {offer.title}
             </h3>
             <div className="mt-0.5 text-[11px]" style={{ color: "var(--motehalo-text-tertiary)" }}>
@@ -94,7 +98,7 @@ export const RadarOfferCard: React.FC<{
           <button
             type="button"
             onClick={() => onCycleTrack(offer, "claimed")}
-            className="cursor-pointer rounded-md px-2 py-1 text-[11px] font-medium transition-colors"
+            className="inline-flex h-6 cursor-pointer items-center justify-center rounded-md px-2 text-[11px] font-medium whitespace-nowrap transition-colors"
             style={{
               backgroundColor: offer.trackStatus === "claimed" ? "var(--motehalo-success-soft)" : "var(--motehalo-surface-subtle)",
               color: offer.trackStatus === "claimed" ? "var(--motehalo-success)" : "var(--motehalo-text-secondary)",
@@ -105,7 +109,7 @@ export const RadarOfferCard: React.FC<{
           <button
             type="button"
             onClick={() => onCycleTrack(offer, "ignored")}
-            className="cursor-pointer rounded-md px-2 py-1 text-[11px] font-medium transition-colors hover:bg-[var(--motehalo-surface-subtle)]"
+            className="inline-flex h-6 cursor-pointer items-center justify-center rounded-md px-2 text-[11px] font-medium whitespace-nowrap transition-colors hover:bg-[var(--motehalo-surface-subtle)]"
             style={{ color: "var(--motehalo-text-tertiary)" }}
           >
             {t("freebies:radar.ignore")}
@@ -115,7 +119,7 @@ export const RadarOfferCard: React.FC<{
               type="button"
               aria-label={t("freebies:radar.deleteCustomAria")}
               onClick={() => onDeleteCustom(offer.id)}
-              className="cursor-pointer rounded-md p-1 hover:bg-[var(--motehalo-danger-soft)]"
+              className="inline-flex h-6 w-6 cursor-pointer items-center justify-center rounded-md hover:bg-[var(--motehalo-danger-soft)]"
               style={{ color: "var(--motehalo-danger)" }}
             >
               <Trash2 size={12} />
@@ -124,11 +128,11 @@ export const RadarOfferCard: React.FC<{
         </div>
 
         <div className="flex items-center gap-1">
-          <MoteHaloButton size="sm" variant="ghost" className="h-7 px-2 text-[11px]" icon={<KeyRound size={12} />} onClick={() => onCreateVaultKey(offer)}>
+          <MoteHaloButton size="sm" variant="ghost" className="h-6 px-2 text-[11px]" icon={<KeyRound size={12} />} onClick={() => onCreateVaultKey(offer)}>
             {t("freebies:radar.claimAndSave")}
           </MoteHaloButton>
           {offer.claimUrl && (
-            <MoteHaloButton size="sm" variant="soft" className="h-7 px-2 text-[11px]" icon={<ExternalLink size={12} />} onClick={() => onOpenExternal(offer.claimUrl)}>
+            <MoteHaloButton size="sm" variant="soft" className="h-6 px-2 text-[11px]" icon={<ExternalLink size={12} />} onClick={() => onOpenExternal(offer.claimUrl)}>
               {t("freebies:radar.openClaim")}
             </MoteHaloButton>
           )}
@@ -167,12 +171,27 @@ export const RadarFeedsDialog: React.FC<{
         {feeds.map((f) => (
           <div key={f.id} className="flex items-center justify-between gap-2 rounded-[10px] p-2.5 text-xs" style={{ backgroundColor: "var(--motehalo-surface-subtle)", border: "1px solid var(--motehalo-border)" }}>
             <div className="min-w-0 flex-1">
-              <div className="flex items-center gap-1.5 font-semibold">
-                <span className="truncate">{f.name}</span>
-                {f.builtIn && <MoteHaloBadge tone="accent">{t("freebies:radar.builtInBadge")}</MoteHaloBadge>}
-                <span className="font-mono text-[10px]" style={{ color: "var(--motehalo-text-tertiary)" }}>{t("freebies:radar.itemCount", { count: f.itemCount })}</span>
+              <div className="flex min-w-0 items-center gap-1.5 font-semibold">
+                <span className="min-w-0 truncate" title={f.name}>{f.name}</span>
+                {f.builtIn && <MoteHaloBadge tone="accent" className="shrink-0 whitespace-nowrap">{t("freebies:radar.builtInBadge")}</MoteHaloBadge>}
+                <span className="shrink-0 whitespace-nowrap font-mono text-[10px]" style={{ color: "var(--motehalo-text-tertiary)" }}>
+                  {t("freebies:radar.itemCount", { count: f.itemCount })}
+                </span>
               </div>
-              <div className="mt-0.5 truncate font-mono text-[11px]" style={{ color: "var(--motehalo-text-tertiary)" }}>{f.url}</div>
+              <div className="mt-0.5 truncate font-mono text-[11px]" title={f.url} style={{ color: "var(--motehalo-text-tertiary)" }}>{f.url}</div>
+              {f.lastError && (
+                <div
+                  data-testid={`radar-feed-error-${f.id}`}
+                  title={f.lastError}
+                  className="mt-1 line-clamp-2 break-words rounded-[6px] px-1.5 py-0.5 text-[11px] leading-4"
+                  style={{
+                    backgroundColor: "var(--motehalo-danger-soft)",
+                    color: "var(--motehalo-danger)",
+                  }}
+                >
+                  {f.lastError}
+                </div>
+              )}
             </div>
             <div className="flex items-center gap-2">
               <MoteHaloSwitch checked={f.enabled} ariaLabel={t("freebies:radar.toggleFeedAria", { name: f.name })} onChange={(next) => onToggleFeed(f, next)} />

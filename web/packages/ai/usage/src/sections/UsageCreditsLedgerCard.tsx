@@ -63,6 +63,7 @@ export interface UsageCreditsLedgerCardProps {
   readonly entries: readonly CreditsDeltaEntry[];
   readonly currency: string;
   readonly fxRate: number;
+  readonly className?: string;
 }
 
 export const UsageCreditsLedgerCard: React.FC<UsageCreditsLedgerCardProps> = ({
@@ -74,6 +75,7 @@ export const UsageCreditsLedgerCard: React.FC<UsageCreditsLedgerCardProps> = ({
   entries,
   currency,
   fxRate,
+  className,
 }) => {
   useAppLocale();
   const remaining = Math.max(0, creditsTotal - creditsUsed);
@@ -83,7 +85,7 @@ export const UsageCreditsLedgerCard: React.FC<UsageCreditsLedgerCardProps> = ({
   return (
     <div
       data-testid="usage-credits-ledger-card"
-      className="flex flex-col gap-2.5 rounded-[12px] p-3.5"
+      className={`flex flex-col gap-2.5 rounded-[12px] p-3.5 ${className ?? ""}`.trim()}
       style={{
         backgroundColor: "var(--motehalo-surface-subtle)",
         border: "1px solid var(--usage-card-border, var(--motehalo-border))",

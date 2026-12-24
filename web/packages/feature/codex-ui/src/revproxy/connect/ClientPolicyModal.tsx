@@ -1,7 +1,7 @@
 import "../../locales/zh-CN";
 import React, { useEffect, useState } from "react";
 import { Shield } from "lucide-react";
-import { MoteHaloButton, MoteHaloDialogFrame, MoteHaloInput } from "@motehalo/core-design-system";
+import { MoteHaloButton, MoteHaloDialogFrame, MoteHaloInput, MoteHaloSelect } from "@motehalo/core-design-system";
 import { t, useAppLocale } from "@motehalo/core-i18n";
 import type { RevProxyClient, RevProxyClientPatch } from "../types";
 
@@ -131,30 +131,44 @@ export const ClientPolicyModal: React.FC<ClientPolicyModalProps> = ({ client, bu
         </label>
 
         <div className="grid grid-cols-2 gap-2.5">
-          <label className="flex flex-col gap-1">
+          <div className="flex flex-col gap-1">
             <span className="text-[11px] font-medium" style={{ color: "var(--motehalo-text-secondary)" }}>
               {t("codex:revproxy.connect.reasoningOverride")}
             </span>
-            <select className="rp-select w-full" value={reasoning} onChange={(e) => setReasoning(e.target.value)}>
+            <MoteHaloSelect
+              compact
+              aria-label={t("codex:revproxy.connect.reasoningOverride")}
+              value={reasoning}
+              onValueChange={setReasoning}
+              style={{ backgroundColor: "var(--motehalo-surface)" }}
+              className="rounded-[8px] pl-2.5 pr-2 text-xs"
+            >
               <option value="">{t("codex:revproxy.connect.inheritGlobal")}</option>
               <option value="none">{t("codex:revproxy.connect.rNone")}</option>
               <option value="low">{t("codex:revproxy.connect.rLow")}</option>
               <option value="medium">{t("codex:revproxy.connect.rMedium")}</option>
               <option value="high">{t("codex:revproxy.connect.rHigh")}</option>
               <option value="xhigh">{t("codex:revproxy.connect.rXhigh")}</option>
-            </select>
-          </label>
-          <label className="flex flex-col gap-1">
+            </MoteHaloSelect>
+          </div>
+          <div className="flex flex-col gap-1">
             <span className="text-[11px] font-medium" style={{ color: "var(--motehalo-text-secondary)" }}>
               {t("codex:revproxy.connect.tierOverride")}
             </span>
-            <select className="rp-select w-full" value={tier} onChange={(e) => setTier(e.target.value)}>
+            <MoteHaloSelect
+              compact
+              aria-label={t("codex:revproxy.connect.tierOverride")}
+              value={tier}
+              onValueChange={setTier}
+              style={{ backgroundColor: "var(--motehalo-surface)" }}
+              className="rounded-[8px] pl-2.5 pr-2 text-xs"
+            >
               <option value="">{t("codex:revproxy.connect.inheritGlobal")}</option>
               <option value="auto">{t("codex:revproxy.connect.tAuto")}</option>
               <option value="default">{t("codex:revproxy.connect.tDefault")}</option>
               <option value="priority">{t("codex:revproxy.connect.tPriority")}</option>
-            </select>
-          </label>
+            </MoteHaloSelect>
+          </div>
         </div>
       </div>
     </MoteHaloDialogFrame>

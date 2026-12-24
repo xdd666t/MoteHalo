@@ -45,20 +45,9 @@ const ToolboxCard: React.FC<{
 
   return (
     <div
-      data-testid={ShellTestTags.toolboxCard(route.id)}
-      role="button"
-      tabIndex={0}
       onMouseEnter={() => setCardHovered(true)}
       onMouseLeave={() => setCardHovered(false)}
-      onClick={onOpen}
-      onKeyDown={(e) => {
-        if (e.target !== e.currentTarget) return;
-        if (e.key === "Enter" || e.key === " ") {
-          e.preventDefault();
-          onOpen();
-        }
-      }}
-      className="motehalo-focus-ring flex flex-col justify-between rounded-[12px] p-4 cursor-pointer transition-all duration-150"
+      className="flex flex-col justify-between rounded-[12px] p-4 transition-[border-color,box-shadow] duration-150"
       style={{
         minHeight: "144px",
         backgroundColor: "var(--motehalo-surface)",
@@ -66,8 +55,13 @@ const ToolboxCard: React.FC<{
         boxShadow: cardHovered ? "var(--motehalo-shadow-card-hover)" : "var(--motehalo-shadow-card)",
       }}
     >
-      <div>
-        <div className="flex items-center gap-2.5">
+      <button
+        type="button"
+        data-testid={ShellTestTags.toolboxCard(route.id)}
+        onClick={onOpen}
+        className="motehalo-focus-ring flex w-full flex-1 flex-col items-start rounded-[8px] text-left cursor-pointer"
+      >
+        <div className="flex w-full items-center gap-2.5">
           <span
             className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-[9px]"
             style={{
@@ -112,7 +106,7 @@ const ToolboxCard: React.FC<{
         >
           {route.description}
         </p>
-      </div>
+      </button>
 
       <div className="mt-3.5 flex items-center justify-between gap-2">
         <span
@@ -128,13 +122,7 @@ const ToolboxCard: React.FC<{
           aria-pressed={pinned}
           onMouseEnter={() => setBtnHovered(true)}
           onMouseLeave={() => setBtnHovered(false)}
-          onClick={(e) => {
-            e.stopPropagation();
-            onTogglePin();
-          }}
-          onKeyDown={(e) => {
-            e.stopPropagation();
-          }}
+          onClick={onTogglePin}
           className="motehalo-focus-ring inline-flex h-7 items-center gap-1.5 rounded-[8px] px-2.5 text-[12px] font-medium cursor-pointer transition-colors duration-150"
           style={
             pinned

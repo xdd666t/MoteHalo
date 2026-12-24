@@ -30,6 +30,7 @@ export interface MoteHaloOverlayPortalProps {
   readonly testId?: string;
   readonly onOpenAutoFocus?: React.ComponentProps<typeof Dialog.Content>["onOpenAutoFocus"];
   readonly onKeyDown?: React.KeyboardEventHandler<HTMLDivElement>;
+  readonly onKeyDownCapture?: React.KeyboardEventHandler<HTMLDivElement>;
   readonly onNudgeChange?: (nudging: boolean) => void;
   readonly children: React.ReactNode;
 }
@@ -60,6 +61,7 @@ export const MoteHaloOverlayPortal: React.FC<MoteHaloOverlayPortalProps> = ({
   testId,
   onOpenAutoFocus,
   onKeyDown,
+  onKeyDownCapture,
   onNudgeChange,
   children,
 }) => {
@@ -207,6 +209,7 @@ export const MoteHaloOverlayPortal: React.FC<MoteHaloOverlayPortalProps> = ({
                 }
               }
             }}
+            onKeyDownCapture={onKeyDownCapture}
             onKeyDown={(e) => {
               if (passive || !isWithinLayer(e.target)) return;
               e.stopPropagation();

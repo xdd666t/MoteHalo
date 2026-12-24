@@ -15,8 +15,10 @@ import {
   AccountCardFooter,
   AIRuntimeProvider,
   BatchActionBar,
+  CompactAccountTable,
   SortableCardShell,
   StandardPlatformWorkbench,
+  ToolbarSearchInput,
 } from "../index";
 import { isInvalidAccount } from "../workbenchHelpers";
 
@@ -150,6 +152,62 @@ describe("BatchActionBar select invalid button", () => {
     const selectInvalidBtn = screen.getByTestId("batch-select-invalid") as HTMLButtonElement;
     expect(selectInvalidBtn.textContent).toBe("选中失效");
     expect(selectInvalidBtn.disabled).toBe(true);
+  });
+
+  it("closes tag sub-panel on first Escape and clears selection on second Escape unless input is focused", () => {
+    const onClearSelection = vi.fn();
+    render(
+      <div>
+        <input data-testid="external-focus-input" />
+        <BatchActionBar
+          {...baseProps}
+          onClearSelection={onClearSelection}
+          groups={[{ id: "g1", platform: "demo", name: "超长分组名称示例用于校验限宽省略", order: 1, createdAt: 1 }]}
+        />
+      </div>,
+    );
+
+    expect(screen.getByTestId("batch-assign-group-select")).toBeTruthy();
+
+    // 打开批量标签子面板后，首次 Esc 优先收起子面板而非直接清空多选
+    fireEvent.click(screen.getByRole("button", { name: "批量标签" }));
+    expect(screen.getByTestId("batch-tag-panel")).toBeTruthy();
+    fireEvent.keyDown(window, { key: "Escape" });
+    expect(screen.queryByTestId("batch-tag-panel")).toBeNull();
+    expect(onClearSelection).not.toHaveBeenCalled();
+
+    // 聚焦输入框时不抢占 Esc
+    const extInput = screen.getByTestId("external-focus-input");
+    extInput.focus();
+    fireEvent.keyDown(extInput, { key: "Escape" });
+    expect(onClearSelection).not.toHaveBeenCalled();
+
+    // 失焦后再按 Esc 清空多选态
+    extInput.blur();
+    fireEvent.keyDown(window, { key: "Escape" });
+    expect(onClearSelection).toHaveBeenCalledTimes(1);
+  });
+
+  it("blurs empty ToolbarSearchInput on first Escape without clearing selection, clears on second Escape", () => {
+    const onClearSelection = vi.fn();
+    render(
+      <div>
+        <ToolbarSearchInput value="" onChange={vi.fn()} />
+        <BatchActionBar {...baseProps} onClearSelection={onClearSelection} />
+      </div>,
+    );
+    const searchInput = screen.getByTestId("ai-search-input");
+    searchInput.focus();
+    expect(document.activeElement).toBe(searchInput);
+
+    // 首次 Esc 仅失焦空搜索框，严禁冒泡触发批量多选清空
+    fireEvent.keyDown(searchInput, { key: "Escape" });
+    expect(document.activeElement).not.toBe(searchInput);
+    expect(onClearSelection).not.toHaveBeenCalled();
+
+    // 再次 Esc（此时焦点已离开输入框）才清空批量多选
+    fireEvent.keyDown(window, { key: "Escape" });
+    expect(onClearSelection).toHaveBeenCalledTimes(1);
   });
 });
 
@@ -319,5 +377,88 @@ describe("StandardPlatformWorkbench batch select invalid visible accounts", () =
     const disabledBtn = screen.getByTestId("batch-select-invalid") as HTMLButtonElement;
     expect(disabledBtn.textContent).toBe("选中失效");
     expect(disabledBtn.disabled).toBe(true);
+  });
+});
+
+describe("CompactAccountTable layout and active action semantics", () => {
+  it("uses table-fixed with sticky opaque actions column, nowrap quota segments, and 重写 label on active row", () => {
+    render(
+      <CompactAccountTable
+        singlePlatform={null}
+        hideSelection
+        selectedKeys={new Set()}
+        busyRefreshKey={null}
+        busySwitchKey={null}
+        busyCheckinId={null}
+        onToggleSelect={vi.fn()}
+        onToggleSelectAll={vi.fn()}
+        onCopyIdentity={vi.fn()}
+        onOpenDetail={vi.fn()}
+        onSwitch={vi.fn()}
+        onRefresh={vi.fn()}
+        onDelete={vi.fn()}
+        rows={[
+          {
+            platform: "demo",
+            id: "a1",
+            title: "very-long-account-address-for-overflow-check@example.com",
+            rawIdentity: "very-long-account-address-for-overflow-check@example.com",
+            planLabel: "PRO",
+            isActive: true,
+            groupName: "超长分组名称示例",
+            quotaSummary: "5h 92% · 7d 68%",
+            resetHint: "5h 92% · 7d 68%",
+            quotaPercent: 92,
+            chips: [],
+            canRefresh: true,
+            canSwitch: true,
+            canCheckin: false,
+          },
+          {
+            platform: "demo",
+            id: "a2",
+            title: "backup@example.com",
+            rawIdentity: "backup@example.com",
+            planLabel: "FREE",
+            isActive: false,
+            quotaSummary: "40%",
+            quotaPercent: 40,
+            chips: [],
+            canRefresh: true,
+            canSwitch: true,
+            canCheckin: false,
+          },
+        ]}
+      />,
+    );
+
+    const wrap = screen.getByTestId("aihub-compact-table");
+    const table = wrap.querySelector("table")!;
+    expect(table.className).toContain("table-fixed");
+
+    const actionHeader = table.querySelector("thead th:last-child") as HTMLElement;
+    expect(actionHeader.className).toContain("w-[136px]");
+    expect(actionHeader.className).toContain("xl:w-[236px]");
+
+    const rows = table.querySelectorAll("tbody tr");
+    const activeActionCell = rows[0]!.querySelector("td:last-child") as HTMLElement;
+    expect(activeActionCell.className).toContain("sticky");
+    expect(activeActionCell.className).toContain("right-0");
+    expect(activeActionCell.style.backgroundColor).toBe("var(--motehalo-surface)");
+    const refreshIconBtn = activeActionCell.querySelector('button[aria-label="刷新配额"]');
+    expect(refreshIconBtn).toBeTruthy();
+    expect(refreshIconBtn!.className).toContain("hidden");
+    expect(refreshIconBtn!.className).toContain("xl:inline-flex");
+
+    const activeSwitchBtn = rows[0]!.querySelector("button.motehalo-card-switch-main")!;
+    const backupSwitchBtn = rows[1]!.querySelector("button.motehalo-card-switch-main")!;
+    expect(activeSwitchBtn.textContent).toContain("重写");
+    expect(backupSwitchBtn.textContent).toContain("切号");
+
+    const nowrapSpans = Array.from(rows[0]!.querySelectorAll("span.whitespace-nowrap")).map((el) => el.textContent);
+    expect(nowrapSpans).toContain("5h 92%");
+    expect(nowrapSpans).toContain("7d 68%");
+    // 重复的 resetHint 不应再次渲染
+    expect(rows[0]!.textContent?.match(/5h 92% · 7d 68%/g)?.length ?? 0).toBeLessThanOrEqual(1);
   });
 });

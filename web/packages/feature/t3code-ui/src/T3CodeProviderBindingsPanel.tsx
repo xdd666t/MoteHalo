@@ -2,7 +2,7 @@ import "./locales/zh-CN";
 import React, { useCallback, useEffect, useState } from "react";
 import { Layers, Loader2, RefreshCw, Unlink } from "lucide-react";
 import { useAppEnvironment } from "@motehalo/app-desktop-ipc";
-import { MoteHaloBadge, MoteHaloButton, MoteHaloDialogFrame, showMoteHaloToast } from "@motehalo/core-design-system";
+import { MoteHaloBadge, MoteHaloButton, MoteHaloDialogFrame, MoteHaloSelect, showMoteHaloToast } from "@motehalo/core-design-system";
 import { t, useAppLocale } from "@motehalo/core-i18n";
 import type {
   T3CodeProviderInstanceView,
@@ -166,13 +166,14 @@ export const T3CodeProviderBindingsModal: React.FC<{
                 </div>
 
                 <div className="flex items-center gap-2">
-                  <select
+                  <MoteHaloSelect
+                    compact
                     aria-label={t("t3code:modal.selectAria", { name: prov.displayName })}
                     value={selectedAccounts[prov.instanceId] ?? ""}
-                    onChange={(e) =>
-                      setSelectedAccounts((prev) => ({ ...prev, [prov.instanceId]: e.target.value }))
+                    onValueChange={(val) =>
+                      setSelectedAccounts((prev) => ({ ...prev, [prov.instanceId]: val }))
                     }
-                    className="h-8 flex-1 rounded-[8px] border px-2.5 text-xs outline-none"
+                    className="h-8 min-w-0 flex-1 rounded-[8px] px-2.5 text-xs"
                     style={{
                       borderColor: "var(--motehalo-border)",
                       backgroundColor: "var(--motehalo-surface)",
@@ -191,7 +192,7 @@ export const T3CodeProviderBindingsModal: React.FC<{
                         {typeof acc.remainingPct === "number" ? ` · ${t("t3code:modal.remainingPct", { pct: acc.remainingPct })}` : ""}
                       </option>
                     ))}
-                  </select>
+                  </MoteHaloSelect>
                   <MoteHaloButton
                     size="sm"
                     variant="primary"

@@ -83,11 +83,26 @@ const FreebiesWorkbenchInner: React.FC = () => {
       sidebarWidthClass="w-[200px]"
       header={
         <>
-          <div className="flex items-center gap-2 text-xs font-semibold">
-            <span>{t("freebies:page.title")}</span>
-            <MoteHaloBadge tone="accent">{t("freebies:page.subtitleBadge")}</MoteHaloBadge>
+          <div className="flex min-w-0 shrink-0 items-center gap-2 text-xs font-semibold">
+            <span className="shrink-0 whitespace-nowrap">{t("freebies:page.title")}</span>
+            <MoteHaloBadge tone="accent" className="hidden shrink-0 whitespace-nowrap lg:inline-flex">
+              {t("freebies:page.subtitleBadge")}
+            </MoteHaloBadge>
           </div>
-          <span className="text-[11px]" style={{ color: "var(--motehalo-text-tertiary)" }}>
+          <span
+            className="min-w-0 truncate text-right text-[11px] whitespace-nowrap"
+            style={{ color: "var(--motehalo-text-tertiary)" }}
+            title={
+              overview
+                ? t("freebies:page.summaryText", {
+                    done: overview.doneAllToday,
+                    total: overview.totalAllAccounts,
+                    offers: overview.activeOffersCount,
+                    value: overview.totalCnyValue,
+                  })
+                : t("freebies:page.summaryFallback")
+            }
+          >
             {overview
               ? t("freebies:page.summaryText", {
                   done: overview.doneAllToday,

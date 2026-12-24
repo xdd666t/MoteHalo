@@ -62,6 +62,8 @@ export const workbenchDialogsEnUS = {
     switchHistoryEmpty: "No local switches recorded for this account.",
     triggerExternal: "External",
     triggerAuto: "Auto",
+    triggerRollback: "Rollback",
+    triggerTray: "Tray switch",
     triggerManual: "Manual",
     switchReasonFallback: "Switched to this account",
     recentCheckinsTitle: "Recent check-ins ({{count}})",
@@ -268,6 +270,8 @@ export const workbenchDialogsEnUS = {
   },
   groupTags: {
     dialogTitle: "Groups & Tags",
+    platformLabel: "Platform",
+    platformSelectAria: "Select platform to manage",
     tabGroups: "Groups",
     tabTags: "Custom Tags",
     newGroupPlaceholder: "New {{label}} group name",

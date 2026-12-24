@@ -428,6 +428,21 @@ describe("Codex 降智检测与浮窗交互", () => {
     expect(fitSandboxDoc).toContain("connect-src 'none'");
     expect(fitSandboxDoc).toContain("transform-origin");
     expect(fitSandboxDoc).toContain("window.innerHeight");
+    expect(fitSandboxDoc).toContain("* 0.96");
+
+    // 回归：注入内容严禁出现在 <!doctype ...> 之前，避免触发 Quirks Mode
+    const doctypeHtml = "<!doctype html><html><head><style>body{margin:0}</style></head><body>ok</body></html>";
+    const doctypeInjected = buildDegradeSandboxDocument(doctypeHtml, { fitToViewport: true });
+    expect(doctypeInjected.startsWith("<!doctype html><html><head><meta http-equiv=\"Content-Security-Policy\"")).toBe(true);
+    const bomDoctype = "\uFEFF  <!DOCTYPE HTML><html><body>ok</body></html>";
+    const bomInjected = buildDegradeSandboxDocument(bomDoctype);
+    expect(bomInjected.startsWith("\uFEFF  <!DOCTYPE HTML><html><meta http-equiv=\"Content-Security-Policy\"")).toBe(true);
+    const bareFragment = "<!doctype html><div>bare</div>";
+    const bareInjected = buildDegradeSandboxDocument(bareFragment);
+    expect(bareInjected.startsWith("<!doctype html><meta http-equiv=\"Content-Security-Policy\"")).toBe(true);
+    const commentHead = "<!doctype html><!-- <head> --><style>.a{}</style><body>ok</body>";
+    const commentInjected = buildDegradeSandboxDocument(commentHead);
+    expect(commentInjected.startsWith("<!doctype html><meta http-equiv=\"Content-Security-Policy\"")).toBe(true);
 
     const bank = await loadModelTraceBank();
     const seq = Array.from({ length: 300 }, (_, i) => ((i * 73 + 17) % 355) + 1).join(", ");
@@ -529,8 +544,13 @@ describe("Codex 降智检测与浮窗交互", () => {
     const detailIframe = modalBody?.querySelector("iframe");
     expect(detailIframe).toBeTruthy();
     expect(detailIframe?.getAttribute("sandbox")).toBe("allow-scripts");
+    expect(detailIframe?.getAttribute("aria-label")).toBeTruthy();
+    expect(detailIframe?.hasAttribute("title")).toBe(false);
     expect(detailIframe?.getAttribute("srcdoc") ?? "").toContain("connect-src 'none'");
     expect(detailIframe?.getAttribute("srcdoc") ?? "").toContain("transform-origin");
+    // 底部已移除冗余「关闭」主按钮，仅保留顶栏 × 关闭
+    expect(detailModal.querySelectorAll('button[aria-label="关闭"]').length).toBe(1);
+    expect(detailModal.textContent).not.toMatch(/关闭$/);
 
     // 验证切到「HTML 源码」页签正常工作且不报错
     fireEvent.click(screen.getByTestId("codex-degrade-detail-tab-html"));
@@ -1097,8 +1117,17 @@ describe("Codex 降智检测与浮窗交互", () => {
     await waitFor(() => expect(modal.querySelector("pre")?.textContent).toContain("ITEM_B_HTML"));
     expect(screen.getByTestId("codex-degrade-detail-tab-html").getAttribute("aria-selected")).toBe("true");
 
-    fireEvent.keyDown(window, { key: "ArrowLeft" });
+    // 验证在内部页签/正文聚焦时按 ← / → 可穿越 Portal 隔离稳定切换且保留当前页签
+    const htmlTab = screen.getByTestId("codex-degrade-detail-tab-html");
+    htmlTab.focus();
+    fireEvent.keyDown(htmlTab, { key: "ArrowLeft" });
     await waitFor(() => expect(modal.querySelector("pre")?.textContent).toContain("ITEM_A_HTML"));
+    expect(screen.getByTestId("codex-degrade-detail-tab-html").getAttribute("aria-selected")).toBe("true");
+
+    const rawPre = modal.querySelector("pre")!;
+    fireEvent.keyDown(rawPre, { key: "ArrowRight" });
+    await waitFor(() => expect(modal.querySelector("pre")?.textContent).toContain("ITEM_B_HTML"));
+    expect(screen.getByTestId("codex-degrade-detail-tab-html").getAttribute("aria-selected")).toBe("true");
   });
 
   it("contains sr-only checkboxes inside each row and selects all 23 accounts including non-full-quota rows", async () => {

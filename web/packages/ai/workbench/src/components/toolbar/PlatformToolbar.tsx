@@ -222,10 +222,11 @@ export const PlatformToolbar: React.FC<PlatformToolbarProps> = ({
               side="bottom"
               align="end"
               sideOffset={8}
+              collisionPadding={12}
               role="menu"
               ariaLabel={t("aiWorkbench:toolbar.moreMenuAria")}
               testId="ai-more-dropdown"
-              contentClassName="flex w-[224px] flex-col gap-0.5 rounded-[12px] p-1.5"
+              contentClassName="flex w-[232px] max-w-[calc(100vw-24px)] max-h-[min(520px,calc(100vh-88px))] flex-col gap-0.5 overflow-y-auto rounded-[12px] p-1.5"
               contentStyle={{
                 backgroundColor: "var(--motehalo-surface)",
                 border: "1px solid var(--motehalo-border)",
@@ -411,13 +412,13 @@ export const ToolbarMenuItem: React.FC<{
     className="flex items-center justify-between gap-2 rounded-[8px] px-2.5 py-1.5 text-left text-xs font-medium cursor-pointer transition-colors hover:bg-[var(--motehalo-surface-subtle)]"
     style={{ color: "var(--motehalo-text-primary)" }}
   >
-    <span className="flex items-center gap-2">
-      {icon}
-      <span>{label}</span>
+    <span className="flex min-w-0 items-center gap-2">
+      <span className="shrink-0">{icon}</span>
+      <span className="truncate">{label}</span>
     </span>
     {badge && (
       <span
-        className="inline-flex h-4 min-w-[16px] items-center justify-center rounded-full px-1 font-mono text-[10px] font-semibold tabular-nums"
+        className="inline-flex h-4 min-w-[16px] shrink-0 items-center justify-center rounded-full px-1 font-mono text-[10px] font-semibold tabular-nums"
         style={{ backgroundColor: "var(--motehalo-accent-soft)", color: "var(--motehalo-accent)" }}
       >
         {badge}

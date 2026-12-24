@@ -1,9 +1,12 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { AppEnvironmentProvider, type AppEnvironment } from "@motehalo/app-desktop-ipc";
+import { OperationTraceManager } from "@motehalo/core-persistence";
 import type { PlatformCardRenderContext, PlatformDetailRenderContext } from "@motehalo/ai-sdk";
 import { t3codeAIPlugin, t3codeFeatureManifest } from "../index";
 import { T3CodeAccountCard } from "../T3CodeAccountCard";
 import { T3CodeDetailBody } from "../T3CodeDetailBody";
+import { T3CodeProviderBindingsModal } from "../T3CodeProviderBindingsPanel";
 import type { T3CodePayload, T3CodeQuota } from "../types";
 
 afterEach(cleanup);
@@ -128,5 +131,31 @@ describe("@motehalo/feature-t3code-ui", () => {
     expect(screen.getByText("sess_9xyz")).toBeTruthy();
     expect(screen.getByText("2 / 3")).toBeTruthy();
     expect(screen.getByText("C:\\Users\\demo\\.t3")).toBeTruthy();
+  });
+
+  it("renders MoteHaloSelect combobox instead of native select in provider bindings modal", async () => {
+    const callSpy = vi.fn(async (method: string) => {
+      if (method === "t3code.listProviders") {
+        return {
+          stateDir: "C:\\Users\\demo\\.t3",
+          providers: [{ instanceId: "p1", driver: "demo", displayName: "Demo Provider", boundAccountId: "" }],
+          bindableAccounts: [{ accountId: "a1", platform: "demo", title: "Demo Acc", planLabel: "PRO", remainingPct: 80 }],
+        };
+      }
+      if (method === "t3code.usageSummary") {
+        return { fromCache: false, summary: { providerCount: 1, totalModels: 2, providers: [] } };
+      }
+      return {};
+    });
+    const backend = { call: callSpy, subscribe: vi.fn(() => () => {}), close: vi.fn() } as unknown as AppEnvironment["backend"];
+    const env: AppEnvironment = { backend, traceManager: new OperationTraceManager({ backend }) };
+    render(
+      <AppEnvironmentProvider value={env}>
+        <T3CodeProviderBindingsModal open onClose={vi.fn()} />
+      </AppEnvironmentProvider>,
+    );
+    const combo = await screen.findByRole("combobox");
+    expect(combo).toBeTruthy();
+    expect(document.querySelectorAll("select").length).toBe(0);
   });
 });

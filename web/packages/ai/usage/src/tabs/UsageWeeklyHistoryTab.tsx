@@ -126,7 +126,7 @@ export const UsageWeeklyHistoryTab: React.FC<UsageWeeklyHistoryTabProps> = ({
         </div>
         <MoteHaloBadge tone={officialShifts.length > 0 ? "warning" : "success"}>
           {officialShifts.length > 0
-            ? t("aiUsage:weeklyHistory.detectedShiftsBadge", { count: officialShifts.length })
+            ? officialShifts.length === 1 ? t("aiUsage:weeklyHistory.detectedShiftsBadgeOne") : t("aiUsage:weeklyHistory.detectedShiftsBadge", { count: officialShifts.length })
             : t("aiUsage:weeklyHistory.noShiftsBadge")}
         </MoteHaloBadge>
       </div>
@@ -167,7 +167,7 @@ export const UsageWeeklyHistoryTab: React.FC<UsageWeeklyHistoryTabProps> = ({
             {officialShifts.length > 0 ? <AlertTriangle size={15} /> : <ShieldCheck size={15} />}
             <span>
               {officialShifts.length > 0
-                ? t("aiUsage:weeklyHistory.kpiShiftCount", { count: officialShifts.length })
+                ? officialShifts.length === 1 ? t("aiUsage:weeklyHistory.kpiShiftCountOne") : t("aiUsage:weeklyHistory.kpiShiftCount", { count: officialShifts.length })
                 : t("aiUsage:weeklyHistory.kpiShiftStable")}
             </span>
           </span>

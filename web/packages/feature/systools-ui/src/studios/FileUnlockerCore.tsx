@@ -63,7 +63,7 @@ export const FileUnlockerCore: React.FC<FileUnlockerCoreProps> = ({
           setScannedInput(clean);
         }
       } catch (err) {
-        if (seq === scanSeqRef.current) showMoteHaloToast(err instanceof Error ? err.message : t("systools:unlocker.scanFailed"));
+        if (seq === scanSeqRef.current) showMoteHaloToast(err instanceof Error ? err.message : t("systools:unlocker.scanFailed"), { id: "systools-unlocker-scan-error", tone: "error" });
       } finally {
         if (seq === scanSeqRef.current) setScanning(false);
       }
@@ -113,7 +113,7 @@ export const FileUnlockerCore: React.FC<FileUnlockerCoreProps> = ({
       if (res.newPath) applyTargetAndScan(res.newPath);
       else if (draftPath.trim()) await runScan(draftPath);
     } catch (err) {
-      showMoteHaloToast(err instanceof Error ? err.message : t("systools:unlocker.actionFailed"));
+      showMoteHaloToast(err instanceof Error ? err.message : t("systools:unlocker.actionFailed"), { id: "systools-unlocker-action-error", tone: "error" });
     } finally {
       setBusyAction(null);
     }
@@ -141,12 +141,13 @@ export const FileUnlockerCore: React.FC<FileUnlockerCoreProps> = ({
 
   return (
     <div
-      className={`flex min-h-0 flex-1 flex-col gap-3 ${compact ? "p-3.5" : "p-0"}`}
+      className={`flex min-h-0 flex-1 flex-col ${compact ? "gap-2 p-2.5" : "gap-3 p-0"}`}
       onDragOver={(e) => { e.preventDefault(); if (!dragActive) setDragActive(true); }}
       onDragLeave={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setDragActive(false); }}
       onDrop={handleDrop}
     >
       <UnlockerTargetHeader
+        compact={compact}
         draftPath={draftPath}
         scan={scan}
         scanning={scanning}
@@ -168,7 +169,7 @@ export const FileUnlockerCore: React.FC<FileUnlockerCoreProps> = ({
             title: t("systools:unlocker.pickTitle"),
           })
             .then((res) => { if (res.path) applyTargetAndScan(res.path); })
-            .catch((err) => showMoteHaloToast(err instanceof Error ? err.message : t("systools:unlocker.pickFailed")))
+            .catch((err) => showMoteHaloToast(err instanceof Error ? err.message : t("systools:unlocker.pickFailed"), { id: "systools-unlocker-pick-error", tone: "error" }))
         }
         onUnlock={() => void runAction("unlock", { targetPath: actionTargetPath, action: "unlock", terminateIfLocked: false })}
         onDeleteTrash={() => void runAction("delete-trash", { targetPath: actionTargetPath, action: "delete", deleteMode: "trash", terminateIfLocked: false })}
@@ -184,12 +185,12 @@ export const FileUnlockerCore: React.FC<FileUnlockerCoreProps> = ({
 
       {needElevatedPrompt && (
         <div
-          className="flex flex-wrap items-center justify-between gap-2.5 rounded-[11px] px-3.5 py-2.5 text-xs"
+          className={`flex flex-wrap items-center justify-between rounded-[11px] ${compact ? "gap-1.5 px-2.5 py-1.5 text-[11px] leading-4" : "gap-2.5 px-3.5 py-2.5 text-xs"}`}
           style={{ backgroundColor: "rgba(217, 119, 6, 0.09)", border: "1px solid rgba(217, 119, 6, 0.28)" }}
         >
-          <div className="flex min-w-0 items-center gap-2">
-            <ShieldAlert size={15} className="shrink-0 text-amber-500" />
-            <span style={{ color: "var(--motehalo-text-primary)" }}>
+          <div className="flex min-w-0 flex-1 items-center gap-1.5">
+            <ShieldAlert size={compact ? 13 : 15} className="shrink-0 text-amber-500" />
+            <span className={compact ? "line-clamp-2" : undefined} style={{ color: "var(--motehalo-text-primary)" }}>
               {t("systools:unlocker.elevatedPrompt")}
             </span>
           </div>
@@ -197,7 +198,7 @@ export const FileUnlockerCore: React.FC<FileUnlockerCoreProps> = ({
             <MoteHaloButton
               size="sm"
               variant="secondary"
-              className="h-7"
+              className={compact ? "h-6 px-2 text-[11px]" : "h-7"}
               icon={<Shield size={12} />}
               disabled={busyAction !== null}
               onClick={() => void runAction("elevated-unlock", { targetPath: draftPath.trim(), action: "unlock", terminateIfLocked: false }, true)}
@@ -208,7 +209,7 @@ export const FileUnlockerCore: React.FC<FileUnlockerCoreProps> = ({
               <MoteHaloButton
                 size="sm"
                 variant="danger"
-                className="h-7"
+                className={compact ? "h-6 px-2 text-[11px]" : "h-7"}
                 disabled={busyAction !== null}
                 onClick={() => void runAction("elevated-delete", { targetPath: draftPath.trim(), action: "delete", deleteMode: "trash", terminateIfLocked: false }, true)}
               >
@@ -220,6 +221,7 @@ export const FileUnlockerCore: React.FC<FileUnlockerCoreProps> = ({
       )}
 
       <UnlockerProcessCanvas
+        compact={compact}
         hasTarget={hasTarget}
         draftDirty={draftDirty}
         scanning={scanning}

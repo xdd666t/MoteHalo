@@ -124,9 +124,13 @@ const UsageEventRow: React.FC<UsageEventRowProps> = ({
         : t("aiUsage:events.statusRecorded");
   const highCost = ev.costUsd != null && ev.costUsd >= 1;
 
+  const stickyCellBg = anom
+    ? "color-mix(in srgb, var(--motehalo-danger) 6%, var(--usage-card-bg, var(--motehalo-surface)))"
+    : "var(--usage-card-bg, var(--motehalo-surface))";
+
   return (
     <tr
-      className="h-12 border-b transition-colors last:border-b-0 hover:bg-[var(--motehalo-surface-subtle)]"
+      className="group h-12 border-b transition-colors last:border-b-0 hover:bg-[var(--motehalo-surface-subtle)]"
       style={{
         borderColor: "var(--usage-card-border, var(--motehalo-border))",
         backgroundColor: anom
@@ -134,21 +138,23 @@ const UsageEventRow: React.FC<UsageEventRowProps> = ({
           : undefined,
       }}
     >
-      <td className="px-4 text-[12px] tabular-nums" style={{ color: "var(--motehalo-text-secondary)" }}>
+      <td className="whitespace-nowrap px-3 text-[12px] tabular-nums lg:px-4" style={{ color: "var(--motehalo-text-secondary)" }}>
         <div className="whitespace-nowrap">{formatUsageDateTime(ev.timestampMs, true)}</div>
         {showAccountSubline && ev.accountEmail && (
-          <div className="truncate text-[11px]" style={{ color: "var(--motehalo-text-tertiary)" }}>
+          <div className="max-w-[140px] truncate text-[11px]" title={maskIdentity(ev.accountEmail, privacyMode)} style={{ color: "var(--motehalo-text-tertiary)" }}>
             {maskIdentity(ev.accountEmail, privacyMode)}
           </div>
         )}
       </td>
 
-      <td className="min-w-[148px] px-3" style={{ color: "var(--motehalo-text-primary)" }}>
-        <div className="flex items-center gap-1.5">
-          <span className="truncate whitespace-nowrap font-medium">{ev.model || t("aiUsage:events.unknownModel")}</span>
+      <td className="max-w-[168px] px-2.5 lg:max-w-[196px] lg:px-3 xl:max-w-[260px]" style={{ color: "var(--motehalo-text-primary)" }}>
+        <div className="flex min-w-0 items-center gap-1.5">
+          <span className="min-w-0 truncate whitespace-nowrap font-medium" title={ev.model || t("aiUsage:events.unknownModel")}>
+            {ev.model || t("aiUsage:events.unknownModel")}
+          </span>
           {isCompact && (
             <span
-              className="shrink-0 rounded px-1.5 py-0.5 text-[10px] font-medium"
+              className="shrink-0 whitespace-nowrap rounded px-1.5 py-0.5 text-[10px] font-medium"
               style={{
                 backgroundColor: "var(--usage-primary-soft, var(--motehalo-accent-soft))",
                 color: "var(--usage-primary, var(--motehalo-accent))",
@@ -159,7 +165,7 @@ const UsageEventRow: React.FC<UsageEventRowProps> = ({
           )}
         </div>
         {ev.projectName && (
-          <div className="truncate text-[11px]" style={{ color: "var(--motehalo-text-tertiary)" }}>
+          <div className="truncate text-[11px]" title={ev.projectName} style={{ color: "var(--motehalo-text-tertiary)" }}>
             {ev.projectName}
           </div>
         )}
@@ -168,14 +174,17 @@ const UsageEventRow: React.FC<UsageEventRowProps> = ({
       {errorsOnly ? (
         <>
           <td
-            className="max-w-[420px] px-3 text-[12px]"
+            className="max-w-[360px] px-3 text-[12px]"
             style={{ color: "var(--usage-danger-text, var(--motehalo-danger))" }}
           >
             <div className="line-clamp-2 break-all" title={ev.error}>
               {ev.error || t("aiUsage:events.unknownError")}
             </div>
           </td>
-          <td className="px-3 text-right">
+          <td
+            className="sticky right-0 whitespace-nowrap px-3 text-right group-hover:bg-[var(--motehalo-surface-subtle)]"
+            style={{ backgroundColor: stickyCellBg }}
+          >
             <button
               type="button"
               onClick={() => onCopyError(ev)}
@@ -194,14 +203,14 @@ const UsageEventRow: React.FC<UsageEventRowProps> = ({
         </>
       ) : (
         <>
-          <td className="px-2.5">
-            <span className="inline-flex items-center gap-1.5 text-[12px]" style={{ color: statusColor }}>
-              <span className="h-1.5 w-1.5 rounded-full" style={{ backgroundColor: statusDotColor }} />
+          <td className="whitespace-nowrap px-2">
+            <span className="inline-flex items-center gap-1.5 whitespace-nowrap text-[12px]" style={{ color: statusColor }}>
+              <span className="h-1.5 w-1.5 shrink-0 rounded-full" style={{ backgroundColor: statusDotColor }} />
               {statusLabel}
             </span>
           </td>
           {showLatencyCol && (
-            <td className="px-2.5 text-right tabular-nums" title={formatSpeedTooltip(ev)}>
+            <td className="hidden whitespace-nowrap px-2 text-right tabular-nums lg:table-cell" title={formatSpeedTooltip(ev)}>
               <div style={{ color: "var(--motehalo-text-primary)" }}>
                 {ev.tps != null ? `${ev.tps.toFixed(1)} tok/s` : "-"}
               </div>
@@ -210,13 +219,13 @@ const UsageEventRow: React.FC<UsageEventRowProps> = ({
               </div>
             </td>
           )}
-          <td className="px-2.5 text-right tabular-nums" style={{ color: "var(--motehalo-text-primary)" }}>
+          <td className="whitespace-nowrap px-2 text-right tabular-nums" style={{ color: "var(--motehalo-text-primary)" }}>
             {formatUsageTokens(ev.inputTokens)}
           </td>
-          <td className="px-2.5 text-right tabular-nums" style={{ color: "var(--motehalo-text-secondary)" }}>
+          <td className="hidden whitespace-nowrap px-2 text-right tabular-nums lg:table-cell" style={{ color: "var(--motehalo-text-secondary)" }}>
             {formatUsageTokens(ev.cacheReadTokens)}
           </td>
-          <td className="px-2.5 text-right tabular-nums" title={anom ? anomalyTooltip(anom) : undefined}>
+          <td className="whitespace-nowrap px-2 text-right tabular-nums" title={anom ? anomalyTooltip(anom) : undefined}>
             <div
               className="font-medium"
               style={{
@@ -231,23 +240,26 @@ const UsageEventRow: React.FC<UsageEventRowProps> = ({
             {anom && (
               <span
                 data-testid="usage-cache-anomaly-badge"
-                className="mt-0.5 inline-flex items-center gap-0.5 rounded px-1 py-0.5 text-[9.5px] font-medium"
+                className="mt-0.5 inline-flex shrink-0 items-center gap-0.5 whitespace-nowrap rounded px-1 py-0.5 text-[9.5px] font-medium"
                 style={{
                   backgroundColor: "var(--motehalo-danger-soft)",
                   color: "var(--usage-danger-text, var(--motehalo-danger))",
                 }}
               >
-                <AlertTriangle size={9} />
+                <AlertTriangle size={9} className="shrink-0" />
                 {anomalyBadgeText(anom)}
               </span>
             )}
           </td>
-          <td className="px-2.5 text-right tabular-nums" style={{ color: "var(--motehalo-text-primary)" }}>
+          <td className="whitespace-nowrap px-2 text-right tabular-nums" style={{ color: "var(--motehalo-text-primary)" }}>
             {formatUsageTokens(ev.outputTokens)}
           </td>
           <td
-            className="px-4 text-right font-medium tabular-nums"
-            style={{ color: highCost ? "var(--motehalo-warning)" : "var(--motehalo-text-primary)" }}
+            className="sticky right-0 whitespace-nowrap px-3 text-right font-medium tabular-nums group-hover:bg-[var(--motehalo-surface-subtle)] lg:px-4"
+            style={{
+              backgroundColor: stickyCellBg,
+              color: highCost ? "var(--motehalo-warning)" : "var(--motehalo-text-primary)",
+            }}
           >
             <div>{ev.costUsd != null ? formatUsageMoney(ev.costUsd, currency, fxRate) : "-"}</div>
             {ev.credits != null && ev.credits > 0 && (
@@ -450,7 +462,7 @@ export const UsageEventsTab: React.FC<UsageEventsTabProps> = ({
           <div className="overflow-x-auto">
             <table
               data-testid={errorsOnly ? "usage-errors-table" : "usage-requests-table"}
-              className="w-full min-w-[780px] border-collapse text-left text-[13px] tabular-nums"
+              className="w-full border-collapse text-left text-[13px] tabular-nums"
             >
               <thead>
                 <tr
@@ -460,22 +472,38 @@ export const UsageEventsTab: React.FC<UsageEventsTabProps> = ({
                     borderBottom: "1px solid var(--usage-card-border, var(--motehalo-border))",
                   }}
                 >
-                  <th className="w-[158px] px-4 font-normal">{t("aiUsage:events.colTime")}</th>
-                  <th className="px-3 font-normal">{t("aiUsage:events.colModel")}</th>
+                  <th className="whitespace-nowrap px-3 font-normal lg:px-4">{t("aiUsage:events.colTime")}</th>
+                  <th className="whitespace-nowrap px-2.5 font-normal lg:px-3">{t("aiUsage:events.colModel")}</th>
                   {errorsOnly ? (
                     <>
-                      <th className="px-3 font-normal">{t("aiUsage:events.colErrorDetail")}</th>
-                      <th className="w-[56px] px-3 text-right font-normal">{t("aiUsage:events.colCopy")}</th>
+                      <th className="whitespace-nowrap px-3 font-normal">{t("aiUsage:events.colErrorDetail")}</th>
+                      <th
+                        className="sticky right-0 w-[56px] whitespace-nowrap px-3 text-right font-normal"
+                        style={{ backgroundColor: "var(--usage-card-bg, var(--motehalo-surface))" }}
+                      >
+                        {t("aiUsage:events.colCopy")}
+                      </th>
                     </>
                   ) : (
                     <>
-                      <th className="w-[72px] px-2.5 font-normal">{t("aiUsage:events.colStatus")}</th>
-                      {showLatencyCol && <th className="w-[108px] px-2.5 text-right font-normal">{t("aiUsage:events.colSpeedLatency")}</th>}
-                      <th className="w-[78px] px-2.5 text-right font-normal">{t("aiUsage:events.colInput")}</th>
-                      <th className="w-[86px] px-2.5 text-right font-normal">{t("aiUsage:events.colCacheRead")}</th>
-                      <th className="w-[92px] px-2.5 text-right font-normal">{t("aiUsage:events.colCacheHitRate")}</th>
-                      <th className="w-[76px] px-2.5 text-right font-normal">{t("aiUsage:events.colOutput")}</th>
-                      <th className="w-[84px] px-4 text-right font-normal">{t("aiUsage:events.colCost")}</th>
+                      <th className="whitespace-nowrap px-2 font-normal">{t("aiUsage:events.colStatus")}</th>
+                      {showLatencyCol && (
+                        <th className="hidden whitespace-nowrap px-2 text-right font-normal lg:table-cell">
+                          {t("aiUsage:events.colSpeedLatency")}
+                        </th>
+                      )}
+                      <th className="whitespace-nowrap px-2 text-right font-normal">{t("aiUsage:events.colInput")}</th>
+                      <th className="hidden whitespace-nowrap px-2 text-right font-normal lg:table-cell">
+                        {t("aiUsage:events.colCacheRead")}
+                      </th>
+                      <th className="whitespace-nowrap px-2 text-right font-normal">{t("aiUsage:events.colCacheHitRate")}</th>
+                      <th className="whitespace-nowrap px-2 text-right font-normal">{t("aiUsage:events.colOutput")}</th>
+                      <th
+                        className="sticky right-0 whitespace-nowrap px-3 text-right font-normal lg:px-4"
+                        style={{ backgroundColor: "var(--usage-card-bg, var(--motehalo-surface))" }}
+                      >
+                        {t("aiUsage:events.colCost")}
+                      </th>
                     </>
                   )}
                 </tr>
@@ -504,7 +532,7 @@ export const UsageEventsTab: React.FC<UsageEventsTabProps> = ({
       {/* 底部计数与增量加载 */}
       <div className="flex items-center justify-between text-[12px]" style={{ color: "var(--motehalo-text-tertiary)" }}>
         <span className="tabular-nums">
-          {t("aiUsage:events.shownCount", { shown: items.length, total: page?.total ?? items.length })}
+          {(page?.total ?? items.length) === 1 ? t("aiUsage:events.shownCountOne", { shown: items.length }) : t("aiUsage:events.shownCount", { shown: items.length, total: page?.total ?? items.length })}
         </span>
         {page?.hasMore && (
           <MoteHaloButton size="sm" variant="secondary" disabled={loading} onClick={onLoadMore}>

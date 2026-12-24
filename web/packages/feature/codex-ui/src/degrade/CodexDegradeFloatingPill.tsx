@@ -1,5 +1,5 @@
 import "../locales/zh-CN";
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { AlertTriangle, CheckCircle2, Loader2, ShieldCheck, X } from "lucide-react";
 import { useAppEnvironment } from "@motehalo/app-desktop-ipc";
 import { MoteHaloConfirmDialog, showMoteHaloToast } from "@motehalo/core-design-system";
@@ -18,6 +18,29 @@ export const CodexDegradeFloatingPill: React.FC = () => {
   const active = useCodexDegradeStore((s) => s.active);
   const [confirmStopOpen, setConfirmStopOpen] = useState(false);
   const [dismissing, setDismissing] = useState(false);
+  // @ephemeral-state: 监测顶层模态层打开态以自动避让遮罩
+  const [modalOpen, setModalOpen] = useState(false);
+
+  useEffect(() => {
+    if (visible || !active || typeof document === "undefined") {
+      setModalOpen(false);
+      return;
+    }
+    const sync = () => {
+      setModalOpen(
+        Boolean(document.querySelector('[data-motehalo-overlay-layer="true"][aria-modal="true"]:not([data-state="closed"])')),
+      );
+    };
+    sync();
+    const obs = new MutationObserver(sync);
+    obs.observe(document.body, {
+      childList: true,
+      subtree: true,
+      attributes: true,
+      attributeFilter: ["aria-modal", "data-state"],
+    });
+    return () => obs.disconnect();
+  }, [visible, active]);
 
   if (visible || !active) return null;
 
@@ -62,10 +85,15 @@ export const CodexDegradeFloatingPill: React.FC = () => {
     <>
       <div
         data-testid="codex-degrade-floating-container"
-        className="pointer-events-none absolute bottom-4 left-4 z-40"
+        aria-hidden={modalOpen || undefined}
+        className={`pointer-events-none absolute bottom-3 left-3 z-20 transition-opacity duration-150 ${
+          modalOpen ? "opacity-0" : "opacity-100"
+        }`}
       >
         <div
-          className="motehalo-animate-panel pointer-events-auto relative flex items-center overflow-hidden rounded-[12px] backdrop-blur-md transition-colors hover:border-[var(--motehalo-accent)]"
+          className={`motehalo-animate-panel relative flex items-center overflow-hidden rounded-[12px] backdrop-blur-md transition-colors hover:border-[var(--motehalo-accent)] ${
+            modalOpen ? "pointer-events-none" : "pointer-events-auto"
+          }`}
           style={{
             backgroundColor: "var(--motehalo-surface)",
             border: "1px solid var(--motehalo-border-strong)",
@@ -74,13 +102,16 @@ export const CodexDegradeFloatingPill: React.FC = () => {
         >
           <button
             type="button"
+            tabIndex={modalOpen ? -1 : undefined}
             data-testid="codex-degrade-floating-pill"
             onClick={openDegradeFromFloating}
             title={t("codex:degrade.pill.restoreTitle")}
-            className="motehalo-focus-ring flex cursor-pointer items-center gap-2 py-2 pr-2 pl-3 text-left transition-colors hover:bg-[var(--motehalo-surface-subtle)]"
+            className={`motehalo-focus-ring flex cursor-pointer items-center gap-2 text-left transition-colors hover:bg-[var(--motehalo-surface-subtle)] ${
+              running ? "py-2 pr-2 pl-3" : "py-1.5 pr-1.5 pl-2.5"
+            }`}
           >
             <span
-              className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-[7px]"
+              className={`inline-flex shrink-0 items-center justify-center rounded-[7px] ${running ? "h-6 w-6" : "h-5 w-5"}`}
               style={{
                 backgroundColor: running
                   ? "var(--motehalo-accent-soft)"
@@ -93,36 +124,46 @@ export const CodexDegradeFloatingPill: React.FC = () => {
               {running ? (
                 <Loader2 size={13} className="animate-spin" />
               ) : failedCount > 0 ? (
-                <AlertTriangle size={13} />
+                <AlertTriangle size={12} />
               ) : active.status === "completed" ? (
-                <CheckCircle2 size={13} />
+                <CheckCircle2 size={12} />
               ) : (
-                <ShieldCheck size={13} />
+                <ShieldCheck size={12} />
               )}
             </span>
 
-            <div className="flex flex-col leading-tight">
-              <div className="flex items-center gap-1.5">
-                <span className="text-[11.5px] font-semibold whitespace-nowrap tabular-nums" style={{ color: "var(--motehalo-text-primary)" }}>
-                  {t("codex:degrade.pill.heading", { done, total })}
-                </span>
-                {running && (
+            {running ? (
+              <div className="flex flex-col leading-tight">
+                <div className="flex items-center gap-1.5">
+                  <span className="text-[11.5px] font-semibold whitespace-nowrap tabular-nums" style={{ color: "var(--motehalo-text-primary)" }}>
+                    {t("codex:degrade.pill.heading", { done, total })}
+                  </span>
                   <span
                     className="rounded-full px-1.5 py-[1px] font-mono text-[9.5px] font-semibold tabular-nums"
                     style={{ backgroundColor: "var(--motehalo-accent-soft)", color: "var(--motehalo-accent)" }}
                   >
                     {pct}%
                   </span>
-                )}
+                </div>
+                <span className="text-[10px] whitespace-nowrap" style={{ color: toneColor }}>
+                  {t("codex:degrade.pill.statusHint", { status: statusText })}
+                </span>
               </div>
-              <span className="text-[10px] whitespace-nowrap" style={{ color: toneColor }}>
-                {t("codex:degrade.pill.statusHint", { status: statusText })}
-              </span>
-            </div>
+            ) : (
+              <div className="flex items-center gap-1.5 leading-none">
+                <span className="text-[11px] font-semibold whitespace-nowrap tabular-nums" style={{ color: "var(--motehalo-text-primary)" }}>
+                  {t("codex:degrade.pill.heading", { done, total })}
+                </span>
+                <span className="text-[10px] whitespace-nowrap" style={{ color: toneColor }}>
+                  {statusText}
+                </span>
+              </div>
+            )}
           </button>
 
           <button
             type="button"
+            tabIndex={modalOpen ? -1 : undefined}
             data-testid="codex-degrade-floating-dismiss"
             aria-label={t("codex:degrade.pill.dismissAria")}
             title={running ? t("codex:degrade.pill.dismissRunningTitle") : t("codex:degrade.pill.dismissIdleTitle")}

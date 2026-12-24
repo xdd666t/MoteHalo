@@ -1,7 +1,9 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { registerFeatureManifests, unregisterFeatureManifests } from "@motehalo/core-navigation";
 import { ShellTestTags, SideNavItemStatus, type MoteHaloSideNavItem } from "../ShellContracts";
 import { SideNav } from "../sidebar/SideNav";
+import { ToolboxPage } from "../ToolboxPage";
 
 afterEach(() => {
   cleanup();
@@ -63,9 +65,15 @@ describe("SideNav divider and fixed bottom utility section", () => {
     expect(Boolean(divider.compareDocumentPosition(bottomGroup) & Node.DOCUMENT_POSITION_FOLLOWING)).toBe(true);
     expect(Boolean(systoolsBtn.compareDocumentPosition(freebiesBtn) & Node.DOCUMENT_POSITION_FOLLOWING)).toBe(true);
     expect(Boolean(freebiesBtn.compareDocumentPosition(toolboxBtn) & Node.DOCUMENT_POSITION_FOLLOWING)).toBe(true);
-    expect(within(systoolsBtn).getByTestId(ShellTestTags.dragHandle("systools")).style.cursor).toBe("pointer");
-    expect(within(freebiesBtn).getByTestId(ShellTestTags.dragHandle("freebies")).style.cursor).toBe("pointer");
-    expect(within(toolboxBtn).queryByTestId(ShellTestTags.dragHandle("toolbox"))).toBeNull();
+    const systoolsHandle = within(bottomGroup).getByTestId(ShellTestTags.dragHandle("systools"));
+    const freebiesHandle = within(bottomGroup).getByTestId(ShellTestTags.dragHandle("freebies"));
+    expect(systoolsBtn.contains(systoolsHandle)).toBe(false);
+    expect(freebiesBtn.contains(freebiesHandle)).toBe(false);
+    expect(systoolsHandle.style.cursor).toBe("pointer");
+    expect(freebiesHandle.style.cursor).toBe("pointer");
+    expect(systoolsHandle.className).toContain("opacity-0");
+    expect(systoolsHandle.className).toContain("group-hover/navitem:opacity-85");
+    expect(within(bottomGroup).queryByTestId(ShellTestTags.dragHandle("toolbox"))).toBeNull();
     expect(mainBtn.getAttribute("title")).toBe("AI 账号与额度总览");
     expect(systoolsBtn.getAttribute("title")).toBe("系统工具");
 
@@ -94,5 +102,52 @@ describe("SideNav divider and fixed bottom utility section", () => {
     expect(screen.getByTestId(ShellTestTags.bottomDivider)).toBeTruthy();
     expect(within(screen.getByTestId(ShellTestTags.bottomGroup)).queryByTestId(ShellTestTags.item("systools"))).toBeNull();
     expect(within(screen.getByTestId(ShellTestTags.bottomGroup)).getByTestId(ShellTestTags.item("toolbox"))).toBeTruthy();
+  });
+
+  it("renders ToolboxPage cards without nested interactive button/role=button elements", () => {
+    registerFeatureManifests([
+      {
+        id: "toolbox-test-route",
+        order: 99,
+        route: {
+          id: "toolbox-test-route",
+          label: "测试工具",
+          shortLabel: "测试",
+          description: "用于验证无嵌套交互结构",
+          phaseStatus: "live",
+          keywords: ["test"],
+          pinEligible: true,
+          fixedSelectable: false,
+          visibleInToolbox: true,
+        },
+        icon: () => null,
+        renderPage: () => null,
+      },
+    ]);
+    try {
+      const onOpenRoute = vi.fn();
+      const onTogglePin = vi.fn();
+      render(
+        <ToolboxPage
+          pinnedRouteIds={[]}
+          searchQuery=""
+          onSearchQueryChange={vi.fn()}
+          onTogglePin={onTogglePin}
+          onOpenRoute={onOpenRoute}
+        />,
+      );
+      const grid = screen.getByTestId("toolbox-grid");
+      const nested = grid.querySelectorAll("button button, [role='button'] button, button [role='button']");
+      expect(nested).toHaveLength(0);
+      const firstCard = screen.getByTestId(ShellTestTags.toolboxCard("toolbox-test-route"));
+      const firstPin = screen.getByTestId(ShellTestTags.toolboxPinAction("toolbox-test-route"));
+      expect(firstCard.contains(firstPin)).toBe(false);
+      fireEvent.click(firstCard);
+      expect(onOpenRoute).toHaveBeenCalledWith("toolbox-test-route");
+      fireEvent.click(firstPin);
+      expect(onTogglePin).toHaveBeenCalledWith("toolbox-test-route");
+    } finally {
+      unregisterFeatureManifests(["toolbox-test-route"]);
+    }
   });
 });

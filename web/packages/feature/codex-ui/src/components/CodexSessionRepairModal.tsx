@@ -122,9 +122,6 @@ export const CodexSessionRepairModal: React.FC<{
             {t("codex:repair.rescan")}
           </MoteHaloButton>
           <div className="flex items-center gap-2">
-            <MoteHaloButton size="sm" variant="secondary" disabled={busy} onClick={onClose}>
-              {t("codex:repair.close")}
-            </MoteHaloButton>
             <MoteHaloButton
               size="sm"
               variant="primary"

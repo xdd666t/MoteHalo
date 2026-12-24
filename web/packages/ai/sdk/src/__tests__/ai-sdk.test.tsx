@@ -12,6 +12,7 @@ import {
   getAllAIPlatformPlugins,
   getAIPlatformPlugin,
   hydrateAITraceState,
+  normalizeTierKey,
   parsePinnedPlatforms,
   persistAICurrentFirst,
   persistAIViewMode,
@@ -391,6 +392,48 @@ describe("@motehalo/ai-sdk", () => {
     expect(parsed.healthFilters).toEqual(["abnormal", "healthy"]);
   });
 
+  it("matches tierKey case-insensitively when filtering accounts", () => {
+    const items = [
+      {
+        id: "lower-pro",
+        platform: "demo",
+        title: "Lower",
+        planLabel: "Pro",
+        tierKey: "pro",
+        health: "healthy" as const,
+        score: 80,
+        remainingPct: 80,
+        primaryMetric: "80%",
+        searchHaystack: "lower",
+        canRefresh: true,
+        canSwitch: true,
+        canCheckin: false,
+        eligibleForAuto: true,
+      },
+      {
+        id: "upper-pro",
+        platform: "demo",
+        title: "Upper",
+        planLabel: "PRO",
+        tierKey: "PRO",
+        health: "healthy" as const,
+        score: 60,
+        remainingPct: 60,
+        primaryMetric: "60%",
+        searchHaystack: "upper",
+        canRefresh: true,
+        canSwitch: true,
+        canCheckin: false,
+        eligibleForAuto: true,
+      },
+    ];
+    const matched = filterAccountProjections(items, {
+      ...DefaultAccountTabFilterState,
+      tierFilters: ["PRO"],
+    });
+    expect(matched.map((x) => x.id)).toEqual(["lower-pro", "upper-pro"]);
+  });
+
   it("deduplicates concurrent loadOverview and loadPlatform in-flight RPC calls", async () => {
     let overviewCalls = 0;
     let platformCalls = 0;
@@ -531,5 +574,37 @@ describe("@motehalo/ai-sdk", () => {
     expect(resolveAccountAuthAlert({ quotaError: "HTTP 401 refresh_token_reused" })).toBeNull();
     expect(resolveAccountAuthAlert({ quotaError: "unsupported_country_region_territory" })).toBeNull();
     expect(resolveAccountAuthAlert({ quotaError: "context deadline exceeded" })).toBeNull();
+  });
+
+  it("normalizes tier aliases and matches canonical tier filters without collapsing explicit aliases", () => {
+    expect(normalizeTierKey("plus")).toBe("PRO");
+    expect(normalizeTierKey("TEAM")).toBe("ENTERPRISE");
+    expect(normalizeTierKey("api")).toBe("API_KEY");
+    const makeProj = (id: string, tierKey: string): AccountProjection => ({
+      id,
+      platform: "demo",
+      title: id,
+      planLabel: tierKey,
+      tierKey,
+      health: "healthy",
+      score: 80,
+      remainingPct: 80,
+      primaryMetric: "80%",
+      searchHaystack: id,
+      canRefresh: true,
+      canSwitch: true,
+      canCheckin: false,
+      eligibleForAuto: true,
+    });
+    const list = [makeProj("p1", "PRO"), makeProj("p2", "PLUS"), makeProj("t1", "TEAM"), makeProj("e1", "ENTERPRISE")];
+    expect(
+      filterAccountProjections(list, { ...DefaultAccountTabFilterState, tierFilters: ["PRO"] }).map((x) => x.id),
+    ).toEqual(["p1", "p2"]);
+    expect(
+      filterAccountProjections(list, { ...DefaultAccountTabFilterState, tierFilters: ["ENTERPRISE"] }).map((x) => x.id),
+    ).toEqual(["t1", "e1"]);
+    expect(
+      filterAccountProjections(list, { ...DefaultAccountTabFilterState, tierFilters: ["PLUS"] }).map((x) => x.id),
+    ).toEqual(["p2"]);
   });
 });

@@ -112,6 +112,26 @@ export function automationAdvancedOpenTraceKey(platform: string): string {
   return `ai.automation_advanced_open_${platform.trim().toLowerCase()}`;
 }
 
+export function normalizeTierKey(raw: string): string {
+  const u = raw.trim().toUpperCase();
+  if (!u) return "FREE";
+  if (u.includes("API")) return "API_KEY";
+  if ((u.includes("ULTRA") && u.includes("LITE")) || u.includes("5X")) return "ULTRA_LITE";
+  // @i18n-ignore: 匹配上游中文套餐关键字
+  if (u.includes("ULTRA") || u.includes("FLAGSHIP") || u.includes("旗舰")) return "ULTRA";
+  // @i18n-ignore: 匹配上游中文套餐关键字
+  if (u.includes("ENTERPRISE") || u.includes("TEAM") || u.includes("BUSINESS") || u.includes("POWER") || u.includes("企业")) {
+    return "ENTERPRISE";
+  }
+  // @i18n-ignore: 匹配上游中文套餐关键字
+  if (u.includes("PRO") || u.includes("PLUS") || u.includes("专业")) return "PRO";
+  // @i18n-ignore: 匹配上游中文套餐关键字
+  if (u.includes("TRIAL") || u.includes("试用")) return "TRIAL";
+  // @i18n-ignore: 匹配上游中文套餐关键字
+  if (u.includes("FREE") || u.includes("免费")) return "FREE";
+  return u;
+}
+
 export function normalizeHealthFilters(raw: readonly unknown[]): AccountHealth[] {
   const out: AccountHealth[] = [];
   for (const v of raw) {
@@ -311,8 +331,15 @@ function matchesProjection(
       return false;
     }
   }
-  if (filter.tierFilters.length > 0 && !filter.tierFilters.includes(proj.tierKey)) {
-    return false;
+  if (filter.tierFilters.length > 0) {
+    const projTier = proj.tierKey.trim().toUpperCase();
+    const projCanon = normalizeTierKey(projTier);
+    if (!filter.tierFilters.some((tf) => {
+      const normTf = tf.trim().toUpperCase();
+      return normTf === projTier || normTf === projCanon;
+    })) {
+      return false;
+    }
   }
   if (filter.healthFilters.length > 0) {
     if (!filter.healthFilters.includes(proj.health)) return false;

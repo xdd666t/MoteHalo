@@ -91,23 +91,22 @@ export const CodexDegradeDetailModal: React.FC<CodexDegradeDetailModalProps> = (
     if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
   }, []);
 
-  useEffect(() => {
+  const handleDialogKeyDownCapture = (e: React.KeyboardEvent<HTMLDivElement>) => {
     if (!open || navTotal <= 1) return;
-    const onKeyDown = (e: KeyboardEvent) => {
-      const target = e.target as HTMLElement | null;
-      const tag = target?.tagName?.toLowerCase();
-      if (tag === "input" || tag === "textarea" || tag === "select" || target?.isContentEditable) return;
-      if (e.key === "ArrowLeft" && onStepPrev) {
-        e.preventDefault();
-        onStepPrev();
-      } else if (e.key === "ArrowRight" && onStepNext) {
-        e.preventDefault();
-        onStepNext();
-      }
-    };
-    window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
-  }, [open, navTotal, onStepPrev, onStepNext]);
+    if (e.metaKey || e.ctrlKey || e.altKey || e.shiftKey || e.nativeEvent.isComposing) return;
+    const target = e.target as HTMLElement | null;
+    const tag = target?.tagName?.toLowerCase();
+    if (tag === "input" || tag === "textarea" || tag === "select" || target?.isContentEditable) return;
+    if (e.key === "ArrowLeft" && onStepPrev) {
+      e.preventDefault();
+      e.stopPropagation();
+      onStepPrev();
+    } else if (e.key === "ArrowRight" && onStepNext) {
+      e.preventDefault();
+      e.stopPropagation();
+      onStepNext();
+    }
+  };
 
   const effectiveTab =
     tab === "preview" && !hasHtml
@@ -236,6 +235,7 @@ export const CodexDegradeDetailModal: React.FC<CodexDegradeDetailModalProps> = (
       surfaceStyle={{ maxHeight: "86vh" }}
       scrollable={false}
       bodyClassName="flex min-h-0 flex-1 flex-col overflow-hidden p-3"
+      onKeyDownCapture={handleDialogKeyDownCapture}
       testId="codex-degrade-detail-modal"
       footer={
         <div className="flex w-full items-center justify-between gap-3">
@@ -325,16 +325,13 @@ export const CodexDegradeDetailModal: React.FC<CodexDegradeDetailModalProps> = (
                 </button>
               </div>
             )}
-            <MoteHaloButton size="sm" variant="primary" className="shrink-0" onClick={onClose}>
-              {t("codex:degrade.detail.close")}
-            </MoteHaloButton>
           </div>
         </div>
       }
     >
       {effectiveTab === "preview" && artifact?.html ? (
         <iframe
-          title={t("codex:degrade.detail.iframeTitle")}
+          aria-label={t("codex:degrade.detail.iframeTitle")}
           sandbox="allow-scripts"
           srcDoc={buildDegradeSandboxDocument(artifact.html, { fitToViewport: true })}
           className="min-h-0 w-full flex-1 rounded-[10px] bg-white"

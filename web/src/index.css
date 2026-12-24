@@ -153,6 +153,14 @@ body,
   -moz-osx-font-smoothing: grayscale;
 }
 
+/* 主题瞬切期间全局禁用过渡动画，消除浅↔深切换瞬间的滞留底色与白底白字盲帧 */
+:root[data-theme-switching="true"],
+:root[data-theme-switching="true"] *,
+:root[data-theme-switching="true"] *::before,
+:root[data-theme-switching="true"] *::after {
+  transition: none !important;
+}
+
 * {
   box-sizing: border-box;
 }

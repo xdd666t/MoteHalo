@@ -1,7 +1,7 @@
 import "../../locales/zh-CN";
 import React, { useEffect, useState } from "react";
 import { useRpcQuery, useTraceString } from "@motehalo/app-desktop-ipc";
-import { MoteHaloBadge } from "@motehalo/core-design-system";
+import { MoteHaloBadge, MoteHaloSelect } from "@motehalo/core-design-system";
 import { getAppLocale, t, useAppLocale } from "@motehalo/core-i18n";
 import { CODEXTraceKeys as K } from "../../generated/traceKeys";
 import { PoolHealthStrip } from "../charts/PoolHealthStrip";
@@ -143,11 +143,13 @@ export const CodexRevProxyOverviewTab: React.FC<CodexRevProxyOverviewTabProps> =
               />
             </>
           )}
-          <select
-            className="rp-select"
+          <MoteHaloSelect
+            compact
             aria-label={t("codex:revproxy.tabs.overview.rangeAria")}
             value={custom ? "custom" : range}
-            onChange={(e) => setRange(e.target.value === "custom" ? `${todayStr}/${todayStr}` : e.target.value)}
+            onValueChange={(val) => setRange(val === "custom" ? `${todayStr}/${todayStr}` : val)}
+            style={{ backgroundColor: "var(--motehalo-surface)" }}
+            className="h-[30px] w-auto min-w-[104px] rounded-[8px] pl-2.5 pr-2 text-xs"
           >
             {Object.keys(RANGES).map((v) => (
               <option key={v} value={v}>
@@ -155,7 +157,7 @@ export const CodexRevProxyOverviewTab: React.FC<CodexRevProxyOverviewTabProps> =
               </option>
             ))}
             <option value="custom">{t("codex:revproxy.tabs.overview.customRange")}</option>
-          </select>
+          </MoteHaloSelect>
         </div>
       </div>
 
@@ -187,13 +189,20 @@ export const CodexRevProxyOverviewTab: React.FC<CodexRevProxyOverviewTabProps> =
         <section className="rp-panel flex flex-col gap-2">
           <div className="rp-title">
             <h3>{t("codex:revproxy.tabs.overview.trendTitle")}</h3>
-            <select className="rp-select" aria-label={t("codex:revproxy.tabs.overview.trendMetricAria")} value={metric} onChange={(e) => setMetric(e.target.value)}>
+            <MoteHaloSelect
+              compact
+              aria-label={t("codex:revproxy.tabs.overview.trendMetricAria")}
+              value={metric}
+              onValueChange={setMetric}
+              style={{ backgroundColor: "var(--motehalo-surface)" }}
+              className="h-[30px] w-auto min-w-[116px] rounded-[8px] pl-2.5 pr-2 text-xs"
+            >
               {Object.entries(METRICS).map(([id, label]) => (
                 <option key={id} value={id}>
                   {label}
                 </option>
               ))}
-            </select>
+            </MoteHaloSelect>
           </div>
           {report?.series ? (
             <TrendAreaChart

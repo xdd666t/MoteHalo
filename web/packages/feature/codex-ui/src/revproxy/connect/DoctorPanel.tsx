@@ -2,7 +2,7 @@ import "../../locales/zh-CN";
 import React, { useState } from "react";
 import { Activity, AlertTriangle, CheckCircle2, Loader2, RefreshCw, Stethoscope, XCircle } from "lucide-react";
 import { useAppEnvironment } from "@motehalo/app-desktop-ipc";
-import { MoteHaloBadge, MoteHaloButton, showMoteHaloToast } from "@motehalo/core-design-system";
+import { MoteHaloBadge, MoteHaloButton, MoteHaloSelect, showMoteHaloToast } from "@motehalo/core-design-system";
 import { t, useAppLocale } from "@motehalo/core-i18n";
 import type { CodexRevProxySnapshot, RevProxyDoctorReport } from "../types";
 
@@ -100,11 +100,13 @@ export const DoctorPanel: React.FC<DoctorPanelProps> = ({ snapshot, busyAction, 
 
       {models.length > 0 && (
         <div className="flex flex-wrap items-center gap-2">
-          <select
+          <MoteHaloSelect
+            compact
             aria-label={t("codex:revproxy.connect.smokeAria")}
             value={selectedModel}
-            onChange={(e) => setSelectedModel(e.target.value)}
-            className="rp-select max-w-56"
+            onValueChange={setSelectedModel}
+            style={{ backgroundColor: "var(--motehalo-surface)" }}
+            className="h-[30px] w-auto min-w-[168px] max-w-56 rounded-[8px] pl-2.5 pr-2 text-xs"
           >
             <option value="">{t("codex:revproxy.connect.smokePlaceholder")}</option>
             {models.map((m) => (
@@ -112,7 +114,7 @@ export const DoctorPanel: React.FC<DoctorPanelProps> = ({ snapshot, busyAction, 
                 {m}
               </option>
             ))}
-          </select>
+          </MoteHaloSelect>
           <MoteHaloButton
             size="sm"
             variant="primary"

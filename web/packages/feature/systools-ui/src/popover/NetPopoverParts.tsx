@@ -13,7 +13,7 @@ import {
   Wifi,
   Zap,
 } from "lucide-react";
-import { MoteHaloSwitch } from "@motehalo/core-design-system";
+import { MoteHaloSelect, MoteHaloSwitch } from "@motehalo/core-design-system";
 import { t, useAppLocale } from "@motehalo/core-i18n";
 import type { LatencyProbeReport, NetworkRadarSnapshot, TaskbarSpeedUnit } from "../types";
 import { formatFileSize, formatSpeed } from "../formatters";
@@ -36,6 +36,10 @@ export const NetThroughputCard: React.FC<{
   readonly onChangeAdapter: (name: string) => void;
 }> = ({ snap, unit, upSeries, downSeries, peakMax, onToggleUnit, onChangeAdapter }) => {
   useAppLocale();
+  const selectedAdapter = snap.adapters.find((a) => a.name === snap.adapterName);
+  const selectedAdapterTitle = selectedAdapter
+    ? `${selectedAdapter.name}${selectedAdapter.speedMbps > 0 ? ` (${selectedAdapter.speedMbps} Mbps)` : ""}`
+    : t("systools:popover.autoAggregate");
   return (
   <div
     className="flex flex-col gap-2 rounded-[12px] p-2.5"
@@ -80,21 +84,26 @@ export const NetThroughputCard: React.FC<{
         ↑ {formatFileSize(snap.sessionTxBytes)} · ↓ {formatFileSize(snap.sessionRxBytes)}
       </span>
 
-      <select
+      <MoteHaloSelect
+        compact
         aria-label={t("systools:popover.adapterAria")}
         data-testid="net-adapter-select"
+        title={selectedAdapterTitle}
         value={snap.adapterName}
-        onChange={(e) => onChangeAdapter(e.target.value)}
-        className="motehalo-focus-ring h-[22px] max-w-[138px] truncate rounded-[6px] px-1.5 text-[10.5px] cursor-pointer outline-none"
+        onValueChange={onChangeAdapter}
+        className="h-[22px] w-auto max-w-[144px] rounded-[6px] px-1.5 text-[10.5px]"
         style={{ backgroundColor: "var(--motehalo-surface-subtle)", border: "1px solid var(--motehalo-border)", color: "var(--motehalo-text-primary)" }}
       >
-        <option value="">{t("systools:popover.autoAggregate")}</option>
-        {snap.adapters.map((a) => (
-          <option key={a.name} value={a.name}>
-            {a.name}{a.speedMbps > 0 ? ` (${a.speedMbps}M)` : ""}
-          </option>
-        ))}
-      </select>
+        <option value="" title={t("systools:popover.autoAggregate")}>{t("systools:popover.autoAggregate")}</option>
+        {snap.adapters.map((a) => {
+          const fullLabel = `${a.name}${a.speedMbps > 0 ? ` (${a.speedMbps} Mbps)` : ""}`;
+          return (
+            <option key={a.name} value={a.name} title={fullLabel}>
+              {a.name}{a.speedMbps > 0 ? ` (${a.speedMbps}M)` : ""}
+            </option>
+          );
+        })}
+      </MoteHaloSelect>
     </div>
   </div>
   );

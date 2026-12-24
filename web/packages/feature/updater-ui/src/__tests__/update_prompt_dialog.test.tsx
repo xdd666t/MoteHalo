@@ -119,6 +119,36 @@ describe("UpdatePromptModalContent", () => {
     expect(screen.queryByTestId("updater-later-btn")).toBeNull();
     expect(screen.getByText("强制更新")).toBeTruthy();
   });
+
+  it("renders available state (not downloading) when phase is Idle with hasUpdate true", () => {
+    const onInstall = vi.fn();
+    const onRetry = vi.fn();
+    render(
+      <UpdatePromptModalContent
+        info={{
+          currentVersion: "0.2.68",
+          latestVersion: "0.2.69",
+          hasUpdate: true,
+          readyToInstall: false,
+          phase: "Idle",
+          releaseNotes: "- 修复若干体验问题",
+        }}
+        onInstall={onInstall}
+        onClose={vi.fn()}
+        callbacks={{ onRetry }}
+      />,
+    );
+
+    expect(screen.getByTestId("updater-phase-available")).toBeTruthy();
+    expect(screen.queryByTestId("updater-progress")).toBeNull();
+    const primaryBtn = screen.getByTestId("updater-primary-btn") as HTMLButtonElement;
+    expect(primaryBtn.disabled).toBe(false);
+    expect(primaryBtn.textContent).toBe("立即更新");
+
+    fireEvent.click(primaryBtn);
+    expect(onRetry).toHaveBeenCalledTimes(1);
+    expect(onInstall).not.toHaveBeenCalled();
+  });
 });
 
 describe("showUpdatePromptDialog (Unified Imperative Facade)", () => {

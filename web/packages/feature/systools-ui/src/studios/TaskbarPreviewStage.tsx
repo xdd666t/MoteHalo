@@ -217,7 +217,7 @@ const CapsulePreview: React.FC<{
     <div
       data-testid="taskbar-capsule-preview"
       onMouseLeave={() => setHoveredZone(null)}
-      className="inline-flex h-[38px] items-center px-[4px] transition-all duration-150 select-none"
+      className="inline-flex h-[38px] shrink-0 items-center px-[4px] transition-all duration-150 select-none"
       style={outerStyle()}
     >
       {showNet && (() => {
@@ -461,23 +461,28 @@ export const TaskbarPreviewStage: React.FC<TaskbarPreviewStageProps> = ({
       )}
 
       <div
-        className="relative flex h-[48px] w-full items-center justify-between px-3 backdrop-blur-xl"
+        data-testid="taskbar-preview-bar"
+        className="relative flex h-[48px] w-full min-w-0 items-center gap-2 overflow-x-auto px-2.5 backdrop-blur-xl xl:px-3"
         style={{ backgroundColor: taskbarBg, borderTop: `1px solid ${taskbarBorder}` }}
       >
-        <div
-          className="flex min-w-0 flex-1 items-center"
-          style={{ paddingLeft: config.dock === "left" ? `${previewOffsetPx}px` : "0px" }}
-        >
-          {config.dock === "left" && (
+        {config.dock === "left" && (
+          <div
+            className="flex shrink-0 items-center"
+            style={{ paddingLeft: `${previewOffsetPx}px` }}
+          >
             <CapsulePreview config={config} sample={sample} aiQuota={aiQuota} isLightSurface={effectiveCapsuleLight} />
-          )}
-        </div>
+          </div>
+        )}
 
-        <div className="hidden items-center gap-2 md:flex">
+        <div data-testid="taskbar-preview-icons" className="hidden shrink-0 items-center gap-2 lg:mx-auto lg:flex">
           {["#2563EB", "#6366F1", "#0EA5E9", "#10B981"].map((c, idx) => (
             <div
               key={c}
-              className="flex h-7 w-7 items-center justify-center rounded-[7px]"
+              className={
+                idx >= 2
+                  ? "hidden h-7 w-7 items-center justify-center rounded-[7px] 2xl:flex"
+                  : "flex h-7 w-7 items-center justify-center rounded-[7px]"
+              }
               style={{
                 backgroundColor: previewLight ? "rgba(255,255,255,0.58)" : "rgba(255,255,255,0.08)",
                 border: `1px solid ${taskbarBorder}`,
@@ -488,13 +493,13 @@ export const TaskbarPreviewStage: React.FC<TaskbarPreviewStageProps> = ({
           ))}
         </div>
 
-        <div className="flex flex-1 items-center justify-end gap-2.5">
+        <div className="ml-auto flex shrink-0 items-center gap-2 lg:ml-0">
           {config.dock === "tray-left" && (
-            <div style={{ marginRight: `${Math.min(24, Math.round(config.offsetX * 0.25))}px` }}>
+            <div className="shrink-0" style={{ marginRight: `${Math.min(24, Math.round(config.offsetX * 0.25))}px` }}>
               <CapsulePreview config={config} sample={sample} aiQuota={aiQuota} isLightSurface={effectiveCapsuleLight} />
             </div>
           )}
-          <div className="flex items-center gap-2 text-[10.5px] tabular-nums" style={{ color: previewLight ? "#2E2A27" : "#CBD5E1" }}>
+          <div className="flex shrink-0 items-center gap-1.5 text-[10.5px] tabular-nums lg:gap-2" style={{ color: previewLight ? "#2E2A27" : "#CBD5E1" }}>
             <Wifi size={12} />
             <Volume2 size={12} />
             <div className="flex flex-col items-end leading-[12px]">

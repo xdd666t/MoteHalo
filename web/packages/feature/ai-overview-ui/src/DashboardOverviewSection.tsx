@@ -46,16 +46,19 @@ export interface DashboardOverviewSectionProps {
   readonly onCheckinAllPlatform?: (platform: string) => void;
 }
 
-function clientStatusBadge(client: ClientStatus | undefined): {
+function clientStatusBadge(
+  client: ClientStatus | undefined,
+  totalCount: number,
+): {
   readonly text: string;
   readonly tone: "success" | "warning" | "neutral";
   readonly detail: string;
 } {
   if (!client) {
     return {
-      text: t("aiOverview:dashboard.statusNotDetected"),
+      text: totalCount === 0 ? t("aiOverview:dashboard.statusNotAdded") : t("aiOverview:dashboard.statusNotDetected"),
       tone: "neutral",
-      detail: t("aiOverview:dashboard.statusNotDetectedDetail"),
+      detail: totalCount === 0 ? t("aiOverview:dashboard.statusNotAddedDetail") : t("aiOverview:dashboard.statusNotDetectedDetail"),
     };
   }
   const versionSuffix =
@@ -75,6 +78,13 @@ function clientStatusBadge(client: ClientStatus | undefined): {
     };
   }
   if (client.diskMatched || client.detected) {
+    if (totalCount === 0) {
+      return {
+        text: t("aiOverview:dashboard.statusNotAdded"),
+        tone: "neutral",
+        detail: versionSuffix || t("aiOverview:dashboard.statusNotAddedDetail"),
+      };
+    }
     return {
       text: client.installKind === "msix" ? t("aiOverview:dashboard.statusMsixReady") : t("aiOverview:dashboard.statusReconciled"),
       tone: "success",
@@ -82,9 +92,9 @@ function clientStatusBadge(client: ClientStatus | undefined): {
     };
   }
   return {
-    text: t("aiOverview:dashboard.statusSignedOut"),
+    text: totalCount === 0 ? t("aiOverview:dashboard.statusNotAdded") : t("aiOverview:dashboard.statusSignedOut"),
     tone: "neutral",
-    detail: versionSuffix || t("aiOverview:dashboard.statusSignedOutDetail"),
+    detail: versionSuffix || (totalCount === 0 ? t("aiOverview:dashboard.statusNotAddedDetail") : t("aiOverview:dashboard.statusSignedOutDetail")),
   };
 }
 
@@ -392,7 +402,7 @@ const PlatformSplitCard: React.FC<{
   const softBg = plugin?.brandSoftBg ?? card.descriptor.brandSoftBg ?? "var(--motehalo-accent-soft)";
   const accent = plugin?.brandColorLight ?? card.descriptor.brandColorLight ?? "var(--motehalo-accent)";
   const client = card.client;
-  const badge = clientStatusBadge(client);
+  const badge = clientStatusBadge(client, totalCount);
   const canRestart = Boolean(client && (client.clientExeExists || client.installKind === "msix"));
 
   return (
@@ -596,14 +606,16 @@ const PlatformSplitCard: React.FC<{
                   ? t("aiOverview:dashboard.emptyFewAccounts")
                   : t("aiOverview:dashboard.emptyAlreadyBest")}
             </span>
-            <button
-              type="button"
-              onClick={onOpenImport}
-              className="shrink-0 font-medium cursor-pointer hover:underline"
-              style={{ color: "var(--motehalo-accent)" }}
-            >
-              {t("aiOverview:dashboard.addInline")}
-            </button>
+            {currentBody && (
+              <button
+                type="button"
+                onClick={onOpenImport}
+                className="shrink-0 font-medium cursor-pointer hover:underline"
+                style={{ color: "var(--motehalo-accent)" }}
+              >
+                {t("aiOverview:dashboard.addInline")}
+              </button>
+            )}
           </div>
         )}
       </div>
@@ -613,11 +625,15 @@ const PlatformSplitCard: React.FC<{
         type="button"
         data-testid={`overview-enter-${pid}`}
         onClick={onOpenAll}
-        className="motehalo-focus-ring flex items-center justify-between rounded-[9px] px-2.5 py-1.5 text-xs font-medium cursor-pointer transition-colors hover:bg-[var(--motehalo-surface-subtle)]"
+        className="group/enter motehalo-focus-ring flex items-center justify-between rounded-[9px] px-2.5 py-1.5 text-xs font-medium cursor-pointer transition-colors hover:bg-[var(--motehalo-surface-subtle)] hover:text-[var(--motehalo-text-primary)]"
         style={{ color: "var(--motehalo-text-secondary)" }}
       >
         <span>{t("aiOverview:dashboard.viewAllFooter")}</span>
-        <ArrowRight size={13} style={{ color: "var(--motehalo-accent)" }} />
+        <ArrowRight
+          size={13}
+          className="transition-transform duration-150 group-hover/enter:translate-x-0.5"
+          style={{ color: "var(--motehalo-accent)" }}
+        />
       </button>
     </section>
   );

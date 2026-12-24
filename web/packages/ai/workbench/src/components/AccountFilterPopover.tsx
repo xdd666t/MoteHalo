@@ -15,6 +15,7 @@ import { t, useAppLocale } from "@motehalo/core-i18n";
 import {
   getAIPlatformPlugin,
   normalizeSortBy,
+  normalizeTierKey,
   type AIConfigPreset,
   type AISortBy,
   type AccountGroup,
@@ -81,14 +82,44 @@ function buildScopedTierOptions(
 ): readonly { readonly value: string; readonly label: string }[] {
   const plugin = scope && scope !== "all" ? getAIPlatformPlugin(scope) : undefined;
   const base = plugin?.tierFilterOptions ?? getDefaultAllTierOptions();
-  const seen = new Set(base.map((opt) => opt.value));
+  const exactSeen = new Set<string>();
+  const canonSeen = new Set<string>();
+  for (const opt of base) {
+    const norm = opt.value.trim().toUpperCase();
+    exactSeen.add(norm);
+    canonSeen.add(normalizeTierKey(norm));
+  }
   const extras: { readonly value: string; readonly label: string }[] = [];
   for (const tier of [...(availableTiers ?? []), ...selectedTiers]) {
-    if (!tier || seen.has(tier)) continue;
-    seen.add(tier);
-    extras.push({ value: tier, label: getFallbackTierLabel(tier) });
+    const norm = tier.trim().toUpperCase();
+    if (!norm || exactSeen.has(norm)) continue;
+    const canon = normalizeTierKey(norm);
+    if (canonSeen.has(canon)) continue;
+    exactSeen.add(norm);
+    canonSeen.add(canon);
+    extras.push({ value: norm, label: getFallbackTierLabel(norm) });
   }
   return extras.length > 0 ? [...base, ...extras] : base;
+}
+
+function resolveOptionTierCount(
+  tierCounts: Readonly<Record<string, number>> | undefined,
+  optValue: string,
+  exactOptionValues: ReadonlySet<string>,
+): number | undefined {
+  if (!tierCounts) return undefined;
+  const normOpt = optValue.trim().toUpperCase();
+  const canonOpt = normalizeTierKey(normOpt);
+  let sum = 0;
+  for (const [k, v] of Object.entries(tierCounts)) {
+    const normKey = k.trim().toUpperCase();
+    if (normKey === normOpt) {
+      sum += v;
+    } else if (normOpt === canonOpt && !exactOptionValues.has(normKey) && normalizeTierKey(normKey) === canonOpt) {
+      sum += v;
+    }
+  }
+  return sum;
 }
 
 export interface AccountFilterPopoverProps {
@@ -175,6 +206,10 @@ export const AccountFilterPopover: React.FC<AccountFilterPopoverProps> = ({
     () => buildScopedTierOptions(activePlatform, availableTiers, tierFilters),
     [activePlatform, availableTiers, tierFilters, locale],
   );
+  const exactTierOptionSet = useMemo(
+    () => new Set(tierOptions.map((opt) => opt.value.trim().toUpperCase())),
+    [tierOptions],
+  );
   const validTagLowerSet = useMemo(() => new Set(allTags.map((t) => t.toLowerCase())), [allTags]);
   const effectiveTagFilters = useMemo(
     () => tagFilters.filter((t) => validTagLowerSet.has(t.trim().toLowerCase())),
@@ -249,10 +284,11 @@ export const AccountFilterPopover: React.FC<AccountFilterPopoverProps> = ({
         side="bottom"
         align="end"
         sideOffset={8}
+        collisionPadding={16}
         role="dialog"
         ariaLabel={t("aiWorkbench:filter.panelAria")}
         testId="filter-popover-panel"
-        contentClassName="flex w-[448px] max-w-[94vw] max-h-[min(680px,calc(100vh-88px))] flex-col overflow-hidden rounded-[16px] p-0"
+        contentClassName="flex w-[448px] max-w-[94vw] max-h-[min(560px,calc(100vh-116px))] flex-col overflow-hidden rounded-[16px] p-0"
         contentStyle={{
           backgroundColor: "var(--motehalo-surface)",
           border: "1px solid var(--motehalo-border)",
@@ -324,7 +360,7 @@ export const AccountFilterPopover: React.FC<AccountFilterPopoverProps> = ({
         </div>
 
         {/* 中部舒适滚动内容区 */}
-        <div className="flex min-h-0 flex-1 flex-col gap-2.5 overflow-y-auto px-3.5 pt-2.5 pb-3.5">
+        <div className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto px-3.5 pt-2 pb-3">
           {(Boolean(onSelectPreset && onSavePreset) || Boolean(sortBy && onSortChange)) && (
             <div
               className="flex flex-col gap-2 rounded-[12px] p-2.5"
@@ -420,16 +456,23 @@ export const AccountFilterPopover: React.FC<AccountFilterPopoverProps> = ({
                 count={totalTierCount}
                 onClick={handleClearTiers}
               />
-              {tierOptions.map((opt) => (
-                <MultiChip
-                  key={opt.value}
-                  testId={`filter-tier-${opt.value}`}
-                  active={tierFilters.includes(opt.value)}
-                  label={opt.label}
-                  count={tierCounts ? (tierCounts[opt.value] ?? 0) : undefined}
-                  onClick={() => onToggleTier(opt.value)}
-                />
-              ))}
+              {tierOptions.map((opt) => {
+                const normVal = opt.value.trim().toUpperCase();
+                const isActive = tierFilters.some((tf) => {
+                  const normTf = tf.trim().toUpperCase();
+                  return normTf === normVal || (!exactTierOptionSet.has(normTf) && normalizeTierKey(normTf) === normVal);
+                });
+                return (
+                  <MultiChip
+                    key={opt.value}
+                    testId={`filter-tier-${opt.value}`}
+                    active={isActive}
+                    label={opt.label}
+                    count={resolveOptionTierCount(tierCounts, opt.value, exactTierOptionSet)}
+                    onClick={() => onToggleTier(opt.value)}
+                  />
+                );
+              })}
             </FilterSection>
 
             {scopedGroups.length > 0 && (
@@ -535,8 +578,9 @@ const MultiChip: React.FC<{
     type="button"
     data-testid={testId}
     aria-pressed={active}
+    title={label}
     onClick={onClick}
-    className={`motehalo-focus-ring inline-flex h-7 items-center gap-1 rounded-[8px] text-[11px] font-medium cursor-pointer transition-colors ${
+    className={`motehalo-focus-ring inline-flex h-7 min-w-0 max-w-full items-center gap-1 rounded-[8px] text-[11px] font-medium cursor-pointer transition-colors ${
       count !== undefined ? "pl-2.5 pr-1.5" : "px-2.5"
     }`}
     style={{
@@ -546,11 +590,11 @@ const MultiChip: React.FC<{
     }}
   >
     {active && <Check size={11} className="shrink-0" />}
-    <span>{label}</span>
+    <span className="min-w-0 truncate">{label}</span>
     {count !== undefined && (
       <span
         data-testid={testId ? `${testId}-count` : undefined}
-        className="ml-0.5 inline-flex h-[16px] min-w-[16px] items-center justify-center rounded-full px-1 font-mono text-[10px] font-semibold leading-none tabular-nums"
+        className="ml-0.5 inline-flex h-[16px] min-w-[16px] shrink-0 items-center justify-center rounded-full px-1 font-mono text-[10px] font-semibold leading-none tabular-nums"
         style={{
           backgroundColor: active ? "var(--motehalo-accent)" : "var(--motehalo-surface)",
           color: active ? "#fff" : count > 0 ? "var(--motehalo-text-secondary)" : "var(--motehalo-text-tertiary)",

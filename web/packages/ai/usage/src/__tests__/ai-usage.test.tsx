@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, waitFor, act } from "@testing-library/react";
 import { AppEnvironmentProvider, type AppEnvironment } from "@motehalo/app-desktop-ipc";
+import { setAppLocale } from "@motehalo/core-i18n";
 import {
   PlatformUsageStrip,
   PlatformUsageView,
@@ -12,6 +13,8 @@ import {
   buildPlatformUsageWindowURL,
   usePlatformUsage,
 } from "../index";
+import { PlatformUsageHeader } from "../components/PlatformUsageHeader";
+import { UsageHeatmapCard } from "../components/UsageCharts";
 
 afterEach(() => {
   cleanup();
@@ -1254,5 +1257,207 @@ describe("@motehalo/ai-usage", () => {
     expect(ov.getByText("平均速度")).toBeTruthy();
     expect(ov.getByText("62.5 tok/s")).toBeTruthy();
     expect(ov.getByText("98.4 tok/s")).toBeTruthy();
+  });
+
+  it("renders UsageHeatmapCard empty state and right-aligns partial data with matching column count", () => {
+    const { rerender } = render(<UsageHeatmapCard cells={[]} currency="USD" fxRate={7.2} />);
+    expect(screen.getByTestId("usage-heatmap-empty")).toBeTruthy();
+    expect(screen.queryByTestId("usage-heatmap")).toBeNull();
+
+    const baseMs = Date.UTC(2026, 11, 1);
+    const cells = Array.from({ length: 14 }, (_, i) => ({
+      startMs: baseMs + i * 86_400_000,
+      endMs: baseMs + (i + 1) * 86_400_000,
+      requests: i === 13 ? 3 : 0,
+      tokens: i === 13 ? 1200 : 0,
+      costUsd: i === 13 ? 0.12 : 0,
+    }));
+    rerender(<UsageHeatmapCard cells={cells} currency="USD" fxRate={7.2} />);
+    expect(screen.queryByTestId("usage-heatmap-empty")).toBeNull();
+    const grid = screen.getByTestId("usage-heatmap");
+    expect(grid.getAttribute("data-cols")).toBe("2");
+    expect(grid.getAttribute("data-lead-spacers")).toBe("0");
+    expect(screen.getByTestId("usage-heatmap-ticks").textContent).toContain("12/01");
+    expect(screen.getByTestId("usage-heatmap-ticks").textContent).toContain("12/14");
+  });
+
+  it("keeps PlatformUsageHeader currency toggle single-line and header flex below lg", () => {
+    render(
+      <PlatformUsageHeader
+        platformLabel="Codex"
+        visibleTabs={[{ id: "overview", label: "Overview" }]}
+        activeTab="overview"
+        officialShiftCount={0}
+        isSnapshotOnlyMode={false}
+        currency="USD"
+        scanTitle="Scan"
+        scanning={false}
+        standaloneWindow
+        isScrolled={false}
+        onSelectTab={vi.fn()}
+        onToggleCurrency={vi.fn()}
+        onManualScan={vi.fn()}
+        onClose={vi.fn()}
+      />,
+    );
+    const header = screen.getByTestId("platform-usage-header");
+    expect(header.className).toContain("flex");
+    expect(header.className).toContain("lg:grid");
+    const currencyBtn = screen.getByTestId("platform-usage-toggle-currency");
+    expect(currencyBtn.className).toContain("whitespace-nowrap");
+    expect(currencyBtn.className).toContain("shrink-0");
+  });
+
+  it("aligns UsageQuotaPricingTab bucket cards with justify-start and renders grammatical en-US plurals", async () => {
+    await setAppLocale("en-US");
+    try {
+      render(
+        <UsageQuotaPricingTab
+          buckets={[
+            {
+              bucketKey: "weekly",
+              poolKey: "weekly",
+              period: "weekly",
+              cycleStartMs: 1796000000000,
+              label: "Weekly Quota",
+              remainingFraction: 0.72,
+              predictedTotalUsd: 100,
+              remainingUsd: 72,
+              observedCostUsd: 28,
+              observedRequests: 10,
+              observedTokens: 50_000,
+              confidence: "high",
+              source: "calibrated",
+              hasRemoteGap: true,
+              estimatedGapCostUsd: 12,
+              syncedDeviceCount: 1,
+            },
+            {
+              bucketKey: "short",
+              poolKey: "short",
+              period: "5h",
+              cycleStartMs: 1796500000000,
+              label: "5h Window",
+              remainingFraction: 0.9,
+              predictedTotalUsd: 20,
+              remainingUsd: 18,
+              observedCostUsd: 2,
+              observedRequests: 2,
+              observedTokens: 8_000,
+              confidence: "low",
+              source: "default",
+            },
+          ]}
+          smartRefresh={null}
+          pricing={null}
+          refreshingPricing={false}
+          currency="USD"
+          fxRate={1}
+          pricingMode="standard"
+          privacyMode={false}
+          onRefreshPricing={vi.fn()}
+          onChangePricingMode={vi.fn()}
+        />,
+      );
+      const weeklyCard = screen.getByTestId("usage-estimate-bucket-weekly");
+      const shortCard = screen.getByTestId("usage-estimate-bucket-short");
+      expect(weeklyCard.className).toContain("justify-start");
+      expect(weeklyCard.className).not.toContain("justify-between");
+      expect(shortCard.className).toContain("justify-start");
+      expect(weeklyCard.innerHTML).toContain("md:min-h-[48px]");
+      expect(shortCard.innerHTML).toContain("md:min-h-[48px]");
+      expect(weeklyCard.innerHTML).toContain("mt-auto");
+
+      const { unmount } = render(
+        <UsageWeeklyHistoryTab
+          entries={[]}
+          officialShifts={[
+            {
+              id: "s1",
+              platform: "alpha",
+              accountKey: "u@example.com",
+              bucketKey: "weekly",
+              tier: "PRO",
+              kind: "shrink",
+              cycleStartMs: 1796000000000,
+              resetTimeMs: 1796600000000,
+              detectedAtMs: 1796600000000,
+              baselineBeforeUsd: 100,
+              newBudgetUsd: 80,
+              shiftPct: -20,
+              cleanDeltaFraction: 0.2,
+              cleanRequests: 12,
+            },
+          ]}
+          availableAccounts={["u@example.com"]}
+          accountEmail="all"
+          currency="USD"
+          fxRate={1}
+          privacyMode={false}
+          loading={false}
+          onChangeAccount={vi.fn()}
+        />,
+      );
+      expect(screen.getByText("1 change")).toBeTruthy();
+      expect(screen.getByText("Detected 1 suspected quota change")).toBeTruthy();
+      expect(screen.queryByText(/change\(s\)/)).toBeNull();
+      unmount();
+
+      const { unmount: unmountEvents } = render(
+        <UsageEventsTab
+          errorsOnly={false}
+          page={{
+            platform: "alpha",
+            capabilities: {
+              platform: "alpha",
+              mode: "token_full",
+              sourceKind: "local",
+              sourceLabel: "DB",
+              hasCacheMetrics: true,
+              hasLatencyMetrics: false,
+              hasErrorEvents: true,
+              hasBucketPrediction: true,
+              hasPricingTable: true,
+              hasSmartRefresh: false,
+              canManualSync: true,
+              dataSourceHint: "",
+            },
+            updatedAtMs: 1,
+            total: 3,
+            offset: 0,
+            limit: 50,
+            hasMore: false,
+            currency: "USD",
+            fxRate: 1,
+            pricingMode: "standard",
+            availableAccounts: [],
+            availableModels: [],
+            hasUnattributed: false,
+            anomalyCount: 0,
+            items: [],
+          }}
+          items={[]}
+          loading={false}
+          query=""
+          accountEmail="all"
+          model=""
+          modelGroup=""
+          status="all"
+          privacyMode={false}
+          onChangeQuery={vi.fn()}
+          onChangeAccount={vi.fn()}
+          onChangeModel={vi.fn()}
+          onClearModelGroup={vi.fn()}
+          onChangeStatus={vi.fn()}
+          onLoadMore={vi.fn()}
+          onResetFilters={vi.fn()}
+        />,
+      );
+      expect(screen.getByText("Showing 0 / 3 records")).toBeTruthy();
+      expect(screen.queryByText(/record\(s\)/)).toBeNull();
+      unmountEvents();
+    } finally {
+      await setAppLocale("zh-CN");
+    }
   });
 });

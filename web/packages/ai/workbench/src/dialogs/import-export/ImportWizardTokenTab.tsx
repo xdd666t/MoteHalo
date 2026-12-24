@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { Eye, EyeOff, Loader2, Lock, Sparkles } from "lucide-react";
-import { MoteHaloButton, MoteHaloInlineFeedback, showMoteHaloToast } from "@motehalo/core-design-system";
+import { MoteHaloButton, MoteHaloInlineFeedback, MoteHaloSelect, showMoteHaloToast } from "@motehalo/core-design-system";
 import { t, useAppLocale } from "@motehalo/core-i18n";
 import {
   getAIPlatformPlugin,
@@ -333,21 +333,20 @@ export const ImportWizardTokenTab: React.FC<ImportWizardTokenTabProps> = ({
                     {t("aiWorkbench:tokenImport.fallbackHint")}
                   </span>
                   <div className="flex items-center gap-1.5">
-                    <select
+                    <MoteHaloSelect
+                      compact
                       data-testid="token-fallback-platform-select"
+                      aria-label={t("aiWorkbench:tokenImport.fallbackHint")}
                       value={fallbackPlatform}
-                      onChange={(e) => {
-                        setFallbackPlatform(e.target.value);
+                      onValueChange={(next) => {
+                        setFallbackPlatform(next);
                         onChangePartitionKey("");
                         setErrorText("");
                       }}
-                      className="h-7 rounded-[8px] px-2.5 text-xs outline-none cursor-pointer"
-                      style={{ backgroundColor: "var(--motehalo-surface)", color: "var(--motehalo-text-primary)", border: "1px solid var(--motehalo-border)" }}
-                    >
-                      {orderedPlugins.map((p) => (
-                        <option key={p.id} value={p.id}>{p.displayName}</option>
-                      ))}
-                    </select>
+                      className="w-auto min-w-[140px]"
+                      style={{ backgroundColor: "var(--motehalo-surface)" }}
+                      options={orderedPlugins.map((p) => ({ value: p.id, label: p.displayName }))}
+                    />
                     <MoteHaloButton size="sm" variant="ghost" onClick={() => { setShowFallbackPicker(false); setErrorText(""); }}>
                       {t("aiWorkbench:tokenImport.collapse")}
                     </MoteHaloButton>

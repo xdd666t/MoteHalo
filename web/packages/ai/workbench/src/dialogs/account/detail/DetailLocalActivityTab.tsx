@@ -10,6 +10,24 @@ export interface DetailLocalActivityTabProps {
   readonly activity?: AccountLocalActivity;
 }
 
+function switchTriggerBadge(trigger: string): {
+  readonly tone: "warning" | "accent" | "neutral";
+  readonly label: string;
+} {
+  switch (trigger) {
+    case "external_detected":
+      return { tone: "warning", label: t("aiWorkbench:detail.triggerExternal") };
+    case "auto":
+      return { tone: "accent", label: t("aiWorkbench:detail.triggerAuto") };
+    case "rollback":
+      return { tone: "warning", label: t("aiWorkbench:detail.triggerRollback") };
+    case "tray":
+      return { tone: "accent", label: t("aiWorkbench:detail.triggerTray") };
+    default:
+      return { tone: "neutral", label: t("aiWorkbench:detail.triggerManual") };
+  }
+}
+
 export const DetailLocalActivityTab: React.FC<DetailLocalActivityTabProps> = ({
   loading,
   activity,
@@ -85,28 +103,16 @@ export const DetailLocalActivityTab: React.FC<DetailLocalActivityTabProps> = ({
           </div>
         ) : (
           <div className="flex flex-col gap-1.5">
-            {switches.slice(0, 12).map((item) => (
+            {switches.slice(0, 12).map((item) => {
+              const badge = switchTriggerBadge(item.trigger);
+              return (
               <div
                 key={item.id}
                 className="flex items-center justify-between gap-2 rounded-[8px] px-2.5 py-1.5 text-[11px]"
                 style={{ backgroundColor: "var(--motehalo-surface)", border: "1px solid var(--motehalo-border)" }}
               >
                 <div className="flex min-w-0 items-center gap-1.5">
-                  <MoteHaloBadge
-                    tone={
-                      item.trigger === "external_detected"
-                        ? "warning"
-                        : item.trigger === "auto"
-                          ? "accent"
-                          : "neutral"
-                    }
-                  >
-                    {item.trigger === "external_detected"
-                      ? t("aiWorkbench:detail.triggerExternal")
-                      : item.trigger === "auto"
-                        ? t("aiWorkbench:detail.triggerAuto")
-                        : t("aiWorkbench:detail.triggerManual")}
-                  </MoteHaloBadge>
+                  <MoteHaloBadge tone={badge.tone}>{badge.label}</MoteHaloBadge>
                   <span className="truncate" style={{ color: "var(--motehalo-text-primary)" }}>
                     {item.reason || item.writtenTarget || t("aiWorkbench:detail.switchReasonFallback")}
                   </span>
@@ -115,7 +121,8 @@ export const DetailLocalActivityTab: React.FC<DetailLocalActivityTabProps> = ({
                   {formatFullDateTime(item.createdAt).slice(5, 16)}
                 </span>
               </div>
-            ))}
+              );
+            })}
           </div>
         )}
       </section>

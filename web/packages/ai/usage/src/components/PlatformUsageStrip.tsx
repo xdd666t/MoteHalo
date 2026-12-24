@@ -187,7 +187,7 @@ export const PlatformUsageStrip: React.FC<PlatformUsageStripProps> = ({
                 valueColor="var(--motehalo-accent)"
                 sub={
                   syncedDeviceCount > 0
-                    ? t("aiUsage:strip.syncedDevices", { count: syncedDeviceCount })
+                    ? syncedDeviceCount === 1 ? t("aiUsage:strip.syncedDevicesOne") : t("aiUsage:strip.syncedDevices", { count: syncedDeviceCount })
                     : t("aiUsage:strip.cloudLedgerMerge")
                 }
               />

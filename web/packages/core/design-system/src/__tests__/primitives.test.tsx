@@ -3,8 +3,10 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { cn } from "../cn";
 import { MoteHaloSwitch, WindowControls } from "../controls";
+import { MoteHaloFilterPills } from "../primitives";
 import { MoteHaloSelect } from "../MoteHaloSelect";
 import { MoteHaloPopover, MoteHaloTooltip } from "../overlay";
+import { MoteHaloThemeProvider, useMoteHaloTheme } from "../theme";
 
 afterEach(() => {
   cleanup();
@@ -125,5 +127,89 @@ describe("Unified Radix/shadcn design-system primitives", () => {
     expect(btn.getAttribute("aria-label")).toBe("还原窗口");
     expect(btn.getAttribute("aria-pressed")).toBe("true");
     expect(btn.querySelector("svg.lucide-square")).toBeNull();
+  });
+
+  it("sets data-theme-switching during light/dark theme toggle and clears it after frames", () => {
+    vi.useFakeTimers();
+    const rafQueue: FrameRequestCallback[] = [];
+    const origRaf = window.requestAnimationFrame;
+    const origCancelRaf = window.cancelAnimationFrame;
+    let rafId = 0;
+    window.requestAnimationFrame = (cb) => {
+      rafId += 1;
+      rafQueue.push(cb);
+      return rafId;
+    };
+    window.cancelAnimationFrame = () => {};
+
+    const ThemeToggleProbe: React.FC = () => {
+      const { resolvedDark, applyAppearance } = useMoteHaloTheme();
+      return (
+        <button
+          type="button"
+          data-testid="toggle-theme-btn"
+          onClick={() => applyAppearance({ themeMode: resolvedDark ? "light" : "dark" })}
+        >
+          {resolvedDark ? "dark" : "light"}
+        </button>
+      );
+    };
+
+    try {
+      render(
+        <MoteHaloThemeProvider initialThemeMode="light">
+          <ThemeToggleProbe />
+        </MoteHaloThemeProvider>,
+      );
+
+      expect(document.documentElement.dataset.theme).toBe("light");
+      expect(document.documentElement.hasAttribute("data-theme-switching")).toBe(false);
+
+      fireEvent.click(screen.getByTestId("toggle-theme-btn"));
+      expect(document.documentElement.dataset.theme).toBe("dark");
+      expect(document.documentElement.getAttribute("data-theme-switching")).toBe("true");
+
+      // 第一帧 rAF 后仍保持禁过渡标记，第二帧完成后才移除
+      const first = rafQueue.shift();
+      act(() => {
+        first?.(16);
+      });
+      expect(document.documentElement.getAttribute("data-theme-switching")).toBe("true");
+
+      const second = rafQueue.shift();
+      act(() => {
+        second?.(32);
+      });
+      expect(document.documentElement.hasAttribute("data-theme-switching")).toBe(false);
+
+      // 回切浅色时如 rAF 未回调，超时兜底也会清理
+      fireEvent.click(screen.getByTestId("toggle-theme-btn"));
+      expect(document.documentElement.dataset.theme).toBe("light");
+      expect(document.documentElement.getAttribute("data-theme-switching")).toBe("true");
+      act(() => {
+        vi.advanceTimersByTime(130);
+      });
+      expect(document.documentElement.hasAttribute("data-theme-switching")).toBe(false);
+    } finally {
+      window.requestAnimationFrame = origRaf;
+      window.cancelAnimationFrame = origCancelRaf;
+      document.documentElement.removeAttribute("data-theme-switching");
+    }
+  });
+
+  it("renders MoteHaloFilterPills container with rounded-[14px] instead of rounded-full", () => {
+    const { container } = render(
+      <MoteHaloFilterPills
+        value="all"
+        onChange={() => {}}
+        items={[
+          { id: "all", label: "全部", count: 10 },
+          { id: "daily", label: "每日", count: 4 },
+        ]}
+      />,
+    );
+    const wrapper = container.firstElementChild as HTMLElement;
+    expect(wrapper.className).toContain("rounded-[14px]");
+    expect(wrapper.className).not.toContain("rounded-full");
   });
 });

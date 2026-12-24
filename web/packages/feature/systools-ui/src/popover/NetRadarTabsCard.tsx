@@ -262,7 +262,9 @@ export const NetRadarTabsCard: React.FC<NetRadarTabsCardProps> = ({
                   className="shrink-0 font-mono text-[9.5px]"
                   style={{ color: "var(--motehalo-text-tertiary)" }}
                 >
-                  {t("systools:popover.entriesCount", { count: hp.entryCount })}
+                  {hp.entryCount === 1
+                    ? t("systools:popover.entriesCountOne")
+                    : t("systools:popover.entriesCount", { count: hp.entryCount })}
                 </span>
               </div>
               <MoteHaloSwitch

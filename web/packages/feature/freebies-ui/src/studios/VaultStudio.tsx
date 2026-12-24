@@ -188,20 +188,21 @@ export const VaultStudio: React.FC<VaultStudioProps> = ({ initialOffer, onConsum
 
   return (
     <div className="flex flex-col gap-3.5 p-4" data-testid="freebies-vault-studio">
-      <MoteHaloToolbar>
-        <div className="flex min-w-0 flex-1 items-center gap-2">
+      <MoteHaloToolbar className="flex-wrap">
+        <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
           <MoteHaloInput
             data-testid="freebies-smart-key-input"
             value={pasteInput}
             onChange={(e) => setPasteInput(e.target.value)}
             onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); void handleSmartImport(); } }}
             placeholder={t("freebies:vault.smartPlaceholder")}
-            className="h-8 flex-1 text-xs"
+            className="h-8 min-w-[200px] flex-1 text-xs"
           />
           <MoteHaloButton
             data-testid="freebies-smart-key-submit"
             size="sm"
             variant="primary"
+            className="shrink-0 whitespace-nowrap"
             disabled={importingKey || !pasteInput.trim()}
             icon={importingKey ? <Loader2 size={13} className="animate-spin" /> : <Sparkles size={13} />}
             onClick={() => void handleSmartImport()}

@@ -1,6 +1,6 @@
 import React from "react";
 import { Activity, CheckCircle2, FolderOpen, Loader2, XCircle } from "lucide-react";
-import { MoteHaloBadge, MoteHaloButton, MoteHaloInput, MoteHaloSwitch } from "@motehalo/core-design-system";
+import { MoteHaloBadge, MoteHaloButton, MoteHaloInput, MoteHaloSelect, MoteHaloSwitch } from "@motehalo/core-design-system";
 import { t, useAppLocale } from "@motehalo/core-i18n";
 import type {
   DeviceFingerprintProfile,
@@ -32,12 +32,6 @@ export interface InstanceEditorDraft {
   strictDnsGuard: boolean;
   webRtcLeakGuard: boolean;
 }
-
-const selectStyle: React.CSSProperties = {
-  backgroundColor: "var(--motehalo-surface-subtle)",
-  color: "var(--motehalo-text-primary)",
-  border: "1px solid var(--motehalo-border)",
-};
 
 export interface InstanceBasicTabProps {
   readonly label: string;
@@ -76,18 +70,16 @@ export const InstanceBasicTab: React.FC<InstanceBasicTabProps> = ({
       <label className="mb-1 block text-[11px] font-medium" style={{ color: "var(--motehalo-text-secondary)" }}>
         {t("aiWorkbench:instanceEditor.bindAccountLabel")}
       </label>
-      <select
+      <MoteHaloSelect
+        compact
         aria-label={t("aiWorkbench:instanceEditor.bindAccountLabel")}
         value={draft.bindAccountId}
-        onChange={(e) => onPatch({ bindAccountId: e.target.value })}
-        className="motehalo-focus-ring h-8 w-full rounded-[8px] px-2.5 text-xs outline-none"
-        style={selectStyle}
-      >
-        <option value="">{t("aiWorkbench:instanceEditor.bindAccountNone")}</option>
-        {accountOptions.map((o) => (
-          <option key={o.id} value={o.id}>{o.label}</option>
-        ))}
-      </select>
+        onValueChange={(v) => onPatch({ bindAccountId: v })}
+        options={[
+          { value: "", label: t("aiWorkbench:instanceEditor.bindAccountNone") },
+          ...accountOptions.map((o) => ({ value: o.id, label: o.label })),
+        ]}
+      />
     </div>
 
     {supportsCli && (
@@ -115,17 +107,13 @@ export const InstanceBasicTab: React.FC<InstanceBasicTabProps> = ({
         <label className="mb-1 block text-[11px] font-medium" style={{ color: "var(--motehalo-text-secondary)" }}>
           {t("aiWorkbench:instanceEditor.variantLabel")}
         </label>
-        <select
+        <MoteHaloSelect
+          compact
           aria-label={t("aiWorkbench:instanceEditor.variantAria")}
           value={draft.targetVariant}
-          onChange={(e) => onPatch({ targetVariant: e.target.value })}
-          className="motehalo-focus-ring h-8 w-full rounded-[8px] px-2.5 text-xs outline-none"
-          style={selectStyle}
-        >
-          {variantOptions.map((opt) => (
-            <option key={opt.value} value={opt.value}>{opt.label}</option>
-          ))}
-        </select>
+          onValueChange={(v) => onPatch({ targetVariant: v })}
+          options={variantOptions}
+        />
       </div>
     )}
 
@@ -141,16 +129,17 @@ export const InstanceBasicTab: React.FC<InstanceBasicTabProps> = ({
               {t("aiWorkbench:instanceEditor.extPolicyDesc")}
             </div>
           </div>
-          <select
+          <MoteHaloSelect
+            compact
             aria-label={t("aiWorkbench:instanceEditor.extModeAria")}
             value={draft.extensionsMode}
-            onChange={(e) => onPatch({ extensionsMode: e.target.value === "isolated" ? "isolated" : "shared" })}
-            className="motehalo-focus-ring h-7 shrink-0 rounded-[7px] px-2 text-[11px] outline-none"
-            style={selectStyle}
-          >
-            <option value="shared">{t("aiWorkbench:instanceEditor.extShared")}</option>
-            <option value="isolated">{t("aiWorkbench:instanceEditor.extIsolated")}</option>
-          </select>
+            onValueChange={(v) => onPatch({ extensionsMode: v === "isolated" ? "isolated" : "shared" })}
+            className="w-auto min-w-[108px] shrink-0"
+            options={[
+              { value: "shared", label: t("aiWorkbench:instanceEditor.extShared") },
+              { value: "isolated", label: t("aiWorkbench:instanceEditor.extIsolated") },
+            ]}
+          />
         </div>
         <div className="flex items-center justify-between gap-2 pt-1" style={{ borderTop: "1px solid var(--motehalo-border)" }}>
           <div>
@@ -216,17 +205,17 @@ export const InstanceFingerprintTab: React.FC<InstanceFingerprintTabProps> = ({
       <label className="mb-1 block text-[11px] font-medium" style={{ color: "var(--motehalo-text-secondary)" }}>
         {t("aiWorkbench:instanceEditor.fpPolicyLabel")}
       </label>
-      <select
+      <MoteHaloSelect
+        compact
         aria-label={t("aiWorkbench:instanceEditor.fpPolicyLabel")}
         value={draft.fingerprintMode}
-        onChange={(e) => onPatch({ fingerprintMode: e.target.value as InstanceEditorDraft["fingerprintMode"] })}
-        className="motehalo-focus-ring h-8 w-full rounded-[8px] px-2.5 text-xs outline-none"
-        style={selectStyle}
-      >
-        <option value="auto_isolated">{t("aiWorkbench:instanceEditor.fpAutoIsolated")}</option>
-        <option value="bound_profile">{t("aiWorkbench:instanceEditor.fpBoundProfile")}</option>
-        <option value="system_default">{t("aiWorkbench:instanceEditor.fpSystemDefault")}</option>
-      </select>
+        onValueChange={(v) => onPatch({ fingerprintMode: v as InstanceEditorDraft["fingerprintMode"] })}
+        options={[
+          { value: "auto_isolated", label: t("aiWorkbench:instanceEditor.fpAutoIsolated") },
+          { value: "bound_profile", label: t("aiWorkbench:instanceEditor.fpBoundProfile") },
+          { value: "system_default", label: t("aiWorkbench:instanceEditor.fpSystemDefault") },
+        ]}
+      />
     </div>
 
     {draft.fingerprintMode === "bound_profile" && (
@@ -242,18 +231,19 @@ export const InstanceFingerprintTab: React.FC<InstanceFingerprintTabProps> = ({
             {t("aiWorkbench:instanceEditor.manageFpVault")}
           </button>
         </div>
-        <select
+        <MoteHaloSelect
+          compact
           aria-label={t("aiWorkbench:instanceEditor.selectFpLabel")}
           value={draft.fingerprintId}
-          onChange={(e) => onPatch({ fingerprintId: e.target.value })}
-          className="motehalo-focus-ring h-8 w-full rounded-[8px] px-2.5 text-xs outline-none"
-          style={selectStyle}
-        >
-          <option value="">{t("aiWorkbench:instanceEditor.selectFpPlaceholder")}</option>
-          {fingerprintProfiles.map((fp) => (
-            <option key={fp.id} value={fp.id}>{fp.name} ({fp.machineId.slice(0, 8)}…)</option>
-          ))}
-        </select>
+          onValueChange={(v) => onPatch({ fingerprintId: v })}
+          options={[
+            { value: "", label: t("aiWorkbench:instanceEditor.selectFpPlaceholder") },
+            ...fingerprintProfiles.map((fp) => ({
+              value: fp.id,
+              label: `${fp.name} (${fp.machineId.slice(0, 8)}…)`,
+            })),
+          ]}
+        />
       </div>
     )}
 
@@ -324,38 +314,37 @@ export const InstanceProxyTab: React.FC<InstanceProxyTabProps> = ({
           {t("aiWorkbench:instanceEditor.manageProxyPool")}
         </button>
       </div>
-      <select
+      <MoteHaloSelect
+        compact
         aria-label={t("aiWorkbench:instanceEditor.proxyPolicyLabel")}
         value={draft.proxyMode}
-        onChange={(e) => onPatch({ proxyMode: e.target.value as ProxyMode })}
-        className="motehalo-focus-ring h-8 w-full rounded-[8px] px-2.5 text-xs outline-none"
-        style={selectStyle}
-      >
-        <option value="account">{t("aiWorkbench:instanceEditor.proxyAccount")}</option>
-        <option value="inherit">{t("aiWorkbench:instanceEditor.proxyInherit")}</option>
-        <option value="direct">{t("aiWorkbench:instanceEditor.proxyDirect")}</option>
-        <option value="profile">{t("aiWorkbench:instanceEditor.proxyProfile")}</option>
-        <option value="custom">{t("aiWorkbench:instanceEditor.proxyCustom")}</option>
-      </select>
+        onValueChange={(v) => onPatch({ proxyMode: v as ProxyMode })}
+        options={[
+          { value: "account", label: t("aiWorkbench:instanceEditor.proxyAccount") },
+          { value: "inherit", label: t("aiWorkbench:instanceEditor.proxyInherit") },
+          { value: "direct", label: t("aiWorkbench:instanceEditor.proxyDirect") },
+          { value: "profile", label: t("aiWorkbench:instanceEditor.proxyProfile") },
+          { value: "custom", label: t("aiWorkbench:instanceEditor.proxyCustom") },
+        ]}
+      />
     </div>
 
     {draft.proxyMode === "profile" && (
       <div>
         <label className="mb-1 block text-[11px] font-medium" style={{ color: "var(--motehalo-text-secondary)" }}>{t("aiWorkbench:instanceEditor.proxyProfileLabel")}</label>
-        <select
+        <MoteHaloSelect
+          compact
           aria-label={t("aiWorkbench:instanceEditor.proxyProfileLabel")}
           value={draft.proxyProfileId}
-          onChange={(e) => onPatch({ proxyProfileId: e.target.value })}
-          className="motehalo-focus-ring h-8 w-full rounded-[8px] px-2.5 text-xs outline-none"
-          style={selectStyle}
-        >
-          <option value="">{t("aiWorkbench:instanceEditor.proxyProfilePlaceholder")}</option>
-          {proxyProfiles.map((p) => (
-            <option key={p.id} value={p.id}>
-              {p.name} — {p.displayEndpoint}{p.expectedCountry ? ` [${p.expectedCountry}]` : ""}
-            </option>
-          ))}
-        </select>
+          onValueChange={(v) => onPatch({ proxyProfileId: v })}
+          options={[
+            { value: "", label: t("aiWorkbench:instanceEditor.proxyProfilePlaceholder") },
+            ...proxyProfiles.map((p) => ({
+              value: p.id,
+              label: `${p.name} — ${p.displayEndpoint}${p.expectedCountry ? ` [${p.expectedCountry}]` : ""}`,
+            })),
+          ]}
+        />
       </div>
     )}
 

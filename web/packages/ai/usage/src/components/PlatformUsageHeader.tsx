@@ -67,16 +67,17 @@ export const PlatformUsageHeader: React.FC<PlatformUsageHeaderProps> = ({
           }
         : undefined
     }
-    className="grid shrink-0 grid-cols-[1fr_auto_1fr] items-center gap-3 px-6 pt-3.5 pb-3 select-none transition-[border-color] duration-150"
+    className="flex shrink-0 items-center justify-between gap-2 px-4 pt-3.5 pb-3 select-none transition-[border-color] duration-150 lg:grid lg:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] lg:gap-3 lg:px-6"
     style={{
       ...(standaloneWindow ? DragRegionStyle : undefined),
       backgroundColor: "var(--usage-canvas)",
       borderBottom: isScrolled ? "1px solid var(--usage-card-border)" : "1px solid transparent",
     }}
   >
-    <div className="flex min-w-0 items-center gap-2" data-testid="platform-usage-header-left-spacer">
+    <div className="flex min-w-0 flex-1 items-center gap-2 lg:flex-none" data-testid="platform-usage-header-left-spacer">
       <BarChart3 size={16} className="shrink-0" style={{ color: "var(--usage-primary)" }} />
       <h2
+        title={t("aiUsage:header.title", { name: platformLabel })}
         className="truncate text-[15px] font-semibold tracking-[-0.02em]"
         style={{ color: "var(--motehalo-text-primary)" }}
       >
@@ -84,7 +85,7 @@ export const PlatformUsageHeader: React.FC<PlatformUsageHeaderProps> = ({
       </h2>
     </div>
 
-    <div className="flex justify-center">
+    <div className="flex shrink-0 justify-center">
       {visibleTabs.length > 0 && (
         <div
           role="tablist"
@@ -107,7 +108,7 @@ export const PlatformUsageHeader: React.FC<PlatformUsageHeaderProps> = ({
                 aria-selected={active}
                 data-testid={`platform-usage-tab-${tab.id}`}
                 onClick={() => onSelectTab(tab.id)}
-                className="motehalo-focus-ring inline-flex h-[28px] items-center justify-center rounded-full px-3.5 text-[13px] whitespace-nowrap cursor-pointer transition-colors"
+                className="motehalo-focus-ring inline-flex h-[28px] shrink-0 items-center justify-center rounded-full px-2.5 text-[12.5px] whitespace-nowrap cursor-pointer transition-colors lg:px-3.5 lg:text-[13px]"
                 style={{
                   fontWeight: active ? 500 : 400,
                   backgroundColor: active ? "var(--usage-pill-active)" : "transparent",
@@ -120,7 +121,7 @@ export const PlatformUsageHeader: React.FC<PlatformUsageHeaderProps> = ({
                   <span
                     className="ml-1.5 inline-block h-1.5 w-1.5 rounded-full"
                     style={{ backgroundColor: "var(--motehalo-warning)" }}
-                    title={t("aiUsage:header.shiftBadgeTitle", { count: officialShiftCount })}
+                    title={officialShiftCount === 1 ? t("aiUsage:header.shiftBadgeTitleOne") : t("aiUsage:header.shiftBadgeTitle", { count: officialShiftCount })}
                   />
                 )}
               </button>
@@ -130,9 +131,9 @@ export const PlatformUsageHeader: React.FC<PlatformUsageHeaderProps> = ({
       )}
     </div>
 
-    <div className="flex items-center justify-end" data-testid="platform-usage-header-right-spacer">
+    <div className="flex shrink-0 items-center justify-end" data-testid="platform-usage-header-right-spacer">
       <div
-        className="inline-flex items-center gap-1.5"
+        className="inline-flex shrink-0 items-center gap-1 lg:gap-1.5"
         data-no-drag="true"
         style={standaloneWindow ? NoDragStyle : undefined}
       >
@@ -142,7 +143,7 @@ export const PlatformUsageHeader: React.FC<PlatformUsageHeaderProps> = ({
             data-testid="platform-usage-toggle-currency"
             title={t("aiUsage:header.currencyTitle")}
             onClick={onToggleCurrency}
-            className="motehalo-focus-ring inline-flex h-8 items-center rounded-full px-3 text-[12px] font-medium tabular-nums cursor-pointer transition-colors hover:bg-[var(--motehalo-surface-subtle)]"
+            className="motehalo-focus-ring inline-flex h-8 shrink-0 items-center whitespace-nowrap rounded-full px-2.5 text-[12px] font-medium tabular-nums cursor-pointer transition-colors hover:bg-[var(--motehalo-surface-subtle)] lg:px-3"
             style={{
               backgroundColor: "var(--usage-card-bg)",
               color: "var(--motehalo-text-secondary)",

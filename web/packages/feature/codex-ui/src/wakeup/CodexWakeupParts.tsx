@@ -1,7 +1,7 @@
 import "../locales/zh-CN";
 import React from "react";
 import { AlertCircle, CheckCircle2, RefreshCw, Search } from "lucide-react";
-import { MoteHaloBadge, MoteHaloInput } from "@motehalo/core-design-system";
+import { MoteHaloBadge, MoteHaloInput, MoteHaloSelect } from "@motehalo/core-design-system";
 import { t, useAppLocale } from "@motehalo/core-i18n";
 import { maskIdentity, planBadgeTone, quotaTone, type PublicAccountEnvelope } from "@motehalo/ai-sdk";
 import { codexPlanLabel, getCodexWindowLabels, getEffectiveCodexQuota } from "../codexHelpers";
@@ -31,6 +31,18 @@ export function resolveWeeklyPct(acc: CodexAccount, nowMs: number): number {
   if (eff?.weekly) return eff.weekly.percentage;
   if (acc.quota?.weeklyPresent) return acc.quota.weeklyPercentage;
   return -1;
+}
+
+export function buildDuplicateAccountLabelCounts(
+  accounts: readonly CodexAccount[],
+  privacyMode: boolean,
+): Map<string, number> {
+  const counts = new Map<string, number>();
+  for (const acc of accounts) {
+    const key = `${maskIdentity(acc.identity || acc.displayName || acc.id, privacyMode)}|${acc.payload?.accountName ?? ""}`;
+    counts.set(key, (counts.get(key) ?? 0) + 1);
+  }
+  return counts;
 }
 
 export const CodexWakeupModelConfigBar: React.FC<{
@@ -64,7 +76,7 @@ export const CodexWakeupModelConfigBar: React.FC<{
     className="grid grid-cols-1 gap-2.5 rounded-[11px] p-2.5 sm:grid-cols-3"
     style={{ backgroundColor: "var(--motehalo-surface-subtle)", border: "1px solid var(--motehalo-border)" }}
   >
-    <label className="flex flex-col gap-1">
+    <div className="flex flex-col gap-1">
       <div className="flex items-center justify-between gap-1">
         <span className="text-[11px] font-medium" style={{ color: "var(--motehalo-text-secondary)" }}>{t("codex:wakeup.modelLabel")}</span>
         <button
@@ -79,36 +91,39 @@ export const CodexWakeupModelConfigBar: React.FC<{
           {t("codex:wakeup.refreshBtn")}
         </button>
       </div>
-      <select
+      <MoteHaloSelect
+        compact
+        aria-label={t("codex:wakeup.modelLabel")}
         data-testid="codex-wakeup-model-select"
         value={model}
         disabled={running}
-        onChange={(e) => onSelectModel(e.target.value)}
-        className="h-8 rounded-[8px] px-2 text-xs outline-none"
-        style={{ backgroundColor: "var(--motehalo-surface)", color: "var(--motehalo-text-primary)", border: "1px solid var(--motehalo-border)" }}
-      >
-        {models.map((preset) => (
-          <option key={preset.id} value={preset.id}>{preset.displayName || preset.id}</option>
-        ))}
-        {!models.some((p) => p.id === model) && <option value={model}>{model}</option>}
-      </select>
-    </label>
+        style={{ backgroundColor: "var(--motehalo-surface)" }}
+        className="rounded-[8px] pl-2.5 pr-2 text-xs"
+        onValueChange={onSelectModel}
+        options={[
+          ...models.map((preset) => ({ value: preset.id, label: preset.displayName || preset.id })),
+          ...(!models.some((p) => p.id === model) ? [{ value: model, label: model }] : []),
+        ]}
+      />
+    </div>
 
-    <label className="flex flex-col gap-1">
+    <div className="flex flex-col gap-1">
       <span className="text-[11px] font-medium" style={{ color: "var(--motehalo-text-secondary)" }}>{t("codex:wakeup.effortLabel")}</span>
-      <select
+      <MoteHaloSelect
+        compact
+        aria-label={t("codex:wakeup.effortLabel")}
         data-testid="codex-wakeup-effort-select"
         value={effort}
         disabled={running}
-        onChange={(e) => onSelectEffort(e.target.value)}
-        className="h-8 rounded-[8px] px-2 text-xs outline-none"
-        style={{ backgroundColor: "var(--motehalo-surface)", color: "var(--motehalo-text-primary)", border: "1px solid var(--motehalo-border)" }}
-      >
-        {availableEfforts.map((item) => (
-          <option key={item} value={item}>{EFFORT_LABEL_KEYS[item] ? t(EFFORT_LABEL_KEYS[item]) : item}</option>
-        ))}
-      </select>
-    </label>
+        style={{ backgroundColor: "var(--motehalo-surface)" }}
+        className="rounded-[8px] pl-2.5 pr-2 text-xs"
+        onValueChange={onSelectEffort}
+        options={availableEfforts.map((item) => ({
+          value: item,
+          label: EFFORT_LABEL_KEYS[item] ? t(EFFORT_LABEL_KEYS[item]) : item,
+        }))}
+      />
+    </div>
 
     <label className="flex flex-col gap-1">
       <span className="text-[11px] font-medium" style={{ color: "var(--motehalo-text-secondary)" }}>{t("codex:wakeup.promptLabel")}</span>
@@ -158,6 +173,10 @@ export const CodexWakeupAccountSection: React.FC<{
   onToggleAccount,
 }) => {
   useAppLocale();
+  const dupLabels = React.useMemo(
+    () => buildDuplicateAccountLabelCounts(filteredAccounts, privacyMode),
+    [filteredAccounts, privacyMode],
+  );
   return (
   <>
     <div className="flex flex-wrap items-center justify-between gap-2">
@@ -240,6 +259,9 @@ export const CodexWakeupAccountSection: React.FC<{
           const checked = selectedSet.has(acc.id);
           const email = maskIdentity(acc.identity || acc.displayName || acc.id, privacyMode);
           const workspace = acc.payload?.accountName || "";
+          const dupKey = `${email}|${workspace}`;
+          const isDuplicate = (dupLabels.get(dupKey) ?? 0) > 1;
+          const shortId = acc.id.slice(-4);
           const plan = codexPlanLabel(acc);
           const hPct = resolveHourlyPct(acc, nowMs);
           const wPct = resolveWeeklyPct(acc, nowMs);
@@ -266,7 +288,19 @@ export const CodexWakeupAccountSection: React.FC<{
                     className="h-3.5 w-3.5 shrink-0 accent-[var(--motehalo-accent)]"
                   />
                   <div className="min-w-0">
-                    <div className="truncate text-xs font-medium" style={{ color: "var(--motehalo-text-primary)" }}>{email}</div>
+                    <div className="flex items-center gap-1 truncate text-xs font-medium" style={{ color: "var(--motehalo-text-primary)" }}>
+                      <span className="truncate">{email}</span>
+                      {isDuplicate && (
+                        <span
+                          title={t("codex:degrade.picker.dupIdTitle")}
+                          data-testid={`codex-wakeup-dup-${acc.id}`}
+                          className="shrink-0 rounded px-1 font-mono text-[9.5px]"
+                          style={{ backgroundColor: "var(--motehalo-surface-hover)", color: "var(--motehalo-text-tertiary)" }}
+                        >
+                          #{shortId}
+                        </span>
+                      )}
+                    </div>
                     {workspace && <div className="truncate text-[10px]" style={{ color: "var(--motehalo-text-tertiary)" }}>{workspace}</div>}
                   </div>
                 </div>

@@ -159,7 +159,7 @@ export const ToolbarSearchInput: React.FC<{
         inputRef.current?.focus();
       }}
       className={cn(
-        "relative flex h-8 w-[220px] xl:w-[240px] max-w-full shrink-0 items-center rounded-[9px] border px-2.5 cursor-text transition-colors focus-within:[box-shadow:0_0_0_2px_var(--motehalo-accent-soft)]",
+        "relative box-border flex h-8 min-h-8 w-[220px] xl:w-[240px] max-w-full shrink-0 items-center rounded-[9px] border px-2.5 leading-normal cursor-text transition-colors focus-within:[box-shadow:0_0_0_2px_var(--motehalo-accent-soft)]",
         hasQuery
           ? "border-[var(--motehalo-accent)] bg-[var(--motehalo-surface)]"
           : "border-[var(--motehalo-border)] bg-[var(--motehalo-surface-subtle)] hover:border-[var(--motehalo-border-strong)] focus-within:border-[var(--motehalo-accent)] focus-within:bg-[var(--motehalo-surface)]",
@@ -180,8 +180,10 @@ export const ToolbarSearchInput: React.FC<{
         onChange={(e) => onChange(e.target.value)}
         onKeyDown={(e) => {
           if (e.key === "Escape") {
+            e.preventDefault();
+            e.stopPropagation();
+            e.nativeEvent.stopPropagation();
             if (value) {
-              e.stopPropagation();
               onChange("");
             } else {
               inputRef.current?.blur();

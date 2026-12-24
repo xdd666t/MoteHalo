@@ -20,6 +20,15 @@ function formatShortMonthDay(ms: number): string {
   return `${pad(d.getMonth() + 1)}/${pad(d.getDate())}`;
 }
 
+function computeNiceYMax(rawMax: number, tickCount = 2): number {
+  if (!Number.isFinite(rawMax) || rawMax <= 0) return 10;
+  const roughStep = rawMax / tickCount;
+  const mag = 10 ** Math.floor(Math.log10(roughStep));
+  const norm = roughStep / mag;
+  const niceNorm = norm <= 1 ? 1 : norm <= 2 ? 2 : norm <= 2.5 ? 2.5 : norm <= 5 ? 5 : 10;
+  return Number((niceNorm * mag * tickCount).toFixed(6));
+}
+
 function formatShiftDelta(pct: number | undefined): string {
   if (pct == null || !Number.isFinite(pct) || Math.abs(pct) < 0.1) return t("aiUsage:weeklyHistory.flat");
   return `${pct > 0 ? "+" : ""}${pct.toFixed(1)}%`;
@@ -53,7 +62,7 @@ export const WeeklyHistoryShiftsSection: React.FC<{
         {t("aiUsage:weeklyHistory.shiftsSubtitle")}
       </span>
     </div>
-    <div className="grid grid-cols-1 gap-2.5 md:grid-cols-2">
+    <div className={officialShifts.length === 1 ? "grid grid-cols-1 gap-2.5" : "grid grid-cols-1 gap-2.5 md:grid-cols-2"}>
       {officialShifts.map((sh) => {
         const isShrink = sh.kind === "shrink";
         return (
@@ -139,7 +148,7 @@ export const WeeklyHistoryTrendChart: React.FC<{
   const padB = 30;
   const plotW = svgW - padL - padR;
   const plotH = svgH - padT - padB;
-  const yMax = Math.max(hasCreditUnit ? 0.5 : 10, maxBudget * 1.18);
+  const yMax = computeNiceYMax(Math.max(hasCreditUnit ? 0.5 : 10, maxBudget * 1.12), 2);
 
   const fmtVal = (v: number) =>
     hasCreditUnit ? formatCreditUnitRate(v, currency, fxRate) : formatUsageMoney(v, currency, fxRate, true);

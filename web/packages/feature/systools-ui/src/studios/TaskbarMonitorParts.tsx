@@ -58,48 +58,50 @@ export const TaskbarMetricsGrid: React.FC<{
   const cpuPct = Math.round(latest.cpuPercent || 0);
   const memPct = Math.round(latest.memPercent || 0);
   return (
-    <div className="grid shrink-0 grid-cols-1 gap-3.5 lg:grid-cols-12">
-      <MoteHaloCard className="flex flex-col gap-2.5 p-4 lg:col-span-7">
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-2 text-xs font-semibold">
-            <Activity size={13} style={{ color: "var(--motehalo-accent)" }} />
+    <div className="grid min-w-0 shrink-0 grid-cols-1 gap-3.5 lg:grid-cols-12">
+      <MoteHaloCard className="flex min-w-0 flex-col gap-2.5 p-4 lg:col-span-7">
+        <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
+          <div className="flex shrink-0 items-center gap-2 text-xs font-semibold whitespace-nowrap">
+            <Activity size={13} className="shrink-0" style={{ color: "var(--motehalo-accent)" }} />
             <span>{t("systools:taskbar.throughputTitle")}</span>
           </div>
-          <div className="flex items-center gap-3 text-[11px]">
-            <span className="inline-flex items-center gap-1" style={{ color: "#10B981" }}><ArrowDown size={11} /> {t("systools:taskbar.download")}</span>
-            <span className="inline-flex items-center gap-1" style={{ color: "#6366F1" }}><ArrowUp size={11} /> {t("systools:taskbar.upload")}</span>
-            <MoteHaloBadge tone="neutral">{latest.adapterName || t("systools:taskbar.autoAggregate")}</MoteHaloBadge>
+          <div className="flex min-w-0 items-center gap-2.5 text-[11px]">
+            <span className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap" style={{ color: "#10B981" }}><ArrowDown size={11} className="shrink-0" /> {t("systools:taskbar.download")}</span>
+            <span className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap" style={{ color: "#6366F1" }}><ArrowUp size={11} className="shrink-0" /> {t("systools:taskbar.upload")}</span>
+            <span className="min-w-0" title={latest.adapterName || t("systools:taskbar.autoAggregate")}>
+              <MoteHaloBadge tone="neutral" className="block max-w-[180px] truncate">{latest.adapterName || t("systools:taskbar.autoAggregate")}</MoteHaloBadge>
+            </span>
           </div>
         </div>
         <ThroughputSparkline history={[...history]} />
       </MoteHaloCard>
 
-      <div className="grid grid-cols-2 gap-2.5 lg:col-span-5">
-        <MoteHaloCard className="flex flex-col justify-between p-3.5">
+      <div className="grid min-w-0 grid-cols-2 gap-2.5 lg:col-span-5">
+        <MoteHaloCard className="flex min-w-0 flex-col justify-between p-3.5">
           <div className="flex items-center justify-between text-[11px]" style={{ color: "var(--motehalo-text-tertiary)" }}>
-            <span>{t("systools:taskbar.realtimeDown")}</span><ArrowDown size={13} style={{ color: "#10B981" }} />
+            <span className="truncate">{t("systools:taskbar.realtimeDown")}</span><ArrowDown size={13} className="shrink-0" style={{ color: "#10B981" }} />
           </div>
-          <span className="font-mono text-[16px] font-bold tabular-nums">{formatSpeed(latest.downloadBps, unit)}</span>
+          <span className="truncate font-mono text-[16px] font-bold tabular-nums">{formatSpeed(latest.downloadBps, unit)}</span>
         </MoteHaloCard>
-        <MoteHaloCard className="flex flex-col justify-between p-3.5">
+        <MoteHaloCard className="flex min-w-0 flex-col justify-between p-3.5">
           <div className="flex items-center justify-between text-[11px]" style={{ color: "var(--motehalo-text-tertiary)" }}>
-            <span>{t("systools:taskbar.realtimeUp")}</span><ArrowUp size={13} style={{ color: "#6366F1" }} />
+            <span className="truncate">{t("systools:taskbar.realtimeUp")}</span><ArrowUp size={13} className="shrink-0" style={{ color: "#6366F1" }} />
           </div>
-          <span className="font-mono text-[16px] font-bold tabular-nums">{formatSpeed(latest.uploadBps, unit)}</span>
+          <span className="truncate font-mono text-[16px] font-bold tabular-nums">{formatSpeed(latest.uploadBps, unit)}</span>
         </MoteHaloCard>
-        <MoteHaloCard className="flex flex-col justify-between gap-1.5 p-3.5">
+        <MoteHaloCard className="flex min-w-0 flex-col justify-between gap-1.5 p-3.5">
           <div className="flex items-center justify-between text-[11px]" style={{ color: "var(--motehalo-text-tertiary)" }}>
-            <span>{t("systools:taskbar.cpuTitle")}</span><Cpu size={13} style={{ color: "var(--motehalo-accent)" }} />
+            <span className="truncate">{t("systools:taskbar.cpuTitle")}</span><Cpu size={13} className="shrink-0" style={{ color: "var(--motehalo-accent)" }} />
           </div>
           <span className="font-mono text-[15px] font-bold tabular-nums">{cpuPct}%</span>
         </MoteHaloCard>
-        <MoteHaloCard className="flex flex-col justify-between gap-1.5 p-3.5">
+        <MoteHaloCard className="flex min-w-0 flex-col justify-between gap-1.5 p-3.5">
           <div className="flex items-center justify-between text-[11px]" style={{ color: "var(--motehalo-text-tertiary)" }}>
-            <span>{t("systools:taskbar.ramTitle")}</span><HardDrive size={13} style={{ color: "var(--motehalo-accent)" }} />
+            <span className="truncate">{t("systools:taskbar.ramTitle")}</span><HardDrive size={13} className="shrink-0" style={{ color: "var(--motehalo-accent)" }} />
           </div>
-          <div className="flex items-baseline justify-between gap-1">
-            <span className="font-mono text-[15px] font-bold tabular-nums">{memPct}%</span>
-            <span className="truncate font-mono text-[10px] tabular-nums" style={{ color: "var(--motehalo-text-tertiary)" }}>
+          <div className="flex min-w-0 items-baseline justify-between gap-1">
+            <span className="shrink-0 font-mono text-[15px] font-bold tabular-nums">{memPct}%</span>
+            <span className="min-w-0 truncate font-mono text-[10px] tabular-nums" style={{ color: "var(--motehalo-text-tertiary)" }}>
               {formatMemGb(latest.memUsedMb)} / {formatMemGb(latest.memTotalMb)}
             </span>
           </div>
@@ -140,20 +142,20 @@ export const TaskbarModulesConfigCard: React.FC<{
 }) => {
   useAppLocale();
   return (
-  <MoteHaloCard className="flex flex-col gap-3.5 p-4 lg:col-span-7">
-    <div className="flex items-center justify-between gap-2">
-      <div className="flex items-center gap-2 text-xs font-semibold">
-        <Layers size={13} style={{ color: "var(--motehalo-accent)" }} />
+  <MoteHaloCard className="flex min-w-0 flex-col gap-3.5 p-4 lg:col-span-7">
+    <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
+      <div className="flex shrink-0 items-center gap-2 text-xs font-semibold whitespace-nowrap">
+        <Layers size={13} className="shrink-0" style={{ color: "var(--motehalo-accent)" }} />
         <span>{t("systools:taskbar.modulesTitle")}</span>
       </div>
-      <div className="flex items-center gap-1.5">
+      <div className="flex flex-wrap items-center gap-1.5">
         {QUICK_PRESETS.map((preset) => (
           <button
             key={preset.id}
             type="button"
             data-testid={`taskbar-style-${preset.id}`}
             onClick={() => onApplyPatch(preset.patch)}
-            className="rounded-[6px] px-2 py-0.5 text-[10.5px] font-medium cursor-pointer transition-colors hover:bg-[var(--motehalo-accent-soft)]"
+            className="shrink-0 whitespace-nowrap rounded-[6px] px-2 py-0.5 text-[10.5px] font-medium cursor-pointer transition-colors hover:bg-[var(--motehalo-accent-soft)]"
             style={{
               backgroundColor: cfg.style === preset.id ? "var(--motehalo-accent-soft)" : "var(--motehalo-surface-subtle)",
               color: cfg.style === preset.id ? "var(--motehalo-accent)" : "var(--motehalo-text-secondary)",
@@ -165,7 +167,7 @@ export const TaskbarModulesConfigCard: React.FC<{
       </div>
     </div>
 
-    <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+    <div className="grid min-w-0 grid-cols-1 gap-2 sm:grid-cols-3">
       {([
         { key: "showNet", title: t("systools:taskbar.modNetTitle"), desc: t("systools:taskbar.modNetDesc"), active: showNet },
         { key: "showCpuRam", title: t("systools:taskbar.modCpuRamTitle"), desc: t("systools:taskbar.modCpuRamDesc"), active: showCpuRam },
@@ -176,7 +178,7 @@ export const TaskbarModulesConfigCard: React.FC<{
           type="button"
           data-testid={`taskbar-module-${mod.key}`}
           onClick={() => onToggleModule(mod.key)}
-          className="motehalo-focus-ring flex flex-col items-start gap-1 rounded-[10px] p-3 text-left cursor-pointer transition-all"
+          className="motehalo-focus-ring flex min-w-0 flex-col items-start gap-1 rounded-[10px] p-3 text-left cursor-pointer transition-all"
           style={{
             backgroundColor: mod.active ? "var(--motehalo-accent-soft)" : "var(--motehalo-surface-subtle)",
             border: mod.active ? "1px solid var(--motehalo-accent)" : "1px solid var(--motehalo-border)",
@@ -293,15 +295,15 @@ export const TaskbarBehaviorCard: React.FC<{
 }> = ({ cfg, adapters, onApplyPatch }) => {
   useAppLocale();
   return (
-  <MoteHaloCard className="flex flex-col gap-3 p-4 lg:col-span-5">
+  <MoteHaloCard className="flex min-w-0 flex-col gap-3 p-4 lg:col-span-5">
     <div className="flex items-center gap-2 text-xs font-semibold">
       <Wifi size={13} style={{ color: "var(--motehalo-accent)" }} />
       <span>{t("systools:taskbar.behaviorTitle")}</span>
     </div>
 
-    <div className="flex flex-col gap-1.5">
+    <div className="flex min-w-0 flex-col gap-1.5">
       <span className="text-[11px]" style={{ color: "var(--motehalo-text-tertiary)" }}>{t("systools:taskbar.nicLabel")}</span>
-      <MoteHaloSelect value={cfg.adapterName} onChange={(e) => onApplyPatch({ adapterName: e.target.value })}>
+      <MoteHaloSelect value={cfg.adapterName} onChange={(e) => onApplyPatch({ adapterName: e.target.value })} className="w-full min-w-0">
         <option value="">{t("systools:taskbar.nicAuto")}</option>
         {adapters.map((a) => (
           <option key={a.name} value={a.name}>

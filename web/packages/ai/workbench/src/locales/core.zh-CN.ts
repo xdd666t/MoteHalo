@@ -271,6 +271,7 @@ export const workbenchCoreZhCN = {
     colActions: "操作",
     selectRowAria: "选择 {{title}}",
     currentBadge: "当前",
+    reapplyBtn: "重写",
     enterPlatform: "进入平台",
     launchOptions: "切号与启动选项",
     exportThisAccount: "导出此账号",

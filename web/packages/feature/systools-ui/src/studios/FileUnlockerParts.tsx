@@ -23,6 +23,7 @@ import { extractBaseName, formatFileSize } from "../formatters";
 import type { LockingProcessInfo, UnlockerScanResult } from "../types";
 
 export const UnlockerTargetHeader: React.FC<{
+  readonly compact?: boolean;
   readonly draftPath: string;
   readonly scan: UnlockerScanResult | null;
   readonly scanning: boolean;
@@ -51,6 +52,7 @@ export const UnlockerTargetHeader: React.FC<{
   readonly onConfirmRename: () => void;
   readonly onCloseRename: () => void;
 }> = ({
+  compact = false,
   draftPath,
   scan,
   scanning,
@@ -82,46 +84,46 @@ export const UnlockerTargetHeader: React.FC<{
   useAppLocale();
   return (
   <div
-    className="flex flex-col gap-2.5 rounded-[12px] p-3 transition-all"
+    className={`flex flex-col rounded-[12px] transition-all ${compact ? "gap-1.5 p-2" : "gap-2.5 p-3"}`}
     style={{ backgroundColor: "var(--motehalo-surface)", border: dragActive ? "1.5px dashed var(--motehalo-accent)" : "1px solid var(--motehalo-border)" }}
   >
     <div className="flex items-center gap-2">
-      <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[9px]" style={{ backgroundColor: "var(--motehalo-surface-subtle)", color: "var(--motehalo-accent)" }}>
-        {scan?.isDir ? <Folder size={16} /> : <FileIcon size={16} />}
+      <div className={`flex shrink-0 items-center justify-center rounded-[9px] ${compact ? "h-8 w-8" : "h-9 w-9"}`} style={{ backgroundColor: "var(--motehalo-surface-subtle)", color: "var(--motehalo-accent)" }}>
+        {scan?.isDir ? <Folder size={compact ? 14 : 16} /> : <FileIcon size={compact ? 14 : 16} />}
       </div>
       <MoteHaloInput
         value={draftPath}
         onChange={(e) => onChangeDraftPath(e.target.value)}
         onKeyDown={(e) => { if (e.key === "Enter") onScanDraft(); }}
         placeholder={t("systools:unlocker.pathPlaceholder")}
-        className="h-9 flex-1 font-mono text-xs"
+        className={`flex-1 font-mono text-xs ${compact ? "h-8" : "h-9"}`}
       />
       <MoteHaloButton
         size="sm"
         variant="secondary"
-        className="h-9 shrink-0"
+        className={`shrink-0 ${compact ? "h-8" : "h-9"}`}
         icon={<FolderOpen size={13} />}
         title={t("systools:unlocker.pickBtnTitle")}
         onClick={onPickTarget}
       >
         {t("systools:unlocker.browse")}
       </MoteHaloButton>
-      <MoteHaloIconButton title={t("systools:unlocker.rescanTitle")} disabled={!hasTarget || scanning} onClick={onScanDraft} className="h-9 w-9 shrink-0">
+      <MoteHaloIconButton title={t("systools:unlocker.rescanTitle")} disabled={!hasTarget || scanning} onClick={onScanDraft} className={`shrink-0 ${compact ? "h-8 w-8" : "h-9 w-9"}`}>
         <RefreshCw size={14} className={scanning ? "animate-spin" : ""} />
       </MoteHaloIconButton>
     </div>
 
     <div className="flex flex-wrap items-center justify-between gap-2">
-      <div className="flex flex-wrap items-center gap-2">
-        <MoteHaloButton size="sm" variant="primary" className="h-8" icon={<Unlock size={13} />} disabled={!hasTarget || !hasLocks || busyAction !== null} onClick={onUnlock}>
+      <div className="flex flex-wrap items-center gap-1.5">
+        <MoteHaloButton size="sm" variant="primary" className={compact ? "h-7" : "h-8"} icon={<Unlock size={13} />} disabled={!hasTarget || !hasLocks || busyAction !== null} onClick={onUnlock}>
           {t(busyAction === "unlock" ? "systools:unlocker.unlocking" : "systools:unlocker.unlock")}
         </MoteHaloButton>
-        <MoteHaloButton size="sm" variant="danger" className="h-8" icon={<Trash2 size={13} />} disabled={!canDelete || busyAction !== null} onClick={onDeleteTrash}>
+        <MoteHaloButton size="sm" variant="danger" className={compact ? "h-7" : "h-8"} icon={<Trash2 size={13} />} disabled={!canDelete || busyAction !== null} onClick={onDeleteTrash}>
           {t(busyAction === "delete-trash" ? "systools:unlocker.deleting" : "systools:unlocker.moveToTrash")}
         </MoteHaloButton>
 
         <div className="relative" ref={moreRef}>
-          <MoteHaloButton size="sm" variant="secondary" className="h-8" disabled={!hasTarget || busyAction !== null} onClick={onToggleMore}>
+          <MoteHaloButton size="sm" variant="secondary" className={compact ? "h-7" : "h-8"} disabled={!hasTarget || busyAction !== null} onClick={onToggleMore}>
             <span>{t("systools:unlocker.moreActions")}</span>
             <ChevronDown size={13} />
           </MoteHaloButton>
@@ -189,6 +191,7 @@ export const UnlockerTargetHeader: React.FC<{
 };
 
 export const UnlockerProcessCanvas: React.FC<{
+  readonly compact?: boolean;
   readonly hasTarget: boolean;
   readonly draftDirty: boolean;
   readonly scanning: boolean;
@@ -204,6 +207,7 @@ export const UnlockerProcessCanvas: React.FC<{
   readonly onRequestKillProc: (proc: LockingProcessInfo) => void;
   readonly onRevealExe: (exePath: string) => void;
 }> = ({
+  compact = false,
   hasTarget,
   draftDirty,
   scanning,
@@ -222,7 +226,7 @@ export const UnlockerProcessCanvas: React.FC<{
   useAppLocale();
   return (
   <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-[12px]" style={{ backgroundColor: "var(--motehalo-surface)", border: "1px solid var(--motehalo-border)" }}>
-    <div className="flex items-center justify-between px-3.5 py-2 text-xs" style={{ backgroundColor: "var(--motehalo-surface-subtle)", borderBottom: "1px solid var(--motehalo-border)" }}>
+    <div className={`flex items-center justify-between text-xs ${compact ? "px-3 py-1.5" : "px-3.5 py-2"}`} style={{ backgroundColor: "var(--motehalo-surface-subtle)", borderBottom: "1px solid var(--motehalo-border)" }}>
       <div className="flex items-center gap-2 font-semibold">
         <Lock size={12} style={{ color: hasLocks ? "var(--motehalo-danger)" : "var(--motehalo-text-tertiary)" }} />
         <span>{t("systools:unlocker.lockListTitle")}</span>
@@ -236,7 +240,7 @@ export const UnlockerProcessCanvas: React.FC<{
       )}
     </div>
 
-    <div className="min-h-0 flex-1 overflow-y-auto p-3">
+    <div className={`min-h-0 flex-1 overflow-y-auto ${compact ? "p-2" : "p-3"}`}>
       {!hasTarget && (
         <div className="flex h-full min-h-[160px] flex-col items-center justify-center gap-2.5 text-center">
           <div className="flex h-11 w-11 items-center justify-center rounded-[12px]" style={{ backgroundColor: "var(--motehalo-accent-soft)", color: "var(--motehalo-accent)" }}>
@@ -290,13 +294,13 @@ export const UnlockerProcessCanvas: React.FC<{
       )}
 
       {isDraftSynced && scan && hasLocks && (
-        <div className="flex flex-col gap-2">
+        <div className={`flex flex-col ${compact ? "gap-1.5" : "gap-2"}`}>
           {processes.map((proc) => (
-            <div key={proc.pid} className="flex flex-col gap-2 rounded-[10px] p-3 transition-colors" style={{ backgroundColor: "var(--motehalo-surface-subtle)", border: "1px solid var(--motehalo-border)" }}>
+            <div key={proc.pid} className={`flex flex-col rounded-[10px] transition-colors ${compact ? "gap-1.5 p-2" : "gap-2 p-3"}`} style={{ backgroundColor: "var(--motehalo-surface-subtle)", border: "1px solid var(--motehalo-border)" }}>
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="flex min-w-0 items-center gap-2.5">
+                <div className="flex min-w-0 items-center gap-2">
                   <div
-                    className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[8px] font-mono text-[11px] font-bold"
+                    className={`flex shrink-0 items-center justify-center rounded-[8px] font-mono text-[11px] font-bold ${compact ? "h-7 w-7" : "h-8 w-8"}`}
                     style={{
                       backgroundColor: proc.isCriticalSystem ? "var(--motehalo-surface)" : "var(--motehalo-accent-soft)",
                       color: proc.isCriticalSystem ? "var(--motehalo-text-tertiary)" : "var(--motehalo-accent)",
@@ -310,7 +314,13 @@ export const UnlockerProcessCanvas: React.FC<{
                       <span className="rounded px-1.5 py-0.5 font-mono text-[10px] tabular-nums" style={{ backgroundColor: "var(--motehalo-surface)", color: "var(--motehalo-text-secondary)" }}>
                         PID {proc.pid}
                       </span>
-                      {proc.handleCount > 0 && <MoteHaloBadge tone="accent">{t("systools:unlocker.handlesCount", { count: proc.handleCount })}</MoteHaloBadge>}
+                      {proc.handleCount > 0 && (
+                        <MoteHaloBadge tone="accent">
+                          {proc.handleCount === 1
+                            ? t("systools:unlocker.handlesCountOne")
+                            : t("systools:unlocker.handlesCount", { count: proc.handleCount })}
+                        </MoteHaloBadge>
+                      )}
                       {proc.isCriticalSystem ? (
                         <MoteHaloBadge tone="neutral">{t("systools:unlocker.badgeCritical")}</MoteHaloBadge>
                       ) : proc.isExplorer ? (
