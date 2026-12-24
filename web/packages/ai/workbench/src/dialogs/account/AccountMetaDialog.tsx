@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Eraser, FolderPlus, Plus, RotateCcw, Tags, X } from "lucide-react";
-import { MoteHaloBadge, MoteHaloButton, MoteHaloDialogFrame, MoteHaloInput, showMoteHaloToast } from "@motehalo/core-design-system";
+import { Eraser, RotateCcw, Tags, X } from "lucide-react";
+import { MoteHaloBadge, MoteHaloButton, MoteHaloDialogFrame, showMoteHaloToast } from "@motehalo/core-design-system";
 import { t, useAppLocale } from "@motehalo/core-i18n";
 import "../../locales/zh-CN";
 import {
@@ -17,6 +17,7 @@ import {
   type PublicAccountEnvelope,
 } from "@motehalo/ai-sdk";
 import { TagSelector } from "../../components/TagSelector";
+import { AccountGroupSelectField } from "./meta/AccountGroupSelectField";
 import {
   AccountMetaNetworkSection,
   areProxyDraftsEqual,
@@ -30,6 +31,7 @@ export interface AccountMetaDialogProps {
   readonly open?: boolean;
   readonly account: PublicAccountEnvelope | null | undefined;
   readonly groups: readonly AccountGroup[];
+  readonly groupCounts?: Readonly<Record<string, number>>;
   readonly tags?: readonly AccountTag[];
   readonly fallbackTags?: readonly string[];
   readonly proxyProfiles?: readonly ProxyProfileView[];
@@ -51,8 +53,11 @@ export interface AccountMetaDialogProps {
   ) => Promise<boolean>;
   readonly onCreateTag?: (platform: string, name: string) => Promise<string | null>;
   readonly onCreateGroup?: (platform: string, name: string) => Promise<string | null>;
+  readonly onRenameGroup?: (platform: string, id: string, name: string) => Promise<boolean>;
+  readonly onDeleteGroup?: (platform: string, id: string) => Promise<boolean>;
   readonly onProbeProxy?: (binding: ProxyBindingConfig) => Promise<ProxyProbeResult | null>;
   readonly onGenerateFingerprint?: (name: string) => Promise<DeviceFingerprintProfile | null>;
+  readonly onOpenGroupManager?: () => void;
   readonly onOpenTagManager?: () => void;
   readonly onOpenProxyPool?: () => void;
   readonly onOpenFingerprintVault?: () => void;
@@ -162,114 +167,11 @@ const MetaDialogHeader: React.FC<{
   );
 };
 
-const GroupField: React.FC<{
-  readonly platform: string;
-  readonly groupId: string;
-  readonly scopedGroups: readonly AccountGroup[];
-  readonly disabled: boolean;
-  readonly onChangeGroupId: (id: string) => void;
-  readonly onCreateGroup?: (platform: string, name: string) => Promise<string | null>;
-}> = ({ platform, groupId, scopedGroups, disabled, onChangeGroupId, onCreateGroup }) => {
-  const [adding, setAdding] = useState(false);
-  const [draftName, setDraftName] = useState("");
-  const [creating, setCreating] = useState(false);
-
-  const handleCreate = async () => {
-    const clean = draftName.trim();
-    if (!onCreateGroup || !clean || creating) return;
-    setCreating(true);
-    try {
-      const createdId = await onCreateGroup(platform, clean);
-      if (createdId) {
-        onChangeGroupId(createdId);
-        setDraftName("");
-        setAdding(false);
-      }
-    } finally {
-      setCreating(false);
-    }
-  };
-
-  return (
-    <div>
-      <div className="mb-1 flex items-center justify-between gap-2">
-        <label htmlFor="meta-group-select" className="text-[11px] font-medium" style={{ color: "var(--motehalo-text-secondary)" }}>
-          {t("aiWorkbench:meta.groupLabel")}
-        </label>
-        {onCreateGroup && (
-          <button
-            type="button"
-            data-testid="meta-toggle-new-group"
-            disabled={disabled}
-            onClick={() => setAdding((v) => !v)}
-            className="inline-flex items-center gap-1 text-[11px] font-medium cursor-pointer hover:underline disabled:opacity-50"
-            style={{ color: "var(--motehalo-accent)" }}
-          >
-            <FolderPlus size={11} />
-            <span>{adding ? t("aiWorkbench:meta.collapse") : t("aiWorkbench:meta.newGroup")}</span>
-          </button>
-        )}
-      </div>
-      <select
-        id="meta-group-select"
-        aria-label={t("aiWorkbench:meta.groupLabel")}
-        disabled={disabled}
-        value={groupId}
-        onChange={(e) => onChangeGroupId(e.target.value)}
-        className="motehalo-focus-ring h-8 w-full rounded-[8px] px-2.5 text-xs outline-none"
-        style={selectStyle}
-      >
-        <option value="">{t("aiWorkbench:meta.ungrouped")}</option>
-        {scopedGroups.map((g) => (
-          <option key={g.id} value={g.id}>
-            {g.name}
-          </option>
-        ))}
-      </select>
-      {adding && onCreateGroup && (
-        <div className="mt-1.5 flex items-center gap-1.5">
-          <div className="min-w-0 flex-1">
-            <MoteHaloInput
-              autoFocus
-              data-testid="meta-new-group-input"
-              value={draftName}
-              disabled={disabled || creating}
-              placeholder={t("aiWorkbench:meta.newGroupPlaceholder")}
-              onChange={(e) => setDraftName(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === "Escape") {
-                  e.stopPropagation();
-                  setAdding(false);
-                  return;
-                }
-                if (e.key === "Enter" && !e.nativeEvent.isComposing) {
-                  e.preventDefault();
-                  e.stopPropagation();
-                  void handleCreate();
-                }
-              }}
-            />
-          </div>
-          <MoteHaloButton
-            size="sm"
-            variant="secondary"
-            data-testid="meta-create-group-btn"
-            disabled={disabled || creating || !draftName.trim()}
-            icon={<Plus size={12} />}
-            onClick={() => void handleCreate()}
-          >
-            {t("aiWorkbench:meta.createBtn")}
-          </MoteHaloButton>
-        </div>
-      )}
-    </div>
-  );
-};
-
 export const AccountMetaDialog: React.FC<AccountMetaDialogProps> = ({
   open,
   account,
   groups,
+  groupCounts,
   tags = [],
   fallbackTags = [],
   proxyProfiles = [],
@@ -283,8 +185,11 @@ export const AccountMetaDialog: React.FC<AccountMetaDialogProps> = ({
   onSaveAccountFingerprint,
   onCreateTag,
   onCreateGroup,
+  onRenameGroup,
+  onDeleteGroup,
   onProbeProxy,
   onGenerateFingerprint,
+  onOpenGroupManager,
   onOpenTagManager,
   onOpenProxyPool,
   onOpenFingerprintVault,
@@ -305,6 +210,7 @@ export const AccountMetaDialog: React.FC<AccountMetaDialogProps> = ({
     fingerprintId: "",
   }));
   const [saving, setSaving] = useState(false);
+  const prevScopedGroupsRef = useRef<readonly AccountGroup[]>([]);
   const prevScopedTagsRef = useRef<readonly AccountTag[]>([]);
   const extraSubmitRef = useRef<(() => Promise<boolean>) | null>(null);
   const wasOpenKeyRef = useRef("");
@@ -321,7 +227,10 @@ export const AccountMetaDialog: React.FC<AccountMetaDialogProps> = ({
   const hasExtra = Boolean(extraNode);
   const hasNetworkSection = Boolean(onSaveAccountProxy || onSaveAccountFingerprint);
 
-  const scopedGroups = account ? groups.filter((g) => g.platform === account.platform) : [];
+  const scopedGroups = useMemo(
+    () => (account ? groups.filter((g) => g.platform === account.platform) : []),
+    [account, groups],
+  );
   const scopedRegisteredTags = useMemo(
     () =>
       account
@@ -365,9 +274,22 @@ export const AccountMetaDialog: React.FC<AccountMetaDialogProps> = ({
     setGroupId(snap.groupId);
     setProxyDraft(snap.proxy);
     setFingerprintSelect(snap.fingerprintId);
+    prevScopedGroupsRef.current = scopedGroups;
     prevScopedTagsRef.current = scopedRegisteredTags;
     extraSubmitRef.current = null;
-  }, [isOpen, accountKey, account, accountProxy, accountFingerprintId, scopedRegisteredTags]);
+  }, [isOpen, accountKey, account, accountProxy, accountFingerprintId, scopedGroups, scopedRegisteredTags]);
+
+  useEffect(() => {
+    if (!account) return;
+    const prev = prevScopedGroupsRef.current;
+    prevScopedGroupsRef.current = scopedGroups;
+    if (prev.length === 0) return;
+    const nextIds = new Set(scopedGroups.map((g) => g.id));
+    const deleted = new Set(prev.filter((g) => !nextIds.has(g.id)).map((g) => g.id));
+    if (deleted.size === 0) return;
+    setGroupId((cur) => (cur && deleted.has(cur) ? "" : cur));
+    setInitial((cur) => (cur.groupId && deleted.has(cur.groupId) ? { ...cur, groupId: "" } : cur));
+  }, [account, scopedGroups]);
 
   useEffect(() => {
     if (!account) return;
@@ -511,13 +433,17 @@ export const AccountMetaDialog: React.FC<AccountMetaDialogProps> = ({
         >
           {extraNode}
           {account && (
-            <GroupField
+            <AccountGroupSelectField
               platform={account.platform}
               groupId={groupId}
               scopedGroups={scopedGroups}
+              groupCounts={groupCounts}
               disabled={saving}
               onChangeGroupId={setGroupId}
               onCreateGroup={onCreateGroup}
+              onRenameGroup={onRenameGroup}
+              onDeleteGroup={onDeleteGroup}
+              onOpenGroupManager={onOpenGroupManager}
             />
           )}
           <div>

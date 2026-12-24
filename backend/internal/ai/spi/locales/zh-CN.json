@@ -84,6 +84,7 @@
     "switchTargetGone": "切换目标账号已不存在",
     "groupRequired": "分组平台与名称不能为空",
     "groupNotFound": "未找到分组: {id}",
+    "groupDuplicate": "分组名称已存在: {name}",
     "tagRequired": "标签平台与名称不能为空",
     "tagNotFound": "未找到标签: {id}",
     "initSchemaErr": "初始化 AI SQLite 表失败: {err}",

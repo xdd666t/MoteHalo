@@ -352,6 +352,55 @@ func TestUpsertGroupAndTagPreserveExplicitIDAndRebindOrphan(t *testing.T) {
 	}
 }
 
+func TestRenameAndDeleteGroupRules(t *testing.T) {
+	ctx := context.Background()
+	repo, err := NewRepository(nil, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer repo.Close()
+
+	g1, err := repo.UpsertGroup(ctx, "alpha", "", "Team")
+	if err != nil {
+		t.Fatal(err)
+	}
+	g2, err := repo.UpsertGroup(ctx, "alpha", "", "Backup")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := repo.UpsertAccount(ctx, spi.UpsertAccountCmd{
+		ID: "acc_g1", Platform: "alpha", Identity: "g1@test", GroupID: g1.ID,
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	// Renaming to another group's name (case-insensitive) must fail
+	if _, err := repo.UpsertGroup(ctx, "alpha", g2.ID, "team"); err == nil {
+		t.Fatal("expected duplicate rename to fail")
+	}
+
+	// Case-only self rename succeeds and preserves group ID
+	renamed, err := repo.UpsertGroup(ctx, "alpha", g1.ID, "team")
+	if err != nil || renamed.ID != g1.ID || renamed.Name != "team" {
+		t.Fatalf("expected case-only self rename to succeed, got %+v err=%v", renamed, err)
+	}
+
+	// Same-name no-op succeeds
+	noop, err := repo.UpsertGroup(ctx, "alpha", g1.ID, "team")
+	if err != nil || noop.ID != g1.ID || noop.Name != "team" {
+		t.Fatalf("expected no-op rename to succeed, got %+v err=%v", noop, err)
+	}
+
+	// Deleting g1 clears account group assignment
+	if err := repo.DeleteGroup(ctx, g1.ID); err != nil {
+		t.Fatalf("DeleteGroup failed: %v", err)
+	}
+	acc, ok, err := repo.GetAccount(ctx, "alpha", "acc_g1")
+	if err != nil || !ok || acc.GroupID != "" {
+		t.Fatalf("expected deleted group cleared from account, got %+v ok=%v err=%v", acc, ok, err)
+	}
+}
+
 func TestMergeSyncedAccountMetadataAndRuntimeOrthogonal(t *testing.T) {
 	ctx := context.Background()
 	repo, err := NewRepository(nil, nil)

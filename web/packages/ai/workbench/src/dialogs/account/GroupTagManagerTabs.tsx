@@ -7,9 +7,12 @@ import type { AccountGroup, AccountTag } from "@motehalo/ai-sdk";
 export interface GroupsManagerTabProps {
   readonly activeLabel: string;
   readonly scopedGroups: readonly AccountGroup[];
+  readonly groupCounts?: Readonly<Record<string, number>>;
   readonly newName: string;
   readonly editingId: string | null;
   readonly editingName: string;
+  readonly editingError?: string | null;
+  readonly pendingDeleteId: string | null;
   readonly saving: boolean;
   readonly onChangeNewName: (v: string) => void;
   readonly onChangeEditingName: (v: string) => void;
@@ -17,15 +20,19 @@ export interface GroupsManagerTabProps {
   readonly onStartEdit: (id: string, name: string) => void;
   readonly onCancelEdit: () => void;
   readonly onRenameGroup: (id: string) => void;
-  readonly onDeleteGroup: (id: string) => void;
+  readonly onRequestDelete: (id: string | null) => void;
+  readonly onConfirmDeleteGroup: (id: string) => void;
 }
 
 export const GroupsManagerTab: React.FC<GroupsManagerTabProps> = ({
   activeLabel,
   scopedGroups,
+  groupCounts,
   newName,
   editingId,
   editingName,
+  editingError,
+  pendingDeleteId,
   saving,
   onChangeNewName,
   onChangeEditingName,
@@ -33,15 +40,17 @@ export const GroupsManagerTab: React.FC<GroupsManagerTabProps> = ({
   onStartEdit,
   onCancelEdit,
   onRenameGroup,
-  onDeleteGroup,
+  onRequestDelete,
+  onConfirmDeleteGroup,
 }) => {
   useAppLocale();
   return (
   <>
-    <div className="flex items-center gap-2">
+    <div className="flex shrink-0 items-center gap-2">
       <div className="flex-1">
         <MoteHaloInput
           data-testid="group-manager-create-input"
+          className="h-8 text-xs"
           value={newName}
           onChange={(e) => onChangeNewName(e.target.value)}
           onKeyDown={(e) => {
@@ -77,53 +86,160 @@ export const GroupsManagerTab: React.FC<GroupsManagerTabProps> = ({
         {t("aiWorkbench:groupTags.emptyGroups")}
       </div>
     ) : (
-      <div className="flex flex-col gap-1.5">
-        {scopedGroups.map((g) => (
-          <div
-            key={g.id}
-            data-testid={`group-manager-row-${g.id}`}
-            className="flex items-center justify-between gap-2 rounded-[10px] px-3 py-2"
-            style={{ backgroundColor: "var(--motehalo-surface-subtle)", border: "1px solid var(--motehalo-border)" }}
-          >
-            {editingId === g.id ? (
-              <div className="flex flex-1 items-center gap-1.5">
-                <MoteHaloInput
-                  data-testid={`group-manager-rename-input-${g.id}`}
-                  value={editingName}
-                  onChange={(e) => onChangeEditingName(e.target.value)}
-                  onKeyDown={(e) => {
-                    if (e.key === "Enter" && !e.nativeEvent.isComposing) {
-                      e.preventDefault();
-                      onRenameGroup(g.id);
-                    } else if (e.key === "Escape") {
-                      onCancelEdit();
-                    }
-                  }}
-                />
-                <MoteHaloIconButton size="sm" title={t("aiWorkbench:groupTags.confirmRename")} aria-label={t("aiWorkbench:groupTags.confirmRename")} onClick={() => onRenameGroup(g.id)}>
-                  <Check size={13} />
-                </MoteHaloIconButton>
-                <MoteHaloIconButton size="sm" title={t("aiWorkbench:groupTags.cancelRename")} aria-label={t("aiWorkbench:groupTags.cancelRename")} onClick={onCancelEdit}>
-                  <X size={13} />
-                </MoteHaloIconButton>
-              </div>
-            ) : (
-              <>
-                <span className="truncate text-xs font-semibold" style={{ color: "var(--motehalo-text-primary)" }}>
-                  {g.name}
-                </span>
-                <div className="flex shrink-0 items-center gap-1">
-                  <MoteHaloIconButton size="sm" title={t("aiWorkbench:groupTags.rename")} aria-label={t("aiWorkbench:groupTags.rename")} onClick={() => onStartEdit(g.id, g.name)}>
-                    <Edit3 size={12} />
-                  </MoteHaloIconButton>
-                  <MoteHaloIconButton size="sm" variant="danger" title={t("aiWorkbench:groupTags.deleteGroup")} aria-label={t("aiWorkbench:groupTags.deleteGroup")} onClick={() => onDeleteGroup(g.id)}>
-                    <Trash2 size={12} />
-                  </MoteHaloIconButton>
+      <div className="motehalo-scroll-stable flex min-h-0 flex-1 flex-col gap-1.5 overflow-y-auto pr-1 pb-1">
+        {scopedGroups.map((g) => {
+          const count = groupCounts ? (groupCounts[g.id] ?? 0) : undefined;
+          const isConfirming = pendingDeleteId === g.id;
+          const deleteConfirmText =
+            count && count > 0
+              ? t("aiWorkbench:groupTags.deleteGroupConfirmWithCount", { name: g.name, count })
+              : t("aiWorkbench:groupTags.deleteGroupConfirmEmpty", { name: g.name });
+
+          return (
+            <div
+              key={g.id}
+              data-testid={`group-manager-row-${g.id}`}
+              className="flex min-h-[46px] shrink-0 flex-col justify-center gap-1 rounded-[10px] px-3 py-1.5"
+              style={{
+                backgroundColor: isConfirming ? "var(--motehalo-danger-soft)" : "var(--motehalo-surface-subtle)",
+                border: isConfirming
+                  ? "1px solid color-mix(in srgb, var(--motehalo-danger) 28%, transparent)"
+                  : editingId === g.id && editingError
+                    ? "1px solid var(--motehalo-danger)"
+                    : "1px solid var(--motehalo-border)",
+              }}
+            >
+              {editingId === g.id ? (
+                <>
+                  <div className="flex items-center gap-1.5">
+                    <MoteHaloInput
+                      autoFocus
+                      className="h-8 text-xs"
+                      data-testid={`group-manager-rename-input-${g.id}`}
+                      value={editingName}
+                      onFocus={(e) => e.currentTarget.select()}
+                      onChange={(e) => onChangeEditingName(e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter" && !e.nativeEvent.isComposing) {
+                          e.preventDefault();
+                          onRenameGroup(g.id);
+                        }
+                      }}
+                    />
+                    <MoteHaloIconButton
+                      size="sm"
+                      disabled={saving || !editingName.trim()}
+                      title={t("aiWorkbench:groupTags.confirmRename")}
+                      aria-label={t("aiWorkbench:groupTags.confirmRename")}
+                      data-testid={`group-manager-rename-confirm-${g.id}`}
+                      onClick={() => onRenameGroup(g.id)}
+                    >
+                      <Check size={13} />
+                    </MoteHaloIconButton>
+                    <MoteHaloIconButton
+                      size="sm"
+                      disabled={saving}
+                      title={t("aiWorkbench:groupTags.cancelRename")}
+                      aria-label={t("aiWorkbench:groupTags.cancelRename")}
+                      data-testid={`group-manager-rename-cancel-${g.id}`}
+                      onClick={onCancelEdit}
+                    >
+                      <X size={13} />
+                    </MoteHaloIconButton>
+                  </div>
+                  {editingError && (
+                    <span
+                      data-testid={`group-manager-rename-error-${g.id}`}
+                      className="text-[10.5px] leading-4"
+                      style={{ color: "var(--motehalo-danger)" }}
+                    >
+                      {editingError}
+                    </span>
+                  )}
+                </>
+              ) : isConfirming ? (
+                <div
+                  className="flex items-center justify-between gap-2"
+                  data-testid={`group-manager-delete-confirm-${g.id}`}
+                >
+                  <span
+                    className="min-w-0 flex-1 truncate text-[11px] font-medium"
+                    title={deleteConfirmText}
+                    style={{ color: "var(--motehalo-danger)" }}
+                  >
+                    {deleteConfirmText}
+                  </span>
+                  <div className="flex shrink-0 items-center gap-1">
+                    <button
+                      type="button"
+                      disabled={saving}
+                      data-testid={`group-manager-delete-yes-${g.id}`}
+                      onClick={() => onConfirmDeleteGroup(g.id)}
+                      className="motehalo-focus-ring inline-flex h-6 cursor-pointer items-center rounded-[6px] px-2.5 text-[11px] font-semibold transition-opacity hover:opacity-90 disabled:opacity-50"
+                      style={{
+                        backgroundColor: "var(--motehalo-danger)",
+                        color: "#FFFFFF",
+                      }}
+                    >
+                      {t("aiWorkbench:meta.groupDeleteConfirmBtn")}
+                    </button>
+                    <button
+                      type="button"
+                      disabled={saving}
+                      onClick={() => onRequestDelete(null)}
+                      className="motehalo-focus-ring inline-flex h-6 cursor-pointer items-center rounded-[6px] px-2 text-[11px] font-medium transition-colors hover:bg-[var(--motehalo-surface)] disabled:opacity-50"
+                      style={{ color: "var(--motehalo-text-secondary)" }}
+                    >
+                      {t("aiWorkbench:groupTags.cancel")}
+                    </button>
+                  </div>
                 </div>
-              </>
-            )}
-          </div>
-        ))}
+              ) : (
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex min-w-0 items-center gap-2">
+                    <span className="truncate text-xs font-semibold" style={{ color: "var(--motehalo-text-primary)" }}>
+                      {g.name}
+                    </span>
+                    {count !== undefined && (
+                      <span
+                        data-testid={`group-manager-count-${g.id}`}
+                        className="shrink-0 rounded-full px-1.5 py-0.5 font-mono text-[10px] font-medium tabular-nums"
+                        style={{
+                          backgroundColor: "var(--motehalo-surface)",
+                          color: count > 0 ? "var(--motehalo-text-secondary)" : "var(--motehalo-text-tertiary)",
+                          border: "1px solid var(--motehalo-border)",
+                        }}
+                      >
+                        {count > 0 ? t("aiWorkbench:groupTags.groupCount", { count }) : t("aiWorkbench:groupTags.groupUnused")}
+                      </span>
+                    )}
+                  </div>
+                  <div className="flex shrink-0 items-center gap-1">
+                    <MoteHaloIconButton
+                      size="sm"
+                      title={t("aiWorkbench:groupTags.rename")}
+                      aria-label={t("aiWorkbench:groupTags.rename")}
+                      data-testid={`group-manager-edit-${g.id}`}
+                      onClick={() => onStartEdit(g.id, g.name)}
+                    >
+                      <Edit3 size={12} />
+                    </MoteHaloIconButton>
+                    <MoteHaloIconButton
+                      size="sm"
+                      variant="danger"
+                      title={t("aiWorkbench:groupTags.deleteGroup")}
+                      aria-label={t("aiWorkbench:groupTags.deleteGroup")}
+                      data-testid={`group-manager-delete-${g.id}`}
+                      onClick={() => onRequestDelete(g.id)}
+                    >
+                      <Trash2 size={12} />
+                    </MoteHaloIconButton>
+                  </div>
+                </div>
+              )}
+            </div>
+          );
+        })}
       </div>
     )}
   </>
@@ -170,10 +286,11 @@ export const TagsManagerTab: React.FC<TagsManagerTabProps> = ({
   useAppLocale();
   return (
   <>
-    <div className="flex items-center gap-2">
+    <div className="flex shrink-0 items-center gap-2">
       <div className="flex-1">
         <MoteHaloInput
           data-testid="tag-manager-create-input"
+          className="h-8 text-xs"
           value={newName}
           onChange={(e) => onChangeNewName(e.target.value)}
           onKeyDown={(e) => {
@@ -209,7 +326,7 @@ export const TagsManagerTab: React.FC<TagsManagerTabProps> = ({
         {t("aiWorkbench:groupTags.emptyTags")}
       </div>
     ) : (
-      <div className="flex flex-col gap-1.5">
+      <div className="motehalo-scroll-stable flex min-h-0 flex-1 flex-col gap-1.5 overflow-y-auto pr-1 pb-1">
         {scopedTags.map((tag) => {
           const count = tagCounts[tag.name] ?? 0;
           const isConfirming = pendingDeleteId === tag.id;
@@ -217,7 +334,7 @@ export const TagsManagerTab: React.FC<TagsManagerTabProps> = ({
             <div
               key={tag.id}
               data-testid={`tag-manager-row-${tag.id}`}
-              className="flex items-center justify-between gap-2 rounded-[10px] px-3 py-2"
+              className="flex shrink-0 items-center justify-between gap-2 rounded-[10px] px-3 py-2"
               style={{ backgroundColor: "var(--motehalo-surface-subtle)", border: "1px solid var(--motehalo-border)" }}
             >
               {editingId === tag.id ? (
@@ -257,18 +374,28 @@ export const TagsManagerTab: React.FC<TagsManagerTabProps> = ({
                     {t("aiWorkbench:groupTags.deleteTagConfirm", { name: tag.name, count })}
                   </span>
                   <div className="flex shrink-0 items-center gap-1">
-                    <MoteHaloButton
-                      size="sm"
-                      variant="danger"
+                    <button
+                      type="button"
                       disabled={saving}
                       data-testid={`tag-manager-delete-yes-${tag.id}`}
                       onClick={() => onConfirmDeleteTag(tag.id)}
+                      className="motehalo-focus-ring inline-flex h-6 cursor-pointer items-center rounded-[6px] px-2.5 text-[11px] font-semibold transition-opacity hover:opacity-90 disabled:opacity-50"
+                      style={{
+                        backgroundColor: "var(--motehalo-danger)",
+                        color: "#FFFFFF",
+                      }}
                     >
-                      {t("aiWorkbench:groupTags.confirmDelete")}
-                    </MoteHaloButton>
-                    <MoteHaloButton size="sm" variant="ghost" disabled={saving} onClick={() => onRequestDelete(null)}>
+                      {t("aiWorkbench:meta.groupDeleteConfirmBtn")}
+                    </button>
+                    <button
+                      type="button"
+                      disabled={saving}
+                      onClick={() => onRequestDelete(null)}
+                      className="motehalo-focus-ring inline-flex h-6 cursor-pointer items-center rounded-[6px] px-2 text-[11px] font-medium transition-colors hover:bg-[var(--motehalo-surface)] disabled:opacity-50"
+                      style={{ color: "var(--motehalo-text-secondary)" }}
+                    >
                       {t("aiWorkbench:groupTags.cancel")}
-                    </MoteHaloButton>
+                    </button>
                   </div>
                 </div>
               ) : (

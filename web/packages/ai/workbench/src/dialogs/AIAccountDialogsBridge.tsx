@@ -37,6 +37,7 @@ export interface DialogBridgeCommonProps {
   readonly nowMs: number;
   readonly allGroups: readonly AccountGroup[];
   readonly allTags: readonly AccountTag[];
+  readonly groupUsageCountsByPlatform?: Readonly<Record<string, Readonly<Record<string, number>>>>;
   readonly tagUsageCountsByPlatform: Readonly<Record<string, Readonly<Record<string, number>>>>;
   readonly proxyProfiles: readonly ProxyProfileView[];
   readonly fpProfiles: readonly DeviceFingerprintProfile[];
@@ -59,6 +60,7 @@ export const AIAccountDialogsBridge: React.FC<DialogBridgeCommonProps> = ({
   nowMs,
   allGroups,
   allTags,
+  groupUsageCountsByPlatform,
   tagUsageCountsByPlatform,
   proxyProfiles,
   fpProfiles,
@@ -142,6 +144,7 @@ export const AIAccountDialogsBridge: React.FC<DialogBridgeCommonProps> = ({
           privacy={privacy}
           allGroups={allGroups}
           allTags={allTags}
+          groupUsageCountsByPlatform={groupUsageCountsByPlatform}
           tagUsageCountsByPlatform={tagUsageCountsByPlatform}
           proxyProfiles={proxyProfiles}
           fpProfiles={fpProfiles}
@@ -231,11 +234,13 @@ export const AIAccountDialogsBridge: React.FC<DialogBridgeCommonProps> = ({
           traceManager={env.traceManager}
           groups={allGroups}
           tags={allTags}
+          groupUsageCountsByPlatform={groupUsageCountsByPlatform}
           tagUsageCountsByPlatform={tagUsageCountsByPlatform}
           onClose={closeDialog}
           onUpsertGroup={async (plat, name, id) => {
             try {
               await upsertGroup(plat, name, id);
+              if (id) showMoteHaloToast(t("aiWorkbench:accountBridges.groupRenamed"));
               return true;
             } catch (err) {
               showMoteHaloToast(err instanceof Error ? err.message : t("aiWorkbench:accountBridges.saveGroupFailed"));

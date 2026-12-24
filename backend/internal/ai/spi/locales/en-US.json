@@ -84,6 +84,7 @@
     "switchTargetGone": "Target account for switch no longer exists",
     "groupRequired": "Group platform and name cannot be empty",
     "groupNotFound": "Group not found: {id}",
+    "groupDuplicate": "Group name already exists: {name}",
     "tagRequired": "Tag platform and name cannot be empty",
     "tagNotFound": "Tag not found: {id}",
     "initSchemaErr": "Failed to initialize AI SQLite tables: {err}",

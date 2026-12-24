@@ -120,6 +120,21 @@ const AIWorkbenchDialogsHostInner: React.FC<{
     return out;
   }, [platforms]);
 
+  const groupUsageCountsByPlatform = useMemo(() => {
+    const out: Record<string, Record<string, number>> = {};
+    for (const [pid, snap] of Object.entries(platforms)) {
+      const counts: Record<string, number> = {};
+      for (const g of snap.groups ?? []) {
+        if (g.platform === pid && !(g.id in counts)) counts[g.id] = 0;
+      }
+      for (const acc of snap.accounts ?? []) {
+        if (acc.groupId) counts[acc.groupId] = (counts[acc.groupId] ?? 0) + 1;
+      }
+      out[pid] = counts;
+    }
+    return out;
+  }, [platforms]);
+
   const tagUsageCountsByPlatform = useMemo(() => {
     const out: Record<string, Record<string, number>> = {};
     for (const [pid, snap] of Object.entries(platforms)) {
@@ -234,6 +249,7 @@ const AIWorkbenchDialogsHostInner: React.FC<{
       nowMs={nowMs}
       allGroups={allGroups}
       allTags={allTags}
+      groupUsageCountsByPlatform={groupUsageCountsByPlatform}
       tagUsageCountsByPlatform={tagUsageCountsByPlatform}
       proxyProfiles={proxyProfiles}
       fpProfiles={fpProfiles}

@@ -909,9 +909,10 @@ describe("@motehalo/ai-workbench", () => {
     const saveBtn = screen.getByTestId("meta-save-btn") as HTMLButtonElement;
     expect(saveBtn.disabled).toBe(true);
 
-    // Inline group creation preserves draft edits
+    // Inline group creation inside the group dropdown popover preserves draft edits
     fireEvent.change(screen.getByTestId("meta-notes-input"), { target: { value: "note-updated" } });
-    fireEvent.click(screen.getByTestId("meta-toggle-new-group"));
+    fireEvent.click(screen.getByTestId("meta-group-select"));
+    expect(screen.getByTestId("meta-group-popover")).toBeTruthy();
     fireEvent.change(screen.getByTestId("meta-new-group-input"), { target: { value: "工作组" } });
     fireEvent.click(screen.getByTestId("meta-create-group-btn"));
     await waitFor(() => expect(onCreateGroup).toHaveBeenCalledWith("demo", "工作组"));
@@ -923,7 +924,9 @@ describe("@motehalo/ai-workbench", () => {
       />,
     );
     expect((screen.getByTestId("meta-notes-input") as HTMLTextAreaElement).value).toBe("note-updated");
-    expect((screen.getByLabelText("所属分组") as HTMLSelectElement).value).toBe("grp-new");
+    const groupTrigger = screen.getByTestId("meta-group-select");
+    expect(groupTrigger.getAttribute("data-group-id")).toBe("grp-new");
+    expect(groupTrigger.textContent).toContain("工作组");
 
     // Custom proxy mode + guards + live probe
     fireEvent.change(screen.getByLabelText("账号绑定代理"), { target: { value: "custom" } });
@@ -1065,14 +1068,107 @@ describe("@motehalo/ai-workbench", () => {
     await waitFor(() => expect(screen.queryByText(/设备指纹库/)).toBeNull());
     expect((screen.getByTestId("meta-notes-input") as HTMLTextAreaElement).value).toBe("unsaved-draft-123");
 
+    // Open Group Manager directly on groups tab without losing draft
+    fireEvent.click(screen.getByTestId("meta-open-group-manager"));
+    expect(await screen.findByTestId("group-manager-dialog")).toBeTruthy();
+    expect(screen.getByTestId("group-tag-tab-groups").getAttribute("aria-selected")).toBe("true");
+    expect(screen.getByTestId("account-meta-dialog")).toBeTruthy();
+    fireEvent.keyDown(window, { key: "Escape" });
+    await waitFor(() => expect(screen.queryByTestId("group-manager-dialog")).toBeNull());
+    expect((screen.getByTestId("meta-notes-input") as HTMLTextAreaElement).value).toBe("unsaved-draft-123");
+
     // Open Tag Manager on top
     fireEvent.click(screen.getByTestId("meta-open-tag-manager"));
     expect(await screen.findByText(/分组与标签/)).toBeTruthy();
+    expect(screen.getByTestId("tag-manager-dialog")).toBeTruthy();
     expect(screen.getByTestId("account-meta-dialog")).toBeTruthy();
     fireEvent.keyDown(window, { key: "Escape" });
     await waitFor(() => expect(screen.queryByText(/分组与标签/)).toBeNull());
     expect(onClose).not.toHaveBeenCalled();
     expect((screen.getByTestId("meta-notes-input") as HTMLTextAreaElement).value).toBe("unsaved-draft-123");
+  });
+
+  it("supports inline group rename, duplicate rejection, confirmed delete, and LIFO Escape inside AccountMetaDialog dropdown", async () => {
+    const onRenameGroup = vi.fn(async () => true);
+    const onDeleteGroup = vi.fn(async () => true);
+    const onClose = vi.fn();
+    const initialGroups = [
+      { id: "g1", platform: "demo", name: "主力组", order: 0, createdAt: 1 },
+      { id: "g2", platform: "demo", name: "备用组", order: 1, createdAt: 2 },
+    ];
+    const baseProps = {
+      account: { ...MOCK_ACC, groupId: "g1", notes: "draft-init" },
+      groupCounts: { g1: 3, g2: 0 },
+      onClose,
+      onSaveMeta: vi.fn(async () => true),
+      onRenameGroup,
+      onDeleteGroup,
+    };
+
+    const { rerender } = render(<AccountMetaDialog {...baseProps} open groups={initialGroups} />);
+    const trigger = screen.getByTestId("meta-group-select");
+    expect(trigger.textContent).toContain("主力组");
+    expect(trigger.textContent).toContain("3");
+
+    fireEvent.click(trigger);
+    expect(await screen.findByTestId("meta-group-popover")).toBeTruthy();
+    expect(screen.getByTestId("meta-group-count-g1").textContent).toBe("3");
+    expect(screen.getByTestId("meta-group-count-g2").textContent).toBe("0");
+
+    // Duplicate rename is blocked inline
+    fireEvent.click(screen.getByTestId("meta-group-edit-g1"));
+    fireEvent.change(screen.getByTestId("meta-group-rename-input-g1"), { target: { value: "备用组" } });
+    fireEvent.click(screen.getByTestId("meta-group-rename-confirm-g1"));
+    expect(screen.getByTestId("meta-group-rename-error-g1").textContent).toContain("已存在");
+    expect(onRenameGroup).not.toHaveBeenCalled();
+
+    // First Escape cancels inline rename without closing popover or parent modal
+    fireEvent.keyDown(window, { key: "Escape" });
+    expect(screen.queryByTestId("meta-group-edit-row-g1")).toBeNull();
+    expect(screen.getByTestId("meta-group-popover")).toBeTruthy();
+    expect(onClose).not.toHaveBeenCalled();
+
+    // Valid rename keeps selection and updates trigger text
+    fireEvent.click(screen.getByTestId("meta-group-edit-g1"));
+    fireEvent.change(screen.getByTestId("meta-group-rename-input-g1"), { target: { value: "核心组" } });
+    fireEvent.click(screen.getByTestId("meta-group-rename-confirm-g1"));
+    await waitFor(() => expect(onRenameGroup).toHaveBeenCalledWith("demo", "g1", "核心组"));
+    rerender(
+      <AccountMetaDialog
+        {...baseProps}
+        open
+        groups={[
+          { id: "g1", platform: "demo", name: "核心组", order: 0, createdAt: 1 },
+          { id: "g2", platform: "demo", name: "备用组", order: 1, createdAt: 2 },
+        ]}
+      />,
+    );
+    expect(screen.getByTestId("meta-group-select").textContent).toContain("核心组");
+    expect(screen.getByTestId("meta-group-select").getAttribute("data-group-id")).toBe("g1");
+
+    // Delete requires inline confirmation; Escape cancels confirmation first
+    fireEvent.click(screen.getByTestId("meta-group-delete-g1"));
+    expect(screen.getByTestId("meta-group-delete-confirm-g1").textContent).toContain("3 个账号");
+    expect(onDeleteGroup).not.toHaveBeenCalled();
+    fireEvent.keyDown(window, { key: "Escape" });
+    expect(screen.queryByTestId("meta-group-delete-confirm-g1")).toBeNull();
+    expect(screen.getByTestId("meta-group-popover")).toBeTruthy();
+
+    // Confirming delete removes selected group and reconciles draft & initial state without false dirty flag
+    fireEvent.click(screen.getByTestId("meta-group-delete-g1"));
+    fireEvent.click(screen.getByTestId("meta-group-delete-yes-g1"));
+    await waitFor(() => expect(onDeleteGroup).toHaveBeenCalledWith("demo", "g1"));
+    rerender(
+      <AccountMetaDialog
+        {...baseProps}
+        open
+        groups={[{ id: "g2", platform: "demo", name: "备用组", order: 1, createdAt: 2 }]}
+      />,
+    );
+    expect(screen.getByTestId("meta-group-select").getAttribute("data-group-id")).toBe("");
+    expect(screen.getByTestId("meta-group-select").textContent).toContain("未分组");
+    expect((screen.getByTestId("meta-save-btn") as HTMLButtonElement).disabled).toBe(true);
+    expect(onClose).not.toHaveBeenCalled();
   });
 
   it("drives LocalUsageScanDialog probe, scan calibration, and 1-click unattributed assignment", async () => {
@@ -1363,17 +1459,25 @@ describe("@motehalo/ai-workbench", () => {
       subscribe: () => () => {},
     } as unknown as OperationTraceManager;
 
+    const onUpsertGroup = vi.fn(async () => true);
+    const onDeleteGroup = vi.fn(async () => {});
+    const onClose = vi.fn();
+
     const { unmount } = render(
       <GroupTagManagerDialog
         open
         initialPlatform="demo"
         traceManager={traceMgr}
-        groups={[{ id: "g1", platform: "demo", name: "主力组", order: 1, createdAt: 1 }]}
+        groups={[
+          { id: "g1", platform: "demo", name: "主力组", order: 1, createdAt: 1 },
+          { id: "g2", platform: "demo", name: "空组", order: 2, createdAt: 2 },
+        ]}
         tags={[{ id: "t1", platform: "demo", name: "vip", order: 1, createdAt: 1 }]}
+        groupUsageCountsByPlatform={{ demo: { g1: 2, g2: 0 } }}
         tagUsageCountsByPlatform={{ demo: { vip: 2 } }}
-        onClose={() => {}}
-        onUpsertGroup={async () => true}
-        onDeleteGroup={async () => {}}
+        onClose={onClose}
+        onUpsertGroup={onUpsertGroup}
+        onDeleteGroup={onDeleteGroup}
         onUpsertTag={async () => "ok"}
         onDeleteTag={async () => {}}
       />,
@@ -1381,6 +1485,29 @@ describe("@motehalo/ai-workbench", () => {
 
     expect(screen.getByTestId("group-tag-tab-groups").getAttribute("aria-selected")).toBe("true");
     expect(screen.getByText("主力组")).toBeTruthy();
+    expect(screen.getByTestId("group-manager-count-g1").textContent).toContain("2 个账号");
+    expect(screen.getByTestId("group-manager-count-g2").textContent).toContain("未使用");
+
+    // Duplicate group rename blocked inline; Escape cancels edit instead of closing dialog
+    fireEvent.click(screen.getByTestId("group-manager-edit-g1"));
+    fireEvent.change(screen.getByTestId("group-manager-rename-input-g1"), { target: { value: "空组" } });
+    fireEvent.click(screen.getByTestId("group-manager-rename-confirm-g1"));
+    expect(screen.getByTestId("group-manager-rename-error-g1").textContent).toContain("已存在");
+    expect(onUpsertGroup).not.toHaveBeenCalled();
+    fireEvent.keyDown(window, { key: "Escape" });
+    expect(screen.queryByTestId("group-manager-rename-input-g1")).toBeNull();
+    expect(onClose).not.toHaveBeenCalled();
+
+    // Group delete requires inline confirmation; Escape cancels confirm before closing dialog
+    fireEvent.click(screen.getByTestId("group-manager-delete-g1"));
+    expect(screen.getByTestId("group-manager-delete-confirm-g1").textContent).toContain("2 个账号");
+    expect(onDeleteGroup).not.toHaveBeenCalled();
+    fireEvent.keyDown(window, { key: "Escape" });
+    expect(screen.queryByTestId("group-manager-delete-confirm-g1")).toBeNull();
+    expect(onClose).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByTestId("group-manager-delete-g1"));
+    fireEvent.click(screen.getByTestId("group-manager-delete-yes-g1"));
+    expect(onDeleteGroup).toHaveBeenCalledWith("demo", "g1");
 
     fireEvent.click(screen.getByTestId("group-tag-tab-tags"));
     expect(store.get("ai.group_tag_manager_tab")).toBe("tags");

@@ -1,5 +1,8 @@
 # Changelog Archive (v0.2)
 
+## v0.2.56 (2026-12-19)
+- 修复：Codex 本地反代池在加密密钥库变更或旧目录迁移后不再将无法解密的密文直接写入网关配置导致启动失败，自动轮换并修复本地密钥
+
 ## v0.2.55 (2026-12-19)
 - 优化：应用正式更名为 MoteHalo，统一桌面端、命令行、安装包与配置标识，并自动平滑迁移原 Mote 本地数据目录、加密金库与历史备份。
 - 修复：Antigravity 本地计价补齐不带版本号的 Gemini Neon / Hydrogen / Carbon / Argon、带版本号的 Gemini 4 Helium、Gemini Flash 与 Gemini 3.6 Flash 别名及费率，并防止旧价格缓存覆盖内置新费率

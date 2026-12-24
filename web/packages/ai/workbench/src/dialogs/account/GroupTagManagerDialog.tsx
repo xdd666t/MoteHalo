@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { FolderKanban, Tags } from "lucide-react";
 import type { AppEnvironment } from "@motehalo/app-desktop-ipc";
-import { MoteHaloDialogFrame, MoteHaloSegmentedTabs } from "@motehalo/core-design-system";
+import { MoteHaloDialogFrame, MoteHaloSegmentedTabs, useMoteHaloEscapeLayer } from "@motehalo/core-design-system";
 import { t, useAppLocale } from "@motehalo/core-i18n";
 import {
   AITraceKeys,
@@ -21,6 +21,7 @@ export interface GroupTagManagerDialogProps {
   readonly traceManager?: AppEnvironment["traceManager"];
   readonly groups: readonly AccountGroup[];
   readonly tags: readonly AccountTag[];
+  readonly groupUsageCountsByPlatform?: Readonly<Record<string, Readonly<Record<string, number>>>>;
   readonly tagUsageCountsByPlatform: Readonly<Record<string, Readonly<Record<string, number>>>>;
   readonly onClose: () => void;
   readonly onUpsertGroup: (platform: string, name: string, id?: string) => Promise<boolean>;
@@ -40,6 +41,7 @@ export const GroupTagManagerDialog: React.FC<GroupTagManagerDialogProps> = ({
   traceManager,
   groups,
   tags,
+  groupUsageCountsByPlatform,
   tagUsageCountsByPlatform,
   onClose,
   onUpsertGroup,
@@ -65,14 +67,21 @@ export const GroupTagManagerDialog: React.FC<GroupTagManagerDialogProps> = ({
   const [newName, setNewName] = useState("");
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editingName, setEditingName] = useState("");
+  const [editingError, setEditingError] = useState<string | null>(null);
   const [pendingDeleteId, setPendingDeleteId] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
 
   const clearEditState = () => {
     setEditingId(null);
     setEditingName("");
+    setEditingError(null);
     setPendingDeleteId(null);
   };
+
+  // 行内重命名 / 删除确认优先响应 Esc，不连带关闭整个管理弹窗
+  useMoteHaloEscapeLayer(open && Boolean(editingId || pendingDeleteId), () => {
+    clearEditState();
+  });
 
   const setTab = (next: GroupTagManagerTab) => {
     setTabState(next);
@@ -105,6 +114,7 @@ export const GroupTagManagerDialog: React.FC<GroupTagManagerDialogProps> = ({
     [tags, platform],
   );
 
+  const groupCounts = groupUsageCountsByPlatform?.[platform];
   const tagCounts = tagUsageCountsByPlatform[platform] ?? {};
   const activeLabel = getAIPlatformPlugin(platform)?.displayName ?? platform;
 
@@ -124,6 +134,8 @@ export const GroupTagManagerDialog: React.FC<GroupTagManagerDialogProps> = ({
       title={t("aiWorkbench:groupTags.dialogTitle")}
       maxWidth="min(480px, 94vw)"
       fixedHeight="420px"
+      scrollable={false}
+      bodyClassName="flex min-h-0 flex-1 flex-col overflow-hidden px-5 pt-3.5 pb-2.5"
       scrollResetKey={tab}
       testId="group-tag-manager-dialog"
       headerExtra={
@@ -140,10 +152,10 @@ export const GroupTagManagerDialog: React.FC<GroupTagManagerDialogProps> = ({
       }
     >
       <div
-        className="flex min-h-full flex-col gap-3.5"
+        className="flex min-h-0 flex-1 flex-col gap-3"
         data-testid={tab === "tags" ? "tag-manager-dialog" : "group-manager-dialog"}
       >
-        <div className="flex flex-wrap gap-1.5">
+        <div className="flex shrink-0 flex-wrap gap-1.5">
           {plugins.map((p) => (
             <button
               key={p.id}
@@ -166,12 +178,18 @@ export const GroupTagManagerDialog: React.FC<GroupTagManagerDialogProps> = ({
           <GroupsManagerTab
             activeLabel={activeLabel}
             scopedGroups={scopedGroups}
+            groupCounts={groupCounts}
             newName={newName}
             editingId={editingId}
             editingName={editingName}
+            editingError={editingError}
+            pendingDeleteId={pendingDeleteId}
             saving={saving}
             onChangeNewName={setNewName}
-            onChangeEditingName={setEditingName}
+            onChangeEditingName={(v) => {
+              setEditingName(v);
+              if (editingError) setEditingError(null);
+            }}
             onCreateGroup={() => {
               const trimmed = newName.trim();
               if (!trimmed || !platform) return;
@@ -180,6 +198,8 @@ export const GroupTagManagerDialog: React.FC<GroupTagManagerDialogProps> = ({
               });
             }}
             onStartEdit={(id, name) => {
+              setPendingDeleteId(null);
+              setEditingError(null);
               setEditingId(id);
               setEditingName(name);
             }}
@@ -187,11 +207,35 @@ export const GroupTagManagerDialog: React.FC<GroupTagManagerDialogProps> = ({
             onRenameGroup={(id) => {
               const trimmed = editingName.trim();
               if (!trimmed || !platform) return;
+              const current = scopedGroups.find((g) => g.id === id);
+              if (current && current.name === trimmed) {
+                clearEditState();
+                return;
+              }
+              const lower = trimmed.toLowerCase();
+              const hasDup = scopedGroups.some((g) => g.id !== id && g.name.trim().toLowerCase() === lower);
+              if (hasDup) {
+                setEditingError(t("aiWorkbench:groupTags.renameGroupDuplicate", { name: trimmed }));
+                return;
+              }
               void withSaving(async () => {
                 if (await onUpsertGroup(platform, trimmed, id)) clearEditState();
               });
             }}
-            onDeleteGroup={(id) => void onDeleteGroup(platform, id)}
+            onRequestDelete={(id) => {
+              if (id) {
+                setEditingId(null);
+                setEditingError(null);
+              }
+              setPendingDeleteId(id);
+            }}
+            onConfirmDeleteGroup={(id) => {
+              if (!platform) return;
+              void withSaving(async () => {
+                await onDeleteGroup(platform, id);
+                setPendingDeleteId(null);
+              });
+            }}
           />
         ) : (
           <TagsManagerTab

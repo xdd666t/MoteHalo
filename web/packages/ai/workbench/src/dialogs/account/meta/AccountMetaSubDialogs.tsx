@@ -23,7 +23,7 @@ import type { FingerprintProfileInput } from "../../infra/FingerprintVaultDialog
 import type { ProxyProfileInput } from "../../infra/ProxyPoolDialog";
 
 // @ephemeral-state: 弹窗内临时打开的二级管理浮层，仅在当前编辑会话内有效
-type NestedMetaDialogKind = "tags" | "proxies" | "fingerprints" | null;
+type NestedMetaDialogKind = "groups" | "tags" | "proxies" | "fingerprints" | null;
 
 export interface AccountMetaWithSubDialogsProps {
   readonly env: AppEnvironment;
@@ -34,6 +34,7 @@ export interface AccountMetaWithSubDialogsProps {
   readonly privacy: boolean;
   readonly allGroups: readonly AccountGroup[];
   readonly allTags: readonly AccountTag[];
+  readonly groupUsageCountsByPlatform?: Readonly<Record<string, Readonly<Record<string, number>>>>;
   readonly tagUsageCountsByPlatform: Readonly<Record<string, Readonly<Record<string, number>>>>;
   readonly proxyProfiles: readonly ProxyProfileView[];
   readonly fpProfiles: readonly DeviceFingerprintProfile[];
@@ -52,6 +53,7 @@ export const AccountMetaWithSubDialogs: React.FC<AccountMetaWithSubDialogsProps>
   privacy,
   allGroups,
   allTags,
+  groupUsageCountsByPlatform,
   tagUsageCountsByPlatform,
   proxyProfiles,
   fpProfiles,
@@ -97,6 +99,7 @@ export const AccountMetaWithSubDialogs: React.FC<AccountMetaWithSubDialogsProps>
         open={open}
         account={account}
         groups={snapshot?.groups ?? allGroups}
+        groupCounts={effectivePlatform ? groupUsageCountsByPlatform?.[effectivePlatform] : undefined}
         tags={snapshot?.tags ?? allTags}
         fallbackTags={fallbackTags}
         proxyProfiles={effectiveProxies}
@@ -153,6 +156,26 @@ export const AccountMetaWithSubDialogs: React.FC<AccountMetaWithSubDialogsProps>
             return null;
           }
         }}
+        onRenameGroup={async (plat, id, name) => {
+          try {
+            await upsertGroup(plat, name, id);
+            showMoteHaloToast(t("aiWorkbench:accountBridges.groupRenamed"));
+            return true;
+          } catch (err) {
+            showMoteHaloToast(err instanceof Error ? err.message : t("aiWorkbench:accountBridges.saveGroupFailed"));
+            return false;
+          }
+        }}
+        onDeleteGroup={async (plat, id) => {
+          try {
+            await deleteGroup(plat, id);
+            showMoteHaloToast(t("aiWorkbench:accountBridges.groupDeleted"));
+            return true;
+          } catch (err) {
+            showMoteHaloToast(err instanceof Error ? err.message : t("aiWorkbench:accountBridges.deleteGroupFailed"));
+            return false;
+          }
+        }}
         onProbeProxy={async (binding) => {
           try {
             return await env.backend.call("ai.probeProxyBinding", {
@@ -180,25 +203,28 @@ export const AccountMetaWithSubDialogs: React.FC<AccountMetaWithSubDialogsProps>
             return null;
           }
         }}
+        onOpenGroupManager={() => setNestedKind("groups")}
         onOpenTagManager={() => setNestedKind("tags")}
         onOpenProxyPool={() => setNestedKind("proxies")}
         onOpenFingerprintVault={() => setNestedKind("fingerprints")}
       />
 
       <Suspense fallback={null}>
-        {nestedPresence.present && nestedPresence.value === "tags" && (
+        {nestedPresence.present && (nestedPresence.value === "groups" || nestedPresence.value === "tags") && (
           <GroupTagManagerDialog
             open={nestedPresence.open}
             initialPlatform={effectivePlatform}
-            initialTab="tags"
+            initialTab={nestedPresence.value}
             traceManager={env.traceManager}
             groups={allGroups}
             tags={allTags}
+            groupUsageCountsByPlatform={groupUsageCountsByPlatform}
             tagUsageCountsByPlatform={tagUsageCountsByPlatform}
             onClose={() => setNestedKind(null)}
             onUpsertGroup={async (plat, name, id) => {
               try {
                 await upsertGroup(plat, name, id);
+                if (id) showMoteHaloToast(t("aiWorkbench:accountBridges.groupRenamed"));
                 return true;
               } catch (err) {
                 showMoteHaloToast(err instanceof Error ? err.message : t("aiWorkbench:accountBridges.saveGroupFailed"));

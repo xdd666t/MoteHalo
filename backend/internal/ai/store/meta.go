@@ -31,6 +31,13 @@ func (r *Repository) UpsertGroup(ctx context.Context, platform, id, name string)
 	if cleanID != "" {
 		existing, found := r.findGroupByIDLocked(ctx, cleanID)
 		if found && existing.Platform == plat {
+			var dupID string
+			if err := r.db.QueryRowContext(ctx, `SELECT id FROM ai_groups WHERE platform = ? AND lower(name) = lower(?) AND id != ?`, plat, cleanName, existing.ID).Scan(&dupID); err == nil {
+				return spi.AccountGroup{}, fmt.Errorf("%s", i18n.T("ai.store.groupDuplicate", i18n.Vars{"name": cleanName}))
+			}
+			if existing.Name == cleanName {
+				return existing, nil
+			}
 			existing.Name = cleanName
 			if _, err := r.db.ExecContext(ctx, `UPDATE ai_groups SET name = ? WHERE id = ?`, cleanName, existing.ID); err != nil {
 				return spi.AccountGroup{}, err
