@@ -1100,4 +1100,95 @@ describe("Codex 降智检测与浮窗交互", () => {
     fireEvent.keyDown(window, { key: "ArrowLeft" });
     await waitFor(() => expect(modal.querySelector("pre")?.textContent).toContain("ITEM_A_HTML"));
   });
+
+  it("contains sr-only checkboxes inside each row and selects all 23 accounts including non-full-quota rows", async () => {
+    const base = makeTestSnapshot();
+    const accounts = Array.from({ length: 23 }, (_, idx) => {
+      const id = `acc-23-${String(idx + 1).padStart(2, "0")}`;
+      const isFull = idx < 21;
+      const hourlyPct = isFull ? 100 : idx === 21 ? 81 : 80;
+      const weeklyPct = isFull ? 99 : idx === 21 ? 53 : 78;
+      return {
+        ...base.accounts[0]!,
+        id,
+        identity: `user${idx + 1}@example.com`,
+        displayName: `Workspace ${idx + 1}`,
+        projection: {
+          ...base.accounts[0]!.projection,
+          id,
+          title: `user${idx + 1}@example.com`,
+          subtitle: `Workspace ${idx + 1}`,
+          primaryMetric: `5h ${hourlyPct}%`,
+          searchHaystack: `user${idx + 1}@example.com`,
+        },
+        quota: {
+          ...base.accounts[0]!.quota!,
+          hourlyPercentage: hourlyPct,
+          weeklyPercentage: weeklyPct,
+        },
+      };
+    });
+    const snap = {
+      ...base,
+      accounts,
+      summary: { total: 23, healthy: 23, abnormal: 0 },
+    } as unknown as PlatformSnapshot<CodexPayload, CodexQuota, CodexSettings>;
+
+    const { backend, traceManager } = createTestEnv((method) => {
+      if (method === "ai.getPlatformSnapshot") return snap;
+      return undefined;
+    });
+
+    render(
+      <AppEnvironmentProvider value={{ backend, traceManager }}>
+        <AIStoreBoundary>
+          <div className="relative h-full w-full">
+            <CodexWakeupToolbarExtra
+              ctx={{
+                snapshot: snap,
+                visibleAccounts: snap.accounts,
+                partitionKey: "all",
+                refresh: vi.fn(async () => {}),
+              }}
+            />
+            <CodexDegradeHost />
+          </div>
+        </AIStoreBoundary>
+      </AppEnvironmentProvider>,
+    );
+
+    fireEvent.click(screen.getByTestId("codex-degrade-toolbar-btn"));
+    const dialog = await waitFor(() => screen.getByTestId("codex-degrade-dialog"));
+    expect(dialog.textContent).toContain("待测账号 (0/23)");
+
+    // 每个 sr-only 复选框都必须被所在行（label.relative）包裹，严禁逃逸到 overflow-hidden 弹窗外壳触发 focus 滚屏白屏
+    const row22 = screen.getByTestId("codex-degrade-acc-acc-23-22");
+    const row23 = screen.getByTestId("codex-degrade-acc-acc-23-23");
+    const input22 = row22.querySelector('input[type="checkbox"]') as HTMLInputElement;
+    const input23 = row23.querySelector('input[type="checkbox"]') as HTMLInputElement;
+    expect(input22.classList.contains("sr-only")).toBe(true);
+    expect(row22.classList.contains("relative")).toBe(true);
+    expect(row23.classList.contains("relative")).toBe(true);
+
+    // 点击「满额 (21)」仅选中 5h 100% 的 21 个账号，继续手动勾选第 22、23 个后应变为 23/23
+    fireEvent.click(screen.getByRole("button", { name: "满额 (21)" }));
+    expect(dialog.textContent).toContain("待测账号 (21/23)");
+    expect(input22.checked).toBe(false);
+    expect(input23.checked).toBe(false);
+
+    fireEvent.click(row22);
+    expect(input22.checked).toBe(true);
+    expect(dialog.textContent).toContain("待测账号 (22/23)");
+
+    fireEvent.click(row23);
+    expect(input23.checked).toBe(true);
+    expect(dialog.textContent).toContain("待测账号 (23/23)");
+    expect(screen.getByTestId("codex-degrade-start-btn").textContent).toContain("开始检测 (23)");
+
+    // 验证取消全选与全选能正确覆盖全部 23 个账号
+    fireEvent.click(screen.getByTestId("codex-degrade-toggle-all"));
+    expect(dialog.textContent).toContain("待测账号 (0/23)");
+    fireEvent.click(screen.getByTestId("codex-degrade-toggle-all"));
+    expect(dialog.textContent).toContain("待测账号 (23/23)");
+  });
 });

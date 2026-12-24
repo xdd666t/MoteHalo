@@ -176,7 +176,7 @@ export const CodexDegradeAccountPicker: React.FC<{
             <label
               key={acc.id}
               data-testid={`codex-degrade-acc-${acc.id}`}
-              className="group flex cursor-pointer items-center justify-between gap-2 rounded-[9px] px-2.5 py-2 transition-all hover:border-[var(--motehalo-border-strong)] hover:bg-[var(--motehalo-surface)]"
+              className="group relative flex cursor-pointer items-center justify-between gap-2 rounded-[9px] px-2.5 py-2 transition-all hover:border-[var(--motehalo-border-strong)] hover:bg-[var(--motehalo-surface)]"
               style={{
                 backgroundColor: checked ? "var(--motehalo-surface)" : "transparent",
                 border: checked ? "1px solid var(--motehalo-accent)" : "1px solid var(--motehalo-border)",
