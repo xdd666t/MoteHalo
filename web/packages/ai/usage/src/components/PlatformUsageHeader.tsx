@@ -67,14 +67,14 @@ export const PlatformUsageHeader: React.FC<PlatformUsageHeaderProps> = ({
           }
         : undefined
     }
-    className="flex shrink-0 items-center justify-between gap-2 px-4 pt-3.5 pb-3 select-none transition-[border-color] duration-150 lg:grid lg:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] lg:gap-3 lg:px-6"
+    className="flex shrink-0 flex-wrap items-center justify-between gap-x-2 gap-y-2 px-4 pt-3 pb-2.5 select-none transition-[border-color] duration-150 lg:grid lg:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] lg:gap-3 lg:px-6 lg:pt-3.5 lg:pb-3"
     style={{
       ...(standaloneWindow ? DragRegionStyle : undefined),
       backgroundColor: "var(--usage-canvas)",
       borderBottom: isScrolled ? "1px solid var(--usage-card-border)" : "1px solid transparent",
     }}
   >
-    <div className="flex min-w-0 flex-1 items-center gap-2 lg:flex-none" data-testid="platform-usage-header-left-spacer">
+    <div className="order-1 flex min-w-0 flex-1 items-center gap-2 lg:order-none lg:flex-none" data-testid="platform-usage-header-left-spacer">
       <BarChart3 size={16} className="shrink-0" style={{ color: "var(--usage-primary)" }} />
       <h2
         title={t("aiUsage:header.title", { name: platformLabel })}
@@ -85,7 +85,7 @@ export const PlatformUsageHeader: React.FC<PlatformUsageHeaderProps> = ({
       </h2>
     </div>
 
-    <div className="flex shrink-0 justify-center">
+    <div className="order-3 flex w-full min-w-0 justify-center lg:order-none lg:w-auto lg:shrink-0" data-testid="platform-usage-header-tabs-wrap">
       {visibleTabs.length > 0 && (
         <div
           role="tablist"
@@ -96,7 +96,7 @@ export const PlatformUsageHeader: React.FC<PlatformUsageHeaderProps> = ({
             backgroundColor: "var(--usage-pill-track)",
             border: "1px solid var(--usage-card-border)",
           }}
-          className="inline-flex items-center gap-0.5 rounded-full p-[3px]"
+          className="inline-flex max-w-full items-center gap-0.5 overflow-x-auto rounded-full p-[3px]"
         >
           {visibleTabs.map((tab) => {
             const active = activeTab === tab.id;
@@ -108,7 +108,7 @@ export const PlatformUsageHeader: React.FC<PlatformUsageHeaderProps> = ({
                 aria-selected={active}
                 data-testid={`platform-usage-tab-${tab.id}`}
                 onClick={() => onSelectTab(tab.id)}
-                className="motehalo-focus-ring inline-flex h-[28px] shrink-0 items-center justify-center rounded-full px-2.5 text-[12.5px] whitespace-nowrap cursor-pointer transition-colors lg:px-3.5 lg:text-[13px]"
+                className="motehalo-focus-ring inline-flex h-[28px] shrink-0 items-center justify-center rounded-full px-2.5 text-[12px] whitespace-nowrap cursor-pointer transition-colors sm:text-[12.5px] lg:px-3.5 lg:text-[13px]"
                 style={{
                   fontWeight: active ? 500 : 400,
                   backgroundColor: active ? "var(--usage-pill-active)" : "transparent",
@@ -131,7 +131,7 @@ export const PlatformUsageHeader: React.FC<PlatformUsageHeaderProps> = ({
       )}
     </div>
 
-    <div className="flex shrink-0 items-center justify-end" data-testid="platform-usage-header-right-spacer">
+    <div className="order-2 flex shrink-0 items-center justify-end lg:order-none" data-testid="platform-usage-header-right-spacer">
       <div
         className="inline-flex shrink-0 items-center gap-1 lg:gap-1.5"
         data-no-drag="true"
@@ -203,7 +203,7 @@ export const PlatformUsageHeader: React.FC<PlatformUsageHeaderProps> = ({
           onClick={onClose}
           className={`motehalo-focus-ring inline-flex h-8 w-8 items-center justify-center rounded-full cursor-pointer transition-colors ${
             standaloneWindow
-              ? "hover:bg-[var(--motehalo-danger-soft)] hover:text-[var(--motehalo-danger)]"
+              ? "hover:bg-[var(--motehalo-danger-soft)] hover:text-[var(--motehalo-danger-text)]"
               : "hover:bg-[var(--motehalo-surface-subtle)]"
           }`}
           style={{ color: "var(--motehalo-text-secondary)" }}

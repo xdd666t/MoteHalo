@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef } from "react";
 import type { AppEnvironment } from "@motehalo/app-desktop-ipc";
-import { t } from "@motehalo/core-i18n";
+import { t, useAppLocale } from "@motehalo/core-i18n";
 import { useAIPlatformPlugin, type UsageCapabilities, type UsageDashboardResult } from "@motehalo/ai-sdk";
 import type { UsageModalTab } from "./openUsageWindow";
 import type { UsageDatePreset } from "./tabs/UsageOverviewTab";
@@ -73,6 +73,7 @@ function useUsageTabsModel(args: {
     handleChangeAccountInWindow,
   } = args;
 
+  const locale = useAppLocale();
   const extraTabs = useMemo(() => {
     if (!plugin?.renderUsageExtraTabs) return [];
     return plugin.renderUsageExtraTabs({
@@ -87,7 +88,7 @@ function useUsageTabsModel(args: {
       onChangePreset: (next) => setPreset(next as UsageDatePreset),
       onChangeAccount: handleChangeAccountInWindow,
     });
-  }, [accountKey, cleanPlatform, currency, dashLoading, dashboard, fxRate, handleChangeAccountInWindow, plugin, preset, privacyMode, setPreset]);
+  }, [accountKey, cleanPlatform, currency, dashLoading, dashboard, fxRate, handleChangeAccountInWindow, locale, plugin, preset, privacyMode, setPreset]);
 
   const primaryReplacementTab = useMemo(
     () => extraTabs.find((t) => t.replacesStandardViews) ?? null,
@@ -108,7 +109,7 @@ function useUsageTabsModel(args: {
       if (!ext.replacesStandardViews) base.push({ id: ext.id, label: ext.label });
     }
     return base;
-  }, [capabilities.hasBucketPrediction, capabilities.hasErrorEvents, capabilities.hasPricingTable, extraTabs, isSnapshotOnlyMode]);
+  }, [capabilities.hasBucketPrediction, capabilities.hasErrorEvents, capabilities.hasPricingTable, extraTabs, isSnapshotOnlyMode, locale]);
 
   useEffect(() => {
     if (visibleTabs.length > 0 && !visibleTabs.some((t) => t.id === tab)) setTab("overview");

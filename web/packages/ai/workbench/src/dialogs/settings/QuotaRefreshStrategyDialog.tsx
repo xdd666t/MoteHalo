@@ -318,7 +318,7 @@ export const QuotaRefreshStrategyDialog: React.FC<QuotaRefreshStrategyDialogProp
                   className="motehalo-focus-ring flex h-10 w-full cursor-pointer items-center gap-1.5 rounded-lg px-1.5 text-left text-xs font-medium transition-colors hover:bg-[var(--motehalo-surface)]"
                   style={{
                     backgroundColor: active ? "var(--motehalo-accent-soft)" : undefined,
-                    color: active ? "var(--motehalo-accent)" : "var(--motehalo-text-secondary)",
+                    color: active ? "var(--motehalo-accent-text)" : "var(--motehalo-text-secondary)",
                   }}
                 >
                   <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-md bg-[var(--motehalo-surface)]">
@@ -360,7 +360,7 @@ export const QuotaRefreshStrategyDialog: React.FC<QuotaRefreshStrategyDialogProp
                         title={mode.hint}
                         aria-checked={active}
                         data-testid={`qrs-mode-${mode.id}`}
-                        className={`motehalo-focus-ring h-7 cursor-pointer rounded-full px-2 text-[11px] font-medium ${active ? "bg-[var(--motehalo-accent-soft)] text-[var(--motehalo-accent)]" : "text-[var(--motehalo-text-secondary)] hover:bg-[var(--motehalo-surface)]"}`}
+                        className={`motehalo-focus-ring h-7 cursor-pointer rounded-full px-2 text-[11px] font-medium ${active ? "bg-[var(--motehalo-accent-soft)] text-[var(--motehalo-accent-text)]" : "text-[var(--motehalo-text-secondary)] hover:bg-[var(--motehalo-surface)]"}`}
                         onClick={() => {
                           if (active) return;
                           if (mode.id === "remote_first") setPendingRisk({ platform: descriptor, risk: { kind: "remote_first_preset" } });

@@ -58,7 +58,7 @@ const MiniCell: React.FC<{
       </div>
       <MoteHaloProgressBar percent={pct} tone={tone} height={3} />
       <div
-        className={`flex items-center gap-0.5 truncate font-mono ${compact ? "text-[9px]" : "text-[10px]"}`}
+        className={`flex items-center gap-0.5 truncate font-sans tabular-nums ${compact ? "text-[10px] leading-[14px]" : "text-[10.5px] leading-[15px]"}`}
         style={{ color: "var(--motehalo-text-tertiary)" }}
       >
         <Clock size={compact ? 8 : 9} className="shrink-0 opacity-75" />
@@ -143,7 +143,7 @@ export const FloatingTraeBody: React.FC<{
               data-testid="popover-active-refresh-spinner"
               className="inline-flex shrink-0 items-center"
             >
-              <Loader2 size={12} className="animate-spin" style={{ color: "var(--motehalo-accent)" }} />
+              <Loader2 size={12} className="animate-spin" style={{ color: "var(--motehalo-accent-text)" }} />
             </span>
           )}
         </div>
@@ -246,7 +246,7 @@ export const TraeVariantPickerExtra: React.FC<{
           className="h-6 rounded-full px-2.5 text-[11px] font-medium cursor-pointer transition-colors"
           style={{
             backgroundColor: cur === "" ? "var(--motehalo-accent-soft)" : "var(--motehalo-surface)",
-            color: cur === "" ? "var(--motehalo-accent)" : "var(--motehalo-text-secondary)",
+            color: cur === "" ? "var(--motehalo-accent-text)" : "var(--motehalo-text-secondary)",
             border: cur === "" ? "1px solid var(--motehalo-accent)" : "1px solid var(--motehalo-border)",
           }}
         >
@@ -263,7 +263,7 @@ export const TraeVariantPickerExtra: React.FC<{
             className="h-6 rounded-full px-2.5 text-[11px] font-medium cursor-pointer transition-colors"
             style={{
               backgroundColor: active ? "var(--motehalo-accent-soft)" : "var(--motehalo-surface)",
-              color: active ? "var(--motehalo-accent)" : "var(--motehalo-text-secondary)",
+              color: active ? "var(--motehalo-accent-text)" : "var(--motehalo-text-secondary)",
               border: active ? "1px solid var(--motehalo-accent)" : "1px solid var(--motehalo-border)",
             }}
           >

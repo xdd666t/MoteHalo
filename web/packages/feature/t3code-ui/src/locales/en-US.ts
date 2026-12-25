@@ -67,5 +67,6 @@ export const t3codeEnUS = {
     offlineCache: "Offline cache",
     usageSummary: "Detected {{providers}} provider(s) · {{models}} available model(s)",
     noUsageCache: "No local T3 Code usage cache yet",
+    noLocalUsageSnapshot: "No local T3 Code usage snapshot detected yet; launch T3 Code and bind a Provider first",
   },
 } as const;

@@ -96,7 +96,7 @@ export const FloatingWorkBuddyBody: React.FC<{
               data-testid="popover-active-refresh-spinner"
               className="inline-flex shrink-0 items-center"
             >
-              <Loader2 size={12} className="animate-spin" style={{ color: "var(--motehalo-accent)" }} />
+              <Loader2 size={12} className="animate-spin" style={{ color: "var(--motehalo-accent-text)" }} />
             </span>
           )}
         </div>
@@ -244,7 +244,7 @@ export const WorkBuddyPartitionPickerExtra: React.FC<{
             className="h-6 rounded-full px-2.5 text-[11px] font-medium cursor-pointer transition-colors"
             style={{
               backgroundColor: active ? "var(--motehalo-accent-soft)" : "var(--motehalo-surface)",
-              color: active ? "var(--motehalo-accent)" : "var(--motehalo-text-secondary)",
+              color: active ? "var(--motehalo-accent-text)" : "var(--motehalo-text-secondary)",
               border: active ? "1px solid var(--motehalo-accent)" : "1px solid var(--motehalo-border)",
             }}
           >

@@ -185,7 +185,7 @@ export const AutoSwitchDebugLogRow: React.FC<{
             <FileText
               size={12}
               className="shrink-0"
-              style={{ color: enabled ? "var(--motehalo-accent)" : "var(--motehalo-text-tertiary)" }}
+              style={{ color: enabled ? "var(--motehalo-accent-text)" : "var(--motehalo-text-tertiary)" }}
             />
             <span className="whitespace-nowrap" style={{ color: "var(--motehalo-text-secondary)" }}>
               {t("aiWorkbench:automation.debugLogLabel")}

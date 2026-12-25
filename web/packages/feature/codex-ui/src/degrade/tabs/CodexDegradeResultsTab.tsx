@@ -165,7 +165,7 @@ const CodexDegradeResultsSummary: React.FC<{
                     className="inline-flex h-[22px] cursor-pointer items-center rounded-full px-2 text-[10.5px] font-medium whitespace-nowrap tabular-nums transition-colors"
                     style={{
                       backgroundColor: active ? "var(--motehalo-accent-soft)" : "transparent",
-                      color: active ? "var(--motehalo-accent)" : "var(--motehalo-text-secondary)",
+                      color: active ? "var(--motehalo-accent-text)" : "var(--motehalo-text-secondary)",
                     }}
                   >
                     {pill.label}
@@ -194,7 +194,7 @@ const CodexDegradeResultsSummary: React.FC<{
               className="inline-flex h-[22px] cursor-pointer items-center gap-1 rounded-full px-2 text-[10.5px] font-medium whitespace-nowrap transition-colors"
               style={{
                 backgroundColor: density === "standard" ? "var(--motehalo-accent-soft)" : "transparent",
-                color: density === "standard" ? "var(--motehalo-accent)" : "var(--motehalo-text-secondary)",
+                color: density === "standard" ? "var(--motehalo-accent-text)" : "var(--motehalo-text-secondary)",
               }}
             >
               <LayoutGrid size={10} />
@@ -209,7 +209,7 @@ const CodexDegradeResultsSummary: React.FC<{
               className="inline-flex h-[22px] cursor-pointer items-center gap-1 rounded-full px-2 text-[10.5px] font-medium whitespace-nowrap transition-colors"
               style={{
                 backgroundColor: density === "compact" ? "var(--motehalo-accent-soft)" : "transparent",
-                color: density === "compact" ? "var(--motehalo-accent)" : "var(--motehalo-text-secondary)",
+                color: density === "compact" ? "var(--motehalo-accent-text)" : "var(--motehalo-text-secondary)",
               }}
             >
               <Grid2x2 size={10} />

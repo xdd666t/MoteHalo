@@ -8,26 +8,34 @@ import { CardSelectionContext } from "./CardSelectionSupport";
 
 export interface AccountCardErrorIconProps {
   readonly reason: string;
+  readonly tone?: "danger" | "warning";
   readonly testId?: string;
   readonly onClick?: () => void;
 }
 
 /**
- * 账号卡片顶栏圆形红色感叹号异常指示器：悬停展示完整异常原因，点击直达风控时间线。
+ * 账号卡片顶栏圆形异常指示器（语义高对比警示色）：悬停展示完整异常原因，点击直达风控时间线。
  */
-export const AccountCardErrorIcon: React.FC<AccountCardErrorIconProps> = ({ reason, testId, onClick }) => {
+export const AccountCardErrorIcon: React.FC<AccountCardErrorIconProps> = ({
+  reason,
+  tone = "danger",
+  testId,
+  onClick,
+}) => {
   useAppLocale();
   const cardCtx = React.useContext(CardSelectionContext);
   const handleClick = onClick ?? cardCtx.onOpenRiskTimeline;
+  const fgColor = tone === "warning" ? "var(--motehalo-warning-text)" : "var(--motehalo-danger-text)";
+  const bgColor = tone === "warning" ? "var(--motehalo-warning-soft)" : "var(--motehalo-danger-soft)";
   const tooltipContent = (
     <div className="flex max-w-[300px] flex-col gap-1">
       <div
         className="flex items-center gap-1.5 text-[11px] font-semibold leading-4"
-        style={{ color: "var(--motehalo-danger)" }}
+        style={{ color: fgColor }}
       >
         <span
           className="h-1.5 w-1.5 shrink-0 rounded-full"
-          style={{ backgroundColor: "var(--motehalo-danger)" }}
+          style={{ backgroundColor: fgColor }}
         />
         <span>{t("aiWorkbench:cards.errorReasonTitle")}</span>
       </div>
@@ -57,6 +65,7 @@ export const AccountCardErrorIcon: React.FC<AccountCardErrorIconProps> = ({ reas
       <button
         type="button"
         data-testid={testId}
+        data-tone={tone}
         aria-label={t("aiWorkbench:cards.errorReasonAria", { reason })}
         onPointerDown={(e) => e.stopPropagation()}
         onClick={
@@ -71,10 +80,10 @@ export const AccountCardErrorIcon: React.FC<AccountCardErrorIconProps> = ({ reas
           handleClick ? "cursor-pointer" : "cursor-default"
         }`}
         style={{
-          backgroundColor: "var(--motehalo-danger-soft)",
-          border: "1px solid color-mix(in srgb, var(--motehalo-danger) 30%, transparent)",
-          color: "var(--motehalo-danger)",
-          boxShadow: "0 1px 2px color-mix(in srgb, var(--motehalo-danger) 10%, transparent)",
+          backgroundColor: bgColor,
+          border: `1px solid color-mix(in srgb, ${fgColor} 45%, transparent)`,
+          color: fgColor,
+          boxShadow: `0 1px 2px color-mix(in srgb, ${fgColor} 14%, transparent)`,
         }}
       >
         <svg width="12" height="12" viewBox="0 0 16 16" fill="none" aria-hidden="true">
@@ -92,6 +101,7 @@ export interface AccountCardHeaderProps {
   readonly subtitle: string;
   readonly copyLabel: string;
   readonly errorReason?: string;
+  readonly errorTone?: "danger" | "warning";
   readonly errorTestId?: string;
   readonly onClickError?: () => void;
   readonly badges: React.ReactNode;
@@ -107,6 +117,7 @@ export const AccountCardHeader: React.FC<AccountCardHeaderProps> = ({
   subtitle,
   copyLabel,
   errorReason,
+  errorTone = "danger",
   errorTestId,
   onClickError,
   badges,
@@ -151,24 +162,28 @@ export const AccountCardHeader: React.FC<AccountCardHeaderProps> = ({
           </div>
           <div className="flex shrink-0 items-center gap-1">
             {errorReason && (
-              <AccountCardErrorIcon reason={errorReason} testId={errorTestId} onClick={onClickError} />
+              <AccountCardErrorIcon reason={errorReason} tone={errorTone} testId={errorTestId} onClick={onClickError} />
             )}
             {badges}
           </div>
         </div>
 
-        <div className="mt-1 flex items-start justify-between gap-2">
-          <div className="min-w-[64px] flex-1 truncate text-[11px] leading-4" style={{ color: "var(--motehalo-text-tertiary)" }}>
+        <div className="mt-1 flex flex-col gap-1">
+          <div
+            className="min-w-0 truncate text-[11px] leading-4"
+            title={subtitle}
+            style={{ color: "var(--motehalo-text-tertiary)" }}
+          >
             {subtitle}
           </div>
           {hasTags && (
-            <div className="flex min-w-0 flex-wrap items-center justify-end gap-1" data-testid="account-card-tags">
+            <div className="flex min-w-0 flex-wrap items-center justify-start gap-1" data-testid="account-card-tags">
               {subtitleRight}
               {groupName && (
                 <span
                   title={groupName}
                   className="max-w-[140px] shrink truncate whitespace-nowrap rounded-md px-1.5 py-0.5 text-[10px] leading-3 font-semibold"
-                  style={{ backgroundColor: "var(--motehalo-accent-soft)", color: "var(--motehalo-accent)" }}
+                  style={{ backgroundColor: "var(--motehalo-accent-soft)", color: "var(--motehalo-accent-text)" }}
                 >
                   {groupName}
                 </span>

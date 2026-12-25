@@ -37,7 +37,7 @@ export const LanguageSettingsCard: React.FC<LanguageSettingsCardProps> = ({
     <MoteHaloCard className="flex flex-wrap items-center justify-between gap-4 p-5" data-testid="settings-language-card">
       <div className="min-w-0 flex-1">
         <div className="flex items-center gap-2">
-          <Languages size={15} style={{ color: "var(--motehalo-accent)" }} />
+          <Languages size={15} style={{ color: "var(--motehalo-accent-text)" }} />
           <span className="text-[14px] font-semibold">{t("settings:language.sectionTitle")}</span>
         </div>
         <div className="mt-1 text-xs leading-5" style={{ color: "var(--motehalo-text-secondary)" }}>
@@ -67,7 +67,7 @@ export const LanguageSettingsCard: React.FC<LanguageSettingsCardProps> = ({
               className="motehalo-focus-ring inline-flex h-8 min-w-[84px] items-center justify-center rounded-[8px] px-3 text-xs font-medium cursor-pointer transition-all"
               style={{
                 backgroundColor: active ? "var(--motehalo-surface)" : "transparent",
-                color: active ? "var(--motehalo-accent)" : "var(--motehalo-text-secondary)",
+                color: active ? "var(--motehalo-accent-text)" : "var(--motehalo-text-secondary)",
                 border: active ? "1px solid var(--motehalo-accent-ring)" : "1px solid transparent",
                 boxShadow: active ? "var(--motehalo-shadow-pill)" : "none",
               }}

@@ -139,7 +139,7 @@ export const PlatformScheduleSection: React.FC<{
         className="flex items-start gap-2 rounded-[10px] px-3 py-2 text-[11px] leading-relaxed"
         style={{ backgroundColor: "var(--motehalo-surface-subtle)", color: "var(--motehalo-text-secondary)" }}
       >
-        <Info size={13} className="mt-0.5 shrink-0" style={{ color: "var(--motehalo-accent)" }} />
+        <Info size={13} className="mt-0.5 shrink-0" style={{ color: "var(--motehalo-accent-text)" }} />
         <div className="flex flex-col gap-1">
           <span>{plugin?.refreshTransportDesc ?? t("aiWorkbench:refreshStrategy.defaultTransportDesc")}</span>
           <span>{plugin?.refreshSkipRuleDesc ?? t("aiWorkbench:refreshStrategy.defaultSkipRuleDesc")}</span>

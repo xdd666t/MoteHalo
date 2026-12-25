@@ -7,6 +7,7 @@ import { AIStoreBoundary } from "@motehalo/ai-workbench";
 import { CodexAccountCard } from "../components/CodexAccountCard";
 import { CodexRevProxyCard } from "../revproxy/CodexRevProxyCard";
 import { CodexRevProxyHost, CodexRevProxyPopoverEntry, CodexRevProxyMoreMenuItem } from "../revproxy/CodexRevProxyHost";
+import { RequestRow } from "../revproxy/tabs/RequestRow";
 import type { CodexRevProxySnapshot } from "../revproxy/types";
 import type { CodexPayload, CodexQuota, CodexSettings } from "../types";
 
@@ -267,7 +268,22 @@ describe("CodexRevProxy UI", () => {
       </AppEnvironmentProvider>,
     );
     expect(await screen.findByText("5h 195% · 7d 140%")).toBeTruthy();
-    fireEvent.click(screen.getByText("控制台"));
+    const topRow = screen.getByTestId("codex-popover-revproxy-row-top");
+    const bottomRow = screen.getByTestId("codex-popover-revproxy-row-bottom");
+    expect(topRow.textContent).toContain("Codex 反代池");
+    expect(topRow.textContent).toContain("1/2 号");
+    const stopBtn = screen.getByRole("button", { name: "停用" });
+    expect(topRow.contains(stopBtn)).toBe(true);
+    expect(stopBtn.className).toContain("shrink-0");
+    expect(stopBtn.className).toContain("whitespace-nowrap");
+
+    const consoleBtn = screen.getByRole("button", { name: "控制台" });
+    expect(bottomRow.contains(consoleBtn)).toBe(true);
+    expect(bottomRow.textContent).toContain("5h 195% · 7d 140%");
+    expect(consoleBtn.className).toContain("shrink-0");
+    expect(consoleBtn.className).toContain("whitespace-nowrap");
+
+    fireEvent.click(consoleBtn);
     expect(callSpy).toHaveBeenCalledWith("host.serviceWindow", { action: "open" });
   });
 
@@ -561,6 +577,7 @@ describe("CodexRevProxy UI", () => {
     // 顶部展示一键安装引擎按钮
     const quickInstallBtn = await screen.findByTestId("codex-revproxy-quick-install");
     expect(quickInstallBtn.textContent).toContain("一键安装引擎");
+    expect(quickInstallBtn.style.color).toBe("var(--motehalo-warning-text)");
 
     // 点击启动时弹出确认安装引擎弹窗，不直接崩也不直接切控制台
     fireEvent.click(screen.getByTestId("codex-revproxy-card-primary"));
@@ -1139,5 +1156,121 @@ describe("CodexRevProxy UI", () => {
     await waitFor(() => {
       expect(accessTab.textContent).toContain("健康评分 100");
     });
+  });
+
+  it("aligns revproxy list banner actions to the right with ml-auto shrink-0", async () => {
+    const snap = makeMockRevProxySnapshot();
+    const { env } = makeEnv(snap);
+    render(
+      <AppEnvironmentProvider value={env}>
+        <AIStoreBoundary>
+          <table>
+            <tbody>
+              <CodexRevProxyCard
+                ctx={{
+                  variant: "list",
+                  snapshot: dummySnapshot,
+                  privacyMode: false,
+                  nowMs: Date.now(),
+                  onRefreshPlatform: async () => {},
+                }}
+              />
+            </tbody>
+          </table>
+        </AIStoreBoundary>
+      </AppEnvironmentProvider>,
+    );
+    const actions = await screen.findByTestId("codex-revproxy-list-actions");
+    expect(actions.className).toContain("ml-auto");
+    expect(actions.className).toContain("shrink-0");
+  });
+
+  it("uses -text semantic tokens in RequestRow, avoids dangling PID when pid is 0, shows 配额感知已开启, and renders structured card subtitle", async () => {
+    const snap = makeMockRevProxySnapshot({
+      running: true,
+      activeMode: true,
+      uptimeSec: 120,
+      pid: 0,
+      active: [
+        {
+          id: "live-1",
+          timestampMs: Date.now() - 500,
+          method: "POST",
+          path: "/v1/responses",
+          stream: true,
+          clientId: "default",
+          model: "gpt-5",
+          outcome: "active",
+          statusCode: 0,
+          latencyMs: 0,
+          ttftMs: 0,
+          inputTokens: 0,
+          cachedTokens: 0,
+          outputTokens: 0,
+          totalTokens: 0,
+          estimatedCostUsd: 0,
+        },
+      ],
+    });
+    const { env } = makeEnv(snap);
+    render(
+      <AppEnvironmentProvider value={env}>
+        <AIStoreBoundary>
+          <CodexRevProxyCard
+            ctx={{
+              variant: "grid",
+              snapshot: dummySnapshot,
+              privacyMode: false,
+              nowMs: Date.now(),
+              onRefreshPlatform: async () => {},
+            }}
+          />
+          <CodexRevProxyHost />
+        </AIStoreBoundary>
+      </AppEnvironmentProvider>,
+    );
+
+    const subtitle = await screen.findByTestId("codex-revproxy-card-subtitle");
+    await waitFor(() => {
+      expect(subtitle.textContent).toContain("127.0.0.1:8317");
+      expect(subtitle.textContent).toContain("配额感知");
+      expect(subtitle.textContent).not.toContain(" · ");
+    });
+
+    fireEvent.click(screen.getByTestId("codex-revproxy-leading-card"));
+    const modal = await screen.findByTestId("codex-revproxy-console-modal");
+    const overview = await screen.findByTestId("codex-revproxy-tab-overview");
+    expect(overview.textContent).toContain("已运行 2m");
+    expect(overview.textContent).not.toContain("PID");
+    expect(modal.textContent).toContain("配额感知已开启");
+
+    cleanup();
+    render(
+      <RequestRow
+        s={snap}
+        privacy={false}
+        onClick={vi.fn()}
+        row={{
+          id: "req-ok",
+          timestampMs: Date.now(),
+          method: "POST",
+          path: "/v1/responses",
+          stream: true,
+          clientId: "default",
+          model: "gpt-5",
+          outcome: "ok",
+          statusCode: 200,
+          latencyMs: 800,
+          ttftMs: 120,
+          inputTokens: 100,
+          cachedTokens: 50,
+          outputTokens: 50,
+          totalTokens: 150,
+          estimatedCostUsd: 0.01,
+        }}
+      />,
+    );
+    expect(screen.getByText("成功").parentElement?.style.color).toBe("var(--motehalo-success-text)");
+    expect(screen.getByText("50%").style.color).toBe("var(--motehalo-success-text)");
   });
 });

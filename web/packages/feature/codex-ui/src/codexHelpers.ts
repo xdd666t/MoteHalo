@@ -3,6 +3,7 @@ import { t } from "@motehalo/core-i18n";
 import {
   formatRemainingDuration,
   formatShortDateTime,
+  resolveAccountAuthAlert,
   resolveEffectiveWindow,
   type EffectiveWindowQuota,
   type PublicAccountEnvelope,
@@ -239,6 +240,45 @@ export function getCodexWindowLabels(
     hourlyFull: formatCodexWindowFullLabel(hMins, true),
     weeklyShort: formatCodexWindowShortLabel(wMins),
     weeklyFull: formatCodexWindowFullLabel(wMins, false),
+  };
+}
+
+export interface CodexAlertInfo {
+  readonly authAlert: ReturnType<typeof resolveAccountAuthAlert>;
+  readonly message: string | undefined;
+  readonly tone: "warning" | "danger";
+}
+
+export function resolveCodexAlertInfo(acc: CodexEnvelope): CodexAlertInfo {
+  const p = acc.payload ?? {};
+  const isApiKey = p.authMode === "apikey";
+  const disabled = isCodexDisabled(acc);
+  const authAlert =
+    !isApiKey && !p.deviceRestricted
+      ? resolveAccountAuthAlert({
+          requiresReauth: acc.requiresReauth,
+          reauthReason: acc.reauthReason,
+          quotaError: acc.quotaError,
+          tokenRevoked: p.tokenRevoked,
+          platformLabel: "Codex",
+        })
+      : null;
+  const message = p.deviceRestricted
+    ? p.deviceRestrictedReason || acc.quotaError || t("codex:binder.deviceRestricted")
+    : disabled
+      ? p.disabledReason || authAlert?.summary || acc.reauthReason || acc.quotaError || t("codex:plugin.disabledFallback")
+      : authAlert
+        ? authAlert.summary
+        : acc.quotaError || undefined;
+  const isRateLimitAlert =
+    !p.deviceRestricted &&
+    !disabled &&
+    !authAlert &&
+    /429|rate[_\s-]?limit|限流|冷却|cooldown/i.test(message ?? "");
+  return {
+    authAlert,
+    message,
+    tone: isRateLimitAlert ? "warning" : "danger",
   };
 }
 

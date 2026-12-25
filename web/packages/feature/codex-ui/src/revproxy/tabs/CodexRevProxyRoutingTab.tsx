@@ -149,7 +149,7 @@ export const CodexRevProxyRoutingTab: React.FC<CodexRevProxyRoutingTabProps> = (
                       }
                 }
               >
-                <span className="text-xs font-semibold" style={{ color: selected ? "var(--motehalo-accent)" : "var(--motehalo-text-primary)" }}>
+                <span className="text-xs font-semibold" style={{ color: selected ? "var(--motehalo-accent-text)" : "var(--motehalo-text-primary)" }}>
                   {t(nameKey)}
                 </span>
                 <span className="text-[11px] leading-snug" style={{ color: "var(--motehalo-text-secondary)" }}>
@@ -264,7 +264,7 @@ export const CodexRevProxyRoutingTab: React.FC<CodexRevProxyRoutingTabProps> = (
                     type="button"
                     aria-label={t("codex:revproxy.tabs.routing.deleteAliasAria", { src })}
                     onClick={() => removeAlias(src)}
-                    className="inline-flex h-6 w-6 items-center justify-center rounded-[6px] text-ink-muted hover:bg-[var(--motehalo-danger-soft)] hover:text-[var(--motehalo-danger)]"
+                    className="inline-flex h-6 w-6 items-center justify-center rounded-[6px] text-ink-muted hover:bg-[var(--motehalo-danger-soft)] hover:text-[var(--motehalo-danger-text)]"
                   >
                     <Trash2 size={12} />
                   </button>

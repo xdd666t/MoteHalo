@@ -82,6 +82,12 @@ export const TaskbarNetPopover: React.FC = () => {
   );
 
   useEffect(() => {
+    if (typeof document !== "undefined") {
+      document.title = t("systools:popover.netWindowTitle");
+    }
+  }, [locale]);
+
+  useEffect(() => {
     let popoverVisible = typeof document === "undefined" ? true : !document.hidden;
     void loadSnapshot(cachedNetSnap !== null);
     const pollTimer = setInterval(() => {

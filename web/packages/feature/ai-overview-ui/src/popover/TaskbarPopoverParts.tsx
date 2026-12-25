@@ -1,5 +1,5 @@
 import React from "react";
-import { Check, Loader2, Play, Sparkles } from "lucide-react";
+import { Check, ExternalLink, Loader2, Play, Sparkles } from "lucide-react";
 import { MoteHaloBadge, MoteHaloButton } from "@motehalo/core-design-system";
 import { t, useAppLocale } from "@motehalo/core-i18n";
 import {
@@ -32,6 +32,41 @@ export const EmptyFloatingBody: React.FC<{ readonly label: string }> = ({ label 
   </div>
 );
 
+export const PopoverZeroAccountCard: React.FC<{
+  readonly platformLabel: string;
+  readonly onOpenMainToAdd: () => void;
+}> = ({ platformLabel, onOpenMainToAdd }) => {
+  useAppLocale();
+  return (
+    <div
+      data-testid="popover-zero-account-card"
+      className="flex flex-1 flex-col items-center justify-center gap-3 rounded-[12px] px-5 py-8 text-center"
+      style={{
+        backgroundColor: "var(--motehalo-surface)",
+        border: "1px dashed var(--motehalo-border-strong)",
+      }}
+    >
+      <div className="flex flex-col gap-1">
+        <p className="text-[12.5px] font-semibold" style={{ color: "var(--motehalo-text-primary)" }}>
+          {t("aiOverview:popover.noActiveAccount", { name: platformLabel })}
+        </p>
+        <p className="text-pretty text-[11px] leading-4" style={{ color: "var(--motehalo-text-tertiary)" }}>
+          {t("aiOverview:popover.emptyNoAccountsHint")}
+        </p>
+      </div>
+      <MoteHaloButton
+        size="sm"
+        variant="primary"
+        data-testid="popover-open-main-add"
+        icon={<ExternalLink size={12} />}
+        onClick={onOpenMainToAdd}
+      >
+        {t("aiOverview:popover.openMainAddBtn")}
+      </MoteHaloButton>
+    </div>
+  );
+};
+
 export const FallbackFloatingProjectionBody: React.FC<{
   readonly projection: AccountProjection;
   readonly privacy: boolean;
@@ -54,7 +89,7 @@ export const FallbackFloatingProjectionBody: React.FC<{
               data-testid="popover-active-refresh-spinner"
               className="inline-flex shrink-0 items-center"
             >
-              <Loader2 size={12} className="animate-spin" style={{ color: "var(--motehalo-accent)" }} />
+              <Loader2 size={12} className="animate-spin" style={{ color: "var(--motehalo-accent-text)" }} />
             </span>
           )}
         </div>
@@ -84,7 +119,7 @@ export const FallbackFloatingProjectionBody: React.FC<{
                 />
               </div>
               {c.resetHint && (
-                <div className="truncate font-mono text-[9px]" style={{ color: "var(--motehalo-text-tertiary)" }}>
+                <div className="truncate font-sans text-[10px] leading-[14px] tabular-nums" style={{ color: "var(--motehalo-text-tertiary)" }}>
                   {c.resetHint}
                 </div>
               )}
@@ -117,11 +152,11 @@ export const PopoverRecommendedSection: React.FC<{
         style={{ backgroundColor: "var(--motehalo-accent-soft)", border: "1px solid var(--motehalo-accent-ring, var(--motehalo-accent))" }}
       >
         <div className="min-w-0 flex-1">
-          <div className="flex items-center gap-1.5 text-[10px] font-semibold" style={{ color: "var(--motehalo-accent)" }}>
+          <div className="flex items-center gap-1.5 text-[10px] font-semibold" style={{ color: "var(--motehalo-accent-text)" }}>
             <Sparkles size={10} />
             <span>{t("aiOverview:popover.recommendedSwitch")}</span>
             {filterScoped && (
-              <span className="rounded px-1 py-[1px] text-[9px] font-medium" style={{ backgroundColor: "var(--motehalo-surface)", color: "var(--motehalo-accent)" }}>
+              <span className="rounded px-1 py-[1px] text-[9px] font-medium" style={{ backgroundColor: "var(--motehalo-surface)", color: "var(--motehalo-accent-text)" }}>
                 {t("aiOverview:popover.scopedBadge")}
               </span>
             )}
@@ -174,7 +209,7 @@ export const PopoverAccountRowsSection: React.FC<{
       <span className="inline-flex items-center gap-1">
         <span>{t("aiOverview:popover.clickToSwitch")}</span>
         {filterScoped && (
-          <span className="rounded px-1 py-[0.5px] text-[9.5px]" style={{ backgroundColor: "var(--motehalo-accent-soft)", color: "var(--motehalo-accent)" }}>
+          <span className="rounded px-1 py-[0.5px] text-[9.5px]" style={{ backgroundColor: "var(--motehalo-accent-soft)", color: "var(--motehalo-accent-text)" }}>
             {t("aiOverview:popover.filteredBadge")}
           </span>
         )}
@@ -220,7 +255,7 @@ export const PopoverAccountRowsSection: React.FC<{
                   {row.plan && <MoteHaloBadge tone={planBadgeTone(row.plan)}>{row.plan}</MoteHaloBadge>}
                   {rowRefreshing && (
                     <span role="status" title={t("aiOverview:popover.refreshingQuota")} aria-label={t("aiOverview:popover.refreshingQuota")} data-testid={`popover-account-refreshing-${row.id}`} className="inline-flex shrink-0 items-center">
-                      <Loader2 size={11} className="animate-spin" style={{ color: "var(--motehalo-accent)" }} />
+                      <Loader2 size={11} className="animate-spin" style={{ color: "var(--motehalo-accent-text)" }} />
                     </span>
                   )}
                 </div>

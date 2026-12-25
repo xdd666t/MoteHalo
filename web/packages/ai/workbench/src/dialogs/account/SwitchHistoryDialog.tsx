@@ -81,7 +81,7 @@ export const SwitchHistoryDialog: React.FC<SwitchHistoryDialogProps> = ({
               className="h-6 rounded-full px-2.5 text-[11px] font-medium cursor-pointer transition-colors"
               style={{
                 backgroundColor: filter === p ? "var(--motehalo-accent-soft)" : "var(--motehalo-surface-subtle)",
-                color: filter === p ? "var(--motehalo-accent)" : "var(--motehalo-text-secondary)",
+                color: filter === p ? "var(--motehalo-accent-text)" : "var(--motehalo-text-secondary)",
               }}
             >
               {p === "all" ? t("aiWorkbench:switchHistory.allPlatforms") : (getAIPlatformPlugin(p)?.displayName ?? p)}

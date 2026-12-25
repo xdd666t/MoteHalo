@@ -1,12 +1,15 @@
 package t3code
 
 import (
+	"context"
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"motehalo/backend/internal/ai/spi"
+	"motehalo/backend/internal/core/i18n"
 )
 
 func TestT3CodeShadowAuthPreservesExtraKeysAndCacheKey(t *testing.T) {
@@ -62,5 +65,36 @@ func TestT3CodeRPCContractsHaveConcreteResponseTypes(t *testing.T) {
 		if s.RespTS == "" || s.RespTS == "unknown" || s.RespTS == "any" {
 			t.Fatalf("RPC %s must declare a concrete RespTS, got %q", s.Method, s.RespTS)
 		}
+	}
+}
+
+func TestT3CodeUsageSummaryReturnsErrorCodeAndFollowsLocale(t *testing.T) {
+	prev := i18n.CurrentLocale()
+	t.Cleanup(func() { i18n.SetLocale(prev) })
+
+	p, _ := newTestPlugin(t, nil)
+
+	i18n.SetLocale(i18n.LocaleEnUS)
+	respEn, err := p.GetUsageSummary(context.Background(), UsageQuery{InstanceID: "__default__", RangeDays: 30})
+	if err != nil {
+		t.Fatalf("GetUsageSummary en-US failed: %v", err)
+	}
+	if respEn.ErrorCode != "no_local_usage_snapshot" {
+		t.Fatalf("expected errorCode no_local_usage_snapshot, got %q", respEn.ErrorCode)
+	}
+	if !strings.Contains(respEn.Error, "No local T3 Code usage snapshot") {
+		t.Fatalf("expected en-US error text, got %q", respEn.Error)
+	}
+
+	i18n.SetLocale(i18n.LocaleZhCN)
+	respZh, err := p.GetUsageSummary(context.Background(), UsageQuery{InstanceID: "__default__", RangeDays: 30})
+	if err != nil {
+		t.Fatalf("GetUsageSummary zh-CN failed: %v", err)
+	}
+	if respZh.ErrorCode != "no_local_usage_snapshot" {
+		t.Fatalf("expected errorCode no_local_usage_snapshot, got %q", respZh.ErrorCode)
+	}
+	if !strings.Contains(respZh.Error, "尚未检测到 T3 Code 本地用量快照") {
+		t.Fatalf("expected zh-CN error text, got %q", respZh.Error)
 	}
 }

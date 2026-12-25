@@ -30,6 +30,7 @@ import {
   FallbackFloatingProjectionBody,
   PopoverAccountRowsSection,
   PopoverRecommendedSection,
+  PopoverZeroAccountCard,
   normalizePopoverAccountKey,
 } from "./TaskbarPopoverParts";
 
@@ -43,7 +44,7 @@ function isAccountRefreshProgressKind(kind: string | undefined): boolean {
 }
 
 export const TaskbarQuickSwitcherPopover: React.FC = () => {
-  useAppLocale();
+  const locale = useAppLocale();
   const env = useAppEnvironment();
   const store = useScopedStore(() => createAIStore(env.backend));
   const { overview, loadingOverview, refreshingAll, busySwitchKey, busyRefreshKey, progress } =
@@ -108,6 +109,12 @@ export const TaskbarQuickSwitcherPopover: React.FC = () => {
     }
     setTraceTick((n) => n + 1);
   };
+
+  useEffect(() => {
+    if (typeof document !== "undefined") {
+      document.title = t("aiOverview:popover.windowTitle");
+    }
+  }, [locale]);
 
   useEffect(() => {
     void store.getState().loadOverview();
@@ -306,60 +313,71 @@ export const TaskbarQuickSwitcherPopover: React.FC = () => {
         </div>
       ) : (
         <div className="motehalo-animate-fade flex min-h-0 flex-1 flex-col gap-2.5 overflow-y-auto p-3">
-          <div
-            className="flex flex-col gap-2 rounded-[12px] p-2.5"
-            style={{ backgroundColor: "var(--motehalo-surface)", border: "1px solid var(--motehalo-border)", boxShadow: "var(--motehalo-shadow-card)" }}
-          >
-            {activeEnvelope && activePlugin?.renderTaskbarFloatingBody ? (
-              activePlugin.renderTaskbarFloatingBody({ account: activeEnvelope, privacyMode: privacy, nowMs, refreshing: activeCardRefreshing })
-            ) : activeProjection ? (
-              <FallbackFloatingProjectionBody projection={activeProjection} privacy={privacy} refreshing={activeCardRefreshing} />
-            ) : (
-              <EmptyFloatingBody label={t("aiOverview:popover.noActiveAccount", { name: activePlatformLabel })} />
-            )}
+          {quickView.totalCount === 0 && !quickView.filterScoped && !activeEnvelope && !activeProjection ? (
+            <PopoverZeroAccountCard
+              platformLabel={activePlatformLabel}
+              onOpenMainToAdd={() =>
+                void env.backend.call("ai.focusMainWindow", { platform: effectivePlatform }).catch(() => {})
+              }
+            />
+          ) : (
+            <>
+              <div
+                className="flex flex-col gap-2 rounded-[12px] p-2.5"
+                style={{ backgroundColor: "var(--motehalo-surface)", border: "1px solid var(--motehalo-border)", boxShadow: "var(--motehalo-shadow-card)" }}
+              >
+                {activeEnvelope && activePlugin?.renderTaskbarFloatingBody ? (
+                  activePlugin.renderTaskbarFloatingBody({ account: activeEnvelope, privacyMode: privacy, nowMs, refreshing: activeCardRefreshing })
+                ) : activeProjection ? (
+                  <FallbackFloatingProjectionBody projection={activeProjection} privacy={privacy} refreshing={activeCardRefreshing} />
+                ) : (
+                  <EmptyFloatingBody label={t("aiOverview:popover.noActiveAccount", { name: activePlatformLabel })} />
+                )}
 
-            {activeUsageMeta && (
-              <PlatformUsageStrip
-                platform={effectivePlatform}
-                accountId={activeUsageMeta.accountId}
-                tier={activeUsageMeta.tier}
-                summary={activeUsageSummary}
-                currency={platformUsage.currencyByPlatform[effectivePlatform] ?? platformUsage.currency}
-                fxRate={platformUsage.fxRateByPlatform[effectivePlatform] ?? platformUsage.fxRate}
-                testId={`popover-usage-strip-${effectivePlatform}-${activeUsageMeta.accountId}`}
-                onOpenUsage={() =>
-                  void openPlatformUsageWindow(env, effectivePlatform, activeUsageSummary?.accountKey || activeUsageMeta.fallbackKey)
-                }
+                {activeUsageMeta && (
+                  <PlatformUsageStrip
+                    platform={effectivePlatform}
+                    accountId={activeUsageMeta.accountId}
+                    tier={activeUsageMeta.tier}
+                    summary={activeUsageSummary}
+                    currency={platformUsage.currencyByPlatform[effectivePlatform] ?? platformUsage.currency}
+                    fxRate={platformUsage.fxRateByPlatform[effectivePlatform] ?? platformUsage.fxRate}
+                    testId={`popover-usage-strip-${effectivePlatform}-${activeUsageMeta.accountId}`}
+                    onOpenUsage={() =>
+                      void openPlatformUsageWindow(env, effectivePlatform, activeUsageSummary?.accountKey || activeUsageMeta.fallbackKey)
+                    }
+                  />
+                )}
+              </div>
+
+              <PopoverRecommendedSection
+                recInfo={quickView.recommended}
+                totalCount={quickView.totalCount}
+                filterScoped={quickView.filterScoped}
+                emptyHint={quickView.emptyRecommendationHint}
+                switchingRec={quickView.recommended ? busySwitchKey === `${effectivePlatform}:${quickView.recommended.id}` : false}
+                onSwitch={(id) => void handleSwitch(id)}
               />
-            )}
-          </div>
 
-          <PopoverRecommendedSection
-            recInfo={quickView.recommended}
-            totalCount={quickView.totalCount}
-            filterScoped={quickView.filterScoped}
-            emptyHint={quickView.emptyRecommendationHint}
-            switchingRec={quickView.recommended ? busySwitchKey === `${effectivePlatform}:${quickView.recommended.id}` : false}
-            onSwitch={(id) => void handleSwitch(id)}
-          />
+              {activePlugin?.renderPopoverLeadingEntry?.({
+                platform: effectivePlatform,
+                privacyMode: privacy,
+                nowMs,
+                onSwitched: async () => {
+                  await store.getState().loadOverview();
+                },
+              })}
 
-          {activePlugin?.renderPopoverLeadingEntry?.({
-            platform: effectivePlatform,
-            privacyMode: privacy,
-            nowMs,
-            onSwitched: async () => {
-              await store.getState().loadOverview();
-            },
-          })}
-
-          <PopoverAccountRowsSection
-            effectivePlatform={effectivePlatform}
-            accountRows={quickView.accountRows}
-            filterScoped={quickView.filterScoped}
-            busySwitchKey={busySwitchKey}
-            activeRefreshKey={activeRefreshKey}
-            onSwitch={(id) => void handleSwitch(id)}
-          />
+              <PopoverAccountRowsSection
+                effectivePlatform={effectivePlatform}
+                accountRows={quickView.accountRows}
+                filterScoped={quickView.filterScoped}
+                busySwitchKey={busySwitchKey}
+                activeRefreshKey={activeRefreshKey}
+                onSwitch={(id) => void handleSwitch(id)}
+              />
+            </>
+          )}
         </div>
       )}
     </div>

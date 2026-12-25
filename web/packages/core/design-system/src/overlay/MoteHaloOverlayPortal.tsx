@@ -170,7 +170,6 @@ export const MoteHaloOverlayPortal: React.FC<MoteHaloOverlayPortalProps> = ({
             data-overlay-rank={String(zIndex)}
             data-testid={testId}
             aria-modal={passive ? undefined : "true"}
-            aria-label={ariaLabel}
             aria-describedby={undefined}
             style={{ zIndex }}
             onOpenAutoFocus={(e) => {

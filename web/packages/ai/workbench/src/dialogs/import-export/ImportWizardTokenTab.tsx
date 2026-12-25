@@ -224,7 +224,7 @@ export const ImportWizardTokenTab: React.FC<ImportWizardTokenTabProps> = ({
         <div className="flex flex-col">
           <div className="flex items-center justify-between gap-3" data-testid="token-import-header-row">
             <span className="inline-flex min-w-0 items-center gap-1.5 text-[11px]" style={{ color: "var(--motehalo-text-secondary)" }}>
-              <Sparkles size={12} className="shrink-0" style={{ color: "var(--motehalo-accent)" }} />
+              <Sparkles size={12} className="shrink-0" style={{ color: "var(--motehalo-accent-text)" }} />
               <span className="truncate">{t("aiWorkbench:tokenImport.autoDetectHint")}</span>
             </span>
             <MoteHaloButton
@@ -253,7 +253,7 @@ export const ImportWizardTokenTab: React.FC<ImportWizardTokenTabProps> = ({
               if (!next.trim()) setPassphrase("");
             }}
             placeholder={t("aiWorkbench:tokenImport.textareaPlaceholder")}
-            className={`motehalo-focus-ring mt-2.5 w-full resize-none rounded-[11px] p-3 font-mono text-xs leading-5 outline-none transition-colors duration-150 ${
+            className={`motehalo-focus-ring mt-2.5 w-full resize-none rounded-[11px] p-3 font-mono text-xs leading-5 outline-none transition-colors duration-150 placeholder:font-sans ${
               hasCustomTab ? "h-[196px]" : "h-[236px]"
             }`}
             style={{
@@ -275,7 +275,7 @@ export const ImportWizardTokenTab: React.FC<ImportWizardTokenTabProps> = ({
               className="inline-flex shrink-0 items-center gap-1.5 text-xs font-medium"
               style={{ color: needsPassphrase ? "var(--motehalo-text-primary)" : "var(--motehalo-text-secondary)" }}
             >
-              <Lock size={13} style={{ color: needsPassphrase ? "var(--motehalo-accent)" : "var(--motehalo-text-tertiary)" }} />
+              <Lock size={13} style={{ color: needsPassphrase ? "var(--motehalo-accent-text)" : "var(--motehalo-text-tertiary)" }} />
               {t("aiWorkbench:tokenImport.passphraseLabel")}
             </span>
             <div className="relative min-w-0 flex-1">

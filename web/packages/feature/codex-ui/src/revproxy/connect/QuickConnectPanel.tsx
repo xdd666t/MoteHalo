@@ -88,7 +88,7 @@ export const QuickConnectPanel: React.FC<QuickConnectPanelProps> = ({
                 active
                   ? {
                       backgroundColor: "var(--motehalo-accent-soft)",
-                      color: "var(--motehalo-accent)",
+                      color: "var(--motehalo-accent-text)",
                       border: "1px solid color-mix(in srgb, var(--motehalo-accent) 42%, transparent)",
                     }
                   : {

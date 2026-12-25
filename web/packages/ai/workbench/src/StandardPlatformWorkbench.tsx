@@ -309,7 +309,7 @@ export const StandardPlatformWorkbench: React.FC<StandardPlatformWorkbenchProps>
         )}
       </div>
 
-      <div className="flex flex-1 min-h-0 flex-col gap-3 overflow-y-auto px-4 pb-4 pt-2.5">
+      <div className="flex flex-1 min-h-0 flex-col gap-3 overflow-y-auto px-4 pb-4 pt-3">
         <ClientSyncWarningBanner
           client={snapshot?.client}
           externalDrift={externalDrift}

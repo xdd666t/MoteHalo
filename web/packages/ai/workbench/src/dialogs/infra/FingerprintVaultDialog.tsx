@@ -288,7 +288,7 @@ export const FingerprintVaultDialog: React.FC<FingerprintVaultDialogProps> = ({
                 type="button"
                 onClick={resetForm}
                 className="cursor-pointer text-[11px] hover:underline"
-                style={{ color: "var(--motehalo-accent)" }}
+                style={{ color: "var(--motehalo-accent-text)" }}
               >
                 {t("aiWorkbench:fingerprintVault.switchToCreate")}
               </button>

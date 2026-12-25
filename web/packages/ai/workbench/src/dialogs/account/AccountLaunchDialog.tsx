@@ -348,7 +348,7 @@ const ModeOptionCard: React.FC<{
       className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-[8px]"
       style={{
         backgroundColor: "var(--motehalo-surface)",
-        color: selected ? "var(--motehalo-accent)" : "var(--motehalo-text-secondary)",
+        color: selected ? "var(--motehalo-accent-text)" : "var(--motehalo-text-secondary)",
       }}
     >
       {icon}

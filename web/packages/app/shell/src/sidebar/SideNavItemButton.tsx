@@ -59,7 +59,7 @@ export const SideNavItemButton: React.FC<SideNavItemButtonProps> = ({
     : "transparent";
 
   const labelColor = selected
-    ? "var(--motehalo-accent)"
+    ? "var(--motehalo-accent-text)"
     : active
       ? "var(--motehalo-text-primary)"
       : "var(--motehalo-text-secondary)";
@@ -117,17 +117,17 @@ export const SideNavItemButton: React.FC<SideNavItemButtonProps> = ({
           : "transform 140ms cubic-bezier(0.2, 0.8, 0.2, 1), background-color 120ms ease, border-color 120ms ease, box-shadow 120ms ease",
       }}
     >
-      {/* 左侧边缘 3.5px 品牌选中指示条 */}
+      {/* 左侧边缘内收 3.5px 品牌选中指示条（避免悬空或贴边裁切） */}
       <span
         aria-hidden="true"
+        data-testid={`sidebar-active-indicator-${item.routeId}`}
         style={{
           position: "absolute",
-          left: "-1px",
+          left: "3px",
           top: `${indicatorInset}px`,
           bottom: `${indicatorInset}px`,
           width: `${SideNavPixelSpec.selectedIndicatorWidth}px`,
-          borderTopRightRadius: `${SideNavPixelSpec.indicatorRadius}px`,
-          borderBottomRightRadius: `${SideNavPixelSpec.indicatorRadius}px`,
+          borderRadius: `${SideNavPixelSpec.indicatorRadius}px`,
           backgroundColor: selected ? "var(--motehalo-accent)" : "transparent",
           transition: "background-color 140ms ease",
           pointerEvents: "none",

@@ -67,7 +67,7 @@ export const SettingsGeneralTab: React.FC<SettingsGeneralTabProps> = ({
         style={{ backgroundColor: "var(--motehalo-accent-soft)", border: "1px solid var(--motehalo-border)" }}
       >
         <div className="flex items-start gap-2">
-          <SlidersHorizontal size={14} className="mt-0.5 shrink-0" style={{ color: "var(--motehalo-accent)" }} />
+          <SlidersHorizontal size={14} className="mt-0.5 shrink-0" style={{ color: "var(--motehalo-accent-text)" }} />
           <div>
             <div className="text-xs font-semibold" style={{ color: "var(--motehalo-text-primary)" }}>
               {t("aiWorkbench:aiHubSettings.strategyBannerTitle")}
@@ -188,7 +188,7 @@ export const SettingsCheckinTab: React.FC<SettingsCheckinTabProps> = ({
             className="h-7 rounded-full px-3 text-xs font-medium cursor-pointer transition-colors"
             style={{
               backgroundColor: checkinPlatform === p.id ? "var(--motehalo-accent-soft)" : "var(--motehalo-surface-subtle)",
-              color: checkinPlatform === p.id ? "var(--motehalo-accent)" : "var(--motehalo-text-secondary)",
+              color: checkinPlatform === p.id ? "var(--motehalo-accent-text)" : "var(--motehalo-text-secondary)",
               border: checkinPlatform === p.id ? "1px solid var(--motehalo-accent)" : "1px solid var(--motehalo-border)",
             }}
           >

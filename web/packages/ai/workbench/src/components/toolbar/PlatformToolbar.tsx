@@ -129,61 +129,70 @@ export const PlatformToolbar: React.FC<PlatformToolbarProps> = ({
         boxShadow: "var(--motehalo-shadow-card)",
       }}
     >
-      {/* 最左侧：账号 / 多开 / 守护 子页签 + 账号搜索框 + 可选平台专属左扩展 */}
-      <div className="flex max-w-full flex-wrap items-center gap-2" data-testid="aihub-toolbar-left">
+      {/* 最左侧：账号 / 多开 / 守护 子页签 + 弹性账号搜索框 + 可选平台专属左扩展 */}
+      <div className="flex min-w-0 max-w-full flex-auto flex-wrap items-center gap-2" data-testid="aihub-toolbar-left">
         <PlatformSubTabs context={subTabContext} />
         {subTabContext.activeSubTab === "accounts" && (
-          <ToolbarSearchInput value={searchQuery} onChange={onSearchChange} />
+          <ToolbarSearchInput
+            value={searchQuery}
+            onChange={onSearchChange}
+            className="w-[200px] xl:w-[220px] min-w-[200px] max-w-[360px] flex-1"
+          />
         )}
         {leftExtra}
       </div>
 
-      {/* 右侧功能区：平台快捷动作 + 区域渠道筛选 + 配置（筛选/排序）+ 隐私/刷新 + 导入 + 更多 */}
-      <div className="ml-auto flex max-w-full flex-wrap items-center justify-end gap-1.5">
-        {rightExtra}
+      {/* 右侧功能区：窄窗换行时左侧功能按钮紧凑聚合靠左、右侧操作组成组贴右，消除中间断层 */}
+      <div className="flex w-full flex-wrap items-center gap-1.5 xl:ml-auto xl:w-auto xl:justify-end">
+        <div
+          className="flex min-w-0 flex-wrap items-center gap-1.5"
+          data-testid="aihub-toolbar-secondary-left"
+        >
+          {rightExtra}
 
-        {afterFilterExtra}
+          {afterFilterExtra}
 
-        {showFilterPopover && filterConfig && (
-          <AccountFilterPopover
-            activePlatform={platform}
-            groups={filterConfig.groups}
-            allTags={filterConfig.allTags}
-            availableTiers={filterConfig.availableTiers}
-            healthCounts={filterConfig.healthCounts}
-            tierCounts={filterConfig.tierCounts}
-            groupCounts={filterConfig.groupCounts}
-            tagCounts={filterConfig.tagCounts}
-            groupFilters={filterConfig.groupFilters}
-            tierFilters={filterConfig.tierFilters}
-            healthFilters={filterConfig.healthFilters}
-            tagFilters={filterConfig.tagFilters}
-            excludeTagFilters={filterConfig.excludeTagFilters}
-            sortBy={filterConfig.sortBy}
-            currentFirst={filterConfig.currentFirst}
-            presets={filterConfig.presets}
-            activePresetId={filterConfig.activePresetId}
-            onToggleGroup={filterConfig.onToggleGroup}
-            onToggleTier={filterConfig.onToggleTier}
-            onToggleHealth={filterConfig.onToggleHealth}
-            onToggleTag={filterConfig.onToggleTag}
-            onToggleExcludeTag={filterConfig.onToggleExcludeTag}
-            onClearGroups={filterConfig.onClearGroups}
-            onClearTiers={filterConfig.onClearTiers}
-            onClearHealth={filterConfig.onClearHealth}
-            onClearTags={filterConfig.onClearTags}
-            onSortChange={filterConfig.onSortChange}
-            onToggleCurrentFirst={filterConfig.onToggleCurrentFirst}
-            onSelectPreset={filterConfig.onSelectPreset}
-            onSavePreset={filterConfig.onSavePreset}
-            onDeletePreset={filterConfig.onDeletePreset}
-            onResetFilters={filterConfig.onResetFilters}
-            onOpenGroupManager={filterConfig.onOpenGroupManager}
-            onOpenTagManager={filterConfig.onOpenTagManager}
-          />
-        )}
+          {showFilterPopover && filterConfig && (
+            <AccountFilterPopover
+              activePlatform={platform}
+              groups={filterConfig.groups}
+              allTags={filterConfig.allTags}
+              availableTiers={filterConfig.availableTiers}
+              healthCounts={filterConfig.healthCounts}
+              tierCounts={filterConfig.tierCounts}
+              groupCounts={filterConfig.groupCounts}
+              tagCounts={filterConfig.tagCounts}
+              groupFilters={filterConfig.groupFilters}
+              tierFilters={filterConfig.tierFilters}
+              healthFilters={filterConfig.healthFilters}
+              tagFilters={filterConfig.tagFilters}
+              excludeTagFilters={filterConfig.excludeTagFilters}
+              sortBy={filterConfig.sortBy}
+              currentFirst={filterConfig.currentFirst}
+              presets={filterConfig.presets}
+              activePresetId={filterConfig.activePresetId}
+              onToggleGroup={filterConfig.onToggleGroup}
+              onToggleTier={filterConfig.onToggleTier}
+              onToggleHealth={filterConfig.onToggleHealth}
+              onToggleTag={filterConfig.onToggleTag}
+              onToggleExcludeTag={filterConfig.onToggleExcludeTag}
+              onClearGroups={filterConfig.onClearGroups}
+              onClearTiers={filterConfig.onClearTiers}
+              onClearHealth={filterConfig.onClearHealth}
+              onClearTags={filterConfig.onClearTags}
+              onSortChange={filterConfig.onSortChange}
+              onToggleCurrentFirst={filterConfig.onToggleCurrentFirst}
+              onSelectPreset={filterConfig.onSelectPreset}
+              onSavePreset={filterConfig.onSavePreset}
+              onDeletePreset={filterConfig.onDeletePreset}
+              onResetFilters={filterConfig.onResetFilters}
+              onOpenGroupManager={filterConfig.onOpenGroupManager}
+              onOpenTagManager={filterConfig.onOpenTagManager}
+            />
+          )}
+        </div>
 
-        <div className="flex shrink-0 items-center gap-1.5" data-testid="aihub-toolbar-actions">
+        <div className="ml-auto flex shrink-0 items-center gap-1.5 xl:ml-0" data-testid="aihub-toolbar-actions">
           <div className="flex shrink-0 items-center gap-1" data-testid="aihub-toolbar-utility-actions">
             <MoteHaloIconButton
               title={privacyMode ? t("aiWorkbench:toolbar.privacyOff") : t("aiWorkbench:toolbar.privacyOn")}
@@ -419,7 +428,7 @@ export const ToolbarMenuItem: React.FC<{
     {badge && (
       <span
         className="inline-flex h-4 min-w-[16px] shrink-0 items-center justify-center rounded-full px-1 font-mono text-[10px] font-semibold tabular-nums"
-        style={{ backgroundColor: "var(--motehalo-accent-soft)", color: "var(--motehalo-accent)" }}
+        style={{ backgroundColor: "var(--motehalo-accent-soft)", color: "var(--motehalo-accent-text)" }}
       >
         {badge}
       </span>

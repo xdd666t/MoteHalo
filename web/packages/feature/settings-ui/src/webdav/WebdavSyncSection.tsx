@@ -39,7 +39,7 @@ export const WebdavSyncSection: React.FC<WebdavSyncSectionProps> = ({ onRestored
       {/* 顶部标题与总开关 */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex min-w-0 items-center gap-2">
-          <Cloud size={16} style={{ color: "var(--motehalo-accent)" }} />
+          <Cloud size={16} style={{ color: "var(--motehalo-accent-text)" }} />
           <span className="text-[14px] font-semibold">{t("settings:webdav.title")}</span>
           <MoteHaloBadge tone={statusBadge.tone} dot={ctrl.enabled}>
             {statusBadge.label}
@@ -76,7 +76,7 @@ export const WebdavSyncSection: React.FC<WebdavSyncSectionProps> = ({ onRestored
               }}
             >
               <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-1 gap-y-0.5">
-                <CloudDownload size={15} style={{ color: "var(--motehalo-accent)" }} className="mr-1 shrink-0" />
+                <CloudDownload size={15} style={{ color: "var(--motehalo-accent-text)" }} className="mr-1 shrink-0" />
                 <span className="shrink-0 whitespace-nowrap">{t("settings:webdav.noticePrefix")}</span>
                 <strong className="min-w-0 max-w-[240px] truncate font-mono" title={notice.fileName}>
                   {notice.fileName}

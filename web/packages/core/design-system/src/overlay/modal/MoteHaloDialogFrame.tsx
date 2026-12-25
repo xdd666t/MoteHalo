@@ -14,6 +14,7 @@ export interface MoteHaloDialogFrameProps {
   readonly icon?: React.ReactNode;
   readonly headerExtra?: React.ReactNode;
   readonly customHeader?: React.ReactNode;
+  readonly customHeaderHasRadixTitle?: boolean;
   readonly hideHeader?: boolean;
   readonly size?: MoteHaloDialogSize;
   readonly tier?: MoteHaloOverlayTier;
@@ -47,6 +48,7 @@ export const MoteHaloDialogFrame: React.FC<MoteHaloDialogFrameProps> = ({
   icon,
   headerExtra,
   customHeader,
+  customHeaderHasRadixTitle = false,
   hideHeader = false,
   size = "md",
   tier = "modal",
@@ -88,6 +90,7 @@ export const MoteHaloDialogFrame: React.FC<MoteHaloDialogFrameProps> = ({
   const retainedBodyClassName = useRetainedValue(bodyClassName, open);
 
   const usesDefaultHeader = !retainedHeader && !retainedHideHeader;
+  const retainedCustomHasTitle = useRetainedValue(customHeaderHasRadixTitle, open);
 
   return (
     <MoteHaloOverlayPortal
@@ -99,7 +102,7 @@ export const MoteHaloDialogFrame: React.FC<MoteHaloDialogFrameProps> = ({
       dismissible={dismissible}
       closeOnBackdrop={closeOnBackdrop}
       closeOnEscape={closeOnEscape}
-      srOnlyTitle={!usesDefaultHeader}
+      srOnlyTitle={!usesDefaultHeader && !retainedCustomHasTitle}
       onKeyDown={onKeyDown}
       onKeyDownCapture={onKeyDownCapture}
       onNudgeChange={setNudging}

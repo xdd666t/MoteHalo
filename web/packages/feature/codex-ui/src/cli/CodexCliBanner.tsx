@@ -102,7 +102,7 @@ export const CodexCliBanner: React.FC<CodexCliBannerProps> = ({
       >
         <div className="flex items-center justify-between gap-2">
           <span className="flex min-w-0 items-center gap-1.5 font-medium">
-            <Loader2 size={12} className="shrink-0 animate-spin" style={{ color: "var(--motehalo-accent)" }} />
+            <Loader2 size={12} className="shrink-0 animate-spin" style={{ color: "var(--motehalo-accent-text)" }} />
             <span className="truncate">
               {cliStatus.installPhase === "downloading"
                 ? t("codex:cli.downloading", {
@@ -158,7 +158,7 @@ export const CodexCliBanner: React.FC<CodexCliBannerProps> = ({
         style={{
           backgroundColor: "var(--motehalo-warning-soft)",
           border: "1px solid var(--motehalo-border)",
-          color: "var(--motehalo-warning)",
+          color: "var(--motehalo-warning-text)",
         }}
       >
         <div className="flex min-w-0 flex-1 flex-col gap-0.5">
@@ -207,7 +207,7 @@ export const CodexCliBanner: React.FC<CodexCliBannerProps> = ({
     >
       <div className="flex min-w-0 items-center gap-2">
         {checkingCli ? (
-          <Loader2 size={13} className="shrink-0 animate-spin" style={{ color: "var(--motehalo-accent)" }} />
+          <Loader2 size={13} className="shrink-0 animate-spin" style={{ color: "var(--motehalo-accent-text)" }} />
         ) : (
           <ShieldCheck size={14} className="shrink-0" style={{ color: "var(--motehalo-success)" }} />
         )}
@@ -231,7 +231,7 @@ export const CodexCliBanner: React.FC<CodexCliBannerProps> = ({
             data-testid={`${testIdPrefix}-upgrade-cli-btn`}
             onClick={onInstallCli}
             className="inline-flex cursor-pointer items-center gap-1 font-medium underline"
-            style={{ color: "var(--motehalo-accent)" }}
+            style={{ color: "var(--motehalo-accent-text)" }}
           >
             <ArrowUpCircle size={11} />
             {t("codex:cli.upgradeTo", { version: cliStatus.latestVersion })}

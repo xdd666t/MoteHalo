@@ -59,7 +59,7 @@ export const PerfCpuRamCard: React.FC<{
           {Math.round(snap.latest.memPercent)}%
         </span>
         <span className="font-mono text-[10px] tabular-nums" style={{ color: "var(--motehalo-text-tertiary)" }}>
-          {formatMemGb(snap.latest.memUsedMb)}/{formatMemGb(snap.latest.memTotalMb)}
+          {formatMemGb(snap.latest.memUsedMb)} / {formatMemGb(snap.latest.memTotalMb)}
         </span>
       </div>
     </div>
@@ -143,7 +143,7 @@ export const PerfProcessGroupsCard: React.FC<{
               className="h-[20px] rounded-[5px] px-2 text-[10px] cursor-pointer transition-colors"
               style={{
                 backgroundColor: active ? "var(--motehalo-surface)" : "transparent",
-                color: active ? "var(--motehalo-accent)" : "var(--motehalo-text-secondary)",
+                color: active ? "var(--motehalo-accent-text)" : "var(--motehalo-text-secondary)",
                 fontWeight: active ? 600 : 500,
               }}
             >
@@ -210,23 +210,27 @@ export const PerfProcessGroupsCard: React.FC<{
                       </button>
                     </div>
                   ) : (
-                    <div className="flex items-center gap-0.5">
-                      {g.exePath && (
+                    <div className="flex w-[42px] shrink-0 items-center justify-end gap-0.5">
+                      {g.exePath ? (
                         <button type="button" title={t("systools:popover.revealExeTitle")} onClick={() => onRevealExe(g.exePath!)} className="inline-flex h-5 w-5 items-center justify-center rounded cursor-pointer transition-colors hover:bg-[var(--motehalo-surface)]" style={{ color: "var(--motehalo-text-tertiary)" }}>
                           <FolderOpen size={11} />
                         </button>
+                      ) : (
+                        <span aria-hidden="true" className="inline-flex h-5 w-5 shrink-0" />
                       )}
-                      {!g.protected && (
+                      {!g.protected ? (
                         <button
                           type="button"
                           data-testid={`perf-kill-${g.primaryPid}`}
                           title={t("systools:popover.killMainTitle", { name: g.displayName, pid: g.primaryPid })}
                           onClick={() => onRequestKillPid(g.primaryPid)}
-                          className="inline-flex h-5 w-5 items-center justify-center rounded cursor-pointer transition-colors hover:bg-[var(--motehalo-danger-soft)] hover:text-[var(--motehalo-danger)]"
+                          className="inline-flex h-5 w-5 items-center justify-center rounded cursor-pointer transition-colors hover:bg-[var(--motehalo-danger-soft)] hover:text-[var(--motehalo-danger-text)]"
                           style={{ color: "var(--motehalo-text-tertiary)" }}
                         >
                           <X size={11.5} />
                         </button>
+                      ) : (
+                        <span aria-hidden="true" className="inline-flex h-5 w-5 shrink-0" />
                       )}
                     </div>
                   )}
@@ -329,7 +333,7 @@ export const PerfPopoverFooterBar: React.FC<{
           disabled={trimBusy}
           onClick={onTrimMemory}
           className="motehalo-focus-ring inline-flex items-center justify-center gap-1 rounded-[8px] text-[11px] font-semibold cursor-pointer transition-opacity hover:opacity-90"
-          style={{ backgroundColor: "var(--motehalo-accent-soft)", border: "1px solid var(--motehalo-accent-ring, var(--motehalo-accent))", color: "var(--motehalo-accent)" }}
+          style={{ backgroundColor: "var(--motehalo-accent-soft)", border: "1px solid var(--motehalo-accent-ring, var(--motehalo-accent))", color: "var(--motehalo-accent-text)" }}
         >
           {trimBusy ? <Loader2 size={11.5} className="animate-spin" /> : <Sparkles size={11.5} />}
           <span>{t("systools:popover.trimMemory")}</span>

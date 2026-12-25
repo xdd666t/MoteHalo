@@ -140,7 +140,7 @@ export const CodexDegradeFloatingPill: React.FC = () => {
                   </span>
                   <span
                     className="rounded-full px-1.5 py-[1px] font-mono text-[9.5px] font-semibold tabular-nums"
-                    style={{ backgroundColor: "var(--motehalo-accent-soft)", color: "var(--motehalo-accent)" }}
+                    style={{ backgroundColor: "var(--motehalo-accent-soft)", color: "var(--motehalo-accent-text)" }}
                   >
                     {pct}%
                   </span>

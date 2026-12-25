@@ -185,8 +185,10 @@ export function resolvePlatformQuickView(
   const activeProj = card.accounts.find((a) => a.id === activeId);
   const activeScore = activeProj?.score ?? -1;
 
-  // 在筛选范围内挑选最优推荐备号（优先高于当前号得分的可用健康号）
-  const candidates = scoped.filter((a) => a.id !== activeId && a.canSwitch && a.health !== "abnormal");
+  // 在筛选范围内挑选最优推荐备号（优先高于当前号得分、允许自动切号且健康的账号）
+  const isEligibleCandidate = (a: (typeof card.accounts)[number]) =>
+    a.id !== activeId && a.canSwitch && a.eligibleForAuto !== false && a.health !== "abnormal";
+  const candidates = scoped.filter(isEligibleCandidate);
   const sortedCandidates = [...candidates].sort((a, b) => b.score - a.score);
   const best = sortedCandidates[0];
   let recommended: UnifiedRecommendedAccount | null = null;
@@ -197,7 +199,11 @@ export function resolvePlatformQuickView(
       tier: best.planLabel,
       reason: best.recommendReason || best.primaryMetric || t("aiSdk:quickView.defaultReason"),
     };
-  } else if (!filterScoped && card.summary.recommended && card.summary.recommended.id !== activeId) {
+  } else if (
+    !filterScoped &&
+    card.summary.recommended &&
+    isEligibleCandidate(card.summary.recommended)
+  ) {
     const rec = card.summary.recommended;
     recommended = {
       id: rec.id,

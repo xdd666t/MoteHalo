@@ -149,7 +149,7 @@ export const ProxyProfileEditorForm: React.FC<ProxyProfileEditorFormProps> = ({
         {form.editingId ? t("aiWorkbench:proxyPool.formEditTitle") : t("aiWorkbench:proxyPool.formCreateTitle")}
       </span>
       {form.editingId && (
-        <button type="button" onClick={onReset} className="cursor-pointer text-[11px] hover:underline" style={{ color: "var(--motehalo-accent)" }}>
+        <button type="button" onClick={onReset} className="cursor-pointer text-[11px] hover:underline" style={{ color: "var(--motehalo-accent-text)" }}>
           {t("aiWorkbench:proxyPool.switchToCreate")}
         </button>
       )}

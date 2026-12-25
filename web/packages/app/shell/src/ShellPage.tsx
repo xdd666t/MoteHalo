@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from "react";
+import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import {
   Moon,
   PanelLeftClose,
@@ -142,6 +142,16 @@ const ShellPageContent: React.FC<{
   );
   const [resizingSidebar, setResizingSidebar] = useState(false);
   const dragDepthRef = useRef(0);
+  const mainRef = useRef<HTMLElement>(null);
+
+  useLayoutEffect(() => {
+    const active = typeof document !== "undefined" ? document.activeElement : null;
+    if (!(active instanceof HTMLElement) || !mainRef.current?.contains(active)) return;
+    const pane = active.closest("[data-route-pane]");
+    if (pane instanceof HTMLElement && pane.getAttribute("data-route-active") !== "true") {
+      active.blur();
+    }
+  }, [activeRoute]);
 
   useEffect(() => {
     const onResize = () => setViewportWidth(window.innerWidth);
@@ -399,21 +409,6 @@ const ShellPageContent: React.FC<{
               >
                 {activeRouteMeta.label}
               </span>
-              {activeRoute === MainRouteIds.settings && (
-                <span
-                  data-testid="topbar-settings-version"
-                  className="shrink-0 rounded-full px-2 py-0.5 font-mono text-[10.5px] font-medium"
-                  style={{
-                    backgroundColor: "var(--motehalo-surface-subtle)",
-                    color: "var(--motehalo-text-tertiary)",
-                  }}
-                >
-                  {(() => {
-                    const cleanVer = appVersion.trim().replace(/^[vV]/, "");
-                    return cleanVer ? `v${cleanVer}` : "—";
-                  })()}
-                </span>
-              )}
             </div>
 
             <div
@@ -467,13 +462,16 @@ const ShellPageContent: React.FC<{
           <LegacyHostBanner />
 
           {/* 主工作区（Keep-Alive 零闪烁切换，100% 独立纵滚） */}
-          <main className="relative min-h-0 min-w-0 flex-1 overflow-hidden select-text">
+          <main ref={mainRef} className="relative min-h-0 min-w-0 flex-1 overflow-hidden select-text">
             {visitedRoutes.map((routeId) => {
               const visible = routeId === activeRoute;
               const routeMeta = getDefaultRouteMeta(routeId);
               return (
                 <div
                   key={routeId}
+                  data-route-pane={routeId}
+                  data-route-active={visible ? "true" : "false"}
+                  inert={!visible || undefined}
                   style={{ display: visible ? "block" : "none" }}
                   className="h-full w-full overflow-y-auto"
                 >

@@ -44,7 +44,7 @@ export const AntigravitySmartRefreshCard: React.FC<AntigravitySmartRefreshCardPr
     >
       <div className="flex items-center justify-between gap-3">
         <div className="flex items-start gap-2">
-          <Gauge size={14} className="mt-0.5 shrink-0" style={{ color: "var(--motehalo-accent)" }} />
+          <Gauge size={14} className="mt-0.5 shrink-0" style={{ color: "var(--motehalo-accent-text)" }} />
           <div>
             <div className="text-xs font-semibold" style={{ color: "var(--motehalo-text-primary)" }}>
               {t("antigravity:smartRefresh.title")}
@@ -96,7 +96,7 @@ export const AntigravitySmartRefreshCard: React.FC<AntigravitySmartRefreshCardPr
                   className={`motehalo-focus-ring h-6 rounded-full px-2.5 text-[11px] font-medium transition-colors ${disabled ? "cursor-not-allowed opacity-60" : "cursor-pointer"}`}
                   style={{
                     backgroundColor: value.profile === opt.id ? "var(--motehalo-accent-soft)" : "transparent",
-                    color: value.profile === opt.id ? "var(--motehalo-accent)" : "var(--motehalo-text-secondary)",
+                    color: value.profile === opt.id ? "var(--motehalo-accent-text)" : "var(--motehalo-text-secondary)",
                   }}
                 >
                   {opt.label}

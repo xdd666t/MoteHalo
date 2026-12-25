@@ -162,10 +162,10 @@ export const AntigravityAccountCard: React.FC<{
                 </div>
                 <MoteHaloProgressBar percent={pct} tone={tone} height={4} />
                 <div
-                  className="flex items-center gap-1 truncate font-mono text-[10px] leading-[14px] tabular-nums"
+                  className="flex items-center gap-1 truncate font-sans text-[10.5px] leading-[15px] tabular-nums"
                   style={{
                     color: effective.expiredReset
-                      ? "var(--motehalo-success)"
+                      ? "var(--motehalo-success-text)"
                       : "var(--motehalo-text-tertiary)",
                   }}
                 >

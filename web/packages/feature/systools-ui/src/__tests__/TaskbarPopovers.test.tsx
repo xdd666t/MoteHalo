@@ -223,6 +223,10 @@ describe("taskbar net & perf popovers", () => {
       await waitFor(() => expect(screen.getByTestId("perf-per-core-bars")).toBeTruthy());
       expect(screen.getByTestId("perf-proc-chrome")).toBeTruthy();
       expect(screen.queryByTestId("perf-kill-1020")).toBeNull();
+      expect(document.title).toBe("MoteHalo · 性能与进程");
+      expect(screen.getByTestId("taskbar-perf-popover").textContent).toContain(" / ");
+      const protectedRow = screen.getByTestId("perf-proc-explorer");
+      expect(protectedRow.querySelectorAll('[aria-hidden="true"]').length).toBeGreaterThanOrEqual(1);
 
       fireEvent.click(screen.getByTestId("perf-sort-cpu"));
       await waitFor(() =>

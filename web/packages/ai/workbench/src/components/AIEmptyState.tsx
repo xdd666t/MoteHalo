@@ -2,7 +2,7 @@ import React from "react";
 import { FolderInput, Globe, Upload } from "lucide-react";
 import { MoteHaloButton } from "@motehalo/core-design-system";
 import { t, useAppLocale } from "@motehalo/core-i18n";
-import { getAIPlatformPlugin, getAllAIPlatformPlugins } from "@motehalo/ai-sdk";
+import { getAIPlatformPlugin } from "@motehalo/ai-sdk";
 
 export interface AIEmptyStateProps {
   readonly singlePlatform: string | null;
@@ -25,11 +25,6 @@ export const AIEmptyState: React.FC<AIEmptyStateProps> = ({
 }) => {
   useAppLocale();
   const singleLabel = singlePlatform ? (getAIPlatformPlugin(singlePlatform)?.displayName ?? singlePlatform) : "";
-  const registeredNames = getAllAIPlatformPlugins()
-    .map((p) => p.displayName)
-    .filter(Boolean)
-    .join(" / ");
-  const platformSummary = registeredNames ? ` ${registeredNames} ` : t("aiWorkbench:empty.multiPlatformsFallback");
 
   return (
     <div
@@ -44,10 +39,12 @@ export const AIEmptyState: React.FC<AIEmptyStateProps> = ({
             ? t("aiWorkbench:empty.noPlatformAccountTitle", { name: singleLabel })
             : t("aiWorkbench:empty.noAnyAccountTitle")}
       </div>
-      <p className="max-w-[420px] text-xs leading-5" style={{ color: "var(--motehalo-text-tertiary)" }}>
+      <p className="max-w-[440px] text-xs leading-5" style={{ color: "var(--motehalo-text-tertiary)" }}>
         {hasActiveFilter
           ? t("aiWorkbench:empty.noMatchDesc")
-          : t("aiWorkbench:empty.emptyDesc", { platforms: platformSummary })}
+          : singlePlatform
+            ? t("aiWorkbench:empty.emptyDescPlatform", { name: singleLabel })
+            : t("aiWorkbench:empty.emptyDesc")}
       </p>
       <div className="flex flex-wrap items-center justify-center gap-2 pt-1">
         {hasActiveFilter ? (
@@ -56,14 +53,19 @@ export const AIEmptyState: React.FC<AIEmptyStateProps> = ({
           </MoteHaloButton>
         ) : (
           <>
-            <MoteHaloButton variant="primary" icon={<Upload size={14} />} onClick={() => onOpenImportFile(defaultPlatform)}>
-              {t("aiWorkbench:empty.importBackupBtn")}
-            </MoteHaloButton>
-            <MoteHaloButton variant="secondary" icon={<FolderInput size={14} />} onClick={onImportLocal}>
+            <MoteHaloButton variant="primary" icon={<FolderInput size={14} />} onClick={onImportLocal}>
               {singlePlatform ? t("aiWorkbench:empty.importLocalPlatform", { name: singleLabel }) : t("aiWorkbench:empty.importLocalAll")}
             </MoteHaloButton>
-            <MoteHaloButton variant="ghost" icon={<Globe size={14} />} onClick={() => onOpenImportOAuth(defaultPlatform)}>
+            <MoteHaloButton variant="secondary" icon={<Globe size={14} />} onClick={() => onOpenImportOAuth(defaultPlatform)}>
               {t("aiWorkbench:empty.oauthLogin")}
+            </MoteHaloButton>
+            <MoteHaloButton
+              variant="secondary"
+              icon={<Upload size={14} />}
+              title={t("aiWorkbench:empty.importBackupTitle")}
+              onClick={() => onOpenImportFile(defaultPlatform)}
+            >
+              {t("aiWorkbench:empty.importBackupBtn")}
             </MoteHaloButton>
           </>
         )}

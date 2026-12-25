@@ -9,6 +9,7 @@ export interface AccountCardAlertBannerProps {
   readonly message: string;
   readonly detail?: string;
   readonly variant?: "alert" | "banned";
+  readonly tone?: "danger" | "warning";
   readonly actions?: React.ReactNode;
   readonly testId?: string;
   readonly onOpenRiskTimeline?: () => void;
@@ -21,6 +22,7 @@ export const AccountCardAlertBanner: React.FC<AccountCardAlertBannerProps> = ({
   message,
   detail,
   variant = "alert",
+  tone = "danger",
   actions,
   testId,
   onOpenRiskTimeline,
@@ -29,17 +31,20 @@ export const AccountCardAlertBanner: React.FC<AccountCardAlertBannerProps> = ({
   const cardCtx = React.useContext(CardSelectionContext);
   const handleOpen = onOpenRiskTimeline ?? cardCtx.onOpenRiskTimeline;
   const Icon = variant === "banned" ? Ban : AlertTriangle;
+  const isWarning = variant !== "banned" && tone === "warning";
+  const fgColor = isWarning ? "var(--motehalo-warning-text)" : "var(--motehalo-danger-text)";
+  const bgColor = isWarning ? "var(--motehalo-warning-soft)" : "var(--motehalo-danger-soft)";
   const tooltipDetail = detail && detail.trim() ? detail : message;
 
   const tooltipContent = (
     <div className="flex max-w-[320px] flex-col gap-1">
       <div
         className="flex items-center gap-1.5 text-[11px] font-semibold leading-4"
-        style={{ color: "var(--motehalo-danger)" }}
+        style={{ color: fgColor }}
       >
         <span
           className="h-1.5 w-1.5 shrink-0 rounded-full"
-          style={{ backgroundColor: "var(--motehalo-danger)" }}
+          style={{ backgroundColor: fgColor }}
         />
         <span>{variant === "banned" ? t("aiWorkbench:cards.bannedDetailTitle") : t("aiWorkbench:cards.riskDetailTitle")}</span>
       </div>
@@ -60,8 +65,9 @@ export const AccountCardAlertBanner: React.FC<AccountCardAlertBannerProps> = ({
   return (
     <div
       data-testid={testId}
+      data-tone={isWarning ? "warning" : "danger"}
       className="flex items-center justify-between gap-2 rounded-[9px] px-2.5 py-1.5 text-[11px]"
-      style={{ backgroundColor: "var(--motehalo-danger-soft)", color: "var(--motehalo-danger)" }}
+      style={{ backgroundColor: bgColor, color: fgColor }}
     >
       <MoteHaloTooltip
         variant="card"
@@ -85,7 +91,7 @@ export const AccountCardAlertBanner: React.FC<AccountCardAlertBannerProps> = ({
           className={`flex min-w-0 flex-1 items-center gap-1.5 truncate text-left ${
             handleOpen ? "cursor-pointer hover:underline" : "cursor-default"
           }`}
-          style={{ color: "var(--motehalo-danger)" }}
+          style={{ color: fgColor }}
         >
           <Icon size={12} className="shrink-0" />
           <span className="truncate">{message}</span>

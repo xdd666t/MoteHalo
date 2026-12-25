@@ -91,7 +91,7 @@ export const workbenchPanelsZhCN = {
     hideHistory: "收起记录",
     showHistory: "执行记录",
     createBtn: "新建唤醒任务",
-    emptyHint: "暂无 {{name}} 唤醒任务。点击右上角「新建唤醒任务」配置每日定时或重置后触发。",
+    emptyHint: "暂无 {{name}} 唤醒任务。点击「新建唤醒任务」配置每日定时或重置后触发。",
     modeOnResetBadge: "重置后触发",
     modeScheduleBadge: "定时 {{times}}",
     accountCountBadge: "{{count}} 个账号",

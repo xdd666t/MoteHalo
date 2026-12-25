@@ -182,7 +182,7 @@ describe("@motehalo/feature-grok-ui", () => {
     expect(card.textContent).toContain("通过 XAI_API_KEY 注入");
     expect(screen.queryByRole("button", { name: "刷新配额" })).toBeNull();
 
-    fireEvent.click(screen.getByRole("button", { name: "切号" }));
+    fireEvent.click(screen.getByRole("button", { name: "重写" }));
     expect(onSwitch).toHaveBeenCalledTimes(1);
   });
 });

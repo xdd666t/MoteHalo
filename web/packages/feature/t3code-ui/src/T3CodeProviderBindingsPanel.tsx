@@ -2,6 +2,7 @@ import "./locales/zh-CN";
 import React, { useCallback, useEffect, useState } from "react";
 import { Layers, Loader2, RefreshCw, Unlink } from "lucide-react";
 import { useAppEnvironment } from "@motehalo/app-desktop-ipc";
+import { getAIPlatformPlugin } from "@motehalo/ai-sdk";
 import { MoteHaloBadge, MoteHaloButton, MoteHaloDialogFrame, MoteHaloSelect, showMoteHaloToast } from "@motehalo/core-design-system";
 import { t, useAppLocale } from "@motehalo/core-i18n";
 import type {
@@ -10,11 +11,24 @@ import type {
   T3CodeUsageSummaryResponse,
 } from "./types";
 
+const KNOWN_DRIVER_LABELS: Readonly<Record<string, string>> = {
+  codex: "Codex",
+  antigravity: "Antigravity",
+};
+
+function formatDriverLabel(driver: string): string {
+  const pluginName = getAIPlatformPlugin(driver)?.displayName;
+  if (pluginName) return pluginName;
+  const normalized = driver.trim().toLowerCase();
+  if (!normalized) return driver;
+  return KNOWN_DRIVER_LABELS[normalized] ?? normalized.charAt(0).toUpperCase() + normalized.slice(1);
+}
+
 export const T3CodeProviderBindingsModal: React.FC<{
   readonly open: boolean;
   readonly onClose: () => void;
 }> = ({ open, onClose }) => {
-  useAppLocale();
+  const locale = useAppLocale();
   const env = useAppEnvironment();
   const [workspace, setWorkspace] = useState<T3CodeProviderWorkspaceView | null>(null); // @ephemeral-state: 弹窗实时加载数据
   const [usage, setUsage] = useState<T3CodeUsageSummaryResponse | null>(null); // @ephemeral-state: 弹窗只读快照
@@ -51,7 +65,7 @@ export const T3CodeProviderBindingsModal: React.FC<{
     if (open) {
       void loadData();
     }
-  }, [open, loadData]);
+  }, [open, locale, loadData]);
 
   const handleBind = async (prov: T3CodeProviderInstanceView) => {
     const accountId = selectedAccounts[prov.instanceId];
@@ -104,7 +118,11 @@ export const T3CodeProviderBindingsModal: React.FC<{
     >
       <div className="flex min-h-full flex-col gap-4">
         <div className="flex items-center justify-between gap-2 text-xs">
-          <div className="truncate font-mono" style={{ color: "var(--motehalo-text-tertiary)" }}>
+          <div
+            title={t("t3code:modal.stateDir", { dir: workspace?.stateDir || "--" })}
+            className="truncate font-mono"
+            style={{ color: "var(--motehalo-text-tertiary)" }}
+          >
             {t("t3code:modal.stateDir", { dir: workspace?.stateDir || "--" })}
           </div>
           <MoteHaloButton size="sm" variant="secondary" disabled={loading} onClick={() => void loadData()}>
@@ -122,7 +140,7 @@ export const T3CodeProviderBindingsModal: React.FC<{
               color: "var(--motehalo-text-secondary)",
             }}
           >
-            <Loader2 size={14} className="animate-spin" style={{ color: "var(--motehalo-accent)" }} />
+            <Loader2 size={14} className="animate-spin" style={{ color: "var(--motehalo-accent-text)" }} />
             <span>{t("t3code:modal.loading")}</span>
           </div>
         ) : (
@@ -132,6 +150,7 @@ export const T3CodeProviderBindingsModal: React.FC<{
           {(workspace?.providers ?? []).map((prov) => {
             const options = (workspace?.bindableAccounts ?? []).filter((a) => a.platform === prov.driver);
             const busy = busyId === prov.instanceId;
+            const driverLabel = formatDriverLabel(prov.driver);
             return (
               <div
                 key={prov.instanceId}
@@ -143,9 +162,9 @@ export const T3CodeProviderBindingsModal: React.FC<{
               >
                 <div className="flex items-center justify-between gap-2">
                   <div className="flex items-center gap-2">
-                    <Layers size={14} style={{ color: "var(--motehalo-accent)" }} />
+                    <Layers size={14} style={{ color: "var(--motehalo-accent-text)" }} />
                     <span className="text-xs font-semibold">{prov.displayName}</span>
-                    <MoteHaloBadge tone="neutral">{prov.driver}</MoteHaloBadge>
+                    <MoteHaloBadge tone="neutral">{driverLabel}</MoteHaloBadge>
                     {prov.boundAccountId ? (
                       <MoteHaloBadge tone="success">{t("t3code:modal.boundBadge", { name: prov.boundAccountName || prov.boundAccountId })}</MoteHaloBadge>
                     ) : (
@@ -182,8 +201,8 @@ export const T3CodeProviderBindingsModal: React.FC<{
                   >
                     <option value="">
                       {options.length > 0
-                        ? t("t3code:modal.selectPlaceholder", { driver: prov.driver })
-                        : t("t3code:modal.addAccountFirst", { driver: prov.driver })}
+                        ? t("t3code:modal.selectPlaceholder", { driver: driverLabel })
+                        : t("t3code:modal.addAccountFirst", { driver: driverLabel })}
                     </option>
                     {options.map((acc) => (
                       <option key={acc.accountId} value={acc.accountId}>
@@ -227,7 +246,7 @@ export const T3CodeProviderBindingsModal: React.FC<{
               {usage.summary.providers.map((item, idx) => (
                 <div key={`${item.instanceId ?? idx}`} className="flex items-center justify-between font-mono text-[10px]">
                   <span>
-                    {item.displayName || item.instanceId} ({item.driver})
+                    {item.displayName || item.instanceId} ({formatDriverLabel(item.driver ?? "")})
                   </span>
                   <span>
                     {item.status || "unknown"} · {item.modelCount ?? 0} models
@@ -236,8 +255,14 @@ export const T3CodeProviderBindingsModal: React.FC<{
               ))}
             </div>
           ) : (
-            <div className="text-[11px]" style={{ color: "var(--motehalo-text-tertiary)" }}>
-              {usage?.error || t("t3code:modal.noUsageCache")}
+            <div
+              data-testid="t3code-usage-empty-hint"
+              className="text-[11px]"
+              style={{ color: "var(--motehalo-text-tertiary)" }}
+            >
+              {usage?.errorCode === "no_local_usage_snapshot"
+                ? t("t3code:modal.noLocalUsageSnapshot")
+                : usage?.error || t("t3code:modal.noUsageCache")}
             </div>
           )}
         </div>

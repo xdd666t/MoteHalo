@@ -300,7 +300,7 @@ export const ImportWizardDialog: React.FC<ImportWizardDialogProps> = ({
                     className="flex h-6 w-6 shrink-0 items-center justify-center rounded-[7px]"
                     style={{
                       backgroundColor: pPlugin?.brandSoftBg ?? "var(--motehalo-accent-soft)",
-                      color: pPlugin?.brandColorLight ?? "var(--motehalo-accent)",
+                      color: pPlugin?.brandColorLight ?? "var(--motehalo-accent-text)",
                     }}
                   >
                     <PlatformBrandIcon platformId={pid} size={13} />

@@ -222,7 +222,7 @@ const OverflowMenuItem: React.FC<{
         className="inline-flex h-4 shrink-0 items-center justify-center rounded-full px-1.5 text-[10px] font-semibold"
         style={{
           backgroundColor: badgeTone === "success" ? "var(--motehalo-success-soft)" : "var(--motehalo-accent-soft)",
-          color: badgeTone === "success" ? "var(--motehalo-success)" : "var(--motehalo-accent)",
+          color: badgeTone === "success" ? "var(--motehalo-success)" : "var(--motehalo-accent-text)",
         }}
       >
         {badge}
@@ -310,7 +310,7 @@ export const AccountCardFooter: React.FC<AccountCardFooterProps> = ({
             <Play size={11} />
           )}
         </span>
-        {t("aiWorkbench:cards.switchBtn")}
+        {isActive ? t("aiWorkbench:views.reapplyBtn") : t("aiWorkbench:cards.switchBtn")}
       </button>
       {onOpenLaunchOptions && (
         <button

@@ -334,5 +334,41 @@ describe("AccountDetailDialog refactored 4-tab fixed modal", () => {
     const badge = screen.getByTitle(longGroup);
     expect(badge.className).toContain("max-w-[140px]");
     expect(badge.className).toContain("truncate");
+
+    const tagsRow = screen.getByTestId("account-card-tags");
+    expect(tagsRow.className).toContain("justify-start");
+    expect(tagsRow.className).toContain("flex-wrap");
+    expect(tagsRow.parentElement?.className).toContain("flex-col");
+    const subtitleEl = screen.getByTitle("Demo Platform");
+    expect(subtitleEl.parentElement).toBe(tagsRow.parentElement);
+  });
+
+  it("renders high-contrast semantic warning/danger tokens on error icon and alert banner", () => {
+    render(
+      <div>
+        <AccountCardHeader
+          platform="demo"
+          title="warn@example.com"
+          subtitle="Demo"
+          copyLabel="复制"
+          errorReason="HTTP 429 cooldown"
+          errorTone="warning"
+          errorTestId="warn-err-icon"
+          badges={null}
+          onCopyIdentity={vi.fn()}
+        />
+        <AccountCardAlertBanner
+          message="HTTP 429 cooldown"
+          tone="warning"
+          testId="warn-alert-bar"
+        />
+      </div>,
+    );
+    const icon = screen.getByTestId("warn-err-icon");
+    const banner = screen.getByTestId("warn-alert-bar");
+    expect(icon.getAttribute("data-tone")).toBe("warning");
+    expect(icon.style.color).toBe("var(--motehalo-warning-text)");
+    expect(banner.getAttribute("data-tone")).toBe("warning");
+    expect(banner.style.color).toBe("var(--motehalo-warning-text)");
   });
 });

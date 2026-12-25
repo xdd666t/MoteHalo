@@ -1,9 +1,35 @@
-import React from "react";
+import React, { useCallback, useState } from "react";
 import * as ContextMenu from "@radix-ui/react-context-menu";
 import { cn } from "../../cn";
-import { MOTEHALO_OVERLAY_Z } from "../overlayStack";
+import { MOTEHALO_OVERLAY_Z, useMoteHaloEscapeLayer } from "../overlayStack";
 
-export const MoteHaloContextMenu = ContextMenu.Root;
+export const MoteHaloContextMenu: React.FC<React.ComponentPropsWithoutRef<typeof ContextMenu.Root>> = ({
+  open: controlledOpen,
+  onOpenChange: controlledOnOpenChange,
+  ...props
+}) => {
+  // @ephemeral-state: 右键菜单展开态瞬态控制，用于接入全局 LIFO Escape 栈
+  const [uncontrolledOpen, setUncontrolledOpen] = useState(false);
+  const isOpen = controlledOpen !== undefined ? controlledOpen : uncontrolledOpen;
+
+  const setOpenState = useCallback(
+    (next: boolean) => {
+      if (controlledOpen === undefined) {
+        setUncontrolledOpen(next);
+      }
+      controlledOnOpenChange?.(next);
+    },
+    [controlledOpen, controlledOnOpenChange],
+  );
+
+  // 抢先在全局捕获阶段 LIFO Escape 栈登记，保证弹窗内按 1 次 Esc 仅收起右键菜单
+  useMoteHaloEscapeLayer(isOpen, () => {
+    setOpenState(false);
+  });
+
+  return <ContextMenu.Root open={isOpen} onOpenChange={setOpenState} {...props} />;
+};
+
 export const MoteHaloContextMenuTrigger = ContextMenu.Trigger;
 export const MoteHaloContextMenuGroup = ContextMenu.Group;
 
@@ -15,11 +41,16 @@ export interface MoteHaloContextMenuContentProps
 export const MoteHaloContextMenuContent = React.forwardRef<
   React.ComponentRef<typeof ContextMenu.Content>,
   MoteHaloContextMenuContentProps
->(({ className, style, collisionPadding = 8, insideModal = false, ...props }, ref) => (
+>(({ className, style, collisionPadding = 8, insideModal = false, onEscapeKeyDown, ...props }, ref) => (
   <ContextMenu.Portal>
     <ContextMenu.Content
       ref={ref}
       collisionPadding={collisionPadding}
+      onEscapeKeyDown={(e) => {
+        onEscapeKeyDown?.(e);
+        // 由全局 LIFO MoteHaloEscapeStack 统一接管，防止与外层弹窗双重触发
+        e.preventDefault();
+      }}
       className={cn(
         "motehalo-popover-surface flex min-w-[168px] flex-col gap-0.5 rounded-[12px] p-1.5 outline-none",
         insideModal ? MOTEHALO_OVERLAY_Z.modalPopover : MOTEHALO_OVERLAY_Z.popover,

@@ -69,6 +69,7 @@ export const t3codeZhCN = {
     offlineCache: "离线缓存",
     usageSummary: "已探测 {{providers}} 个 Provider · 共 {{models}} 个可用模型",
     noUsageCache: "暂无本地 T3 Code 用量缓存",
+    noLocalUsageSnapshot: "尚未检测到 T3 Code 本地用量快照，请先启动 T3 Code 并绑定 Provider",
   },
 } as const;
 

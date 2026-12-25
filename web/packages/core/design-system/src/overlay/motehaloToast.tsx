@@ -122,7 +122,7 @@ export const MoteHaloToaster: React.FC = () => {
           cancelButton:
             "!bg-[var(--motehalo-surface-subtle)] !text-[var(--motehalo-text-secondary)] !rounded-[7px]",
           closeButton:
-            "!bg-[var(--motehalo-surface)] !border-[var(--motehalo-border)] !text-[var(--motehalo-text-secondary)] hover:!text-[var(--motehalo-text-primary)]",
+            "!border-0 !bg-transparent !text-[var(--motehalo-text-tertiary)] hover:!bg-[var(--motehalo-surface-hover)] hover:!text-[var(--motehalo-text-primary)]",
         },
       }}
     />

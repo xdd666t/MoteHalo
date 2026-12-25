@@ -561,7 +561,7 @@ func BuildStandardSummary(platformID string, accs []spi.StoredAccount, activeID 
 		if a.ID == activeID {
 			cp := p
 			sum.ActiveAccount = &cp
-		} else if p.CanSwitch && p.Health != "abnormal" {
+		} else if p.CanSwitch && p.EligibleForAuto && p.Health != "abnormal" {
 			if bestRec == nil || p.Score > bestRec.Score {
 				cp := p
 				bestRec = &cp

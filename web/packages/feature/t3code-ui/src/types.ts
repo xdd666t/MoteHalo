@@ -80,4 +80,5 @@ export interface T3CodeUsageSummaryResponse {
     }[];
   };
   readonly error?: string;
+  readonly errorCode?: string;
 }

@@ -7,7 +7,7 @@ type DeepString<T> = {
 export const freebiesEnUS: DeepString<typeof freebiesZhCN> = {
   manifest: {
     label: "Freebies Radar",
-    shortLabel: "Freebies",
+    shortLabel: "Freebies Radar",
     description: "Aggregates built-in AI platform protocol check-ins, public free LLM quota radar, and an encrypted local free API key vault",
     category: "Freebies Radar",
     cmdOverviewLabel: "Freebies Radar: Today's Check-in Overview",
@@ -85,7 +85,7 @@ export const freebiesEnUS: DeepString<typeof freebiesZhCN> = {
   overview: {
     reportTitle: "Today's AI Platform Check-in Report",
     reportProgress: "{{date}} · {{done}} / {{total}} completed",
-    reportDesc: "Aggregates only built-in AI platforms with documented check-in protocols (e.g. WorkBuddy, Trae CN, Qoder CN) — direct and zero browser automation risk",
+    reportDesc: "Aggregates built-in AI platforms with documented check-in protocols (WorkBuddy, Trae CN, Qoder CN) — direct connection, no browser emulation.",
     stopBatch: "Stop check-in",
     runBatch: "Check-in Pending ({{count}})",
     radarCardTitle: "Public Freebies Pool",

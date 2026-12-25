@@ -213,7 +213,7 @@ export const PolicyProxyStudio: React.FC = () => {
                         className="line-clamp-2 w-full min-w-0 break-words rounded-[7px] px-2 py-1 text-[11px] leading-4"
                         style={{
                           backgroundColor: "var(--motehalo-danger-soft)",
-                          color: "var(--motehalo-danger)",
+                          color: "var(--motehalo-danger-text)",
                         }}
                       >
                         {p.lastError}
@@ -245,7 +245,7 @@ export const PolicyProxyStudio: React.FC = () => {
                       variant="ghost"
                       className="px-2"
                       aria-label={t("freebies:policy.deleteProxyAria", { name: p.name })}
-                      style={{ color: "var(--motehalo-danger)" }}
+                      style={{ color: "var(--motehalo-danger-text)" }}
                       onClick={() => void deleteProxy(p.id)}
                     >
                       <Trash2 size={13} />

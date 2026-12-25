@@ -26,7 +26,7 @@ export const workbenchInfraZhCN = {
     submitDecrypt: "解密并导入账号",
     submitForced: "按指定平台导入",
     submitAuto: "自动识别并导入",
-    textareaPlaceholder: "粘贴任意平台 Token / 账号 JSON，或 MoteHalo 加密授权文本（支持批量粘贴，自动识别平台）...",
+    textareaPlaceholder: "粘贴任意平台 Token / 账号 JSON 或加密授权文本（支持批量识别导入）...",
     passphraseLabel: "加密主密码",
     passphrasePlaceholderActive: "已识别加密授权，请输入导出时设置的主密码解密",
     passphrasePlaceholderIdle: "仅 MoteHalo 加密授权文本需要（普通 Token 可留空）",

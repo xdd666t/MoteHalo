@@ -17,7 +17,7 @@ import { OverviewStudio } from "./studios/OverviewStudio";
 import { PolicyProxyStudio } from "./studios/PolicyProxyStudio";
 import { RadarStudio } from "./studios/RadarStudio";
 import { VaultStudio } from "./studios/VaultStudio";
-import type { FreebiesToolId, OfferItem } from "./types";
+import { formatCnyValue, type FreebiesToolId, type OfferItem } from "./types";
 
 const VALID_TOOLS = new Set<FreebiesToolId>(["overview", "radar", "vault", "policy"]);
 
@@ -78,6 +78,22 @@ const FreebiesWorkbenchInner: React.FC = () => {
     setTool("vault");
   };
 
+  const summaryText = overview
+    ? t("freebies:page.summaryText", {
+        done: overview.doneAllToday,
+        total: overview.totalAllAccounts,
+        offers: overview.activeOffersCount,
+        value: formatCnyValue(overview.totalCnyValue),
+      })
+    : t("freebies:page.summaryFallback");
+
+  const getBadgeCount = (id: FreebiesToolId): number => {
+    if (id === "overview" && (overview?.pendingAllToday ?? 0) > 0) return overview?.pendingAllToday ?? 0;
+    if (id === "radar" && (overview?.newOffersCount ?? 0) > 0) return overview?.newOffersCount ?? 0;
+    if (id === "vault" && (overview?.vaultExpiringCount ?? 0) > 0) return overview?.vaultExpiringCount ?? 0;
+    return 0;
+  };
+
   return (
     <SplitWorkbenchLayout
       sidebarWidthClass="w-[200px]"
@@ -92,28 +108,49 @@ const FreebiesWorkbenchInner: React.FC = () => {
           <span
             className="min-w-0 truncate text-right text-[11px] whitespace-nowrap"
             style={{ color: "var(--motehalo-text-tertiary)" }}
-            title={
-              overview
-                ? t("freebies:page.summaryText", {
-                    done: overview.doneAllToday,
-                    total: overview.totalAllAccounts,
-                    offers: overview.activeOffersCount,
-                    value: overview.totalCnyValue,
-                  })
-                : t("freebies:page.summaryFallback")
-            }
+            title={summaryText}
           >
-            {overview
-              ? t("freebies:page.summaryText", {
-                  done: overview.doneAllToday,
-                  total: overview.totalAllAccounts,
-                  offers: overview.activeOffersCount,
-                  value: overview.totalCnyValue,
-                })
-              : t("freebies:page.summaryFallback")}
+            {summaryText}
           </span>
         </>
       }
+      mobileNav={TOOL_GROUPS.flatMap((g) => g.items).map((item) => {
+        const active = tool === item.id;
+        const badgeCount = getBadgeCount(item.id);
+        return (
+          <button
+            key={item.id}
+            type="button"
+            data-testid={`freebies-mobile-item-${item.id}`}
+            onClick={() => setTool(item.id)}
+            className="motehalo-focus-ring inline-flex h-7 shrink-0 items-center gap-1.5 rounded-[8px] px-2.5 text-xs font-medium whitespace-nowrap cursor-pointer transition-colors"
+            style={{
+              backgroundColor: active ? "var(--motehalo-accent-soft)" : "transparent",
+              color: active ? "var(--motehalo-accent-text)" : "var(--motehalo-text-secondary)",
+            }}
+          >
+            <span className="shrink-0">{item.icon}</span>
+            <span>{t(item.labelKey)}</span>
+            {badgeCount > 0 && (
+              <span
+                className="inline-flex h-4 min-w-[16px] shrink-0 items-center justify-center rounded-full px-1 font-mono text-[10px] font-semibold"
+                style={{
+                  backgroundColor:
+                    item.id === "vault"
+                      ? "var(--motehalo-warning-soft)"
+                      : "var(--motehalo-accent-soft-strong)",
+                  color:
+                    item.id === "vault"
+                      ? "var(--motehalo-warning-text)"
+                      : "var(--motehalo-accent-text)",
+                }}
+              >
+                {badgeCount}
+              </span>
+            )}
+          </button>
+        );
+      })}
       sidebar={
         <div className="flex flex-col gap-3.5 p-2.5">
           {TOOL_GROUPS.map((group) => (
@@ -126,14 +163,7 @@ const FreebiesWorkbenchInner: React.FC = () => {
               </span>
               {group.items.map((item) => {
                 const active = tool === item.id;
-                const badgeCount =
-                  item.id === "overview" && (overview?.pendingAllToday ?? 0) > 0
-                    ? overview?.pendingAllToday ?? 0
-                    : item.id === "radar" && (overview?.newOffersCount ?? 0) > 0
-                      ? overview?.newOffersCount ?? 0
-                      : item.id === "vault" && (overview?.vaultExpiringCount ?? 0) > 0
-                        ? overview?.vaultExpiringCount ?? 0
-                        : 0;
+                const badgeCount = getBadgeCount(item.id);
                 return (
                   <button
                     key={item.id}
@@ -143,7 +173,7 @@ const FreebiesWorkbenchInner: React.FC = () => {
                     className="motehalo-focus-ring flex h-8 items-center justify-between gap-2 rounded-[9px] px-2.5 text-xs font-medium cursor-pointer transition-colors"
                     style={{
                       backgroundColor: active ? "var(--motehalo-accent-soft)" : "transparent",
-                      color: active ? "var(--motehalo-accent)" : "var(--motehalo-text-secondary)",
+                      color: active ? "var(--motehalo-accent-text)" : "var(--motehalo-text-secondary)",
                     }}
                   >
                     <span className="flex min-w-0 items-center gap-2">
@@ -160,8 +190,8 @@ const FreebiesWorkbenchInner: React.FC = () => {
                               : "var(--motehalo-accent-soft-strong)",
                           color:
                             item.id === "vault"
-                              ? "var(--motehalo-warning)"
-                              : "var(--motehalo-accent)",
+                              ? "var(--motehalo-warning-text)"
+                              : "var(--motehalo-accent-text)",
                         }}
                       >
                         {badgeCount}

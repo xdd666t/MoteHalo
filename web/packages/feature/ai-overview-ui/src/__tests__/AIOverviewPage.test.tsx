@@ -537,9 +537,24 @@ describe("AIOverviewPage (data-driven zero platform hardcode)", () => {
     );
 
     const card = await screen.findByTestId("overview-card-alpha");
+    expect(card.getAttribute("data-empty")).toBe("true");
     expect(card.textContent).toContain("未添加");
     expect(card.textContent).not.toContain("已对账");
-    expect(within(card).getByRole("button", { name: "导入 / 添加" })).toBeTruthy();
-    expect(within(card).queryByRole("button", { name: "+ 添加" })).toBeNull();
+    expect(card.textContent).not.toContain("推荐切换");
+    expect(within(card).queryByTestId("overview-restart-alpha")).toBeNull();
+    expect(within(card).getByRole("button", { name: "添加" })).toBeTruthy();
+
+    // 验证宽屏弹性搜索框（无 max-w-[440px] 封顶）与 800×680 双列网格约束
+    const searchBox = screen.getByTestId("ai-search-box");
+    expect(searchBox.className).toContain("flex-1");
+    expect(searchBox.className).toContain("max-w-none");
+    expect(searchBox.className).not.toContain("max-w-[440px]");
+    expect(searchBox.className).not.toContain("sm:flex-none");
+    expect(searchBox.className).not.toContain("xl:w-[216px]");
+    const addBtn = within(card).getByRole("button", { name: "添加" });
+    expect(addBtn.getAttribute("style")).toContain("var(--motehalo-border)");
+    expect(card.className).toContain("min-h-[176px]");
+    const grid = screen.getByTestId("aihub-dashboard-grid");
+    expect(grid.style.gridTemplateColumns).toBe("repeat(auto-fit, minmax(264px, 1fr))");
   });
 });

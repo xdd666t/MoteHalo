@@ -57,14 +57,14 @@ export const RequestRow: React.FC<{
   const isLive = r.outcome === "active";
   const statusColor =
     r.outcome === "ok"
-      ? "var(--motehalo-success)"
+      ? "var(--motehalo-success-text)"
       : isLive
-        ? "var(--motehalo-accent)"
+        ? "var(--motehalo-accent-text)"
         : r.outcome === "canceled"
           ? "var(--motehalo-text-tertiary)"
           : r.outcome === "rate_limit"
-            ? "var(--motehalo-warning)"
-            : "var(--motehalo-danger)";
+            ? "var(--motehalo-warning-text)"
+            : "var(--motehalo-danger-text)";
   const proto = transportLabel(r);
   const hitPct = r.inputTokens > 0 ? Math.round((r.cachedTokens * 100) / r.inputTokens) : 0;
   const elapsed = isLive ? Math.max(100, (nowMs ?? Date.now()) - r.timestampMs) : r.latencyMs;
@@ -84,7 +84,7 @@ export const RequestRow: React.FC<{
           className="inline-flex rounded-[5px] px-1.5 py-0.5 font-mono text-[9.5px] font-semibold"
           style={{
             backgroundColor: proto === "WS" ? "var(--motehalo-accent-soft)" : "var(--motehalo-surface-subtle)",
-            color: proto === "WS" ? "var(--motehalo-accent)" : "var(--motehalo-text-secondary)",
+            color: proto === "WS" ? "var(--motehalo-accent-text)" : "var(--motehalo-text-secondary)",
           }}
         >
           {proto}
@@ -112,7 +112,7 @@ export const RequestRow: React.FC<{
       <span className="rp-medium inline-flex items-center gap-1 font-mono text-[11px]">
         <span>{tokens(r.totalTokens)}</span>
         {hitPct >= 20 && (
-          <span className="text-[9.5px]" style={{ color: "var(--motehalo-success)" }} title={t("codex:revproxy.tabs.logs.cacheTip", { pct: hitPct })}>
+          <span className="text-[9.5px]" style={{ color: "var(--motehalo-success-text)" }} title={t("codex:revproxy.tabs.logs.cacheTip", { pct: hitPct })}>
             {hitPct}%
           </span>
         )}

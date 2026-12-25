@@ -44,9 +44,9 @@ const MiniQuotaCell: React.FC<{
   const tone = quotaTone(pct);
   const color =
     tone === "danger"
-      ? "var(--motehalo-danger)"
+      ? "var(--motehalo-danger-text)"
       : tone === "warning"
-        ? "var(--motehalo-warning)"
+        ? "var(--motehalo-warning-text)"
         : "var(--motehalo-text-primary)";
   return (
     <div
@@ -72,7 +72,7 @@ const MiniQuotaCell: React.FC<{
       </div>
       <MoteHaloProgressBar percent={pct} tone={tone} height={3} />
       <div
-        className={`flex items-center gap-0.5 truncate font-mono ${compact ? "text-[9px]" : "text-[10px]"}`}
+        className={`flex items-center gap-0.5 truncate font-sans tabular-nums ${compact ? "text-[10px] leading-[14px]" : "text-[10.5px] leading-[15px]"}`}
         style={{ color: "var(--motehalo-text-tertiary)" }}
       >
         <Clock size={compact ? 8 : 9} className="shrink-0 opacity-75" />
@@ -191,7 +191,7 @@ export const FloatingCodexBody: React.FC<{
               data-testid="popover-active-refresh-spinner"
               className="inline-flex shrink-0 items-center"
             >
-              <Loader2 size={12} className="animate-spin" style={{ color: "var(--motehalo-accent)" }} />
+              <Loader2 size={12} className="animate-spin" style={{ color: "var(--motehalo-accent-text)" }} />
             </span>
           )}
         </div>
@@ -511,7 +511,7 @@ export const CodexApiKeyImportForm: React.FC<{
       }}
     >
       <div className="flex items-center gap-1.5 text-xs font-semibold">
-        <KeyRound size={13} style={{ color: "var(--motehalo-accent)" }} />
+        <KeyRound size={13} style={{ color: "var(--motehalo-accent-text)" }} />
         {t("codex:overview.apiKeyFormTitle")}
       </div>
       <div className="grid grid-cols-2 gap-2">

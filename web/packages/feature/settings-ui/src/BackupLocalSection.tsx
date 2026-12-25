@@ -162,7 +162,7 @@ export const BackupLocalSection: React.FC<BackupLocalSectionProps> = ({
 
       <MoteHaloCard className="flex flex-col gap-3.5 p-5">
         <div className="flex items-center gap-2">
-          <Shield size={16} style={{ color: "var(--motehalo-accent)" }} />
+          <Shield size={16} style={{ color: "var(--motehalo-accent-text)" }} />
           <span className="text-[14px] font-semibold">
             {t("settings:localBackup.exportTitle")}
           </span>
@@ -220,7 +220,7 @@ export const BackupLocalSection: React.FC<BackupLocalSectionProps> = ({
 
       <MoteHaloCard className="flex flex-col gap-3.5 p-5">
         <div className="flex items-center gap-2">
-          <Upload size={16} style={{ color: "var(--motehalo-accent)" }} />
+          <Upload size={16} style={{ color: "var(--motehalo-accent-text)" }} />
           <span className="text-[14px] font-semibold">{t("settings:localBackup.importTitle")}</span>
         </div>
         <div className="flex flex-wrap items-center gap-2">

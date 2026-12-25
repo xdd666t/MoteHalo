@@ -87,7 +87,7 @@ export function MoteHaloSegmentedTabs<T extends string>({
                   ? "var(--motehalo-accent-soft)"
                   : "var(--motehalo-surface)"
                 : "transparent",
-              color: active ? "var(--motehalo-accent)" : "var(--motehalo-text-secondary)",
+              color: active ? "var(--motehalo-accent-text)" : "var(--motehalo-text-secondary)",
               boxShadow:
                 active && variant === "subtle" ? "var(--motehalo-shadow-pill)" : "none",
             }}
@@ -99,7 +99,7 @@ export function MoteHaloSegmentedTabs<T extends string>({
                 className="ml-0.5 inline-flex h-4 min-w-[18px] items-center justify-center rounded-full px-1 font-mono text-[10px] font-semibold tabular-nums"
                 style={{
                   backgroundColor: active ? "var(--motehalo-accent-soft-strong)" : "var(--motehalo-surface-subtle)",
-                  color: active ? "var(--motehalo-accent)" : "var(--motehalo-text-tertiary)",
+                  color: active ? "var(--motehalo-accent-text)" : "var(--motehalo-text-tertiary)",
                 }}
               >
                 {item.count}
@@ -148,7 +148,7 @@ export function MoteHaloFilterPills<T extends string>({
             className="motehalo-focus-ring inline-flex h-7 items-center gap-1.5 rounded-full px-3 text-xs font-medium cursor-pointer transition-all duration-150 whitespace-nowrap shrink-0"
             style={{
               backgroundColor: active ? "var(--motehalo-surface)" : "transparent",
-              color: active ? "var(--motehalo-accent)" : "var(--motehalo-text-secondary)",
+              color: active ? "var(--motehalo-accent-text)" : "var(--motehalo-text-secondary)",
               border: active ? "1px solid var(--motehalo-accent-ring)" : "1px solid transparent",
               boxShadow: active ? "var(--motehalo-shadow-pill)" : "none",
             }}
@@ -160,7 +160,7 @@ export function MoteHaloFilterPills<T extends string>({
                 className="inline-flex h-4 min-w-[18px] items-center justify-center rounded-full px-1 font-mono text-[10px] font-semibold tabular-nums"
                 style={{
                   backgroundColor: active ? "var(--motehalo-accent-soft)" : "var(--motehalo-border)",
-                  color: active ? "var(--motehalo-accent)" : "var(--motehalo-text-tertiary)",
+                  color: active ? "var(--motehalo-accent-text)" : "var(--motehalo-text-secondary)",
                 }}
               >
                 {item.count}
@@ -211,12 +211,12 @@ export const MoteHaloIconButton: React.FC<
         : variant === "ghost"
           ? {
               backgroundColor: active ? "var(--motehalo-accent-soft)" : "transparent",
-              color: active ? "var(--motehalo-accent)" : "var(--motehalo-text-secondary)",
+              color: active ? "var(--motehalo-accent-text)" : "var(--motehalo-text-secondary)",
               border: "1px solid transparent",
             }
           : {
               backgroundColor: active ? "var(--motehalo-accent-soft)" : "var(--motehalo-surface-subtle)",
-              color: active ? "var(--motehalo-accent)" : "var(--motehalo-text-secondary)",
+              color: active ? "var(--motehalo-accent-text)" : "var(--motehalo-text-secondary)",
               border: active ? "1px solid var(--motehalo-accent-ring)" : "1px solid transparent",
             };
 
@@ -230,7 +230,7 @@ export const MoteHaloIconButton: React.FC<
         disabled
           ? "opacity-40 cursor-not-allowed"
           : variant === "danger"
-            ? "cursor-pointer hover:bg-[var(--motehalo-danger-soft)] hover:text-[var(--motehalo-danger)] active:scale-95"
+            ? "cursor-pointer hover:bg-[var(--motehalo-danger-soft)] hover:text-[var(--motehalo-danger-text)] active:scale-95"
             : variant === "primary"
               ? "cursor-pointer hover:brightness-95 active:scale-95"
               : "cursor-pointer hover:bg-[var(--motehalo-surface-hover)] hover:text-[var(--motehalo-text-primary)] active:scale-95",

@@ -118,7 +118,7 @@ export const BatchActionBar: React.FC<BatchActionBarProps> = ({
       }}
     >
       <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1.5">
-        <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs font-semibold" style={{ color: "var(--motehalo-accent)" }}>
+        <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs font-semibold" style={{ color: "var(--motehalo-accent-text)" }}>
           <CheckSquare size={14} />
           <span className="font-mono tabular-nums">{t("aiWorkbench:batch.selectedCount", { count: selectedCount })}</span>
           {totalVisibleCount > 0 &&

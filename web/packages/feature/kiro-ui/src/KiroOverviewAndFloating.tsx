@@ -52,7 +52,7 @@ const MiniCell: React.FC<{
       </div>
       <MoteHaloProgressBar percent={pct} tone={tone} height={3} />
       <div
-        className={`flex items-center gap-0.5 truncate font-mono ${compact ? "text-[9px]" : "text-[10px]"}`}
+        className={`flex items-center gap-0.5 truncate font-sans tabular-nums ${compact ? "text-[10px] leading-[14px]" : "text-[10.5px] leading-[15px]"}`}
         style={{ color: "var(--motehalo-text-tertiary)" }}
       >
         <Clock size={compact ? 8 : 9} className="shrink-0 opacity-75" />
@@ -129,7 +129,7 @@ export const FloatingKiroBody: React.FC<{
               data-testid="popover-active-refresh-spinner"
               className="inline-flex shrink-0 items-center"
             >
-              <Loader2 size={12} className="animate-spin" style={{ color: "var(--motehalo-accent)" }} />
+              <Loader2 size={12} className="animate-spin" style={{ color: "var(--motehalo-accent-text)" }} />
             </span>
           )}
         </div>
@@ -204,7 +204,7 @@ export const KiroOAuthConfigExtra: React.FC<{ readonly ctx: PlatformImportTabExt
             className="h-6 cursor-pointer rounded-full px-2.5 text-[11px] font-medium transition-colors"
             style={{
               backgroundColor: mode === opt.id ? "var(--motehalo-accent-soft)" : "var(--motehalo-surface)",
-              color: mode === opt.id ? "var(--motehalo-accent)" : "var(--motehalo-text-secondary)",
+              color: mode === opt.id ? "var(--motehalo-accent-text)" : "var(--motehalo-text-secondary)",
               border: mode === opt.id ? "1px solid var(--motehalo-accent)" : "1px solid var(--motehalo-border)",
             }}
           >

@@ -31,7 +31,7 @@ export const PoolHealthStrip: React.FC<PoolHealthStripProps> = ({ snapshot, onGo
         <div className="flex items-center gap-2">
           <h3>{t("codex:revproxy.charts.poolHealthTitle")}</h3>
           {snapshot.config.poolPolicy.mode === "auto" && (
-            <span className="rounded-full px-1.5 py-0.5 text-[10px] font-medium" style={{ backgroundColor: "var(--motehalo-accent-soft)", color: "var(--motehalo-accent)" }}>
+            <span className="rounded-full px-1.5 py-0.5 text-[10px] font-medium" style={{ backgroundColor: "var(--motehalo-accent-soft)", color: "var(--motehalo-accent-text)" }}>
               {t("codex:revproxy.charts.autoPoolBadge")}
             </span>
           )}

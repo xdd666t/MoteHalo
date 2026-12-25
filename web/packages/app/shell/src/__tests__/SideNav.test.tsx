@@ -1,8 +1,9 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
-import { registerFeatureManifests, unregisterFeatureManifests } from "@motehalo/core-navigation";
+import { MainRouteIds, registerFeatureManifests, unregisterFeatureManifests } from "@motehalo/core-navigation";
 import { ShellTestTags, SideNavItemStatus, type MoteHaloSideNavItem } from "../ShellContracts";
 import { SideNav } from "../sidebar/SideNav";
+import { SidebarResizeHandle } from "../sidebar/SidebarResizeHandle";
 import { ToolboxPage } from "../ToolboxPage";
 
 afterEach(() => {
@@ -149,5 +150,64 @@ describe("SideNav divider and fixed bottom utility section", () => {
     } finally {
       unregisterFeatureManifests(["toolbox-test-route"]);
     }
+  });
+
+  it("insets the active sidebar indicator inside the highlighted card for both expanded and rail modes", () => {
+    const { rerender } = render(
+      <SideNav
+        items={[
+          { routeId: MainRouteIds.settings, label: "设置", fullLabel: "设置", status: SideNavItemStatus.Pinned, removable: true, showDragHandle: true },
+        ]}
+        selectedRouteId={MainRouteIds.settings}
+        compactSidebar={false}
+        iconOnly={false}
+        onSelect={vi.fn()}
+        onMoveItem={vi.fn()}
+      />,
+    );
+    const expandedIndicator = screen.getByTestId(`sidebar-active-indicator-${MainRouteIds.settings}`);
+    expect(expandedIndicator.style.left).toBe("3px");
+
+    rerender(
+      <SideNav
+        items={[
+          { routeId: MainRouteIds.settings, label: "设置", fullLabel: "设置", status: SideNavItemStatus.Pinned, removable: true, showDragHandle: true },
+        ]}
+        selectedRouteId={MainRouteIds.settings}
+        compactSidebar
+        iconOnly
+        onSelect={vi.fn()}
+        onMoveItem={vi.fn()}
+      />,
+    );
+    const railIndicator = screen.getByTestId(`sidebar-active-indicator-${MainRouteIds.settings}`);
+    expect(railIndicator.style.left).toBe("3px");
+  });
+
+  it("shows a high-contrast accent indicator bar when SidebarResizeHandle receives keyboard focus", () => {
+    render(
+      <SidebarResizeHandle
+        currentWidth={240}
+        minWidth={180}
+        maxWidth={360}
+        onPreviewWidth={vi.fn()}
+        onCommitWidth={vi.fn()}
+        onResetWidth={vi.fn()}
+      />,
+    );
+    const handle = screen.getByTestId(ShellTestTags.sidebarResizeHandle);
+    const indicator = screen.getByTestId("motehalo-sidebar-resize-indicator");
+    expect(handle.className).toContain("group/resize");
+    expect(indicator.className).toContain("group-focus-visible/resize:!bg-[var(--motehalo-accent)]");
+    expect(indicator.style.backgroundColor).toBe("transparent");
+
+    fireEvent.focus(handle);
+    expect(handle.getAttribute("data-focused")).toBe("true");
+    expect(indicator.style.backgroundColor).toBe("var(--motehalo-accent)");
+    expect(indicator.style.width).toBe("3px");
+
+    fireEvent.blur(handle);
+    expect(handle.getAttribute("data-focused")).toBeNull();
+    expect(indicator.style.backgroundColor).toBe("transparent");
   });
 });

@@ -52,7 +52,7 @@ export const AppearanceSettingsSection: React.FC<AppearanceSettingsSectionProps>
                   className="motehalo-focus-ring flex h-9 items-center justify-center gap-1.5 rounded-[10px] text-xs font-medium cursor-pointer transition-all"
                   style={{
                     backgroundColor: active ? "var(--motehalo-accent-soft)" : "var(--motehalo-surface-subtle)",
-                    color: active ? "var(--motehalo-accent)" : "var(--motehalo-text-secondary)",
+                    color: active ? "var(--motehalo-accent-text)" : "var(--motehalo-text-secondary)",
                     border: active ? "1px solid var(--motehalo-accent-ring)" : "1px solid transparent",
                   }}
                 >
@@ -90,7 +90,7 @@ export const AppearanceSettingsSection: React.FC<AppearanceSettingsSectionProps>
               )}
               <span
                 className="rounded-full px-2.5 py-0.5 font-mono text-xs font-semibold"
-                style={{ backgroundColor: "var(--motehalo-accent-soft)", color: "var(--motehalo-accent)" }}
+                style={{ backgroundColor: "var(--motehalo-accent-soft)", color: "var(--motehalo-accent-text)" }}
               >
                 {accentUpper}
               </span>
@@ -162,7 +162,7 @@ export const AppearanceSettingsSection: React.FC<AppearanceSettingsSectionProps>
                   className="motehalo-focus-ring h-9 rounded-[10px] text-xs font-medium cursor-pointer transition-all"
                   style={{
                     backgroundColor: active ? "var(--motehalo-accent-soft)" : "var(--motehalo-surface-subtle)",
-                    color: active ? "var(--motehalo-accent)" : "var(--motehalo-text-secondary)",
+                    color: active ? "var(--motehalo-accent-text)" : "var(--motehalo-text-secondary)",
                     border: active ? "1px solid var(--motehalo-accent-ring)" : "1px solid transparent",
                   }}
                 >
@@ -192,7 +192,7 @@ export const AppearanceSettingsSection: React.FC<AppearanceSettingsSectionProps>
                   {t("settings:appearance.reset")}
                 </MoteHaloButton>
               )}
-              <span className="font-mono text-xs font-semibold tabular-nums" style={{ color: "var(--motehalo-accent)" }}>
+              <span className="font-mono text-xs font-semibold tabular-nums" style={{ color: "var(--motehalo-accent-text)" }}>
                 {appearance.uiScale}%
               </span>
             </div>
@@ -256,7 +256,7 @@ export const AppearanceSettingsSection: React.FC<AppearanceSettingsSectionProps>
               className="inline-flex h-7 items-center rounded-[8px] px-3 text-xs font-medium"
               style={{
                 backgroundColor: "var(--motehalo-accent-soft)",
-                color: "var(--motehalo-accent)",
+                color: "var(--motehalo-accent-text)",
               }}
             >
               {t("settings:appearance.previewSecondary")}

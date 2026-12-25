@@ -394,7 +394,7 @@ export const CodexRevProxyLogsTab: React.FC<Props> = ({ snapshot: s, privacyMode
             {selected.errorMessage && (
               <div
                 className="rounded-[9px] px-3 py-2 font-mono text-[11px] break-words"
-                style={{ backgroundColor: "var(--motehalo-danger-soft)", color: "var(--motehalo-danger)", border: "1px solid color-mix(in srgb, var(--motehalo-danger) 30%, transparent)" }}
+                style={{ backgroundColor: "var(--motehalo-danger-soft)", color: "var(--motehalo-danger-text)", border: "1px solid color-mix(in srgb, var(--motehalo-danger) 30%, transparent)" }}
               >
                 {selected.errorMessage}
               </div>

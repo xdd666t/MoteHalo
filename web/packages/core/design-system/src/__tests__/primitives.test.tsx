@@ -6,7 +6,7 @@ import { MoteHaloSwitch, WindowControls } from "../controls";
 import { MoteHaloFilterPills } from "../primitives";
 import { MoteHaloSelect } from "../MoteHaloSelect";
 import { MoteHaloPopover, MoteHaloTooltip } from "../overlay";
-import { MoteHaloThemeProvider, useMoteHaloTheme } from "../theme";
+import { MoteHaloThemeProvider, computeAccentTextColor, computeOnAccentColor, useMoteHaloTheme } from "../theme";
 
 afterEach(() => {
   cleanup();
@@ -115,7 +115,12 @@ describe("Unified Radix/shadcn design-system primitives", () => {
     const { rerender } = render(
       <WindowControls maximized={false} onMinimize={() => {}} onMaximize={onMax} onClose={() => {}} />,
     );
+    const minBtn = screen.getByRole("button", { name: "最小化" });
     const btn = screen.getByTestId("window-maximize-btn");
+    const closeBtn = screen.getByRole("button", { name: "关闭窗口" });
+    expect(minBtn.className).toContain("motehalo-focus-ring");
+    expect(btn.className).toContain("motehalo-focus-ring");
+    expect(closeBtn.className).toContain("motehalo-focus-ring");
     expect(btn.getAttribute("aria-label")).toBe("最大化窗口");
     expect(btn.getAttribute("aria-pressed")).toBe("false");
     expect(btn.querySelector("svg.lucide-square")).toBeTruthy();
@@ -211,5 +216,36 @@ describe("Unified Radix/shadcn design-system primitives", () => {
     const wrapper = container.firstElementChild as HTMLElement;
     expect(wrapper.className).toContain("rounded-[14px]");
     expect(wrapper.className).not.toContain("rounded-full");
+  });
+
+  it("syncs --motehalo-on-accent and --color-accent-ink with WCAG-safe accent helpers", () => {
+    const toTriplet = (hex: string) => {
+      const c = hex.replace("#", "");
+      return `${Number.parseInt(c.slice(0, 2), 16)} ${Number.parseInt(c.slice(2, 4), 16)} ${Number.parseInt(c.slice(4, 6), 16)}`;
+    };
+    const { unmount } = render(
+      <MoteHaloThemeProvider initialThemeMode="light" initialAccentColor="#D97706">
+        <div />
+      </MoteHaloThemeProvider>,
+    );
+    expect(document.documentElement.style.getPropertyValue("--motehalo-on-accent")).toBe(
+      computeOnAccentColor("#D97706"),
+    );
+    expect(document.documentElement.style.getPropertyValue("--color-accent-ink")).toBe(
+      toTriplet(computeAccentTextColor("#D97706", false)),
+    );
+    unmount();
+
+    render(
+      <MoteHaloThemeProvider initialThemeMode="dark" initialAccentColor="#10B981">
+        <div />
+      </MoteHaloThemeProvider>,
+    );
+    expect(document.documentElement.style.getPropertyValue("--motehalo-on-accent")).toBe(
+      computeOnAccentColor("#10B981"),
+    );
+    expect(document.documentElement.style.getPropertyValue("--color-accent-ink")).toBe(
+      toTriplet(computeAccentTextColor("#10B981", true)),
+    );
   });
 });

@@ -31,7 +31,7 @@ export const CodexDegradeToolbarButton: React.FC<{
       className="motehalo-focus-ring inline-flex h-8 shrink-0 cursor-pointer items-center gap-1.5 rounded-[9px] px-2.5 text-xs font-medium whitespace-nowrap transition-colors hover:bg-[var(--motehalo-surface-subtle)]"
       style={{
         backgroundColor: active ? "var(--motehalo-accent-soft)" : "var(--motehalo-surface-subtle)",
-        color: active ? "var(--motehalo-accent)" : "var(--motehalo-text-secondary)",
+        color: active ? "var(--motehalo-accent-text)" : "var(--motehalo-text-secondary)",
         border: active ? "1px solid var(--motehalo-accent)" : "1px solid var(--motehalo-border)",
       }}
     >

@@ -27,16 +27,16 @@ const TONE_STYLE: Record<
   active: {
     bg: "color-mix(in srgb, var(--motehalo-success) 8%, var(--motehalo-surface))",
     border: "1px solid color-mix(in srgb, var(--motehalo-success) 20%, transparent)",
-    accent: "var(--motehalo-success)",
-    label: "color-mix(in srgb, var(--motehalo-success) 86%, var(--motehalo-text-primary))",
+    accent: "var(--motehalo-success-text)",
+    label: "color-mix(in srgb, var(--motehalo-success-text) 86%, var(--motehalo-text-primary))",
     get statusText() { return t("codex:sub.active"); },
     pillBg: "var(--motehalo-success-soft)",
   },
   warning: {
     bg: "color-mix(in srgb, var(--motehalo-warning) 10%, var(--motehalo-surface))",
     border: "1px solid color-mix(in srgb, var(--motehalo-warning) 26%, transparent)",
-    accent: "var(--motehalo-warning)",
-    label: "color-mix(in srgb, var(--motehalo-warning) 86%, var(--motehalo-text-primary))",
+    accent: "var(--motehalo-warning-text)",
+    label: "color-mix(in srgb, var(--motehalo-warning-text) 86%, var(--motehalo-text-primary))",
     get statusText() { return t("codex:sub.warning"); },
     pillBg: "var(--motehalo-warning-soft)",
   },
@@ -51,8 +51,8 @@ const TONE_STYLE: Record<
   expired: {
     bg: "color-mix(in srgb, var(--motehalo-danger) 9%, var(--motehalo-surface))",
     border: "1px solid color-mix(in srgb, var(--motehalo-danger) 24%, transparent)",
-    accent: "var(--motehalo-danger)",
-    label: "var(--motehalo-danger)",
+    accent: "var(--motehalo-danger-text)",
+    label: "var(--motehalo-danger-text)",
     get statusText() { return t("codex:sub.expired"); },
     pillBg: "var(--motehalo-danger-soft)",
   },
@@ -218,7 +218,7 @@ export const CodexSubscriptionStrip: React.FC<CodexSubscriptionStripProps> = ({
             className="truncate font-mono text-[10.5px] leading-none tabular-nums"
             style={{
               color: isExpired
-                ? "color-mix(in srgb, var(--motehalo-danger) 78%, var(--motehalo-text-secondary))"
+                ? "color-mix(in srgb, var(--motehalo-danger-text) 82%, var(--motehalo-text-secondary))"
                 : "var(--motehalo-text-secondary)",
             }}
           >

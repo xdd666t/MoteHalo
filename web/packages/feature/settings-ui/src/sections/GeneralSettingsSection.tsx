@@ -95,7 +95,7 @@ export const GeneralSettingsSection: React.FC<GeneralSettingsSectionProps> = ({
       {/* 1. 启动与驻留 */}
       <MoteHaloCard className="flex flex-col p-5" data-testid="settings-startup-card">
         <div className="mb-3 flex items-center gap-2">
-          <Power size={15} style={{ color: "var(--motehalo-accent)" }} />
+          <Power size={15} style={{ color: "var(--motehalo-accent-text)" }} />
           <span className="text-[13px] font-semibold tracking-tight">{t("settings:general.startupCardTitle")}</span>
         </div>
 
@@ -295,7 +295,7 @@ export const GeneralSettingsSection: React.FC<GeneralSettingsSectionProps> = ({
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="min-w-0 flex-1">
             <div className="flex flex-wrap items-center gap-2">
-              <Sparkles size={15} style={{ color: "var(--motehalo-accent)" }} />
+              <Sparkles size={15} style={{ color: "var(--motehalo-accent-text)" }} />
               <span className="text-[14px] font-semibold">{t("settings:general.updaterTitle")}</span>
               <MoteHaloBadge tone="neutral">v{updaterStatus.currentVersion || snapshot.appVersion}</MoteHaloBadge>
               {updaterStatus.readyToInstall ? (
@@ -377,7 +377,7 @@ export const GeneralSettingsSection: React.FC<GeneralSettingsSectionProps> = ({
       {/* 3. 网络与下载加速 */}
       <MoteHaloCard className="flex flex-col gap-3 p-5" data-testid="settings-mirror-card">
         <div className="flex items-center gap-2">
-          <Globe size={15} style={{ color: "var(--motehalo-accent)" }} />
+          <Globe size={15} style={{ color: "var(--motehalo-accent-text)" }} />
           <span className="text-[14px] font-semibold">{t("settings:general.mirrorTitle")}</span>
         </div>
         <div className="text-xs leading-5" style={{ color: "var(--motehalo-text-secondary)" }}>

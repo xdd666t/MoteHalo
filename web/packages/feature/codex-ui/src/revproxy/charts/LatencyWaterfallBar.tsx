@@ -87,7 +87,7 @@ export const TokenBreakdownBar: React.FC<TokenBreakdownBarProps> = ({
           {t("codex:revproxy.charts.tokenTitle")}
         </span>
         <span className="font-mono tabular-nums" style={{ color: "var(--motehalo-text-tertiary)" }}>
-          {t("codex:revproxy.charts.cacheHitLabel")} <b style={{ color: "var(--motehalo-success)" }}>{hitRate}%</b>
+          {t("codex:revproxy.charts.cacheHitLabel")} <b style={{ color: "var(--motehalo-success-text)" }}>{hitRate}%</b>
           {savedUsd > 0 ? t("codex:revproxy.charts.savedSuffix", { amount: formatUsd(savedUsd) }) : ""}
         </span>
       </div>

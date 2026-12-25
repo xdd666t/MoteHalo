@@ -256,7 +256,7 @@ export const UsageQuotaPricingTab: React.FC<UsageQuotaPricingTabProps> = ({
                     >
                       <span>{t("aiUsage:quota.localMeasured", { val: formatUsageMoney(b.observedCostUsd, currency, fxRate) })}</span>
                       {(b.syncedOtherCostUsd ?? 0) > 0 && (
-                        <span style={{ color: "var(--motehalo-accent)" }}>
+                        <span style={{ color: "var(--motehalo-accent-text)" }}>
                           {t("aiUsage:quota.syncedOther", { val: formatUsageMoney(b.syncedOtherCostUsd, currency, fxRate) })}
                           {(b.syncedDeviceCount ?? 0) > 0 ? t("aiUsage:quota.syncedDevicesShort", { count: b.syncedDeviceCount ?? 0 }) : ""}
                         </span>

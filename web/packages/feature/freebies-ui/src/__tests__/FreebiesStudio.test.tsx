@@ -206,8 +206,9 @@ describe("freebies-ui", () => {
     });
     const radarAllPill = screen.getByRole("button", { name: /^全部/ });
     expect(radarAllPill.parentElement?.className).toContain("rounded-[14px]");
-    expect(radarAllPill.parentElement?.className).toContain("flex-nowrap");
-    expect(radarAllPill.parentElement?.className).toContain("overflow-x-auto");
+    expect(radarAllPill.parentElement?.className).toContain("flex-wrap");
+    expect(radarAllPill.parentElement?.className).not.toContain("flex-nowrap");
+    expect(radarAllPill.parentElement?.className).not.toContain("overflow-x-auto");
 
     // 切换到免费 Key 保险箱
     fireEvent.click(screen.getByTestId("freebies-item-vault"));
@@ -474,5 +475,46 @@ describe("freebies-ui", () => {
     }
     const heading = container.querySelector("h3");
     expect(heading?.className).toContain("break-words");
+    for (const btn of buttons) {
+      if (btn.textContent?.includes("忽略") || btn.textContent?.includes("领并存 Key")) {
+        expect(btn.getAttribute("style")).toContain("var(--motehalo-border)");
+      }
+    }
+  });
+
+  it("renders mobileNav tabs, formats thousand-separated CNY values, and avoids xl:col-span-2 stretching on odd platform cards", async () => {
+    const richSnap: FreebiesSnapshot = {
+      ...MOCK_SNAPSHOT,
+      overview: {
+        ...MOCK_SNAPSHOT.overview,
+        totalCnyValue: 1107.8,
+        aiPlatforms: [
+          ...MOCK_SNAPSHOT.overview.aiPlatforms,
+          { platformId: "plat-b", displayName: "平台 B", shortName: "B", totalAccounts: 1, checkedInTodayCount: 1, pendingCount: 0 },
+          { platformId: "plat-c", displayName: "平台 C", shortName: "C", totalAccounts: 1, checkedInTodayCount: 0, pendingCount: 1 },
+        ],
+      },
+    };
+    const callSpy = vi.fn(async (method: string) => (method === "freebies.snapshot" ? richSnap : { ok: true }));
+    const env = createMockEnv(callSpy);
+    const { container } = render(
+      <AppEnvironmentProvider value={env}>
+        <NavigationProvider value={createMockNav()}>
+          <MoteHaloOverlayProvider>
+            <FreebiesPage />
+          </MoteHaloOverlayProvider>
+        </NavigationProvider>
+      </AppEnvironmentProvider>,
+    );
+
+    await waitFor(() => expect(screen.getByTestId("freebies-overview-studio")).toBeTruthy());
+    expect(screen.getByTestId("split-workbench-mobile-nav")).toBeTruthy();
+    expect(screen.getByText("≈¥1,107.8")).toBeTruthy();
+    expect(container.innerHTML).not.toContain("xl:col-span-2");
+    expect(freebiesFeatureManifest.route.shortLabel).toBe("羊毛雷达");
+
+    fireEvent.click(screen.getByTestId("freebies-mobile-item-radar"));
+    await waitFor(() => expect(screen.getByTestId("freebies-radar-studio")).toBeTruthy());
+    expect(screen.getByTestId("freebies-radar-studio").innerHTML).not.toContain("overflow-x-auto");
   });
 });

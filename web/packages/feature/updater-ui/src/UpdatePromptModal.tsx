@@ -65,7 +65,7 @@ export const UpdatePromptModalContent: React.FC<UpdatePromptModalContentProps> =
       ? { backgroundColor: "var(--motehalo-danger-soft)", color: "var(--motehalo-danger)" }
       : statusKind === "ready"
         ? { backgroundColor: "var(--motehalo-success-soft)", color: "var(--motehalo-success)" }
-        : { backgroundColor: "var(--motehalo-accent-soft)", color: "var(--motehalo-accent)" };
+        : { backgroundColor: "var(--motehalo-accent-soft)", color: "var(--motehalo-accent-text)" };
 
   const statusIcon =
     statusKind === "failed" ? (
@@ -102,7 +102,7 @@ export const UpdatePromptModalContent: React.FC<UpdatePromptModalContentProps> =
           <div className="flex flex-wrap items-center gap-2">
             <span
               className="inline-flex h-6 w-6 items-center justify-center rounded-[8px]"
-              style={{ backgroundColor: "var(--motehalo-accent-soft)", color: "var(--motehalo-accent)" }}
+              style={{ backgroundColor: "var(--motehalo-accent-soft)", color: "var(--motehalo-accent-text)" }}
             >
               <Sparkles size={13} />
             </span>

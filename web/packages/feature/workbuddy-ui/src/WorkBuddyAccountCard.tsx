@@ -125,7 +125,7 @@ export const WorkBuddyAccountCard: React.FC<{
               onPointerDown={(e) => e.stopPropagation()}
               onClick={() => ctx.onOpenDetail()}
               className="inline-flex items-center gap-1 text-[11px] font-medium cursor-pointer hover:underline"
-              style={{ color: "var(--motehalo-accent)" }}
+              style={{ color: "var(--motehalo-accent-text)" }}
             >
               <Coins size={11} />
               {t("workbuddy:card.viewPackages", { count: q.packages.length })}

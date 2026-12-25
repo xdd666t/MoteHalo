@@ -153,7 +153,7 @@ export const DetailRiskTimelineTab: React.FC<DetailRiskTimelineTabProps> = ({
                   className="motehalo-focus-ring rounded-[7px] px-2.5 py-1 text-[11px] font-medium transition-colors cursor-pointer"
                   style={{
                     backgroundColor: selected ? "var(--motehalo-accent-soft)" : "var(--motehalo-surface)",
-                    color: selected ? "var(--motehalo-accent)" : "var(--motehalo-text-secondary)",
+                    color: selected ? "var(--motehalo-accent-text)" : "var(--motehalo-text-secondary)",
                     border: selected
                       ? "1px solid var(--motehalo-accent)"
                       : "1px solid var(--motehalo-border)",

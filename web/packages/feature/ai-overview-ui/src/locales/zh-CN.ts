@@ -99,6 +99,7 @@ export const aiOverviewZhCN = {
   },
   popover: {
     skeletonAria: "正在加载账号配额",
+    windowTitle: "MoteHalo · 快捷切号",
     scrollLeftAria: "向左滚动平台标签",
     scrollLeftTitle: "向左查看更多平台",
     scrollRightAria: "向右滚动平台标签",
@@ -133,6 +134,8 @@ export const aiOverviewZhCN = {
     accountCount: "{{count}} 个",
     emptyFiltered: "当前筛选范围内暂无匹配账号",
     emptyNoAccounts: "尚未添加该平台账号",
+    emptyNoAccountsHint: "前往主窗口导入或登录后，即可在此切号并查看余量。",
+    openMainAddBtn: "打开主窗口添加账号",
     loadError: "未能加载账号配额信息",
     retryLoad: "重新加载",
     noActiveAccount: "暂无激活的 {{name}} 账号",

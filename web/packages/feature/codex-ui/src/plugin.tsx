@@ -1,7 +1,7 @@
 import "./locales/zh-CN";
 import { t } from "@motehalo/core-i18n";
 import type { AIPlatformClientPlugin, CompactQuotaChip } from "@motehalo/ai-sdk";
-import { formatLiveQuotaTooltip, maskIdentity, resolveAccountAuthAlert } from "@motehalo/ai-sdk";
+import { formatLiveQuotaTooltip, maskIdentity } from "@motehalo/ai-sdk";
 import { CodexAccountCard } from "./components/CodexAccountCard";
 import { CodexDetailBody } from "./components/CodexDetailBody";
 import { CodexIcon } from "./CodexIcon";
@@ -22,7 +22,7 @@ import {
   codexPriorBudgetFallback,
   getCodexWindowLabels,
   getEffectiveCodexQuota,
-  isCodexDisabled,
+  resolveCodexAlertInfo,
 } from "./codexHelpers";
 import {
   DefaultCodexSmartRefreshSettings,
@@ -82,7 +82,6 @@ export const codexAIPlugin: AIPlatformClientPlugin<CodexPayload, CodexQuota, Cod
   toCompactItem: (acc, ctx) => {
     const p = acc.payload ?? {};
     const isApiKey = p.authMode === "apikey";
-    const disabled = isCodexDisabled(acc);
     const eff = getEffectiveCodexQuota(acc.quota, ctx.nowMs);
     const winLabels = getCodexWindowLabels(acc.quota, ctx.nowMs);
     const chips: CompactQuotaChip[] = [];
@@ -103,16 +102,7 @@ export const codexAIPlugin: AIPlatformClientPlugin<CodexPayload, CodexQuota, Cod
       });
     }
     const rawIdentity = acc.identity || acc.displayName || acc.id;
-    const authAlert =
-      !isApiKey && !p.deviceRestricted
-        ? resolveAccountAuthAlert({
-            requiresReauth: acc.requiresReauth,
-            reauthReason: acc.reauthReason,
-            quotaError: acc.quotaError,
-            tokenRevoked: p.tokenRevoked,
-            platformLabel: "Codex",
-          })
-        : null;
+    const alertInfo = resolveCodexAlertInfo(acc);
     return {
       platform: "codex",
       id: acc.id,
@@ -122,11 +112,8 @@ export const codexAIPlugin: AIPlatformClientPlugin<CodexPayload, CodexQuota, Cod
       isActive: ctx.isActive,
       chips,
       creditsText: isApiKey ? `API Key ${p.apiKeyMasked || ""}` : undefined,
-      warning: disabled
-        ? p.disabledReason || t("codex:plugin.disabledFallback")
-        : authAlert
-          ? authAlert.summary
-          : acc.quotaError,
+      warning: alertInfo.message,
+      warningTone: alertInfo.message ? alertInfo.tone : undefined,
       canRefresh: !isApiKey,
     };
   },
@@ -134,7 +121,6 @@ export const codexAIPlugin: AIPlatformClientPlugin<CodexPayload, CodexQuota, Cod
     const p = acc.payload ?? {};
     const q = acc.quota;
     const isApiKey = p.authMode === "apikey";
-    const disabled = isCodexDisabled(acc);
     const eff = getEffectiveCodexQuota(q, ctx.nowMs);
     const winLabels = getCodexWindowLabels(q, ctx.nowMs);
     const summaryParts: string[] = [];
@@ -154,16 +140,7 @@ export const codexAIPlugin: AIPlatformClientPlugin<CodexPayload, CodexQuota, Cod
       .filter(Boolean)
       .join("\n");
     const rawIdentity = acc.identity || acc.displayName || acc.id;
-    const authAlert =
-      !isApiKey && !p.deviceRestricted
-        ? resolveAccountAuthAlert({
-            requiresReauth: acc.requiresReauth,
-            reauthReason: acc.reauthReason,
-            quotaError: acc.quotaError,
-            tokenRevoked: p.tokenRevoked,
-            platformLabel: "Codex",
-          })
-        : null;
+    const alertInfo = resolveCodexAlertInfo(acc);
     return {
       platform: "codex",
       id: acc.id,
@@ -176,11 +153,8 @@ export const codexAIPlugin: AIPlatformClientPlugin<CodexPayload, CodexQuota, Cod
       quotaTooltip: codexTips || undefined,
       quotaPercent: isApiKey ? undefined : eff && eff.minPercentage >= 0 ? eff.minPercentage : undefined,
       resetHint: eff?.hourly?.resetLabel || eff?.weekly?.resetLabel,
-      statusWarn: disabled
-        ? p.disabledReason || t("codex:plugin.disabledFallback")
-        : authAlert
-          ? authAlert.summary
-          : acc.quotaError,
+      statusWarn: alertInfo.message,
+      warningTone: alertInfo.message ? alertInfo.tone : undefined,
       isActive: ctx.isActive,
       canRefresh: !isApiKey,
     };

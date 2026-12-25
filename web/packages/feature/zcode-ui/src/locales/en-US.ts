@@ -56,7 +56,7 @@ export const zcodeEnUS = {
     apiKeyModeHint: "{{provider}} API Key mode",
     quotaBalance: "Quota Balance",
     noQuotaHint: "Quota not fetched yet; click Refresh at top right",
-    filterAll: "All ({{count}})",
+    filterAll: "All",
     pickerLabel: "Target Partition (BigModel CN / Z.ai Global)",
     apiKeyRequired: "Enter a ZCode API Key",
     apiKeyAdded: "Added {{provider}} API Key account",

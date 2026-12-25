@@ -133,14 +133,14 @@ const CreditTimes: React.FC<ResetProps & { readonly queryKey: readonly unknown[]
         const soon = validTime(expiresAt) && expiresAt - nowMs < 86_400_000;
         return (
           <div key={i} className="flex items-center gap-3 rounded-xl border border-[var(--motehalo-border)] px-3 py-2.5">
-            <span className="shrink-0 rounded-lg bg-[var(--motehalo-accent-soft)] p-2 text-[var(--motehalo-accent)]">
+            <span className="shrink-0 rounded-lg bg-[var(--motehalo-accent-soft)] p-2 text-[var(--motehalo-accent-text)]">
               <Ticket size={17} />
             </span>
             <div className="min-w-0 flex-1">
               <div className="flex flex-wrap items-center justify-between gap-1">
                 <span className="font-semibold"><span>{localTime(expiresAt)}</span> {t("codex:reset.expiresAtSuffix")}</span>
                 {validTime(expiresAt) && (
-                  <span className={`rounded-full px-2 py-0.5 text-[11px] font-medium ${soon ? "bg-[var(--motehalo-warning-soft)] text-[var(--motehalo-warning)]" : "bg-[var(--motehalo-accent-soft)] text-[var(--motehalo-accent)]"}`}>
+                  <span className={`rounded-full px-2 py-0.5 text-[11px] font-medium ${soon ? "bg-[var(--motehalo-warning-soft)] text-[var(--motehalo-warning-text)]" : "bg-[var(--motehalo-accent-soft)] text-[var(--motehalo-accent-text)]"}`}>
                     {expiresAt <= nowMs ? t("codex:reset.expiredPendingSync") : t("codex:reset.remaining", { wait: formatRemainingDuration(expiresAt, nowMs) })}
                   </span>
                 )}
@@ -180,7 +180,7 @@ const CreditTimes: React.FC<ResetProps & { readonly queryKey: readonly unknown[]
           style={{
             backgroundColor: "var(--motehalo-warning-soft)",
             borderColor: "color-mix(in srgb, var(--motehalo-warning) 35%, transparent)",
-            color: "var(--motehalo-warning)",
+            color: "var(--motehalo-warning-text)",
           }}
         >
           <AlertTriangle size={14} className="mt-0.5 shrink-0" />
@@ -223,7 +223,7 @@ export const CodexResetDetails: React.FC<ResetProps> = ({ account, title, quota,
         aria-expanded={open}
         onKeyDown={(e) => e.stopPropagation()}
         onClick={(event) => { event.stopPropagation(); setOpen(true); }}
-        className="motehalo-focus-ring inline-flex cursor-pointer items-center gap-1 whitespace-nowrap rounded-lg border border-[var(--motehalo-accent-soft-strong)] bg-[var(--motehalo-accent-soft)] px-2 py-1.5 text-[11px] font-medium leading-3 tabular-nums text-[var(--motehalo-accent)] transition-colors hover:bg-[var(--motehalo-accent-soft-strong)] active:opacity-75"
+        className="motehalo-focus-ring inline-flex cursor-pointer items-center gap-1 whitespace-nowrap rounded-lg border border-[var(--motehalo-accent-soft-strong)] bg-[var(--motehalo-accent-soft)] px-2 py-1.5 text-[11px] font-medium leading-3 tabular-nums text-[var(--motehalo-accent-text)] transition-colors hover:bg-[var(--motehalo-accent-soft-strong)] active:opacity-75"
       >
         <Ticket size={13} aria-hidden />
         {t("codex:reset.triggerLabel")} <strong>{quota.resetCreditsAvailable}</strong>

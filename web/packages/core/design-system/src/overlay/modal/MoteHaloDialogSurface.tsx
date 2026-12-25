@@ -6,6 +6,9 @@ import "../../locales/zh-CN";
 
 export type MoteHaloDialogSize = "sm" | "md" | "lg" | "xl" | "auto";
 
+/** 供自定义弹窗头复用，避免 customHeader 与 Portal sr-only Dialog.Title 双重宣告 */
+export const MoteHaloDialogTitle = Dialog.Title;
+
 const DIALOG_SIZE_WIDTH: Record<MoteHaloDialogSize, string> = {
   sm: "440px",
   md: "580px",
@@ -108,7 +111,7 @@ export const MoteHaloDialogSurface: React.FC<MoteHaloDialogSurfaceProps> = ({
             {icon && (
               <span
                 className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-[9px]"
-                style={{ backgroundColor: "var(--motehalo-accent-soft)", color: "var(--motehalo-accent)" }}
+                style={{ backgroundColor: "var(--motehalo-accent-soft)", color: "var(--motehalo-accent-text)" }}
               >
                 {icon}
               </span>
@@ -132,7 +135,11 @@ export const MoteHaloDialogSurface: React.FC<MoteHaloDialogSurfaceProps> = ({
                 </h2>
               )}
               {subtitle && (
-                <p className="mt-0.5 truncate text-xs" style={{ color: "var(--motehalo-text-tertiary)" }}>
+                <p
+                  title={subtitle}
+                  className="mt-0.5 break-words text-xs leading-snug"
+                  style={{ color: "var(--motehalo-text-tertiary)" }}
+                >
                   {subtitle}
                 </p>
               )}

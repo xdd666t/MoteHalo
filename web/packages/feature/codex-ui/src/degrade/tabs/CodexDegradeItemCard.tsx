@@ -87,7 +87,7 @@ const DegradeItemFooter: React.FC<{
           isTaggedDegraded
             ? {
                 backgroundColor: "var(--motehalo-danger-soft)",
-                color: "var(--motehalo-danger)",
+                color: "var(--motehalo-danger-text)",
                 border: "1px solid var(--motehalo-danger)",
               }
             : {
@@ -102,7 +102,7 @@ const DegradeItemFooter: React.FC<{
         ) : isTaggedDegraded ? (
           <X size={10} />
         ) : (
-          <ShieldAlert size={10} style={{ color: "var(--motehalo-danger)" }} />
+          <ShieldAlert size={10} style={{ color: "var(--motehalo-danger-text)" }} />
         )}
         <span>
           {isCompact
@@ -304,7 +304,7 @@ export const CodexDegradeItemCard: React.FC<CodexDegradeItemCardProps> = ({
             className="inline-flex min-w-0 items-center gap-0.5 truncate rounded px-1 py-[1px]"
             style={
               item.reroutedFrom || modelMismatch
-                ? { backgroundColor: "var(--motehalo-warning-soft)", color: "var(--motehalo-warning)" }
+                ? { backgroundColor: "var(--motehalo-warning-soft)", color: "var(--motehalo-warning-text)" }
                 : { color: "var(--motehalo-text-secondary)" }
             }
             title={
@@ -336,7 +336,7 @@ export const CodexDegradeItemCard: React.FC<CodexDegradeItemCardProps> = ({
           <Loader2
             size={18}
             className={item.status === "running" ? "shrink-0 animate-spin" : "shrink-0 opacity-50"}
-            style={{ color: "var(--motehalo-accent)" }}
+            style={{ color: "var(--motehalo-accent-text)" }}
           />
           <span className="truncate font-medium">
             {item.status === "queued" ? t("codex:degrade.results.queuedWait") : formatRunningStageLabel(item)}
@@ -358,7 +358,7 @@ export const CodexDegradeItemCard: React.FC<CodexDegradeItemCardProps> = ({
           className={`flex ${previewHeightCls} shrink-0 flex-col justify-between gap-2 rounded-[9px] p-2.5 text-[11px]`}
           style={{
             backgroundColor: isCancelledLike ? "var(--motehalo-warning-soft)" : "var(--motehalo-danger-soft)",
-            color: isCancelledLike ? "var(--motehalo-warning)" : "var(--motehalo-danger)",
+            color: isCancelledLike ? "var(--motehalo-warning-text)" : "var(--motehalo-danger-text)",
           }}
         >
           <div className="flex min-h-0 flex-1 items-start gap-1.5 overflow-hidden">
@@ -409,7 +409,7 @@ export const CodexDegradeItemCard: React.FC<CodexDegradeItemCardProps> = ({
           style={{ backgroundColor: "var(--motehalo-surface-subtle)", border: "1px solid var(--motehalo-border)" }}
         >
           {traceErr ? (
-            <div style={{ color: "var(--motehalo-warning)" }}>{traceErr}</div>
+            <div style={{ color: "var(--motehalo-warning-text)" }}>{traceErr}</div>
           ) : traceReport ? (
             <>
               <div className="flex items-center justify-between gap-2">

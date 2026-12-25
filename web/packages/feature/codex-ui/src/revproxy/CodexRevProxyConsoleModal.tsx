@@ -294,7 +294,7 @@ export const CodexRevProxyConsoleModal: React.FC<CodexRevProxyConsoleModalProps>
                         className="ml-auto rounded-full px-1.5 py-0.5 font-mono text-[10px]"
                         style={{
                           backgroundColor: active ? "var(--motehalo-surface)" : "var(--motehalo-surface-subtle)",
-                          color: active ? "var(--motehalo-accent)" : "var(--motehalo-text-tertiary)",
+                          color: active ? "var(--motehalo-accent-text)" : "var(--motehalo-text-tertiary)",
                         }}
                       >
                         {badge}
@@ -334,7 +334,7 @@ export const CodexRevProxyConsoleModal: React.FC<CodexRevProxyConsoleModalProps>
                 style={{
                   backgroundColor: "color-mix(in srgb, var(--motehalo-danger) 10%, var(--motehalo-surface))",
                   border: "1px solid color-mix(in srgb, var(--motehalo-danger) 30%, transparent)",
-                  color: "var(--motehalo-danger)",
+                  color: "var(--motehalo-danger-text)",
                 }}
               >
                 {snapshot.lastError || t("codex:revproxy.console.meterError", { error: snapshot.meterError })}

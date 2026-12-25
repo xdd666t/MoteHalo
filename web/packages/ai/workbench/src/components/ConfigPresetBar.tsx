@@ -126,7 +126,7 @@ export const ConfigPresetBar: React.FC<ConfigPresetBarProps> = ({
                   setDraftName("");
                 }}
                 className="motehalo-focus-ring inline-flex h-5 items-center gap-0.5 rounded-[6px] px-1.5 text-[10px] font-medium cursor-pointer transition-colors hover:bg-[var(--motehalo-surface-subtle)]"
-                style={{ color: "var(--motehalo-accent)", border: "1px solid var(--motehalo-border)" }}
+                style={{ color: "var(--motehalo-accent-text)", border: "1px solid var(--motehalo-border)" }}
               >
                 <Plus size={10} />
                 <span>{t("aiWorkbench:filter.presetSaveAs")}</span>
@@ -157,7 +157,7 @@ export const ConfigPresetBar: React.FC<ConfigPresetBarProps> = ({
           }`}
           style={{
             backgroundColor: !activePresetId ? "var(--motehalo-accent-soft)" : "var(--motehalo-surface-subtle)",
-            color: !activePresetId ? "var(--motehalo-accent)" : "var(--motehalo-text-secondary)",
+            color: !activePresetId ? "var(--motehalo-accent-text)" : "var(--motehalo-text-secondary)",
             border: !activePresetId ? "1px solid var(--motehalo-accent)" : "1px solid var(--motehalo-border)",
           }}
         >
@@ -179,7 +179,7 @@ export const ConfigPresetBar: React.FC<ConfigPresetBarProps> = ({
                 className="motehalo-focus-ring inline-flex h-6 max-w-[132px] items-center gap-1 rounded-[7px] px-2 text-[11px] font-medium cursor-pointer transition-colors"
                 style={{
                   backgroundColor: active ? "var(--motehalo-accent-soft)" : "var(--motehalo-surface-subtle)",
-                  color: active ? "var(--motehalo-accent)" : "var(--motehalo-text-secondary)",
+                  color: active ? "var(--motehalo-accent-text)" : "var(--motehalo-text-secondary)",
                   border: active ? "1px solid var(--motehalo-accent)" : "1px solid var(--motehalo-border)",
                 }}
               >

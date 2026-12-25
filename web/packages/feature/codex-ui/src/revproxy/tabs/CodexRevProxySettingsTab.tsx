@@ -54,7 +54,7 @@ const UninstallEngineConfirmModal: React.FC<{
           className="flex h-8 w-8 items-center justify-center rounded-[10px]"
           style={{
             backgroundColor: "color-mix(in srgb, var(--motehalo-danger) 14%, transparent)",
-            color: "var(--motehalo-danger)",
+            color: "var(--motehalo-danger-text)",
           }}
         >
           <Trash2 size={17} />
@@ -85,7 +85,7 @@ const UninstallEngineConfirmModal: React.FC<{
             style={{
               backgroundColor: "color-mix(in srgb, var(--motehalo-danger) 10%, var(--motehalo-surface))",
               border: "1px solid color-mix(in srgb, var(--motehalo-danger) 30%, transparent)",
-              color: "var(--motehalo-danger)",
+              color: "var(--motehalo-danger-text)",
             }}
           >
             {t("codex:revproxy.tabs.settings.uninstallActiveWarn")}
@@ -212,7 +212,7 @@ export const CodexRevProxySettingsTab: React.FC<CodexRevProxySettingsTabProps> =
             snapshot.boundOAuth.status !== "healthy" &&
             snapshot.boundOAuth.suggestedAccountId &&
             onQuickRebindOAuth && (
-              <div className="flex items-center justify-between gap-2 rounded-[8px] px-2.5 py-1.5 text-[11px]" style={{ backgroundColor: "var(--motehalo-warning-soft)", color: "var(--motehalo-warning)" }}>
+              <div className="flex items-center justify-between gap-2 rounded-[8px] px-2.5 py-1.5 text-[11px]" style={{ backgroundColor: "var(--motehalo-warning-soft)", color: "var(--motehalo-warning-text)" }}>
                 <span className="truncate">{snapshot.boundOAuth.statusDetail || t("codex:revproxy.tabs.settings.oauthRiskFallback")}</span>
                 <MoteHaloButton
                   size="sm"
@@ -304,7 +304,7 @@ export const CodexRevProxySettingsTab: React.FC<CodexRevProxySettingsTabProps> =
             className="inline-flex items-center gap-1.5 text-xs font-semibold"
             style={{ color: "var(--motehalo-text-primary)" }}
           >
-            <Download size={13} style={{ color: "var(--motehalo-accent)" }} />
+            <Download size={13} style={{ color: "var(--motehalo-accent-text)" }} />
             {t("codex:revproxy.tabs.settings.engineTitle")}
           </span>
           <MoteHaloBadge tone={engine.installed ? "success" : "warning"}>
@@ -344,7 +344,7 @@ export const CodexRevProxySettingsTab: React.FC<CodexRevProxySettingsTabProps> =
             className="rounded-[9px] px-2.5 py-2 text-[11px]"
             style={{
               backgroundColor: "color-mix(in srgb, var(--motehalo-danger) 10%, var(--motehalo-surface))",
-              color: "var(--motehalo-danger)",
+              color: "var(--motehalo-danger-text)",
               border: "1px solid color-mix(in srgb, var(--motehalo-danger) 30%, transparent)",
             }}
           >

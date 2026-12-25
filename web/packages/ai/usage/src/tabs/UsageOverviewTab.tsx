@@ -94,6 +94,131 @@ const OverviewCostCreditsLine: React.FC<{
   );
 };
 
+const UsageOverviewFilterBar: React.FC<{
+  readonly dashboard: UsageDashboardResult;
+  readonly preset: UsageDatePreset;
+  readonly accountEmail: string;
+  readonly modelFilter: string;
+  readonly privacyMode: boolean;
+  readonly periodPresetLabel: string;
+  readonly rangeHint: string;
+  readonly recoveryScanning: boolean;
+  readonly onChangePreset: (preset: UsageDatePreset) => void;
+  readonly onChangeAccount: (email: string) => void;
+  readonly onToggleModelFilter: (modelId: string) => void;
+  readonly onTriggerRecoveryScan?: () => void;
+  readonly onCancelRecoveryScan?: () => void;
+}> = ({
+  dashboard,
+  preset,
+  accountEmail,
+  modelFilter,
+  privacyMode,
+  periodPresetLabel,
+  rangeHint,
+  recoveryScanning,
+  onChangePreset,
+  onChangeAccount,
+  onToggleModelFilter,
+  onTriggerRecoveryScan,
+  onCancelRecoveryScan,
+}) => {
+  const accounts = dashboard.availableAccounts ?? [];
+  return (
+    <div className="flex flex-wrap items-center gap-x-2 gap-y-1.5" data-testid="usage-overview-filter-bar">
+      <MoteHaloSelect
+        compact
+        aria-label={t("aiUsage:overview.timeRangeAria")}
+        data-testid="usage-preset-select"
+        value={preset}
+        onValueChange={(v) => onChangePreset(v as UsageDatePreset)}
+        className="h-[34px] w-auto min-w-0 shrink-0 whitespace-nowrap rounded-full pl-3 pr-2.5 text-[12.5px] font-normal"
+        style={{
+          backgroundColor: "var(--usage-card-bg, var(--motehalo-surface))",
+          border: "1px solid var(--usage-card-border, var(--motehalo-border))",
+        }}
+      >
+        {PresetOptions.map((opt) => (
+          <option key={opt.id} value={opt.id}>
+            {opt.id === "weeklyQuota" ? periodPresetLabel : t(opt.labelKey)}
+          </option>
+        ))}
+      </MoteHaloSelect>
+
+      <MoteHaloSelect
+        compact
+        aria-label={t("aiUsage:overview.accountFilterAria")}
+        data-testid="usage-account-select"
+        value={accountEmail || dashboard.selectedAccount || "all"}
+        onValueChange={onChangeAccount}
+        className="h-[34px] w-auto min-w-0 max-w-[220px] shrink-0 whitespace-nowrap rounded-full pl-3 pr-2.5 text-[12.5px] font-normal"
+        style={{
+          backgroundColor: "var(--usage-card-bg, var(--motehalo-surface))",
+          border: "1px solid var(--usage-card-border, var(--motehalo-border))",
+        }}
+      >
+        <option value="all">{t("aiUsage:overview.allAccounts")}</option>
+        {accounts.map((email) => (
+          <option key={email} value={email}>
+            {maskIdentity(email, privacyMode)}
+          </option>
+        ))}
+        {dashboard.hasUnattributed && <option value="__unattributed__">{t("aiUsage:overview.unattributed")}</option>}
+      </MoteHaloSelect>
+
+      <div className="flex min-w-0 flex-1 items-center gap-2" data-testid="usage-overview-meta-group">
+        <span
+          title={rangeHint}
+          className="min-w-0 truncate text-[11.5px] tabular-nums"
+          style={{ color: "var(--motehalo-text-tertiary)" }}
+        >
+          {rangeHint}
+        </span>
+
+        {(dashboard.unattributedCount ?? 0) > 0 && onTriggerRecoveryScan && (
+          <button
+            type="button"
+            data-testid="usage-overview-recovery-btn"
+            disabled={recoveryScanning && !onCancelRecoveryScan}
+            onClick={recoveryScanning ? onCancelRecoveryScan : onTriggerRecoveryScan}
+            className="motehalo-focus-ring inline-flex h-6 shrink-0 items-center gap-1 whitespace-nowrap rounded-full px-2.5 text-[11px] font-medium cursor-pointer transition-colors disabled:opacity-50"
+            style={{
+              backgroundColor: "var(--motehalo-warning-soft)",
+              color: "var(--motehalo-warning-text)",
+              border: "1px solid color-mix(in srgb, var(--motehalo-warning) 30%, var(--motehalo-border))",
+            }}
+          >
+            {recoveryScanning
+              ? t("aiUsage:overview.cancelRecovery")
+              : t("aiUsage:overview.unattributedRebuild", { count: dashboard.unattributedCount })}
+          </button>
+        )}
+      </div>
+
+      {modelFilter && (
+        <span
+          className="inline-flex h-6 items-center gap-1.5 rounded-full px-2.5 text-[11.5px] font-medium"
+          style={{
+            backgroundColor: "var(--usage-primary-soft, var(--motehalo-accent-soft))",
+            color: "var(--motehalo-text-primary)",
+            border: "1px solid color-mix(in srgb, var(--usage-primary, var(--motehalo-accent)) 30%, var(--motehalo-border))",
+          }}
+        >
+          <span>{t("aiUsage:overview.modelFilterChip", { model: modelFilter })}</span>
+          <button
+            type="button"
+            onClick={() => onToggleModelFilter(modelFilter)}
+            className="inline-flex h-4 w-4 items-center justify-center rounded-full cursor-pointer hover:bg-black/10"
+            aria-label={t("aiUsage:overview.clearModelFilterAria")}
+          >
+            <X size={10} />
+          </button>
+        </span>
+      )}
+    </div>
+  );
+};
+
 export const UsageOverviewTab: React.FC<UsageOverviewTabProps> = ({
   dashboard,
   loading,
@@ -147,7 +272,6 @@ export const UsageOverviewTab: React.FC<UsageOverviewTabProps> = ({
   const currency = dashboard.currency || "USD";
   const fxRate = dashboard.fxRate || 1;
   const totalIn = dashboard.inputTokens + dashboard.cacheReadTokens;
-  const accounts = dashboard.availableAccounts ?? [];
 
   const rangeHint = (() => {
     if (preset === "weeklyQuota") {
@@ -177,92 +301,21 @@ export const UsageOverviewTab: React.FC<UsageOverviewTabProps> = ({
 
   return (
     <div className="flex flex-col gap-4">
-      {/* 顶部时间与账号筛选栏 */}
-      <div className="flex flex-wrap items-center gap-2.5">
-        <MoteHaloSelect
-          compact
-          aria-label={t("aiUsage:overview.timeRangeAria")}
-          data-testid="usage-preset-select"
-          value={preset}
-          onValueChange={(v) => onChangePreset(v as UsageDatePreset)}
-          className="h-[34px] w-auto min-w-[168px] whitespace-nowrap rounded-full pl-3.5 pr-3 text-[13px] font-normal"
-          style={{
-            backgroundColor: "var(--usage-card-bg, var(--motehalo-surface))",
-            border: "1px solid var(--usage-card-border, var(--motehalo-border))",
-          }}
-        >
-          {PresetOptions.map((opt) => (
-            <option key={opt.id} value={opt.id}>
-              {opt.id === "weeklyQuota" ? periodPresetLabel : t(opt.labelKey)}
-            </option>
-          ))}
-        </MoteHaloSelect>
-
-        <MoteHaloSelect
-          compact
-          aria-label={t("aiUsage:overview.accountFilterAria")}
-          data-testid="usage-account-select"
-          value={accountEmail || dashboard.selectedAccount || "all"}
-          onValueChange={onChangeAccount}
-          className="h-[34px] w-auto min-w-[136px] max-w-[240px] rounded-full pl-3.5 pr-3 text-[13px] font-normal"
-          style={{
-            backgroundColor: "var(--usage-card-bg, var(--motehalo-surface))",
-            border: "1px solid var(--usage-card-border, var(--motehalo-border))",
-          }}
-        >
-          <option value="all">{t("aiUsage:overview.allAccounts")}</option>
-          {accounts.map((email) => (
-            <option key={email} value={email}>
-              {maskIdentity(email, privacyMode)}
-            </option>
-          ))}
-          {dashboard.hasUnattributed && <option value="__unattributed__">{t("aiUsage:overview.unattributed")}</option>}
-        </MoteHaloSelect>
-
-        <span className="text-[12px] tabular-nums" style={{ color: "var(--motehalo-text-tertiary)" }}>
-          {rangeHint}
-        </span>
-
-        {(dashboard.unattributedCount ?? 0) > 0 && onTriggerRecoveryScan && (
-          <button
-            type="button"
-            data-testid="usage-overview-recovery-btn"
-            disabled={recoveryScanning && !onCancelRecoveryScan}
-            onClick={recoveryScanning ? onCancelRecoveryScan : onTriggerRecoveryScan}
-            className="motehalo-focus-ring inline-flex h-6 items-center gap-1 rounded-full px-2.5 text-[11.5px] font-medium cursor-pointer transition-colors disabled:opacity-50"
-            style={{
-              backgroundColor: "var(--motehalo-warning-soft)",
-              color: "var(--motehalo-warning)",
-              border: "1px solid color-mix(in srgb, var(--motehalo-warning) 30%, var(--motehalo-border))",
-            }}
-          >
-            {recoveryScanning
-              ? t("aiUsage:overview.cancelRecovery")
-              : t("aiUsage:overview.unattributedRebuild", { count: dashboard.unattributedCount })}
-          </button>
-        )}
-
-        {modelFilter && (
-          <span
-            className="inline-flex h-6 items-center gap-1.5 rounded-full px-2.5 text-[11.5px] font-medium"
-            style={{
-              backgroundColor: "var(--usage-primary-soft, var(--motehalo-accent-soft))",
-              color: "var(--motehalo-text-primary)",
-              border: "1px solid color-mix(in srgb, var(--usage-primary, var(--motehalo-accent)) 30%, var(--motehalo-border))",
-            }}
-          >
-            <span>{t("aiUsage:overview.modelFilterChip", { model: modelFilter })}</span>
-            <button
-              type="button"
-              onClick={() => onToggleModelFilter(modelFilter)}
-              className="inline-flex h-4 w-4 items-center justify-center rounded-full cursor-pointer hover:bg-black/10"
-              aria-label={t("aiUsage:overview.clearModelFilterAria")}
-            >
-              <X size={10} />
-            </button>
-          </span>
-        )}
-      </div>
+      <UsageOverviewFilterBar
+        dashboard={dashboard}
+        preset={preset}
+        accountEmail={accountEmail}
+        modelFilter={modelFilter}
+        privacyMode={privacyMode}
+        periodPresetLabel={periodPresetLabel}
+        rangeHint={rangeHint}
+        recoveryScanning={recoveryScanning}
+        onChangePreset={onChangePreset}
+        onChangeAccount={onChangeAccount}
+        onToggleModelFilter={onToggleModelFilter}
+        onTriggerRecoveryScan={onTriggerRecoveryScan}
+        onCancelRecoveryScan={onCancelRecoveryScan}
+      />
 
       {/* 三大核心 KPI 卡片 */}
       <div className="grid grid-cols-1 gap-3.5 md:grid-cols-3">

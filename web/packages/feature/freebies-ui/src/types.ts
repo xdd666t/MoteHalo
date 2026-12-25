@@ -148,6 +148,12 @@ export interface FreebiesSnapshot {
   readonly updatedAtMs: number;
 }
 
+export function formatCnyValue(value: number | null | undefined): string {
+  const num = Number(value ?? 0);
+  if (!Number.isFinite(num)) return "0";
+  return num.toLocaleString("en-US", { maximumFractionDigits: 2 });
+}
+
 export function formatShortTime(ts?: number): string {
   if (!ts || ts <= 0) return "--";
   const d = new Date(ts);

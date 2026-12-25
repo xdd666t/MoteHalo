@@ -88,7 +88,7 @@ export const UnlockerTargetHeader: React.FC<{
     style={{ backgroundColor: "var(--motehalo-surface)", border: dragActive ? "1.5px dashed var(--motehalo-accent)" : "1px solid var(--motehalo-border)" }}
   >
     <div className="flex items-center gap-2">
-      <div className={`flex shrink-0 items-center justify-center rounded-[9px] ${compact ? "h-8 w-8" : "h-9 w-9"}`} style={{ backgroundColor: "var(--motehalo-surface-subtle)", color: "var(--motehalo-accent)" }}>
+      <div className={`flex shrink-0 items-center justify-center rounded-[9px] ${compact ? "h-8 w-8" : "h-9 w-9"}`} style={{ backgroundColor: "var(--motehalo-surface-subtle)", color: "var(--motehalo-accent-text)" }}>
         {scan?.isDir ? <Folder size={compact ? 14 : 16} /> : <FileIcon size={compact ? 14 : 16} />}
       </div>
       <MoteHaloInput
@@ -130,7 +130,7 @@ export const UnlockerTargetHeader: React.FC<{
 
           {moreOpen && (
             <div className="absolute left-0 top-9 z-40 flex w-[236px] flex-col rounded-[11px] p-1.5 shadow-xl" style={{ backgroundColor: "var(--motehalo-surface)", border: "1px solid var(--motehalo-border)" }}>
-              <button type="button" disabled={!canDelete} onClick={onRequestPermanentDelete} className="flex h-8 items-center gap-2 rounded-[8px] px-2.5 text-left text-xs font-medium cursor-pointer transition-colors hover:bg-[var(--motehalo-danger-soft)] disabled:opacity-40" style={{ color: "var(--motehalo-danger)" }}>
+              <button type="button" disabled={!canDelete} onClick={onRequestPermanentDelete} className="flex h-8 items-center gap-2 rounded-[8px] px-2.5 text-left text-xs font-medium cursor-pointer transition-colors hover:bg-[var(--motehalo-danger-soft)] disabled:opacity-40" style={{ color: "var(--motehalo-danger-text)" }}>
                 <Skull size={13} />
                 <span>{t("systools:unlocker.shredDelete")}</span>
               </button>
@@ -228,7 +228,7 @@ export const UnlockerProcessCanvas: React.FC<{
   <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-[12px]" style={{ backgroundColor: "var(--motehalo-surface)", border: "1px solid var(--motehalo-border)" }}>
     <div className={`flex items-center justify-between text-xs ${compact ? "px-3 py-1.5" : "px-3.5 py-2"}`} style={{ backgroundColor: "var(--motehalo-surface-subtle)", borderBottom: "1px solid var(--motehalo-border)" }}>
       <div className="flex items-center gap-2 font-semibold">
-        <Lock size={12} style={{ color: hasLocks ? "var(--motehalo-danger)" : "var(--motehalo-text-tertiary)" }} />
+        <Lock size={12} style={{ color: hasLocks ? "var(--motehalo-danger-text)" : "var(--motehalo-text-tertiary)" }} />
         <span>{t("systools:unlocker.lockListTitle")}</span>
         <MoteHaloBadge tone={hasLocks ? "danger" : "neutral"}>{processes.length}</MoteHaloBadge>
       </div>
@@ -243,11 +243,11 @@ export const UnlockerProcessCanvas: React.FC<{
     <div className={`min-h-0 flex-1 overflow-y-auto ${compact ? "p-2" : "p-3"}`}>
       {!hasTarget && (
         <div className="flex h-full min-h-[160px] flex-col items-center justify-center gap-2.5 text-center">
-          <div className="flex h-11 w-11 items-center justify-center rounded-[12px]" style={{ backgroundColor: "var(--motehalo-accent-soft)", color: "var(--motehalo-accent)" }}>
+          <div className="flex h-11 w-11 items-center justify-center rounded-[12px]" style={{ backgroundColor: "var(--motehalo-accent-soft)", color: "var(--motehalo-accent-text)" }}>
             <Unlock size={20} />
           </div>
           <div className="text-xs font-semibold">{t("systools:unlocker.emptyTitle")}</div>
-          <div className="max-w-[360px] text-[11.5px] leading-5" style={{ color: "var(--motehalo-text-tertiary)" }}>
+          <div className="max-w-[400px] text-pretty text-[11.5px] leading-5" style={{ color: "var(--motehalo-text-tertiary)" }}>
             {t("systools:unlocker.emptyDesc")}
           </div>
         </div>
@@ -272,7 +272,7 @@ export const UnlockerProcessCanvas: React.FC<{
 
       {isDraftSynced && scan && !scan.exists && (
         <div className="flex h-full min-h-[160px] flex-col items-center justify-center gap-2 text-center">
-          <CheckCircle2 size={28} style={{ color: "var(--motehalo-success)" }} />
+          <CheckCircle2 size={28} style={{ color: "var(--motehalo-success-text)" }} />
           <div className="text-xs font-semibold">{t("systools:unlocker.notExistsTitle")}</div>
           <div className="text-[11.5px]" style={{ color: "var(--motehalo-text-tertiary)" }}>
             {scan.notice || t("systools:unlocker.notExistsFallback")}
@@ -282,7 +282,7 @@ export const UnlockerProcessCanvas: React.FC<{
 
       {isDraftSynced && scan && scan.exists && !hasLocks && (
         <div className="flex h-full min-h-[160px] flex-col items-center justify-center gap-2.5 text-center">
-          <div className="flex h-12 w-12 items-center justify-center rounded-full" style={{ backgroundColor: "rgba(16, 185, 129, 0.12)", color: "#10B981" }}>
+          <div className="flex h-12 w-12 items-center justify-center rounded-full" style={{ backgroundColor: "var(--motehalo-success-soft)", color: "var(--motehalo-success-text)" }}>
             <ShieldCheck size={24} />
           </div>
           <div className="text-[13px] font-semibold">{t("systools:unlocker.noLocksTitle")}</div>
@@ -303,7 +303,7 @@ export const UnlockerProcessCanvas: React.FC<{
                     className={`flex shrink-0 items-center justify-center rounded-[8px] font-mono text-[11px] font-bold ${compact ? "h-7 w-7" : "h-8 w-8"}`}
                     style={{
                       backgroundColor: proc.isCriticalSystem ? "var(--motehalo-surface)" : "var(--motehalo-accent-soft)",
-                      color: proc.isCriticalSystem ? "var(--motehalo-text-tertiary)" : "var(--motehalo-accent)",
+                      color: proc.isCriticalSystem ? "var(--motehalo-text-tertiary)" : "var(--motehalo-accent-text)",
                     }}
                   >
                     {(proc.name || "P").slice(0, 2).toUpperCase()}

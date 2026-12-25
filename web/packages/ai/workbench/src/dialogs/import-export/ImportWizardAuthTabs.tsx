@@ -204,7 +204,7 @@ export const ImportWizardOAuthTab: React.FC<ImportWizardOAuthTabProps> = ({
         >
           <div className="flex items-center justify-between gap-2">
             <span className="inline-flex items-center gap-1.5 text-xs font-semibold" style={{ color: "var(--motehalo-text-primary)" }}>
-              {activeOAuth.status === "pending" && <Loader2 size={13} className="animate-spin" style={{ color: "var(--motehalo-accent)" }} />}
+              {activeOAuth.status === "pending" && <Loader2 size={13} className="animate-spin" style={{ color: "var(--motehalo-accent-text)" }} />}
               {activeOAuth.status === "completed" && !activeOAuth.warning && <CheckCircle2 size={13} style={{ color: "var(--motehalo-success)" }} />}
               {activeOAuth.status === "completed" && activeOAuth.warning && <AlertTriangle size={13} style={{ color: "var(--motehalo-warning)" }} />}
               {activeOAuth.status === "failed" && <XCircle size={13} style={{ color: "var(--motehalo-danger)" }} />}
@@ -264,7 +264,7 @@ export const ImportWizardOAuthTab: React.FC<ImportWizardOAuthTabProps> = ({
             >
               <div>
                 <div className="text-[10px]" style={{ color: "var(--motehalo-text-tertiary)" }}>{t("aiWorkbench:importWizard.userCodeLabel")}</div>
-                <div className="font-mono text-lg font-bold tracking-widest" style={{ color: "var(--motehalo-accent)" }}>
+                <div className="font-mono text-lg font-bold tracking-widest" style={{ color: "var(--motehalo-accent-text)" }}>
                   {activeOAuth.userCode}
                 </div>
               </div>

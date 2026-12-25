@@ -2,14 +2,24 @@ import React, { useState } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { MoteHaloInlineFeedback } from "../MoteHaloInlineFeedback";
+import { MoteHaloSelect } from "../MoteHaloSelect";
 import {
   checkMoteHaloOverlayExist,
   dismissMoteHaloDialog,
   getOverlayExitMs,
   imperativeOverlayStore,
   MoteHaloConfirmDialog,
+  MoteHaloContextMenu,
+  MoteHaloContextMenuContent,
+  MoteHaloContextMenuItem,
+  MoteHaloContextMenuTrigger,
   MoteHaloDialogFrame,
+  MoteHaloDialogTitle,
   MoteHaloDrawer,
+  MoteHaloDropdownMenu,
+  MoteHaloDropdownMenuContent,
+  MoteHaloDropdownMenuItem,
+  MoteHaloDropdownMenuTrigger,
   MoteHaloLightbox,
   MoteHaloOverlayPortal,
   MoteHaloOverlayProvider,
@@ -444,4 +454,172 @@ describe("Unified MoteHalo Overlay & Toast System (Radix + Zustand Imperative + 
     });
     expect(imperativeOverlayStore.getState().entries).toHaveLength(0);
   });
+
+  it("closes MoteHaloSelect inside MoteHaloDialogFrame on first Escape and restores focus before closing dialog on second Escape", async () => {
+    const onClose = vi.fn();
+    render(
+      <MoteHaloDialogFrame open onClose={onClose} title="下拉测试弹窗">
+        <MoteHaloSelect
+          data-testid="inner-select"
+          value="a"
+          onValueChange={() => {}}
+          options={[
+            { value: "a", label: "选项 A" },
+            { value: "b", label: "选项 B" },
+          ]}
+        />
+      </MoteHaloDialogFrame>,
+    );
+
+    const trigger = screen.getByTestId("inner-select");
+    trigger.focus();
+    fireEvent.pointerDown(trigger, { button: 0, pointerType: "mouse" });
+    fireEvent.click(trigger);
+
+    await waitFor(() => {
+      expect(screen.getByRole("listbox")).toBeTruthy();
+    });
+
+    // 第 1 次 Esc：仅关闭下拉并归还焦点给触发器
+    fireEvent.keyDown(window, { key: "Escape" });
+    await waitFor(() => {
+      expect(screen.queryByRole("listbox")).toBeNull();
+    });
+    expect(onClose).not.toHaveBeenCalled();
+    await waitFor(() => {
+      expect(document.activeElement).toBe(trigger);
+    });
+
+    // 第 2 次 Esc：才关闭外层弹窗
+    fireEvent.keyDown(window, { key: "Escape" });
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it("closes MoteHaloDropdownMenu and MoteHaloContextMenu inside MoteHaloDialogFrame on first Escape without dismissing dialog", async () => {
+    const onClose = vi.fn();
+    render(
+      <MoteHaloDialogFrame open onClose={onClose} title="菜单测试弹窗">
+        <MoteHaloDropdownMenu>
+          <MoteHaloDropdownMenuTrigger asChild>
+            <button type="button" data-testid="inner-dd-trigger">打开下拉菜单</button>
+          </MoteHaloDropdownMenuTrigger>
+          <MoteHaloDropdownMenuContent insideModal>
+            <MoteHaloDropdownMenuItem>菜单项 1</MoteHaloDropdownMenuItem>
+          </MoteHaloDropdownMenuContent>
+        </MoteHaloDropdownMenu>
+
+        <MoteHaloContextMenu>
+          <MoteHaloContextMenuTrigger asChild>
+            <div data-testid="inner-ctx-trigger">右键区域</div>
+          </MoteHaloContextMenuTrigger>
+          <MoteHaloContextMenuContent insideModal>
+            <MoteHaloContextMenuItem>右键项 1</MoteHaloContextMenuItem>
+          </MoteHaloContextMenuContent>
+        </MoteHaloContextMenu>
+      </MoteHaloDialogFrame>,
+    );
+
+    const ddTrigger = screen.getByTestId("inner-dd-trigger");
+    fireEvent.pointerDown(ddTrigger, { button: 0, pointerType: "mouse" });
+    await waitFor(() => {
+      expect(screen.getByText("菜单项 1")).toBeTruthy();
+    });
+    fireEvent.keyDown(window, { key: "Escape" });
+    await waitFor(() => {
+      expect(screen.queryByText("菜单项 1")).toBeNull();
+    });
+    expect(onClose).not.toHaveBeenCalled();
+
+    fireEvent.contextMenu(screen.getByTestId("inner-ctx-trigger"));
+    await waitFor(() => {
+      expect(screen.getByText("右键项 1")).toBeTruthy();
+    });
+    fireEvent.keyDown(window, { key: "Escape" });
+    await waitFor(() => {
+      expect(screen.queryByText("右键项 1")).toBeNull();
+    });
+    expect(onClose).not.toHaveBeenCalled();
+
+    fireEvent.keyDown(window, { key: "Escape" });
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it("omits duplicate sr-only DialogTitle when customHeaderHasRadixTitle is set with MoteHaloDialogTitle", () => {
+    render(
+      <MoteHaloDialogFrame
+        open
+        onClose={vi.fn()}
+        title="自定义标题"
+        customHeaderHasRadixTitle
+        testId="custom-radix-title-dialog"
+        customHeader={
+          <div>
+            <MoteHaloDialogTitle asChild>
+              <h2>自定义标题</h2>
+            </MoteHaloDialogTitle>
+          </div>
+        }
+      >
+        <div>内容</div>
+      </MoteHaloDialogFrame>,
+    );
+    const dialog = screen.getByTestId("custom-radix-title-dialog");
+    const layer = dialog.closest("[data-motehalo-overlay-layer='true']")!;
+    expect(layer.querySelectorAll(".sr-only")).toHaveLength(0);
+    expect(withinHeadingText(dialog, "自定义标题")).toBe(1);
+  });
+
+  it("omits redundant aria-label when DialogTitle provides aria-labelledby and clears trigger focus before Radix Select hides dialog ancestors", async () => {
+    render(
+      <MoteHaloDialogFrame open onClose={vi.fn()} title="无障碍测试弹窗" testId="a11y-dialog">
+        <MoteHaloSelect
+          data-testid="a11y-select"
+          value="a"
+          onValueChange={() => {}}
+          options={[
+            { value: "a", label: "选项 A" },
+            { value: "b", label: "选项 B" },
+          ]}
+        />
+      </MoteHaloDialogFrame>,
+    );
+
+    const dialog = screen.getByTestId("a11y-dialog");
+    const layer = dialog.closest("[data-motehalo-overlay-layer='true']") as HTMLElement;
+    expect(layer.getAttribute("aria-label")).toBeNull();
+    expect(layer.getAttribute("aria-labelledby")).toBeTruthy();
+
+    const trigger = screen.getByTestId("a11y-select");
+    trigger.focus();
+    fireEvent.pointerDown(trigger, { button: 0, pointerType: "mouse" });
+    fireEvent.click(trigger, { detail: 1 });
+
+    const listbox = await screen.findByRole("listbox");
+    expect(listbox.getAttribute("tabindex")).toBe("-1");
+    // 当弹窗层被 Radix Select hideOthers 标为 aria-hidden 时，触发器不得继续保有焦点
+    expect(document.activeElement).not.toBe(trigger);
+    expect(layer.contains(document.activeElement)).toBe(false);
+    expect(listbox.contains(document.activeElement)).toBe(true);
+
+    // 单次 Escape 仅收起下拉并归还焦点，外层弹窗保持打开
+    fireEvent.keyDown(document, { key: "Escape" });
+    await waitFor(() => {
+      expect(screen.queryByRole("listbox")).toBeNull();
+    });
+    expect(screen.getByTestId("a11y-dialog")).toBeTruthy();
+    await waitFor(() => {
+      expect(document.activeElement).toBe(trigger);
+    });
+
+    // 键盘 Enter 展开路径也必须在 hideOthers 前移交焦点
+    fireEvent.keyDown(trigger, { key: "Enter" });
+    const kbListbox = await screen.findByRole("listbox");
+    expect(document.activeElement).not.toBe(trigger);
+    expect(layer.contains(document.activeElement)).toBe(false);
+    expect(kbListbox.contains(document.activeElement)).toBe(true);
+  });
 });
+
+function withinHeadingText(root: HTMLElement, text: string): number {
+  return Array.from(root.querySelectorAll("h2")).filter((el) => el.textContent === text).length;
+}

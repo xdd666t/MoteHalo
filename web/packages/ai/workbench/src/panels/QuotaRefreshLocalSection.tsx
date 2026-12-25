@@ -177,7 +177,7 @@ export const LocalCalcStrategySection: React.FC<LocalCalcStrategySectionProps> =
       >
         <div className="flex items-start justify-between gap-3">
           <div className="flex items-start gap-2">
-            <FileText size={14} className="mt-0.5 shrink-0" style={{ color: "var(--motehalo-accent)" }} />
+            <FileText size={14} className="mt-0.5 shrink-0" style={{ color: "var(--motehalo-accent-text)" }} />
             <div>
               <div className="flex items-center gap-1.5 text-xs font-semibold" style={{ color: "var(--motehalo-text-primary)" }}>
                 <span>{t("aiWorkbench:localCalc.debugLogTitle")}</span>
@@ -315,7 +315,7 @@ export function PillRow<T extends string | number>({
             className={`motehalo-focus-ring h-6 rounded-full px-2.5 font-mono text-[11px] font-medium transition-colors ${disabled ? "cursor-not-allowed opacity-60" : "cursor-pointer"}`}
             style={{
               backgroundColor: value === opt.val ? "var(--motehalo-accent-soft)" : "transparent",
-              color: value === opt.val ? "var(--motehalo-accent)" : "var(--motehalo-text-secondary)",
+              color: value === opt.val ? "var(--motehalo-accent-text)" : "var(--motehalo-text-secondary)",
             }}
           >
             {opt.label}

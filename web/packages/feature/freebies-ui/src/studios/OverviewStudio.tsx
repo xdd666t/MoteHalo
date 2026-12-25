@@ -9,7 +9,7 @@ import {
   MoteHaloProgressBar,
 } from "@motehalo/core-design-system";
 import { FreebiesStoreContext } from "../store/freebiesStore";
-import { formatShortTime, type FreebiesToolId } from "../types";
+import { formatCnyValue, formatShortTime, type FreebiesToolId } from "../types";
 
 export interface OverviewStudioProps {
   readonly onJumpTool: (tool: FreebiesToolId) => void;
@@ -48,9 +48,9 @@ export const OverviewStudio: React.FC<OverviewStudioProps> = ({ onJumpTool }) =>
     <div className="flex flex-col gap-3.5 p-4" data-testid="freebies-overview-studio">
       {/* 顶栏 AI 平台协议签到主战报 */}
       <MoteHaloCard className="p-4">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="min-w-0">
-            <div className="flex items-center gap-2">
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <div className="min-w-0 flex-1">
+            <div className="flex flex-wrap items-center gap-2">
               <h2 className="text-[15px] font-semibold" style={{ color: "var(--motehalo-text-primary)" }}>
                 {t("freebies:overview.reportTitle")}
               </h2>
@@ -58,11 +58,11 @@ export const OverviewStudio: React.FC<OverviewStudioProps> = ({ onJumpTool }) =>
                 {t("freebies:overview.reportProgress", { date: ov?.date || "--", done: doneToday, total: totalAccounts })}
               </MoteHaloBadge>
             </div>
-            <p className="mt-1 text-xs" style={{ color: "var(--motehalo-text-secondary)" }}>
+            <p className="mt-1 text-pretty text-xs" style={{ color: "var(--motehalo-text-secondary)" }}>
               {t("freebies:overview.reportDesc")}
             </p>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex shrink-0 items-center gap-2 sm:self-center">
             <MoteHaloButton
               variant="primary"
               size="sm"
@@ -96,7 +96,7 @@ export const OverviewStudio: React.FC<OverviewStudioProps> = ({ onJumpTool }) =>
           </div>
           <div className="mt-1.5 flex flex-wrap items-center justify-between gap-x-2 gap-y-1.5">
             <span className="whitespace-nowrap font-mono text-xl font-bold tabular-nums">
-              ≈¥{ov?.totalCnyValue ?? 0}
+              ≈¥{formatCnyValue(ov?.totalCnyValue ?? 0)}
             </span>
             <MoteHaloBadge tone={(ov?.newOffersCount ?? 0) > 0 ? "accent" : "neutral"} className="shrink-0 whitespace-nowrap">
               {t("freebies:overview.offersCount", { count: ov?.activeOffersCount ?? 0 })}
@@ -158,14 +158,12 @@ export const OverviewStudio: React.FC<OverviewStudioProps> = ({ onJumpTool }) =>
           </div>
         ) : (
           <div className="mt-3 grid grid-cols-1 gap-2.5 xl:grid-cols-2">
-            {aiPlatforms.map((plat, idx) => {
+            {aiPlatforms.map((plat) => {
               const allDone = plat.pendingCount === 0 && plat.totalAccounts > 0;
-              const spanLastOdd =
-                aiPlatforms.length >= 3 && aiPlatforms.length % 2 === 1 && idx === aiPlatforms.length - 1;
               return (
                 <div
                   key={plat.platformId}
-                  className={`flex min-w-0 flex-wrap items-center justify-between gap-x-3 gap-y-2 rounded-[11px] px-3.5 py-3 text-xs lg:flex-nowrap ${spanLastOdd ? "xl:col-span-2" : ""}`}
+                  className="flex min-w-0 flex-wrap items-center justify-between gap-x-3 gap-y-2 rounded-[11px] px-3.5 py-3 text-xs lg:flex-nowrap"
                   style={{
                     backgroundColor: "var(--motehalo-surface-subtle)",
                     border: "1px solid var(--motehalo-border)",
@@ -174,7 +172,7 @@ export const OverviewStudio: React.FC<OverviewStudioProps> = ({ onJumpTool }) =>
                   <div className="min-w-[160px] flex-1">
                     <div className="flex flex-wrap items-center gap-1.5">
                       {allDone && (
-                        <CheckCircle2 size={14} style={{ color: "var(--motehalo-success)" }} className="shrink-0" />
+                        <CheckCircle2 size={14} style={{ color: "var(--motehalo-success-text)" }} className="shrink-0" />
                       )}
                       <span className="text-[13px] font-semibold">{plat.displayName}</span>
                       <MoteHaloBadge tone={allDone ? "success" : "neutral"} className="shrink-0 whitespace-nowrap">

@@ -361,6 +361,8 @@ describe("SettingsPage redesigned tabs and startup controls", () => {
     fireEvent.click(screen.getByTestId("settings-tab-diagnostics"));
     expect(await screen.findByText("MoteHalo 启动完成")).toBeTruthy();
     expect(screen.getByText("拉取更新超时")).toBeTruthy();
+    expect(screen.getByTestId("diagnostics-log-level-info").style.color).toBe("var(--motehalo-accent-text)");
+    expect(screen.getByTestId("diagnostics-log-level-error").style.color).toBe("var(--motehalo-danger-text)");
 
     fireEvent.click(screen.getByTestId("diagnostics-level-error"));
     await waitFor(() => {

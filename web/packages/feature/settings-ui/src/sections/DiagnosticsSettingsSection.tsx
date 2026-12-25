@@ -90,7 +90,7 @@ export const DiagnosticsSettingsSection: React.FC<DiagnosticsSettingsSectionProp
                 className="motehalo-focus-ring h-8 rounded-[9px] px-2.5 text-xs font-medium cursor-pointer transition-all"
                 style={{
                   backgroundColor: active ? "var(--motehalo-accent-soft)" : "var(--motehalo-surface-subtle)",
-                  color: active ? "var(--motehalo-accent)" : "var(--motehalo-text-secondary)",
+                  color: active ? "var(--motehalo-accent-text)" : "var(--motehalo-text-secondary)",
                   border: active ? "1px solid var(--motehalo-accent-ring)" : "1px solid transparent",
                 }}
               >
@@ -137,16 +137,17 @@ export const DiagnosticsSettingsSection: React.FC<DiagnosticsSettingsSectionProp
                 {formatTimeShort(entry.timestamp)}
               </span>
               <span
+                data-testid={`diagnostics-log-level-${entry.level.toLowerCase()}`}
                 className="shrink-0 font-semibold"
                 style={{
                   color:
                     entry.level === "ERROR"
-                      ? "var(--motehalo-danger)"
+                      ? "var(--motehalo-danger-text)"
                       : entry.level === "WARN"
-                        ? "var(--motehalo-warning)"
+                        ? "var(--motehalo-warning-text)"
                         : entry.level === "DEBUG"
                           ? "var(--motehalo-text-secondary)"
-                          : "var(--motehalo-accent)",
+                          : "var(--motehalo-accent-text)",
                 }}
               >
                 [{entry.level}]

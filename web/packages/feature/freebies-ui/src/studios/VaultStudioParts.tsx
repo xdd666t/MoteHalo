@@ -196,7 +196,7 @@ export const VaultKeyCard: React.FC<{
           </div>
         )}
 
-        {k.lastError && <div className="mt-2 truncate text-[11px]" style={{ color: "var(--motehalo-danger)" }}>{k.lastError}</div>}
+        {k.lastError && <div className="mt-2 truncate text-[11px]" style={{ color: "var(--motehalo-danger-text)" }}>{k.lastError}</div>}
       </div>
 
       <div className="mt-3 flex items-center justify-between gap-2 border-t pt-2.5" style={{ borderColor: "var(--motehalo-border)" }}>

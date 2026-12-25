@@ -185,7 +185,7 @@ export const AutoGuardScopeSelector: React.FC<{
             data-testid="guard-open-candidate-picker"
             onClick={onOpenCandidatePicker}
             className="motehalo-focus-ring shrink-0 whitespace-nowrap rounded text-[11px] font-medium cursor-pointer hover:underline"
-            style={{ color: "var(--motehalo-accent)" }}
+            style={{ color: "var(--motehalo-accent-text)" }}
           >
             {scopeMode === "selected" ? t("aiWorkbench:autoGuard.customAccountsBtn", { count: selectedAccounts.length }) : t("aiWorkbench:autoGuard.pickAccountsBtn")}
           </button>
@@ -247,7 +247,7 @@ export const AutoGuardScopeSelector: React.FC<{
                     className="inline-flex h-5 max-w-[150px] items-center rounded-full px-2 text-[10px] font-medium"
                     style={{
                       backgroundColor: "var(--motehalo-accent-soft)",
-                      color: "var(--motehalo-accent)",
+                      color: "var(--motehalo-accent-text)",
                     }}
                   >
                     <span className="truncate">
@@ -287,7 +287,7 @@ export const AutoGuardScopeSelector: React.FC<{
                   className="inline-flex h-6 max-w-full items-center gap-1 rounded-full px-2 text-[11px] font-medium cursor-pointer transition-colors"
                   style={{
                     backgroundColor: checked ? "var(--motehalo-accent-soft)" : "var(--motehalo-surface)",
-                    color: checked ? "var(--motehalo-accent)" : "var(--motehalo-text-secondary)",
+                    color: checked ? "var(--motehalo-accent-text)" : "var(--motehalo-text-secondary)",
                     border: checked ? "1px solid var(--motehalo-accent)" : "1px solid var(--motehalo-border)",
                   }}
                 >
@@ -367,7 +367,7 @@ export const AutoGuardStrategySelector: React.FC<{
                 <div className="flex min-w-0 items-center gap-1.5">
                   <span
                     className="truncate text-xs font-semibold"
-                    style={{ color: active ? "var(--motehalo-accent)" : "var(--motehalo-text-primary)" }}
+                    style={{ color: active ? "var(--motehalo-accent-text)" : "var(--motehalo-text-primary)" }}
                   >
                     {opt.label}
                   </span>
@@ -463,7 +463,7 @@ export const AutoGuardExecutionModeSelector: React.FC<{
               <div className="flex min-w-0 items-center gap-1.5">
                 <span
                   className="truncate text-xs font-semibold"
-                  style={{ color: active ? "var(--motehalo-accent)" : "var(--motehalo-text-primary)" }}
+                  style={{ color: active ? "var(--motehalo-accent-text)" : "var(--motehalo-text-primary)" }}
                 >
                   {opt.label}
                 </span>
@@ -559,7 +559,7 @@ const CompactPillGroup: React.FC<{
             className="motehalo-focus-ring inline-flex h-8 items-center rounded-[8px] px-2.5 text-xs font-medium cursor-pointer transition-colors hover:border-[var(--motehalo-border-strong)]"
             style={{
               backgroundColor: active ? "var(--motehalo-accent-soft)" : "var(--motehalo-surface-subtle)",
-              color: active ? "var(--motehalo-accent)" : "var(--motehalo-text-secondary)",
+              color: active ? "var(--motehalo-accent-text)" : "var(--motehalo-text-secondary)",
               border: active ? "1px solid var(--motehalo-accent)" : "1px solid var(--motehalo-border)",
             }}
           >
@@ -613,7 +613,7 @@ export const AutoGuardAdvancedSection: React.FC<{
           ) : (
             <ChevronRight size={14} style={{ color: "var(--motehalo-text-tertiary)" }} />
           )}
-          <Sliders size={13} style={{ color: "var(--motehalo-accent)" }} />
+          <Sliders size={13} style={{ color: "var(--motehalo-accent-text)" }} />
           <span className="shrink-0">{t("aiWorkbench:autoGuard.advancedTitle")}</span>
         </div>
         {!open && (

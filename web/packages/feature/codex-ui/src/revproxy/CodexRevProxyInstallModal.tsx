@@ -40,7 +40,7 @@ export const CodexRevProxyInstallModal: React.FC<CodexRevProxyInstallModalProps>
       icon={
         <span
           className="flex h-8 w-8 items-center justify-center rounded-[10px]"
-          style={{ backgroundColor: "var(--motehalo-warning-soft)", color: "var(--motehalo-warning)" }}
+          style={{ backgroundColor: "var(--motehalo-warning-soft)", color: "var(--motehalo-warning-text)" }}
         >
           <Download size={17} />
         </span>
@@ -113,7 +113,7 @@ export const CodexRevProxyInstallModal: React.FC<CodexRevProxyInstallModalProps>
             style={{
               backgroundColor: "color-mix(in srgb, var(--motehalo-danger) 10%, var(--motehalo-surface))",
               border: "1px solid color-mix(in srgb, var(--motehalo-danger) 30%, transparent)",
-              color: "var(--motehalo-danger)",
+              color: "var(--motehalo-danger-text)",
             }}
           >
             <AlertTriangle size={14} className="mt-0.5 shrink-0" />

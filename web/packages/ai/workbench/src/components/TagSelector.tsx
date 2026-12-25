@@ -122,7 +122,7 @@ export const TagSelector: React.FC<TagSelectorProps> = ({
                 className="motehalo-focus-ring inline-flex h-[26px] items-center gap-1 rounded-full px-2.5 text-[11px] font-medium cursor-pointer transition-colors disabled:opacity-50"
                 style={{
                   backgroundColor: active ? "var(--motehalo-accent-soft)" : "var(--motehalo-surface)",
-                  color: active ? "var(--motehalo-accent)" : "var(--motehalo-text-secondary)",
+                  color: active ? "var(--motehalo-accent-text)" : "var(--motehalo-text-secondary)",
                   border: active ? "1px solid var(--motehalo-accent)" : "1px solid var(--motehalo-border)",
                 }}
               >
@@ -178,7 +178,7 @@ export const TagSelector: React.FC<TagSelectorProps> = ({
               data-testid={`${testIdPrefix}-open-manager`}
               onClick={onOpenTagManager}
               className="inline-flex h-7 shrink-0 items-center gap-1 rounded-[8px] px-2 text-[11px] font-medium cursor-pointer hover:underline"
-              style={{ color: "var(--motehalo-accent)" }}
+              style={{ color: "var(--motehalo-accent-text)" }}
             >
               <Tags size={12} />
               <span>{t("aiWorkbench:filter.selectorManageBtn")}</span>

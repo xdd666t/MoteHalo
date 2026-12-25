@@ -21,6 +21,7 @@ import {
   CompactAccountTable,
   GroupTagManagerDialog,
   ImportWizardDialog,
+  InstancesPanel,
   LocalUsageScanDialog,
   ProgressBanner,
   QuotaRefreshStrategyDialog,
@@ -29,6 +30,8 @@ import {
 } from "../index";
 import { AccountMetaDialog } from "../dialogs/account/AccountMetaDialog";
 import { AccountFilterPopover } from "../components/AccountFilterPopover";
+import { AIEmptyState } from "../components/AIEmptyState";
+import { ImportWizardTokenTab } from "../dialogs/import-export/ImportWizardTokenTab";
 import { AccountMetaWithSubDialogs } from "../dialogs/account/meta/AccountMetaSubDialogs";
 import { AutoSwitchStormBanner } from "../panels/automation/AutoSwitchStatusBanners";
 import { AutoSwitchCandidatePickerModal } from "../panels/automation/AutoSwitchCandidatePickerModal";
@@ -3825,8 +3828,116 @@ it("deduplicates aliased tiers in AccountFilterPopover and sums alias counts", (
   );
 
   fireEvent.click(screen.getByTestId("filter-popover-trigger"));
+  const panel = screen.getByTestId("filter-popover-panel");
+  expect(panel.className).toContain("w-[min(448px,calc(100vw-24px))]");
+  expect(panel.style.maxWidth).toContain("--radix-popover-content-available-width");
+  expect(panel.style.maxHeight).toContain("--radix-popover-content-available-height");
   expect(screen.getByTestId("filter-tier-PRO").textContent).toContain("5");
   expect(screen.queryByTestId("filter-tier-PLUS")).toBeNull();
   expect(screen.getByTestId("filter-tier-ENTERPRISE").textContent).toContain("5");
   expect(screen.queryByTestId("filter-tier-TEAM")).toBeNull();
+});
+
+it("hides duplicate header create button on empty InstancesPanel, stretches empty card vertically, uses sans placeholder on token textarea, and avoids listing 15 platforms in AIEmptyState", () => {
+  const backend = {
+    call: vi.fn(async () => ({})),
+    subscribe: vi.fn(() => () => {}),
+    onStatusChange: vi.fn(() => () => {}),
+  } as unknown as BackendClient;
+  const traceManager = {
+    get: () => "",
+    set: vi.fn(),
+    subscribe: () => () => {},
+  } as unknown as OperationTraceManager;
+
+  const emptySnap: PlatformSnapshot = {
+    ...MOCK_SNAP,
+    instances: [],
+  };
+  const { rerender } = render(
+    <AppEnvironmentProvider value={{ backend, traceManager }}>
+      <AIRuntimeProvider>
+        <InstancesPanel platform="demo" snapshot={emptySnap} />
+      </AIRuntimeProvider>
+    </AppEnvironmentProvider>,
+  );
+  expect(screen.queryByTestId("instance-create-btn")).toBeNull();
+  const emptyCard = screen.getByTestId("instances-empty-state");
+  expect(emptyCard.className).toContain("flex-1");
+  expect(screen.getByTestId("instance-empty-create-btn")).toBeTruthy();
+
+  rerender(
+    <AppEnvironmentProvider value={{ backend, traceManager }}>
+      <AIRuntimeProvider>
+        <InstancesPanel
+          platform="demo"
+          snapshot={{
+            ...emptySnap,
+            instances: [
+              {
+                id: "inst-1",
+                platform: "demo",
+                name: "Demo 1",
+                profileDir: "C:/demo-1",
+                launchMode: "gui",
+                running: false,
+                createdAt: 1,
+              },
+            ],
+          }}
+        />
+      </AIRuntimeProvider>
+    </AppEnvironmentProvider>,
+  );
+  expect(screen.getByTestId("instance-create-btn")).toBeTruthy();
+  expect(screen.queryByTestId("instances-empty-state")).toBeNull();
+
+  // Token textarea placeholder uses sans-serif font
+  render(
+    <ImportWizardTokenTab
+      open
+      platform="demo"
+      partitionKey=""
+      onChangePartitionKey={vi.fn()}
+      onImportTokens={vi.fn(async () => ({ importedCount: 0, updatedCount: 0, groupCount: 0, skippedCount: 0, platforms: [] }))}
+      onClose={vi.fn()}
+    />,
+  );
+  expect(screen.getByTestId("token-import-textarea").className).toContain("placeholder:font-sans");
+
+  // AIEmptyState avoids enumerating all registered platforms separated by slashes
+  clearAIPlatformPlugins();
+  for (const name of ["Alpha", "Beta", "Gamma", "Delta"]) {
+    registerAIPlatformPlugin({
+      id: name.toLowerCase(),
+      displayName: name,
+      shortName: name,
+      route: `/ai/${name.toLowerCase()}`,
+      brandColorLight: "#2563EB",
+      brandColorDark: "#60A5FA",
+      brandSoftBg: "rgba(37,99,235,0.1)",
+      order: 1,
+      renderIcon: () => null,
+      renderAccountCard: () => null,
+    });
+  }
+  render(
+    <AIEmptyState
+      singlePlatform="alpha"
+      defaultPlatform="alpha"
+      hasActiveFilter={false}
+      onResetFilters={vi.fn()}
+      onOpenImportFile={vi.fn()}
+      onOpenImportOAuth={vi.fn()}
+      onImportLocal={vi.fn()}
+    />,
+  );
+  const emptyText = screen.getByTestId("aihub-empty").textContent ?? "";
+  expect(emptyText).not.toContain("Alpha / Beta / Gamma");
+  expect(emptyText).toContain("Alpha");
+  expect(emptyText).not.toContain("cockpit-tools");
+  const buttons = screen.getByTestId("aihub-empty").querySelectorAll("button");
+  expect(buttons[0]?.textContent).toContain("读取本机 Alpha");
+  expect((buttons[0] as HTMLElement).style.backgroundColor).toBe("var(--motehalo-accent)");
+  expect(buttons[2]?.textContent).toContain("导入备份 (.zip / .json)");
 });

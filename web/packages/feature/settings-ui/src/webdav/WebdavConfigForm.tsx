@@ -89,7 +89,7 @@ export const WebdavConfigForm: React.FC<WebdavConfigFormProps> = ({
         className="flex items-center justify-between gap-2.5 rounded-[11px] px-3 py-2 text-xs"
         style={{
           backgroundColor: hasSyncKey ? "var(--motehalo-success-soft)" : "var(--motehalo-warning-soft)",
-          color: hasSyncKey ? "var(--motehalo-success)" : "var(--motehalo-warning)",
+          color: hasSyncKey ? "var(--motehalo-success-text)" : "var(--motehalo-warning-text)",
           border: `1px solid color-mix(in srgb, ${hasSyncKey ? "var(--motehalo-success)" : "var(--motehalo-warning)"} 28%, transparent)`,
         }}
       >
@@ -121,7 +121,7 @@ export const WebdavConfigForm: React.FC<WebdavConfigFormProps> = ({
                 className="motehalo-focus-ring rounded-full px-2.5 py-1 text-[11px] font-medium cursor-pointer transition-all"
                 style={{
                   backgroundColor: selected ? "var(--motehalo-accent-soft)" : "var(--motehalo-surface-subtle)",
-                  color: selected ? "var(--motehalo-accent)" : "var(--motehalo-text-secondary)",
+                  color: selected ? "var(--motehalo-accent-text)" : "var(--motehalo-text-secondary)",
                   border: selected ? "1px solid var(--motehalo-accent-ring)" : "1px solid transparent",
                 }}
               >
@@ -152,7 +152,7 @@ export const WebdavConfigForm: React.FC<WebdavConfigFormProps> = ({
           className="font-mono text-xs"
         />
         {urlHint && (
-          <span className="text-[11px] font-medium" style={{ color: "var(--motehalo-danger)" }}>
+          <span className="text-[11px] font-medium" style={{ color: "var(--motehalo-danger-text)" }}>
             {urlHint}
           </span>
         )}
@@ -184,7 +184,7 @@ export const WebdavConfigForm: React.FC<WebdavConfigFormProps> = ({
               style={{
                 color:
                   snapshot.config.hasPassword && !passwordDraft
-                    ? "var(--motehalo-success)"
+                    ? "var(--motehalo-success-text)"
                     : "var(--motehalo-text-tertiary)",
               }}
             >
@@ -231,9 +231,9 @@ export const WebdavConfigForm: React.FC<WebdavConfigFormProps> = ({
               style={{
                 color:
                   snapshot.config.hasSyncPassphrase && !syncPassDraft
-                    ? "var(--motehalo-success)"
+                    ? "var(--motehalo-success-text)"
                     : !hasSyncKey
-                      ? "var(--motehalo-warning)"
+                      ? "var(--motehalo-warning-text)"
                       : "var(--motehalo-text-tertiary)",
               }}
             >
@@ -331,7 +331,7 @@ export const WebdavConfigForm: React.FC<WebdavConfigFormProps> = ({
       >
         <div className="min-w-0">
           <div className="flex items-center gap-1.5 text-xs font-semibold" style={{ color: "var(--motehalo-text-primary)" }}>
-            <Lock size={13} style={{ color: "var(--motehalo-accent)" }} />
+            <Lock size={13} style={{ color: "var(--motehalo-accent-text)" }} />
             <span>{t("settings:webdav.autoSyncTitle")}</span>
           </div>
           <div className="mt-0.5 text-[11px]" style={{ color: "var(--motehalo-text-tertiary)" }}>
@@ -360,7 +360,7 @@ export const WebdavConfigForm: React.FC<WebdavConfigFormProps> = ({
               {t("settings:webdav.lastSyncLabel", { time: formatWebdavDateTime(snapshot.lastSyncAt) })}
               <span
                 style={{
-                  color: snapshot.lastSyncStatus === "error" ? "var(--motehalo-danger)" : "var(--motehalo-success)",
+                  color: snapshot.lastSyncStatus === "error" ? "var(--motehalo-danger-text)" : "var(--motehalo-success-text)",
                   fontWeight: 600,
                 }}
               >
@@ -416,7 +416,7 @@ export const WebdavConfigForm: React.FC<WebdavConfigFormProps> = ({
           <span
             data-testid="webdav-upload-passphrase-hint"
             className="inline-flex items-center gap-1 text-[11px] font-medium"
-            style={{ color: "var(--motehalo-warning)" }}
+            style={{ color: "var(--motehalo-warning-text)" }}
           >
             <Lock size={12} />
             {t("settings:webdav.uploadNeedPassInline")}

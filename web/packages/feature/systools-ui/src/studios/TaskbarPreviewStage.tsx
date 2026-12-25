@@ -1,6 +1,7 @@
 import "../locales/zh-CN";
 import React from "react";
 import { ArrowDown, ArrowUp, Moon, Palette, Sun, Volume2, Wifi } from "lucide-react";
+import { computeAccentTextColor } from "@motehalo/core-design-system";
 import { t, useAppLocale } from "@motehalo/core-i18n";
 import { formatSpeed } from "../formatters";
 import type {
@@ -25,8 +26,8 @@ const DEMO_AI_QUOTA: TaskbarAIPlatformQuota = {
   platform: "demo",
   shortName: "AI",
   microCode: "AI",
-  brandColorLight: "#109470",
-  brandColorDark: "#34D399",
+  brandColorLight: "#065f46",
+  brandColorDark: "#5eead4",
   accountId: "demo",
   accountLabel: "demo",
   planBadge: "PRO",
@@ -43,7 +44,9 @@ const DEMO_AI_QUOTA: TaskbarAIPlatformQuota = {
 
 function resolveBrandColor(quota: TaskbarAIPlatformQuota, isLight: boolean): string {
   const chosen = isLight ? quota.brandColorLight : quota.brandColorDark;
-  return chosen || (isLight ? "#0067C0" : "#60CDFF");
+  const fallback = chosen || (isLight ? "#0067C0" : "#60CDFF");
+  if (!/^#[0-9a-f]{6}$/i.test(fallback)) return isLight ? "#0f172a" : "#f8fafc";
+  return computeAccentTextColor(fallback, !isLight);
 }
 
 const splitSpeedText = (formatted: string): readonly [string, string] => {
@@ -152,9 +155,9 @@ const CapsulePreview: React.FC<{
     return isLightSurface ? "rgba(18,20,24,0.95)" : "rgba(255,255,255,0.96)";
   };
 
-  const textCol = isLightSurface ? "rgba(18, 20, 24, 0.95)" : "rgba(255, 255, 255, 0.96)";
-  const mutedCol = isLightSurface ? "rgba(18, 20, 24, 0.58)" : "rgba(255, 255, 255, 0.61)";
-  const divCol = isLightSurface ? "rgba(0, 0, 0, 0.11)" : "rgba(255, 255, 255, 0.13)";
+  const textCol = isLightSurface ? "rgba(18, 20, 24, 0.96)" : "rgba(255, 255, 255, 0.97)";
+  const mutedCol = isLightSurface ? "rgba(18, 20, 24, 0.72)" : "rgba(255, 255, 255, 0.78)";
+  const divCol = isLightSurface ? "rgba(0, 0, 0, 0.13)" : "rgba(255, 255, 255, 0.16)";
 
   // 与真实任务栏 RenderTaskbarOverlayWithZone 保持一致：外框永不整体高亮，仅各独立分区呈现 Fluent slotHover 底板
   const outerStyle = (): React.CSSProperties => {
@@ -309,7 +312,6 @@ const CapsulePreview: React.FC<{
                     className="text-[7.5px] font-bold tracking-tight"
                     style={{
                       color: resolveBrandColor(slot, isLightSurface),
-                      opacity: 0.88,
                     }}
                   >
                     {slot.microCode || slot.shortName.slice(0, 2).toUpperCase() || "AI"}
@@ -412,10 +414,10 @@ export const TaskbarPreviewStage: React.FC<TaskbarPreviewStageProps> = ({
     >
       <div className="flex flex-wrap items-center justify-between gap-2 px-4 pt-3 pb-4">
         <div className="flex flex-col gap-0.5">
-          <span className="text-[11px] font-semibold" style={{ color: previewLight ? "#2E2A27" : "#CBD5E1" }}>
+          <span className="text-[11px] font-semibold" style={{ color: previewLight ? "#24201d" : "#E2E8F0" }}>
             {t("systools:taskbar.previewHeading")}
           </span>
-          <span className="text-[10.5px]" style={{ color: previewLight ? "#6B645E" : "#94A3B8" }}>
+          <span className="text-[10.5px]" style={{ color: previewLight ? "#3F3A36" : "#CBD5E1" }}>
             {t("systools:taskbar.previewSub")}
           </span>
         </div>
@@ -443,7 +445,7 @@ export const TaskbarPreviewStage: React.FC<TaskbarPreviewStageProps> = ({
                 className="inline-flex h-6 items-center gap-1 rounded-[6px] px-2 font-medium cursor-pointer transition-colors"
                 style={{
                   backgroundColor: active ? (backdrop === "dark" ? "#1E293B" : "#FFFFFF") : "transparent",
-                  color: active ? (backdrop === "dark" ? "#F8FAFC" : "#0F172A") : previewLight ? "#64748B" : "#94A3B8",
+                  color: active ? (backdrop === "dark" ? "#F8FAFC" : "#0F172A") : previewLight ? "#334155" : "#CBD5E1",
                 }}
               >
                 {item.icon}
@@ -499,7 +501,7 @@ export const TaskbarPreviewStage: React.FC<TaskbarPreviewStageProps> = ({
               <CapsulePreview config={config} sample={sample} aiQuota={aiQuota} isLightSurface={effectiveCapsuleLight} />
             </div>
           )}
-          <div className="flex shrink-0 items-center gap-1.5 text-[10.5px] tabular-nums lg:gap-2" style={{ color: previewLight ? "#2E2A27" : "#CBD5E1" }}>
+          <div className="flex shrink-0 items-center gap-1.5 text-[10.5px] tabular-nums lg:gap-2" style={{ color: previewLight ? "#24201d" : "#E2E8F0" }}>
             <Wifi size={12} />
             <Volume2 size={12} />
             <div className="flex flex-col items-end leading-[12px]">

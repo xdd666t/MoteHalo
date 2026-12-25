@@ -176,7 +176,7 @@ export const UsageScanProbeView: React.FC<UsageScanProbeViewProps> = ({
           >
             <div className="flex min-w-0 flex-col gap-0.5">
               <div className="flex items-center gap-1.5">
-                <Database size={12} style={{ color: "var(--motehalo-accent)" }} />
+                <Database size={12} style={{ color: "var(--motehalo-accent-text)" }} />
                 <span className="font-semibold" style={{ color: "var(--motehalo-text-primary)" }}>{p.displayName}</span>
                 <span className="text-[11px]" style={{ color: "var(--motehalo-text-tertiary)" }}>{p.sourceLabel}</span>
               </div>

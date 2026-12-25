@@ -164,7 +164,7 @@ export const CursorAccountCard: React.FC<{
                 className="inline-flex items-center gap-1 rounded px-1.5 py-0.5 font-semibold"
                 style={{
                   backgroundColor: "var(--motehalo-accent-soft)",
-                  color: "var(--motehalo-accent)",
+                  color: "var(--motehalo-accent-text)",
                 }}
               >
                 <Wallet size={9} />

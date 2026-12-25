@@ -2,6 +2,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { AppEnvironmentProvider, type BackendClient } from "@motehalo/app-desktop-ipc";
+import { setAppLocale } from "@motehalo/core-i18n";
 import type { OperationTraceManager } from "@motehalo/core-persistence";
 import {
   clearAIPlatformPlugins,
@@ -1219,5 +1220,51 @@ describe("Codex 降智检测与浮窗交互", () => {
     expect(dialog.textContent).toContain("待测账号 (0/23)");
     fireEvent.click(screen.getByTestId("codex-degrade-toggle-all"));
     expect(dialog.textContent).toContain("待测账号 (23/23)");
+  });
+
+  it("hot-switches recommended model label across zh-CN/en-US and renders no duplicate sr-only dialog title", async () => {
+    const snap = makeTestSnapshot();
+    const { backend, traceManager } = createTestEnv((method) => {
+      if (method === "ai.getPlatformSnapshot") return snap;
+      return undefined;
+    });
+
+    try {
+      await setAppLocale("zh-CN");
+      render(
+        <AppEnvironmentProvider value={{ backend, traceManager }}>
+          <AIStoreBoundary>
+            <div className="relative h-full w-full">
+              <CodexWakeupToolbarExtra
+                ctx={{
+                  snapshot: snap,
+                  visibleAccounts: snap.accounts,
+                  partitionKey: "all",
+                  refresh: vi.fn(async () => {}),
+                }}
+              />
+              <CodexDegradeHost />
+            </div>
+          </AIStoreBoundary>
+        </AppEnvironmentProvider>,
+      );
+
+      fireEvent.click(screen.getByTestId("codex-degrade-toolbar-btn"));
+      const dialog = await waitFor(() => screen.getByTestId("codex-degrade-dialog"));
+      const modelSelect = await screen.findByTestId("codex-degrade-model-select");
+      await waitFor(() => expect(modelSelect.textContent).toContain("GPT-6.3 Astra（推荐）"));
+
+      // customHeader 已使用 MoteHaloDialogTitle 包裹可见 h2，Portal 不应重复生成 sr-only 标题
+      const layer = dialog.closest("[data-motehalo-overlay-layer='true']")!;
+      expect(layer.querySelectorAll("h2.sr-only, span.sr-only")).toHaveLength(0);
+
+      await setAppLocale("en-US");
+      await waitFor(() => expect(modelSelect.textContent).toContain("GPT-6.3 Astra (Recommended)"));
+
+      await setAppLocale("zh-CN");
+      await waitFor(() => expect(modelSelect.textContent).toContain("GPT-6.3 Astra（推荐）"));
+    } finally {
+      await setAppLocale("zh-CN");
+    }
   });
 });

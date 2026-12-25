@@ -85,7 +85,7 @@ export const AutomationConfigBody: React.FC<AutomationConfigBodyProps> = ({
     {/* 核心切号策略与时机：三段等宽分层，杜绝左右高度失衡与大片留白 */}
     <AutoGuardSettingCard
       title={t("aiWorkbench:automation.cardTitle")}
-      icon={<SlidersHorizontal size={14} style={{ color: "var(--motehalo-accent)" }} />}
+      icon={<SlidersHorizontal size={14} style={{ color: "var(--motehalo-accent-text)" }} />}
       extra={
         <span className="text-[11px]" style={{ color: "var(--motehalo-text-tertiary)" }}>
           {t("aiWorkbench:automation.autoSaveHint")}
@@ -157,7 +157,7 @@ export const AutomationConfigBody: React.FC<AutomationConfigBodyProps> = ({
               color: "var(--motehalo-text-secondary)",
             }}
           >
-            <Info size={14} className="shrink-0" style={{ color: "var(--motehalo-accent)" }} />
+            <Info size={14} className="shrink-0" style={{ color: "var(--motehalo-accent-text)" }} />
             <span>{t("aiWorkbench:automation.credentialsOnlyNotice")}</span>
           </div>
         ) : snapshot.autoSwitchView?.turnAware === false ? (
@@ -231,7 +231,7 @@ export const AutomationConfigBody: React.FC<AutomationConfigBodyProps> = ({
                 type="button"
                 onClick={onOpenRefreshStrategy}
                 className="motehalo-focus-ring rounded text-[11px] font-medium cursor-pointer hover:underline"
-                style={{ color: "var(--motehalo-accent)" }}
+                style={{ color: "var(--motehalo-accent-text)" }}
               >
                 {t("aiWorkbench:automation.adjustFreqBtn")}
               </button>
@@ -256,7 +256,7 @@ export const AutomationConfigBody: React.FC<AutomationConfigBodyProps> = ({
                     type="button"
                     onClick={onOpenCheckinSettings}
                     className="motehalo-focus-ring rounded text-[11px] font-medium cursor-pointer hover:underline"
-                    style={{ color: "var(--motehalo-accent)" }}
+                    style={{ color: "var(--motehalo-accent-text)" }}
                   >
                     {t("aiWorkbench:automation.configWindowBtn")}
                   </button>

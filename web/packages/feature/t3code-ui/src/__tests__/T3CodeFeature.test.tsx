@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { AppEnvironmentProvider, type AppEnvironment } from "@motehalo/app-desktop-ipc";
 import { OperationTraceManager } from "@motehalo/core-persistence";
+import { setAppLocale } from "@motehalo/core-i18n";
 import type { PlatformCardRenderContext, PlatformDetailRenderContext } from "@motehalo/ai-sdk";
 import { t3codeAIPlugin, t3codeFeatureManifest } from "../index";
 import { T3CodeAccountCard } from "../T3CodeAccountCard";
@@ -109,7 +110,7 @@ describe("@motehalo/feature-t3code-ui", () => {
     expect(card.textContent).toContain("JWT 到期");
     expect(card.textContent).toContain("Clerk 会话已失效");
 
-    fireEvent.click(screen.getByRole("button", { name: "切号" }));
+    fireEvent.click(screen.getByRole("button", { name: "重写" }));
     expect(onSwitch).toHaveBeenCalledTimes(1);
 
     fireEvent.click(screen.getByRole("button", { name: "刷新配额" }));
@@ -157,5 +158,69 @@ describe("@motehalo/feature-t3code-ui", () => {
     const combo = await screen.findByRole("combobox");
     expect(combo).toBeTruthy();
     expect(document.querySelectorAll("select").length).toBe(0);
+  });
+
+  it("localizes no_local_usage_snapshot errorCode in en-US even if backend error string is Chinese", async () => {
+    const callSpy = vi.fn(async (method: string) => {
+      if (method === "t3code.listProviders") {
+        return { stateDir: "C:\\Users\\demo\\.t3", providers: [], bindableAccounts: [] };
+      }
+      if (method === "t3code.usageSummary") {
+        return {
+          fromCache: false,
+          errorCode: "no_local_usage_snapshot",
+          error: "尚未检测到 T3 Code 本地用量快照，请先启动 T3 Code 并绑定 Provider",
+        };
+      }
+      return {};
+    });
+    const backend = { call: callSpy, subscribe: vi.fn(() => () => {}), close: vi.fn() } as unknown as AppEnvironment["backend"];
+    const env: AppEnvironment = { backend, traceManager: new OperationTraceManager({ backend }) };
+    await setAppLocale("en-US");
+    try {
+      render(
+        <AppEnvironmentProvider value={env}>
+          <T3CodeProviderBindingsModal open onClose={vi.fn()} />
+        </AppEnvironmentProvider>,
+      );
+      const hint = await screen.findByTestId("t3code-usage-empty-hint");
+      expect(hint.textContent).toContain("No local T3 Code usage snapshot detected yet");
+      expect(hint.textContent).not.toContain("尚未检测到");
+    } finally {
+      await setAppLocale("zh-CN");
+    }
+  });
+
+  it("wraps dialog subtitle with title attribute and formats driver IDs to formal brand names", async () => {
+    const callSpy = vi.fn(async (method: string) => {
+      if (method === "t3code.listProviders") {
+        return {
+          stateDir: "C:\\Users\\demo\\.t3",
+          providers: [{ instanceId: "p-ag", driver: "antigravity", displayName: "AG Pool", boundAccountId: "" }],
+          bindableAccounts: [],
+        };
+      }
+      if (method === "t3code.usageSummary") {
+        return { fromCache: false, summary: { providerCount: 0, totalModels: 0, providers: [] } };
+      }
+      return {};
+    });
+    const backend = { call: callSpy, subscribe: vi.fn(() => () => {}), close: vi.fn() } as unknown as AppEnvironment["backend"];
+    const env: AppEnvironment = { backend, traceManager: new OperationTraceManager({ backend }) };
+    render(
+      <AppEnvironmentProvider value={env}>
+        <T3CodeProviderBindingsModal open onClose={vi.fn()} />
+      </AppEnvironmentProvider>,
+    );
+
+    const subtitleText = "将 MoteHalo 中的 Codex / Antigravity 账号一键落盘绑定到 T3 Code 的 settings.json 与独立 shadow/acp 目录。";
+    const subtitleEl = await screen.findByText(subtitleText);
+    expect(subtitleEl.className).not.toContain("truncate");
+    expect(subtitleEl.className).toContain("break-words");
+    expect(subtitleEl.getAttribute("title")).toBe(subtitleText);
+
+    expect(await screen.findByText("Antigravity")).toBeTruthy();
+    expect(screen.getByRole("combobox").textContent).toContain("请先在 Antigravity 页面添加账号");
+    expect(screen.getByRole("combobox").textContent).not.toContain("请先在 antigravity 页面添加账号");
   });
 });

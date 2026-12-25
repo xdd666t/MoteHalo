@@ -88,7 +88,7 @@ export const CodexDetailBody: React.FC<{
                   height={5}
                 />
               </div>
-              <div className="font-mono text-[10px]" style={{ color: "var(--motehalo-text-tertiary)" }}>
+              <div className="font-sans text-[10.5px] tabular-nums" style={{ color: "var(--motehalo-text-tertiary)" }}>
                 {eff.hourly.resetLabel}
               </div>
               {formatLiveQuotaTooltip(eff.hourly.live) && (
@@ -117,7 +117,7 @@ export const CodexDetailBody: React.FC<{
                   height={5}
                 />
               </div>
-              <div className="font-mono text-[10px]" style={{ color: "var(--motehalo-text-tertiary)" }}>
+              <div className="font-sans text-[10.5px] tabular-nums" style={{ color: "var(--motehalo-text-tertiary)" }}>
                 {eff.weekly.resetLabel}
               </div>
               {formatLiveQuotaTooltip(eff.weekly.live) && (

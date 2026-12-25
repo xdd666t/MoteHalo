@@ -1,10 +1,65 @@
-import React from "react";
+import React, { createContext, useCallback, useContext, useRef, useState } from "react";
 import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
 import { cn } from "../../cn";
-import { MOTEHALO_OVERLAY_Z } from "../overlayStack";
+import { MOTEHALO_OVERLAY_Z, useMoteHaloEscapeLayer } from "../overlayStack";
 
-export const MoteHaloDropdownMenu = DropdownMenu.Root;
-export const MoteHaloDropdownMenuTrigger = DropdownMenu.Trigger;
+const DropdownTriggerRefContext = createContext<React.MutableRefObject<HTMLElement | null> | null>(null);
+
+export const MoteHaloDropdownMenu: React.FC<React.ComponentPropsWithoutRef<typeof DropdownMenu.Root>> = ({
+  open: controlledOpen,
+  defaultOpen = false,
+  onOpenChange: controlledOnOpenChange,
+  ...props
+}) => {
+  const triggerRef = useRef<HTMLElement | null>(null);
+  // @ephemeral-state: 下拉菜单展开态瞬态控制，用于接入全局 LIFO Escape 栈
+  const [uncontrolledOpen, setUncontrolledOpen] = useState(defaultOpen);
+  const isOpen = controlledOpen !== undefined ? controlledOpen : uncontrolledOpen;
+
+  const setOpenState = useCallback(
+    (next: boolean) => {
+      if (controlledOpen === undefined) {
+        setUncontrolledOpen(next);
+      }
+      controlledOnOpenChange?.(next);
+    },
+    [controlledOpen, controlledOnOpenChange],
+  );
+
+  // 抢先在全局捕获阶段 LIFO Escape 栈登记，保证弹窗内按 1 次 Esc 仅收起菜单并将焦点还给触发器
+  useMoteHaloEscapeLayer(isOpen, () => {
+    setOpenState(false);
+    queueMicrotask(() => {
+      if (triggerRef.current?.isConnected) {
+        triggerRef.current.focus({ preventScroll: true });
+      }
+    });
+  });
+
+  return (
+    <DropdownTriggerRefContext.Provider value={triggerRef}>
+      <DropdownMenu.Root open={isOpen} onOpenChange={setOpenState} {...props} />
+    </DropdownTriggerRefContext.Provider>
+  );
+};
+
+export const MoteHaloDropdownMenuTrigger = React.forwardRef<
+  React.ComponentRef<typeof DropdownMenu.Trigger>,
+  React.ComponentPropsWithoutRef<typeof DropdownMenu.Trigger>
+>((props, forwardedRef) => {
+  const ctxRef = useContext(DropdownTriggerRefContext);
+  const mergedRef = useCallback(
+    (node: React.ComponentRef<typeof DropdownMenu.Trigger> | null) => {
+      if (ctxRef) ctxRef.current = node;
+      if (typeof forwardedRef === "function") forwardedRef(node);
+      else if (forwardedRef) forwardedRef.current = node;
+    },
+    [ctxRef, forwardedRef],
+  );
+  return <DropdownMenu.Trigger ref={mergedRef} {...props} />;
+});
+MoteHaloDropdownMenuTrigger.displayName = "MoteHaloDropdownMenuTrigger";
+
 export const MoteHaloDropdownMenuGroup = DropdownMenu.Group;
 
 export interface MoteHaloDropdownMenuContentProps
@@ -15,12 +70,17 @@ export interface MoteHaloDropdownMenuContentProps
 export const MoteHaloDropdownMenuContent = React.forwardRef<
   React.ComponentRef<typeof DropdownMenu.Content>,
   MoteHaloDropdownMenuContentProps
->(({ className, style, sideOffset = 6, collisionPadding = 8, insideModal = false, ...props }, ref) => (
+>(({ className, style, sideOffset = 6, collisionPadding = 8, insideModal = false, onEscapeKeyDown, ...props }, ref) => (
   <DropdownMenu.Portal>
     <DropdownMenu.Content
       ref={ref}
       sideOffset={sideOffset}
       collisionPadding={collisionPadding}
+      onEscapeKeyDown={(e) => {
+        onEscapeKeyDown?.(e);
+        // 由全局 LIFO MoteHaloEscapeStack 统一接管，防止与外层弹窗双重触发
+        e.preventDefault();
+      }}
       className={cn(
         "motehalo-popover-surface flex min-w-[168px] flex-col gap-0.5 rounded-[12px] p-1.5 outline-none",
         insideModal ? MOTEHALO_OVERLAY_Z.modalPopover : MOTEHALO_OVERLAY_Z.popover,

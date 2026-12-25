@@ -18,22 +18,22 @@ const TONE_STYLE: Record<MoteHaloInlineFeedbackTone, React.CSSProperties> = {
   danger: {
     backgroundColor: "var(--motehalo-danger-soft)",
     border: "1px solid color-mix(in srgb, var(--motehalo-danger) 24%, transparent)",
-    color: "var(--motehalo-danger)",
+    color: "var(--motehalo-danger-text)",
   },
   warning: {
     backgroundColor: "var(--motehalo-warning-soft, rgba(217, 119, 6, 0.1))",
     border: "1px solid color-mix(in srgb, var(--motehalo-warning) 28%, transparent)",
-    color: "var(--motehalo-warning)",
+    color: "var(--motehalo-warning-text)",
   },
   info: {
     backgroundColor: "var(--motehalo-accent-soft)",
     border: "1px solid color-mix(in srgb, var(--motehalo-accent) 24%, transparent)",
-    color: "var(--motehalo-accent)",
+    color: "var(--motehalo-accent-text)",
   },
   success: {
     backgroundColor: "var(--motehalo-success-soft)",
     border: "1px solid color-mix(in srgb, var(--motehalo-success) 24%, transparent)",
-    color: "var(--motehalo-success)",
+    color: "var(--motehalo-success-text)",
   },
 };
 

@@ -95,15 +95,32 @@ func (r *Runtime) ApplyHostsContent(ctx context.Context, content string) (string
 	return i18n.T("systools.hostsWrittenUAC"), nil
 }
 
+// markProtectedPorts 复用性能浮窗的 IsProtectedSystemProcess 统一标记系统关键进程与 MoteHalo 自身。
+func markProtectedPorts(entries []PortEntry) []PortEntry {
+	for i := range entries {
+		entries[i].Protected = IsProtectedSystemProcess(entries[i].PID, entries[i].ProcessName)
+	}
+	return entries
+}
+
 // ListListeningPorts 实时采集本机监听中的 TCP/UDP 端口、PID 与对应进程名。
 func (r *Runtime) ListListeningPorts(ctx context.Context) ([]PortEntry, error) {
 	c, cancel := context.WithTimeout(ctx, 8*time.Second)
 	defer cancel()
 
+	var (
+		entries []PortEntry
+		err     error
+	)
 	if runtime.GOOS == "windows" {
-		return listWindowsPorts(c)
+		entries, err = listWindowsPorts(c)
+	} else {
+		entries, err = listUnixPorts(c)
 	}
-	return listUnixPorts(c)
+	if err != nil {
+		return nil, err
+	}
+	return markProtectedPorts(entries), nil
 }
 
 func listWindowsPorts(ctx context.Context) ([]PortEntry, error) {

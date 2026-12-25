@@ -81,7 +81,7 @@ export const freebiesZhCN = {
   overview: {
     reportTitle: "AI 平台今日签到战报",
     reportProgress: "{{date}} · {{done}} / {{total}} 已完成",
-    reportDesc: "仅聚合 MoteHalo 已内置且协议明确的 AI 平台每日签到（如 WorkBuddy、Trae CN、Qoder CN），稳定直连、零网页模拟风险",
+    reportDesc: "聚合 MoteHalo 内置且协议明确的 AI 平台签到（WorkBuddy、Trae CN、Qoder CN），稳定直连，零网页模拟。",
     stopBatch: "终止补签",
     runBatch: "一键补签待签 ({{count}})",
     radarCardTitle: "全网羊毛情报池",

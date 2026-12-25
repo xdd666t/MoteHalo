@@ -62,7 +62,7 @@ export const GlobalDropOverlay: React.FC<{
         >
           <div
             className="flex h-14 w-14 items-center justify-center rounded-2xl"
-            style={{ backgroundColor: "var(--motehalo-accent-soft)", color: "var(--motehalo-accent)" }}
+            style={{ backgroundColor: "var(--motehalo-accent-soft)", color: "var(--motehalo-accent-text)" }}
           >
             {isStaging ? <Loader2 size={28} className="animate-spin" /> : <FileUp size={28} strokeWidth={1.8} />}
           </div>

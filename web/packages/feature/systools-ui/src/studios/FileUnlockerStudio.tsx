@@ -62,7 +62,7 @@ export const FileUnlockerStudio: React.FC<FileUnlockerStudioProps> = ({ initialP
         <div className="flex min-w-0 items-center gap-3">
           <div
             className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[10px]"
-            style={{ backgroundColor: "var(--motehalo-accent-soft)", color: "var(--motehalo-accent)" }}
+            style={{ backgroundColor: "var(--motehalo-accent-soft)", color: "var(--motehalo-accent-text)" }}
           >
             <MousePointerClick size={17} />
           </div>

@@ -42,7 +42,7 @@ export const PopoverPureHeader: React.FC<PopoverPureHeaderProps> = ({
         className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-[7px]"
         style={{
           backgroundColor: "var(--motehalo-accent-soft)",
-          color: "var(--motehalo-accent)",
+          color: "var(--motehalo-accent-text)",
         }}
       >
         {icon}
@@ -151,14 +151,14 @@ export const PopoverFloatingNotice: React.FC<{
           border: isErr
             ? "1px solid color-mix(in srgb, var(--motehalo-danger) 35%, var(--motehalo-border))"
             : "1px solid var(--motehalo-border-strong)",
-          color: isErr ? "var(--motehalo-danger)" : "var(--motehalo-text-primary)",
+          color: isErr ? "var(--motehalo-danger-text)" : "var(--motehalo-text-primary)",
           boxShadow: "var(--motehalo-shadow-float)",
         }}
       >
         {isErr ? (
-          <AlertCircle size={12.5} className="shrink-0" style={{ color: "var(--motehalo-danger)" }} />
+          <AlertCircle size={12.5} className="shrink-0" style={{ color: "var(--motehalo-danger-text)" }} />
         ) : (
-          <CheckCircle2 size={12.5} className="shrink-0" style={{ color: "var(--motehalo-success)" }} />
+          <CheckCircle2 size={12.5} className="shrink-0" style={{ color: "var(--motehalo-success-text)" }} />
         )}
         <span className="truncate">{notice.text}</span>
         <button

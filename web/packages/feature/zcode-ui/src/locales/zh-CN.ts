@@ -58,7 +58,7 @@ export const zcodeZhCN = {
     apiKeyModeHint: "{{provider}} API Key 配置模式",
     quotaBalance: "配额余额",
     noQuotaHint: "尚未拉取配额，点击右上角刷新",
-    filterAll: "全部 ({{count}})",
+    filterAll: "全部",
     pickerLabel: "目标分区（BigModel 国内 / Z.ai 国际）",
     apiKeyRequired: "请填写 ZCode API Key",
     apiKeyAdded: "已添加 {{provider}} API Key 账号",

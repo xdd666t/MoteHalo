@@ -73,7 +73,60 @@ function relativeLuminance(r: number, g: number, b: number): number {
 
 export function computeOnAccentColor(hex: string): string {
   const [r, g, b] = parseHexRgb(hex);
-  return relativeLuminance(r, g, b) > 0.44 ? "#0F172A" : "#FFFFFF";
+  const lum = relativeLuminance(r, g, b);
+  const whiteContrast = contrastRatio(lum, relativeLuminance(255, 255, 255));
+  const darkContrast = contrastRatio(lum, relativeLuminance(15, 23, 42));
+  return darkContrast >= whiteContrast ? "#0F172A" : "#FFFFFF";
+}
+
+function contrastRatio(lumA: number, lumB: number): number {
+  const hi = Math.max(lumA, lumB);
+  const lo = Math.min(lumA, lumB);
+  return (hi + 0.05) / (lo + 0.05);
+}
+
+function rgbToHex(r: number, g: number, b: number): string {
+  const clamp = (v: number) => Math.max(0, Math.min(255, Math.round(v)));
+  return `#${clamp(r).toString(16).padStart(2, "0")}${clamp(g).toString(16).padStart(2, "0")}${clamp(b).toString(16).padStart(2, "0")}`;
+}
+
+function mixHex(a: string, b: string, ratioA: number): string {
+  const [r1, g1, b1] = parseHexRgb(a);
+  const [r2, g2, b2] = parseHexRgb(b);
+  return rgbToHex(
+    r1 * ratioA + r2 * (1 - ratioA),
+    g1 * ratioA + g2 * (1 - ratioA),
+    b1 * ratioA + b2 * (1 - ratioA),
+  );
+}
+
+/**
+ * 推导满足 WCAG AA (>= 4.6:1) 的文本态强调色（保留 --motehalo-accent 实心填充不变，避免白字按钮降对比）。
+ */
+export function computeAccentTextColor(hex: string, resolvedDark: boolean): string {
+  const clean = hex.trim().toLowerCase();
+  if (clean === "#2563eb" || clean === "2563eb") {
+    return resolvedDark ? "#6caeff" : "#1d4ed8";
+  }
+  const refBgs = resolvedDark
+    ? [parseHexRgb("#161d2b"), parseHexRgb("#1d2638"), parseHexRgb("#253046")]
+    : [parseHexRgb("#ffffff"), parseHexRgb("#f6f8fb"), parseHexRgb("#eef1f6")];
+  const minContrast = (candidateHex: string) => {
+    const [r, g, b] = parseHexRgb(candidateHex);
+    const l = relativeLuminance(r, g, b);
+    return Math.min(...refBgs.map(([br, bg, bb]) => contrastRatio(l, relativeLuminance(br, bg, bb))));
+  };
+  if (minContrast(hex) >= 4.6) {
+    return hex;
+  }
+  const target = resolvedDark ? "#ffffff" : "#0f172a";
+  for (let step = 1; step <= 20; step += 1) {
+    const mixed = mixHex(target, hex, step * 0.05);
+    if (minContrast(mixed) >= 4.6) {
+      return mixed;
+    }
+  }
+  return target;
 }
 
 export function adjustHexBrightness(hex: string, factor: number): string {
@@ -159,8 +212,10 @@ export const MoteHaloThemeProvider: React.FC<{
     root.classList.toggle("dark", resolvedDark);
     const hoverHex = adjustHexBrightness(accentColor, resolvedDark ? 1.12 : 0.88);
     const onAccentHex = computeOnAccentColor(accentColor);
+    const accentTextHex = computeAccentTextColor(accentColor, resolvedDark);
     root.style.setProperty("--motehalo-accent", accentColor);
     root.style.setProperty("--motehalo-accent-hover", hoverHex);
+    root.style.setProperty("--motehalo-accent-text", accentTextHex);
     root.style.setProperty("--motehalo-accent-soft", hexWithAlpha(accentColor, resolvedDark ? 0.2 : 0.1));
     root.style.setProperty("--motehalo-accent-soft-strong", hexWithAlpha(accentColor, resolvedDark ? 0.3 : 0.16));
     root.style.setProperty("--motehalo-accent-ring", hexWithAlpha(accentColor, resolvedDark ? 0.44 : 0.28));
@@ -174,10 +229,7 @@ export const MoteHaloThemeProvider: React.FC<{
       "--color-accent-soft",
       mixRgbTriplet(accentColor, resolvedDark ? "#181e2b" : "#ffffff", resolvedDark ? 0.24 : 0.13),
     );
-    root.style.setProperty(
-      "--color-accent-ink",
-      resolvedDark ? mixRgbTriplet(accentColor, "#ffffff", 0.56) : mixRgbTriplet(accentColor, "#0f172a", 0.82),
-    );
+    root.style.setProperty("--color-accent-ink", rgbTriplet(accentTextHex));
     // 严格通过根字号 rem 缩放界面，严禁 :root { zoom }
     const scaledRem = (16 * Math.max(85, Math.min(130, uiScale))) / 100;
     root.style.fontSize = `${scaledRem}px`;

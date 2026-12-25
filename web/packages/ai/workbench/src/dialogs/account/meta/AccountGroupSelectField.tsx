@@ -56,7 +56,7 @@ const GroupRowView: React.FC<{
     className="group/row flex h-8 w-full shrink-0 items-center justify-between gap-1 rounded-[8px] pl-2 pr-1 transition-colors hover:bg-[var(--motehalo-surface-subtle)]"
     style={{
       backgroundColor: selected ? "var(--motehalo-accent-soft)" : undefined,
-      color: selected ? "var(--motehalo-accent)" : "var(--motehalo-text-primary)",
+      color: selected ? "var(--motehalo-accent-text)" : "var(--motehalo-text-primary)",
     }}
   >
     <button
@@ -98,7 +98,7 @@ const GroupRowView: React.FC<{
               e.stopPropagation();
               onStartEdit();
             }}
-            className="motehalo-focus-ring inline-flex h-6 w-6 cursor-pointer items-center justify-center rounded-[6px] opacity-70 transition-all hover:bg-[var(--motehalo-accent-soft)] hover:text-[var(--motehalo-accent)] hover:opacity-100 focus-visible:opacity-100 group-hover/row:opacity-100 group-focus-within/row:opacity-100 disabled:pointer-events-none disabled:opacity-30"
+            className="motehalo-focus-ring inline-flex h-6 w-6 cursor-pointer items-center justify-center rounded-[6px] opacity-70 transition-all hover:bg-[var(--motehalo-accent-soft)] hover:text-[var(--motehalo-accent-text)] hover:opacity-100 focus-visible:opacity-100 group-hover/row:opacity-100 group-focus-within/row:opacity-100 disabled:pointer-events-none disabled:opacity-30"
             style={{ color: "var(--motehalo-text-secondary)" }}
           >
             <Edit3 size={12} />
@@ -186,7 +186,7 @@ const GroupRowEdit: React.FC<{
           data-testid={`meta-group-rename-confirm-${group.id}`}
           title={t("aiWorkbench:meta.groupRenameConfirmAria")}
           aria-label={t("aiWorkbench:meta.groupRenameConfirmAria")}
-          style={{ color: !draftName.trim() ? "var(--motehalo-text-tertiary)" : "var(--motehalo-accent)" }}
+          style={{ color: !draftName.trim() ? "var(--motehalo-text-tertiary)" : "var(--motehalo-accent-text)" }}
           onClick={onSubmit}
         >
           <Check size={12} />
@@ -405,7 +405,7 @@ export const AccountGroupSelectField: React.FC<AccountGroupSelectFieldProps> = (
               onOpenGroupManager();
             }}
             className="inline-flex items-center gap-1 text-[11px] font-medium cursor-pointer hover:underline disabled:opacity-50"
-            style={{ color: "var(--motehalo-accent)" }}
+            style={{ color: "var(--motehalo-accent-text)" }}
           >
             <FolderKanban size={11} />
             <span>{t("aiWorkbench:meta.manageGroups")}</span>
@@ -485,7 +485,7 @@ export const AccountGroupSelectField: React.FC<AccountGroupSelectFieldProps> = (
             className="motehalo-focus-ring flex h-8 w-full shrink-0 cursor-pointer items-center gap-2 rounded-[8px] px-2 text-left text-xs font-medium transition-colors hover:bg-[var(--motehalo-surface-subtle)] disabled:opacity-50"
             style={{
               backgroundColor: !selectedGroup ? "var(--motehalo-accent-soft)" : undefined,
-              color: !selectedGroup ? "var(--motehalo-accent)" : "var(--motehalo-text-secondary)",
+              color: !selectedGroup ? "var(--motehalo-accent-text)" : "var(--motehalo-text-secondary)",
             }}
           >
             <span className="flex w-3.5 shrink-0 items-center justify-center">

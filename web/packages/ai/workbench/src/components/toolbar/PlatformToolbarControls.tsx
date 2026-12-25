@@ -59,7 +59,7 @@ export const RegionFilterPill: React.FC<{ readonly context: RegionFilterContext 
           className="motehalo-focus-ring inline-flex h-[26px] shrink-0 items-center rounded-[7px] px-2 text-[11px] font-medium whitespace-nowrap cursor-pointer transition-colors"
           style={{
             backgroundColor: active ? "var(--motehalo-surface)" : "transparent",
-            color: active ? "var(--motehalo-accent)" : "var(--motehalo-text-secondary)",
+            color: active ? "var(--motehalo-accent-text)" : "var(--motehalo-text-secondary)",
             boxShadow: active ? "var(--motehalo-shadow-pill)" : "none",
           }}
         >
@@ -101,7 +101,7 @@ export const PlatformSubTabs: React.FC<{ readonly context: PlatformSubTabContext
           className="motehalo-focus-ring inline-flex h-[26px] shrink-0 items-center gap-1 rounded-[7px] px-2 text-[11px] font-medium whitespace-nowrap cursor-pointer transition-colors"
           style={{
             backgroundColor: active ? "var(--motehalo-surface)" : "transparent",
-            color: active ? "var(--motehalo-accent)" : "var(--motehalo-text-secondary)",
+            color: active ? "var(--motehalo-accent-text)" : "var(--motehalo-text-secondary)",
             boxShadow: active ? "var(--motehalo-shadow-pill)" : "none",
           }}
         >
@@ -169,7 +169,7 @@ export const ToolbarSearchInput: React.FC<{
       <Search
         size={13}
         className="mr-1.5 shrink-0 pointer-events-none transition-colors"
-        style={{ color: hasQuery ? "var(--motehalo-accent)" : "var(--motehalo-text-tertiary)" }}
+        style={{ color: hasQuery ? "var(--motehalo-accent-text)" : "var(--motehalo-text-tertiary)" }}
       />
       <input
         ref={inputRef}

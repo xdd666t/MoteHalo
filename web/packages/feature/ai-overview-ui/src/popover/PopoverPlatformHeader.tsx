@@ -230,7 +230,7 @@ export const PopoverPlatformHeader: React.FC<PopoverPlatformHeaderProps> = ({
                     className="motehalo-focus-ring inline-flex h-[24px] shrink-0 items-center gap-1 rounded-full px-2 text-[11px] whitespace-nowrap cursor-pointer transition-all"
                     style={{
                       backgroundColor: active ? "var(--motehalo-surface)" : "transparent",
-                      color: active ? "var(--motehalo-accent)" : "var(--motehalo-text-secondary)",
+                      color: active ? "var(--motehalo-accent-text)" : "var(--motehalo-text-secondary)",
                       fontWeight: active ? 600 : 500,
                       boxShadow: active ? "var(--motehalo-shadow-pill)" : "none",
                     }}
@@ -272,7 +272,7 @@ export const PopoverPlatformHeader: React.FC<PopoverPlatformHeaderProps> = ({
             className={`motehalo-focus-ring inline-flex h-[24px] shrink-0 items-center justify-center gap-1 rounded-full text-[11px] whitespace-nowrap cursor-pointer transition-all ${activeInOverflow ? "px-2 font-semibold" : "w-[24px]"}`}
             style={{
               backgroundColor: activeInOverflow || menuOpen ? "var(--motehalo-surface)" : "transparent",
-              color: activeInOverflow || menuOpen ? "var(--motehalo-accent)" : "var(--motehalo-text-tertiary)",
+              color: activeInOverflow || menuOpen ? "var(--motehalo-accent-text)" : "var(--motehalo-text-tertiary)",
               boxShadow: activeInOverflow || menuOpen ? "var(--motehalo-shadow-pill)" : "none",
             }}
           >

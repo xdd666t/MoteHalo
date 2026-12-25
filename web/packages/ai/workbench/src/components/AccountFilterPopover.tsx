@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from "react";
+import React, { useMemo, useRef, useState } from "react";
 import {
   Activity,
   Check,
@@ -195,7 +195,11 @@ export const AccountFilterPopover: React.FC<AccountFilterPopoverProps> = ({
   onOpenTagManager,
 }) => {
   const locale = useAppLocale();
+  const anchorWrapRef = useRef<HTMLDivElement | null>(null);
   const [open, setOpen] = useState(false);
+  const boundaryEl = open
+    ? (anchorWrapRef.current?.closest("main, [data-testid^='ai-platform-page-']") ?? undefined)
+    : undefined;
   const normalizedSort = normalizeSortBy(sortBy);
 
   const scopedGroups = useMemo(
@@ -277,19 +281,22 @@ export const AccountFilterPopover: React.FC<AccountFilterPopoverProps> = ({
   };
 
   return (
-    <div className="relative flex shrink-0 items-center gap-1.5">
+    <div ref={anchorWrapRef} className="relative flex shrink-0 items-center gap-1.5">
       <MoteHaloPopover
         open={open}
         onOpenChange={setOpen}
         side="bottom"
         align="end"
         sideOffset={8}
-        collisionPadding={16}
+        collisionPadding={12}
+        collisionBoundary={boundaryEl}
         role="dialog"
         ariaLabel={t("aiWorkbench:filter.panelAria")}
         testId="filter-popover-panel"
-        contentClassName="flex w-[448px] max-w-[94vw] max-h-[min(560px,calc(100vh-116px))] flex-col overflow-hidden rounded-[16px] p-0"
+        contentClassName="flex w-[min(448px,calc(100vw-24px))] flex-col overflow-hidden rounded-[16px] p-0"
         contentStyle={{
+          maxWidth: "min(448px, var(--radix-popover-content-available-width, calc(100vw - 24px)))",
+          maxHeight: "min(560px, var(--radix-popover-content-available-height, calc(100vh - 140px)))",
           backgroundColor: "var(--motehalo-surface)",
           border: "1px solid var(--motehalo-border)",
           boxShadow: "var(--motehalo-shadow-float)",
@@ -304,7 +311,7 @@ export const AccountFilterPopover: React.FC<AccountFilterPopoverProps> = ({
             className="motehalo-focus-ring inline-flex h-8 shrink-0 items-center gap-1.5 rounded-[9px] px-2.5 text-xs font-medium whitespace-nowrap cursor-pointer transition-colors"
             style={{
               backgroundColor: open || activeCount > 0 ? "var(--motehalo-accent-soft)" : "var(--motehalo-surface-subtle)",
-              color: open || activeCount > 0 ? "var(--motehalo-accent)" : "var(--motehalo-text-secondary)",
+              color: open || activeCount > 0 ? "var(--motehalo-accent-text)" : "var(--motehalo-text-secondary)",
               border: open || activeCount > 0 ? "1px solid var(--motehalo-accent)" : "1px solid var(--motehalo-border)",
             }}
           >
@@ -319,7 +326,7 @@ export const AccountFilterPopover: React.FC<AccountFilterPopoverProps> = ({
           style={{ borderBottom: "1px solid var(--motehalo-border)" }}
         >
           <div className="flex items-center gap-2">
-            <SlidersHorizontal size={13} style={{ color: "var(--motehalo-accent)" }} />
+            <SlidersHorizontal size={13} style={{ color: "var(--motehalo-accent-text)" }} />
             <span className="text-[12.5px] font-semibold" style={{ color: "var(--motehalo-text-primary)" }}>
               {t("aiWorkbench:filter.panelTitle")}
             </span>
@@ -328,7 +335,7 @@ export const AccountFilterPopover: React.FC<AccountFilterPopoverProps> = ({
                 className="rounded-full px-1.5 py-0.5 font-mono text-[10px] font-semibold leading-none tabular-nums"
                 style={{
                   backgroundColor: "var(--motehalo-accent-soft)",
-                  color: "var(--motehalo-accent)",
+                  color: "var(--motehalo-accent-text)",
                 }}
               >
                 {t("aiWorkbench:filter.activeCountBadge", { count: activeCount })}
@@ -400,7 +407,7 @@ export const AccountFilterPopover: React.FC<AccountFilterPopoverProps> = ({
                         className="motehalo-focus-ring inline-flex h-5 items-center gap-1 rounded-full px-2 text-[10px] font-medium cursor-pointer transition-colors"
                         style={{
                           backgroundColor: currentFirst ? "var(--motehalo-accent-soft)" : "var(--motehalo-surface)",
-                          color: currentFirst ? "var(--motehalo-accent)" : "var(--motehalo-text-tertiary)",
+                          color: currentFirst ? "var(--motehalo-accent-text)" : "var(--motehalo-text-tertiary)",
                           border: currentFirst ? "1px solid var(--motehalo-accent)" : "1px solid var(--motehalo-border)",
                         }}
                       >
@@ -490,7 +497,7 @@ export const AccountFilterPopover: React.FC<AccountFilterPopoverProps> = ({
                         onOpenGroupManager();
                       }}
                       className="inline-flex items-center gap-1 text-[11px] font-medium cursor-pointer hover:underline"
-                      style={{ color: "var(--motehalo-accent)" }}
+                      style={{ color: "var(--motehalo-accent-text)" }}
                     >
                       {t("aiWorkbench:filter.manageGroups")}
                     </button>
@@ -585,7 +592,7 @@ const MultiChip: React.FC<{
     }`}
     style={{
       backgroundColor: active ? "var(--motehalo-accent-soft)" : idleBg,
-      color: active ? "var(--motehalo-accent)" : "var(--motehalo-text-secondary)",
+      color: active ? "var(--motehalo-accent-text)" : "var(--motehalo-text-secondary)",
       border: active ? "1px solid var(--motehalo-accent)" : "1px solid var(--motehalo-border)",
     }}
   >

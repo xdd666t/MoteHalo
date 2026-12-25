@@ -85,7 +85,7 @@ export const CodexWakeupModelConfigBar: React.FC<{
           onClick={onRefreshModels}
           title={t("codex:wakeup.refreshModelsTitle")}
           className="inline-flex cursor-pointer items-center gap-0.5 text-[10px] hover:underline disabled:opacity-50"
-          style={{ color: "var(--motehalo-accent)" }}
+          style={{ color: "var(--motehalo-accent-text)" }}
         >
           <RefreshCw size={9} className={loadingModels ? "animate-spin" : ""} />
           {t("codex:wakeup.refreshBtn")}
@@ -212,7 +212,7 @@ export const CodexWakeupAccountSection: React.FC<{
             className="h-7 rounded-[7px] px-2 text-[11px] font-medium cursor-pointer transition-colors"
             style={{
               backgroundColor: sortBy === opt.id ? "var(--motehalo-accent-soft)" : "var(--motehalo-surface-subtle)",
-              color: sortBy === opt.id ? "var(--motehalo-accent)" : "var(--motehalo-text-secondary)",
+              color: sortBy === opt.id ? "var(--motehalo-accent-text)" : "var(--motehalo-text-secondary)",
               border: sortBy === opt.id ? "1px solid var(--motehalo-accent)" : "1px solid var(--motehalo-border)",
             }}
           >
@@ -227,7 +227,7 @@ export const CodexWakeupAccountSection: React.FC<{
             data-testid="codex-wakeup-select-full"
             onClick={onSelectFullQuota}
             className="h-7 rounded-[7px] px-2 text-[11px] font-medium cursor-pointer transition-colors hover:bg-[var(--motehalo-surface-subtle)] disabled:opacity-50"
-            style={{ color: "var(--motehalo-success)", border: "1px solid var(--motehalo-border)" }}
+            style={{ color: "var(--motehalo-success-text)", border: "1px solid var(--motehalo-border)" }}
           >
             {t("codex:wakeup.selectFull", { count: fullQuotaIds.length })}
           </button>
@@ -323,7 +323,7 @@ export const CodexWakeupAccountSection: React.FC<{
                 <div
                   data-testid={`codex-wakeup-result-${acc.id}`}
                   className="flex items-start gap-1.5 pl-5 text-[11px]"
-                  style={{ color: rec.success ? "var(--motehalo-success)" : "var(--motehalo-danger)" }}
+                  style={{ color: rec.success ? "var(--motehalo-success-text)" : "var(--motehalo-danger-text)" }}
                 >
                   {rec.success ? <CheckCircle2 size={12} className="mt-0.5 shrink-0" /> : <AlertCircle size={12} className="mt-0.5 shrink-0" />}
                   <span className="min-w-0 break-all">

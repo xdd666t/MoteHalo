@@ -1,10 +1,15 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
-import type { PlatformCardRenderContext, PlatformDetailRenderContext } from "@motehalo/ai-sdk";
+import { AppEnvironmentProvider, type AppEnvironment } from "@motehalo/app-desktop-ipc";
+import { OperationTraceManager } from "@motehalo/core-persistence";
+import { setAppLocale } from "@motehalo/core-i18n";
+import { DefaultGlobalAISettings, type PlatformCardRenderContext, type PlatformDetailRenderContext, type PlatformToolbarRenderContext } from "@motehalo/ai-sdk";
+import { AIStoreBoundary } from "@motehalo/ai-workbench";
 import { zcodeAIPlugin, zcodeFeatureManifest } from "../index";
 import { ZCodeAccountCard } from "../ZCodeAccountCard";
 import { ZCodeDetailBody } from "../ZCodeDetailBody";
-import type { ZCodePayload, ZCodeQuota } from "../types";
+import { ZCodeProviderFilterExtra } from "../ZCodeOverviewAndFloating";
+import type { ZCodePayload, ZCodeQuota, ZCodeSettings } from "../types";
 
 afterEach(() => {
   cleanup();
@@ -146,5 +151,103 @@ describe("@motehalo/feature-zcode-ui", () => {
     render(<ZCodeDetailBody ctx={detailCtx} />);
     expect(screen.getByText("org-1 / proj-1")).toBeTruthy();
     expect(screen.getByText("Monthly Pool")).toBeTruthy();
+  });
+
+  it("renders ZCodeProviderFilterExtra matching RegionFilterPill format and height in zh-CN and en-US", async () => {
+    const zaiAcc = makeZCodeCtx().account;
+    const bmAcc = {
+      ...zaiAcc,
+      id: "zc-bm",
+      partitionKey: "bigmodel",
+      payload: { ...zaiAcc.payload, provider: "bigmodel" },
+    };
+    const onChangePartitionKey = vi.fn();
+    const toolbarCtx: PlatformToolbarRenderContext<ZCodePayload, ZCodeQuota, ZCodeSettings> = {
+      snapshot: {
+        platform: "zcode",
+        revision: 1,
+        descriptor: {
+          id: "zcode",
+          displayName: "ZCode",
+          shortName: "ZCode",
+          microCode: "ZC",
+          brandColorLight: "#2563EB",
+          brandColorDark: "#60A5FA",
+          glyphKind: "zcode",
+          subtitle: "",
+          order: 1,
+          defaultPinned: false,
+          supportsOAuth: true,
+          supportsCheckin: false,
+          supportsUsage: false,
+          supportsLive: false,
+          supportsMulti: true,
+          supportsWakeup: false,
+        },
+        accounts: [zaiAcc, bmAcc],
+        summary: {
+          platform: "zcode",
+          total: 2,
+          healthy: 2,
+          abnormal: 0,
+        },
+        client: {
+          platform: "zcode",
+          displayName: "ZCode",
+          detected: false,
+          running: false,
+          clientExeExists: false,
+          diskMatched: false,
+        },
+        groups: [],
+        tags: [],
+        instances: [],
+        wakeupTasks: [],
+        platformSettings: {},
+        globalSettings: DefaultGlobalAISettings,
+        proxyProfiles: [],
+        fingerprintProfiles: [],
+        accountProxies: {},
+        accountFingerprints: {},
+        updatedAtMs: 1,
+      },
+      partitionKey: "all",
+      onChangePartitionKey,
+      refresh: async () => {},
+    };
+    const backend = { call: vi.fn().mockResolvedValue({}), subscribe: vi.fn(() => () => {}), close: vi.fn() } as unknown as AppEnvironment["backend"];
+    const traceManager = new OperationTraceManager({ backend });
+    const env: AppEnvironment = { backend, traceManager };
+    await setAppLocale("zh-CN");
+    try {
+      const { rerender } = render(
+        <AppEnvironmentProvider value={env}>
+          <AIStoreBoundary>
+            <ZCodeProviderFilterExtra ctx={toolbarCtx} />
+          </AIStoreBoundary>
+        </AppEnvironmentProvider>,
+      );
+      expect(screen.getByTestId("zcode-region-filter-all").textContent).toBe("全部");
+      expect(screen.getByTestId("zcode-region-filter-bigmodel").textContent).toBe("BigModel 1");
+      expect(screen.getByTestId("zcode-region-filter-zai").textContent).toBe("Z.ai 1");
+      expect(screen.getByTestId("zcode-region-filter-all").className).toContain("h-[26px]");
+      expect(screen.getByTestId("zcode-region-filter-all").style.color).toBe("var(--motehalo-accent-text)");
+
+      fireEvent.click(screen.getByTestId("zcode-region-filter-zai"));
+      expect(onChangePartitionKey).toHaveBeenCalledWith("zai");
+
+      await setAppLocale("en-US");
+      rerender(
+        <AppEnvironmentProvider value={env}>
+          <AIStoreBoundary>
+            <ZCodeProviderFilterExtra ctx={toolbarCtx} />
+          </AIStoreBoundary>
+        </AppEnvironmentProvider>,
+      );
+      expect(screen.getByTestId("zcode-region-filter-all").textContent).toBe("All");
+    } finally {
+      traceManager.dispose();
+      await setAppLocale("zh-CN");
+    }
   });
 });

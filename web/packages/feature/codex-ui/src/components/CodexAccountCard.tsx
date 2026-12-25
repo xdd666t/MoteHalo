@@ -8,7 +8,6 @@ import {
   maskIdentity,
   planBadgeTone,
   quotaTone,
-  resolveAccountAuthAlert,
   type EffectiveWindowQuota,
   type PlatformCardRenderContext,
 } from "@motehalo/ai-sdk";
@@ -22,6 +21,7 @@ import {
   isCodexDisabled,
   isCodexPaidAccountActive,
   isCodexPaidPlan,
+  resolveCodexAlertInfo,
 } from "../codexHelpers";
 import { CodexSubscriptionStrip } from "./CodexSubscriptionStrip";
 import { CodexResetDetails } from "./CodexResetDetails";
@@ -40,11 +40,11 @@ const CodexWindowTile: React.FC<{
   const liveTip = formatLiveQuotaTooltip(win.live, currency, fxRate);
   const pctColor =
     tone === "danger"
-      ? "var(--motehalo-danger)"
+      ? "var(--motehalo-danger-text)"
       : tone === "warning"
-        ? "var(--motehalo-warning)"
+        ? "var(--motehalo-warning-text)"
         : win.predictedRestored
-          ? "var(--motehalo-success)"
+          ? "var(--motehalo-success-text)"
           : "var(--motehalo-text-primary)";
 
   return (
@@ -74,9 +74,9 @@ const CodexWindowTile: React.FC<{
       </div>
       <MoteHaloProgressBar percent={clamped} tone={tone} height={4} />
       <div
-        className="flex items-center gap-1 truncate font-mono text-[10px] leading-[14px] tabular-nums"
+        className="flex items-center gap-1 truncate font-sans text-[10.5px] leading-[15px] tabular-nums"
         style={{
-          color: win.expiredReset ? "var(--motehalo-success)" : "var(--motehalo-text-tertiary)",
+          color: win.expiredReset ? "var(--motehalo-success-text)" : "var(--motehalo-text-tertiary)",
         }}
       >
         <Clock size={10} className="shrink-0 opacity-75" />
@@ -118,24 +118,8 @@ export const CodexAccountCard: React.FC<{
 
   const isRefreshing = Boolean(ctx.busyRefresh || ctx.isBusy);
   const isSwitching = Boolean(ctx.busySwitch);
-  const authAlert =
-    !isApiKey && !p.deviceRestricted
-      ? resolveAccountAuthAlert({
-          requiresReauth: account.requiresReauth,
-          reauthReason: account.reauthReason,
-          quotaError: account.quotaError,
-          tokenRevoked: p.tokenRevoked,
-          platformLabel: "Codex",
-        })
-      : null;
+  const { authAlert, message: alertMessage, tone: alertTone } = resolveCodexAlertInfo(account);
   const hasReauthAction = Boolean((authAlert || disabled) && !isApiKey && ctx.onReauth);
-  const alertMessage = p.deviceRestricted
-    ? p.deviceRestrictedReason || account.quotaError
-    : disabled
-      ? p.disabledReason || authAlert?.summary || account.reauthReason || account.quotaError
-      : authAlert
-        ? authAlert.summary
-        : account.quotaError || undefined;
   const alertDetail =
     authAlert && authAlert.rawDetail !== authAlert.summary ? authAlert.rawDetail : undefined;
   const switchBlockedByAuth = !isApiKey && Boolean(p.deviceRestricted || authAlert);
@@ -154,6 +138,7 @@ export const CodexAccountCard: React.FC<{
         subtitle={subtitle}
         copyLabel={isApiKey ? t("codex:card.copyAccount") : t("codex:card.copyEmail")}
         errorReason={alertMessage && !hasReauthAction ? alertMessage : undefined}
+        errorTone={alertTone}
         errorTestId={`codex-error-icon-${account.id}`}
         groupName={ctx.groupName}
         tags={account.tags}
@@ -286,21 +271,24 @@ export const CodexAccountCard: React.FC<{
       )}
 
       {/* 异常 / 失效 / 设备受限提示（悬停展示完整原文，点击文案直达风控时间线） */}
-      {alertMessage && hasReauthAction && (
+      {alertMessage && (
         <AccountCardAlertBanner
           message={alertMessage}
           detail={alertDetail}
+          tone={alertTone}
           testId={`codex-alert-banner-${account.id}`}
           onOpenRiskTimeline={() => ctx.onOpenDetail("risk")}
           actions={
-            <button
-              type="button"
-              onPointerDown={(e) => e.stopPropagation()}
-              onClick={ctx.onReauth}
-              className="shrink-0 font-semibold underline cursor-pointer"
-            >
-              {t("codex:card.reauthBtn")}
-            </button>
+            hasReauthAction ? (
+              <button
+                type="button"
+                onPointerDown={(e) => e.stopPropagation()}
+                onClick={ctx.onReauth}
+                className="shrink-0 font-semibold underline cursor-pointer"
+              >
+                {t("codex:card.reauthBtn")}
+              </button>
+            ) : undefined
           }
         />
       )}

@@ -26,7 +26,7 @@ export const workbenchInfraEnUS = {
     submitDecrypt: "Decrypt & import",
     submitForced: "Import as selected platform",
     submitAuto: "Auto-detect & import",
-    textareaPlaceholder: "Paste tokens, account JSON, or MoteHalo encrypted auth text from any platform (batch supported)...",
+    textareaPlaceholder: "Paste tokens, account JSON, or encrypted auth text (auto-detects platform)...",
     passphraseLabel: "Master passphrase",
     passphrasePlaceholderActive: "Encrypted auth detected — enter the export passphrase to decrypt",
     passphrasePlaceholderIdle: "Only needed for MoteHalo encrypted auth (leave blank for plain tokens)",

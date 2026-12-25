@@ -60,7 +60,8 @@ export const NetThroughputCard: React.FC<{
       <button
         type="button"
         data-testid="net-unit-toggle"
-        title={t("systools:popover.toggleUnitTitle")}
+        title={t(unit === "bytes" ? "systools:popover.toggleUnitBytesTitle" : "systools:popover.toggleUnitBitsTitle")}
+        aria-label={t(unit === "bytes" ? "systools:popover.toggleUnitBytesTitle" : "systools:popover.toggleUnitBitsTitle")}
         onClick={onToggleUnit}
         className="motehalo-focus-ring inline-flex h-[22px] items-center rounded-[6px] px-1.5 font-mono text-[10px] font-medium cursor-pointer transition-colors hover:opacity-85"
         style={{ backgroundColor: "var(--motehalo-surface-subtle)", border: "1px solid var(--motehalo-border)", color: "var(--motehalo-text-secondary)" }}
@@ -157,7 +158,7 @@ export const NetIdentityAndProxyCard: React.FC<{
       <div className="flex min-w-0 items-center gap-1.5 text-[11px]">
         <ShieldCheck
           size={12.5}
-          style={{ color: snap.proxy.enabled || snap.proxy.activeTunName ? "var(--motehalo-accent)" : "var(--motehalo-text-tertiary)" }}
+          style={{ color: snap.proxy.enabled || snap.proxy.activeTunName ? "var(--motehalo-accent-text)" : "var(--motehalo-text-tertiary)" }}
         />
         <span className="truncate" style={{ color: "var(--motehalo-text-secondary)" }}>
           {snap.proxy.enabled && snap.proxy.server

@@ -40,8 +40,24 @@ func TestRadarHelpersAndProcessGrouping(t *testing.T) {
 	if !IsProtectedSystemProcess(1234, "explorer.exe") {
 		t.Fatalf("explorer.exe must be protected")
 	}
+	if !IsProtectedSystemProcess(888, "svchost.exe") {
+		t.Fatalf("svchost.exe must be protected")
+	}
 	if IsProtectedSystemProcess(99999, "node.exe") {
 		t.Fatalf("node.exe should not be protected")
+	}
+
+	ports := markProtectedPorts([]PortEntry{
+		{Protocol: "TCP", Port: 135, PID: 888, ProcessName: "svchost.exe"},
+		{Protocol: "TCP", Port: 445, PID: 4, ProcessName: "System"},
+		{Protocol: "TCP", Port: 5173, PID: 23456, ProcessName: "node.exe"},
+		{Protocol: "TCP", Port: 9999, PID: os.Getpid(), ProcessName: "custom.exe"},
+	})
+	if !ports[0].Protected || !ports[1].Protected || !ports[3].Protected {
+		t.Fatalf("expected svchost/System/self port entries to be marked protected: %+v", ports)
+	}
+	if ports[2].Protected {
+		t.Fatalf("expected node.exe port entry not to be protected: %+v", ports[2])
 	}
 
 	items := []RawProcessSample{

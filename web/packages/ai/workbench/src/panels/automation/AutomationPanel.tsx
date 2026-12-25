@@ -400,7 +400,7 @@ export const AutomationPanel: React.FC<AutomationPanelProps> = ({
                     }}
                   >
                     <div className="flex min-w-0 flex-wrap items-center gap-2">
-                      <FlaskConical size={13} style={{ color: "var(--motehalo-accent)" }} className="shrink-0" />
+                      <FlaskConical size={13} style={{ color: "var(--motehalo-accent-text)" }} className="shrink-0" />
                       <span>
                         {dryRunResult.wouldTriggerNow
                           ? t("aiWorkbench:automation.dryRunHit", { reason: dryRunResult.triggerReason || t("aiWorkbench:automation.dryRunLowQuota") })

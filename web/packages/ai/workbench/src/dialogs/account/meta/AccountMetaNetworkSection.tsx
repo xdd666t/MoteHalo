@@ -209,7 +209,7 @@ export const AccountMetaNetworkSection: React.FC<AccountMetaNetworkSectionProps>
         >
           <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-1.5 text-[11.5px] font-semibold" style={{ color: "var(--motehalo-text-primary)" }}>
-              <Globe size={13} className="shrink-0" style={{ color: "var(--motehalo-accent)" }} />
+              <Globe size={13} className="shrink-0" style={{ color: "var(--motehalo-accent-text)" }} />
               <span>{t("aiWorkbench:meta.proxySectionTitle")}</span>
             </div>
             {onOpenProxyPool && (
@@ -218,7 +218,7 @@ export const AccountMetaNetworkSection: React.FC<AccountMetaNetworkSectionProps>
                 data-testid="meta-open-proxy-pool"
                 onClick={onOpenProxyPool}
                 className="text-[11px] font-medium cursor-pointer hover:underline"
-                style={{ color: "var(--motehalo-accent)" }}
+                style={{ color: "var(--motehalo-accent-text)" }}
               >
                 {t("aiWorkbench:meta.manageProxyPool")}
               </button>
@@ -409,11 +409,11 @@ export const AccountMetaNetworkSection: React.FC<AccountMetaNetworkSectionProps>
           }}
         >
           <div className="flex items-center justify-between gap-2">
-            <div className="flex items-center gap-1.5 text-[11.5px] font-semibold" style={{ color: "var(--motehalo-text-primary)" }}>
-              <Fingerprint size={13} className="shrink-0" style={{ color: "var(--motehalo-accent)" }} />
-              <span>{t("aiWorkbench:meta.fpSectionTitle")}</span>
+            <div className="flex min-w-0 items-center gap-1.5 text-[11.5px] font-semibold" style={{ color: "var(--motehalo-text-primary)" }}>
+              <Fingerprint size={13} className="shrink-0" style={{ color: "var(--motehalo-accent-text)" }} />
+              <span className="truncate">{t("aiWorkbench:meta.fpSectionTitle")}</span>
             </div>
-            <div className="flex items-center gap-2">
+            <div className="flex shrink-0 items-center gap-3 whitespace-nowrap">
               {onGenerateFingerprint && (
                 <button
                   type="button"
@@ -421,7 +421,7 @@ export const AccountMetaNetworkSection: React.FC<AccountMetaNetworkSectionProps>
                   disabled={disabled || generatingFp}
                   onClick={() => void handleGenerateFp()}
                   className="inline-flex items-center gap-1 text-[11px] font-medium cursor-pointer hover:underline disabled:opacity-50"
-                  style={{ color: "var(--motehalo-accent)" }}
+                  style={{ color: "var(--motehalo-accent-text)" }}
                 >
                   {generatingFp ? <Loader2 size={11} className="animate-spin" /> : <Plus size={11} />}
                   <span>{t("aiWorkbench:meta.generateFpBtn")}</span>
@@ -484,7 +484,7 @@ export const AccountMetaNetworkSection: React.FC<AccountMetaNetworkSectionProps>
             >
               <div className="flex items-center justify-between gap-2 font-sans">
                 <span className="inline-flex items-center gap-1 text-[10.5px] font-semibold" style={{ color: "var(--motehalo-text-primary)" }}>
-                  <Sparkles size={10} style={{ color: "var(--motehalo-accent)" }} />
+                  <Sparkles size={10} style={{ color: "var(--motehalo-accent-text)" }} />
                   {selectedFp.name}
                 </span>
                 <MoteHaloBadge tone="neutral">{fpSourceLabelKey[selectedFp.source] ? t(fpSourceLabelKey[selectedFp.source]) : selectedFp.source}</MoteHaloBadge>

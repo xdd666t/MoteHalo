@@ -110,12 +110,12 @@ const EngineQuickInstallPill: React.FC<{
       downloading
         ? {
             backgroundColor: "var(--motehalo-accent-soft)",
-            color: "var(--motehalo-accent)",
+            color: "var(--motehalo-accent-text)",
             border: "1px solid color-mix(in srgb, var(--motehalo-accent) 42%, transparent)",
           }
         : {
             backgroundColor: "var(--motehalo-warning-soft)",
-            color: "var(--motehalo-warning)",
+            color: "var(--motehalo-warning-text)",
             border: "1px solid color-mix(in srgb, var(--motehalo-warning) 45%, transparent)",
           }
     }
@@ -140,7 +140,7 @@ const ProxyMenuRow: React.FC<{
     className={`flex w-full cursor-pointer items-center gap-2 rounded-[8px] px-2.5 py-1.5 text-left text-xs font-medium transition-colors ${
       danger ? "hover:bg-[var(--motehalo-danger-soft)]" : "hover:bg-[var(--motehalo-surface-subtle)]"
     }`}
-    style={{ color: danger ? "var(--motehalo-danger)" : "var(--motehalo-text-primary)" }}
+    style={{ color: danger ? "var(--motehalo-danger-text)" : "var(--motehalo-text-primary)" }}
   >
     <span className="shrink-0">{icon}</span>
     <span className="truncate">{label}</span>
@@ -452,7 +452,7 @@ export const CodexRevProxyCard: React.FC<{
                 5h {pq?.hasHourly ? `${pq.hourlyTotalPct}%` : "--"} · 7d {pq?.hasWeekly ? `${pq.weeklyTotalPct}%` : "--"}
               </span>
             </div>
-            <div className="flex items-center gap-1" onClick={(e) => e.stopPropagation()}>
+            <div className="ml-auto flex shrink-0 items-center gap-1" data-testid="codex-revproxy-list-actions" onClick={(e) => e.stopPropagation()}>
               {quotaRefresh}
               <MoteHaloButton size="sm" variant={running ? "secondary" : "primary"} onClick={handlePrimaryAction}>
                 {running && activeMode ? t("codex:revproxy.card.started") : t("codex:revproxy.card.start")}
@@ -616,14 +616,27 @@ export const CodexRevProxyCard: React.FC<{
                 </MoteHaloBadge>
               )}
             </div>
-            <div className="mt-0.5 flex items-center gap-1.5 truncate font-mono text-[10.5px] text-ink-muted">
-              <span className="truncate">
-                {engineInstalling && snap?.engine.downloadStage
-                  ? snap.engine.downloadStage
-                  : `${snap?.listenAddr ?? "127.0.0.1:8317"} · ${poolBadgeText}${quotaAwareOn ? t("codex:revproxy.card.quotaAware") : ""}`}
-              </span>
+            <div
+              data-testid="codex-revproxy-card-subtitle"
+              className="mt-0.5 flex flex-wrap items-center gap-x-1.5 gap-y-1 font-mono text-[10.5px] text-ink-muted"
+            >
+              {engineInstalling && snap?.engine.downloadStage ? (
+                <span className="truncate">{snap.engine.downloadStage}</span>
+              ) : (
+                <>
+                  <span className="whitespace-nowrap">{snap?.listenAddr ?? "127.0.0.1:8317"}</span>
+                  <span className="inline-flex whitespace-nowrap rounded bg-[var(--motehalo-surface-subtle)] px-1.5 py-px font-sans text-[10px]">
+                    {poolBadgeText}
+                  </span>
+                  {quotaAwareOn && (
+                    <span className="inline-flex whitespace-nowrap rounded bg-[var(--motehalo-surface-subtle)] px-1.5 py-px font-sans text-[10px]">
+                      {t("codex:revproxy.card.quotaAware")}
+                    </span>
+                  )}
+                </>
+              )}
               {running && activeCount > 0 && (
-                <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-[var(--motehalo-accent-soft)] px-1.5 py-0.5 text-[9.5px] font-semibold text-accent-ink">
+                <span className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full bg-[var(--motehalo-accent-soft)] px-1.5 py-0.5 font-sans text-[9.5px] font-semibold text-accent-ink">
                   <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-[var(--motehalo-accent)]" />
                   {t("codex:revproxy.card.activeCount", { count: activeCount })}
                 </span>

@@ -66,7 +66,7 @@ const ToolboxCard: React.FC<{
             className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-[9px]"
             style={{
               backgroundColor: "var(--motehalo-accent-soft)",
-              color: "var(--motehalo-accent)",
+              color: "var(--motehalo-accent-text)",
             }}
           >
             <RouteGlyph routeId={route.id} size={17} strokeWidth={1.8} />
@@ -84,7 +84,7 @@ const ToolboxCard: React.FC<{
                   className="shrink-0 rounded-full px-1.5 py-0.5 text-[10px] font-medium"
                   style={{
                     backgroundColor: "var(--motehalo-accent-soft)",
-                    color: "var(--motehalo-accent)",
+                    color: "var(--motehalo-accent-text)",
                   }}
                 >
                   {route.sourceBadge}
@@ -111,7 +111,7 @@ const ToolboxCard: React.FC<{
       <div className="mt-3.5 flex items-center justify-between gap-2">
         <span
           className="text-[11px] font-medium"
-          style={{ color: pinned ? "var(--motehalo-accent)" : "var(--motehalo-text-tertiary)" }}
+          style={{ color: pinned ? "var(--motehalo-accent-text)" : "var(--motehalo-text-tertiary)" }}
         >
           {pinned ? t("shell:toolbox.pinned") : t("shell:toolbox.unpinned")}
         </span>

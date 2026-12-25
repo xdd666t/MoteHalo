@@ -1,6 +1,6 @@
 import "../locales/zh-CN";
-import { t } from "@motehalo/core-i18n";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { t, useAppLocale } from "@motehalo/core-i18n";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useAppEnvironment } from "@motehalo/app-desktop-ipc";
 import type { CodexModelCatalog, CodexModelOption } from "../types";
 
@@ -74,7 +74,21 @@ export interface CodexModelCatalogState {
   readonly refresh: () => Promise<void>;
 }
 
+const RECOMMENDED_MODEL_LABELS = new Set([
+  // @i18n-ignore: 匹配历史缓存或后端返回的双语默认推荐模型名，按当前语种实时归一化
+  "GPT-6.3 Astra（推荐）",
+  "GPT-6.3 Astra (Recommended)",
+]);
+
+function localizeCodexModelOption(option: CodexModelOption): CodexModelOption {
+  if (option.id === DEFAULT_CODEX_MODEL && (!option.displayName || RECOMMENDED_MODEL_LABELS.has(option.displayName.trim()))) {
+    return { ...option, displayName: t("codex:cli.recommendedModel") };
+  }
+  return option;
+}
+
 export function useCodexModelCatalog(enabled: boolean, preferredAccountId?: string): CodexModelCatalogState {
+  const locale = useAppLocale();
   const env = useAppEnvironment();
   const [catalog, setCatalog] = useState<CodexModelCatalog>(FALLBACK_CATALOG);
   const [loading, setLoading] = useState(false);
@@ -108,8 +122,14 @@ export function useCodexModelCatalog(enabled: boolean, preferredAccountId?: stri
 
   const refresh = useCallback(() => fetchCatalog(true), [fetchCatalog]);
 
+  // 随界面语言热切换实时本地化默认推荐模型标签，无需重新请求后端
+  const localizedModels = useMemo(() => {
+    const base = catalog.models.length > 0 ? catalog.models : FALLBACK_CODEX_MODELS;
+    return base.map(localizeCodexModelOption);
+  }, [catalog.models, locale]);
+
   return {
-    models: catalog.models.length > 0 ? catalog.models : FALLBACK_CODEX_MODELS,
+    models: localizedModels,
     defaultModel: catalog.defaultModel || DEFAULT_CODEX_MODEL,
     source: catalog.source,
     loading,

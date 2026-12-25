@@ -135,6 +135,7 @@ export interface MoteHaloPopoverProps {
   readonly align?: "start" | "center" | "end";
   readonly sideOffset?: number;
   readonly collisionPadding?: number;
+  readonly collisionBoundary?: Element | null | ReadonlyArray<Element | null>;
   readonly role?: "dialog" | "menu";
   readonly ariaLabel?: string;
   readonly contentClassName?: string;
@@ -158,6 +159,7 @@ export const MoteHaloPopover: React.FC<MoteHaloPopoverProps> = ({
   align = "start",
   sideOffset = 6,
   collisionPadding = 8,
+  collisionBoundary,
   role = "dialog",
   ariaLabel,
   contentClassName,
@@ -202,6 +204,14 @@ export const MoteHaloPopover: React.FC<MoteHaloPopoverProps> = ({
         ? MOTEHALO_OVERLAY_Z.modalPopover
         : MOTEHALO_OVERLAY_Z.popover;
 
+  const resolvedCollisionBoundary = useMemo((): Element | null | Array<Element | null> | undefined => {
+    if (collisionBoundary === undefined) return undefined;
+    if (collisionBoundary === null || collisionBoundary instanceof Element) {
+      return collisionBoundary;
+    }
+    return [...collisionBoundary];
+  }, [collisionBoundary]);
+
   return (
     <Popover.Root open={open} onOpenChange={onOpenChange}>
       <Popover.Trigger
@@ -219,6 +229,7 @@ export const MoteHaloPopover: React.FC<MoteHaloPopoverProps> = ({
           align={align}
           sideOffset={sideOffset}
           collisionPadding={collisionPadding}
+          collisionBoundary={resolvedCollisionBoundary}
           avoidCollisions
           role={role}
           aria-label={ariaLabel}

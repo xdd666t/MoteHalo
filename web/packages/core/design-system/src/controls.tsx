@@ -59,13 +59,13 @@ export const MoteHaloButton: React.FC<MoteHaloButtonProps> = ({
       : variant === "soft"
         ? {
             backgroundColor: "var(--motehalo-accent-soft)",
-            color: "var(--motehalo-accent)",
+            color: "var(--motehalo-accent-text)",
             border: "1px solid transparent",
           }
         : variant === "danger"
           ? {
               backgroundColor: "var(--motehalo-danger-soft)",
-              color: "var(--motehalo-danger)",
+              color: "var(--motehalo-danger-text)",
               border: "1px solid transparent",
             }
           : variant === "ghost"
@@ -119,27 +119,27 @@ export const MoteHaloBadge: React.FC<{
     },
     accent: {
       bg: "var(--motehalo-accent-soft)",
-      fg: "var(--motehalo-accent)",
-      dotColor: "var(--motehalo-accent)",
+      fg: "var(--motehalo-accent-text)",
+      dotColor: "var(--motehalo-accent-text)",
     },
     success: {
       bg: "var(--motehalo-success-soft)",
-      fg: "var(--motehalo-success)",
+      fg: "var(--motehalo-success-text)",
       dotColor: "var(--motehalo-success)",
     },
     warning: {
       bg: "var(--motehalo-warning-soft)",
-      fg: "var(--motehalo-warning)",
+      fg: "var(--motehalo-warning-text)",
       dotColor: "var(--motehalo-warning)",
     },
     danger: {
       bg: "var(--motehalo-danger-soft)",
-      fg: "var(--motehalo-danger)",
+      fg: "var(--motehalo-danger-text)",
       dotColor: "var(--motehalo-danger)",
     },
     purple: {
       bg: "var(--motehalo-purple-soft)",
-      fg: "var(--motehalo-purple)",
+      fg: "var(--motehalo-purple-text)",
       dotColor: "var(--motehalo-purple)",
     },
   };
@@ -295,7 +295,7 @@ export const WindowControls: React.FC<{
       type="button"
       aria-label={t("designSystem:window.minimize")}
       onClick={onMinimize}
-      className="h-7 w-9 inline-flex items-center justify-center rounded-[6px] cursor-pointer transition-colors hover:bg-[var(--motehalo-surface-subtle)]"
+      className="motehalo-focus-ring h-7 w-9 inline-flex items-center justify-center rounded-[6px] cursor-pointer transition-colors hover:bg-[var(--motehalo-surface-subtle)]"
       style={{ color: "var(--motehalo-text-secondary)" }}
     >
       <Minus size={13} strokeWidth={1.75} />
@@ -307,7 +307,7 @@ export const WindowControls: React.FC<{
       title={maximized ? t("designSystem:window.restore") : t("designSystem:window.maximize")}
       aria-pressed={maximized}
       onClick={onMaximize}
-      className="h-7 w-9 inline-flex items-center justify-center rounded-[6px] cursor-pointer transition-colors hover:bg-[var(--motehalo-surface-subtle)]"
+      className="motehalo-focus-ring h-7 w-9 inline-flex items-center justify-center rounded-[6px] cursor-pointer transition-colors hover:bg-[var(--motehalo-surface-subtle)]"
       style={{ color: "var(--motehalo-text-secondary)" }}
     >
       {maximized ? <WindowRestoreIcon /> : <Square size={11} strokeWidth={1.75} />}
@@ -316,7 +316,7 @@ export const WindowControls: React.FC<{
       type="button"
       aria-label={t("designSystem:window.closeWindow")}
       onClick={onClose}
-      className="h-7 w-9 inline-flex items-center justify-center rounded-[6px] cursor-pointer transition-colors hover:bg-[var(--motehalo-danger)] hover:text-white"
+      className="motehalo-focus-ring h-7 w-9 inline-flex items-center justify-center rounded-[6px] cursor-pointer transition-colors hover:bg-[var(--motehalo-danger)] hover:text-white"
       style={{ color: "var(--motehalo-text-secondary)" }}
     >
       <X size={14} strokeWidth={1.75} />

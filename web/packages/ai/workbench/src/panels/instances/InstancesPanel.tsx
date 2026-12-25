@@ -169,7 +169,7 @@ export const InstancesPanel: React.FC<InstancesPanelProps> = ({ platform, snapsh
   };
 
   return (
-    <div className="flex flex-col gap-3" data-testid={`instances-panel-${platform}`}>
+    <div className="flex min-h-full flex-col gap-3" data-testid={`instances-panel-${platform}`}>
       <div
         className="flex flex-wrap items-center justify-between gap-2 rounded-[12px] px-3.5 py-2.5"
         style={{ backgroundColor: "var(--motehalo-surface)", border: "1px solid var(--motehalo-border)" }}
@@ -225,30 +225,47 @@ export const InstancesPanel: React.FC<InstancesPanelProps> = ({ platform, snapsh
               {t("aiWorkbench:instances.stopAllBtn")}
             </MoteHaloButton>
           )}
-          <MoteHaloButton
-            size="sm"
-            variant="primary"
-            icon={<Plus size={13} />}
-            data-testid="instance-create-btn"
-            onClick={openCreate}
-          >
-            {t("aiWorkbench:instances.createBtn")}
-          </MoteHaloButton>
+          {scopedInstances.length > 0 && (
+            <MoteHaloButton
+              size="sm"
+              variant="primary"
+              icon={<Plus size={13} />}
+              data-testid="instance-create-btn"
+              onClick={openCreate}
+            >
+              {t("aiWorkbench:instances.createBtn")}
+            </MoteHaloButton>
+          )}
         </div>
       </div>
 
       {scopedInstances.length === 0 ? (
         <div
-          className="flex flex-col items-center justify-center gap-2.5 rounded-[14px] px-6 py-10 text-center"
+          data-testid="instances-empty-state"
+          className="flex min-h-[240px] flex-1 flex-col items-center justify-center gap-2.5 rounded-[14px] px-6 py-10 text-center"
           style={{ backgroundColor: "var(--motehalo-surface)", border: "1px dashed var(--motehalo-border-strong)" }}
         >
           <div className="text-xs font-semibold" style={{ color: "var(--motehalo-text-primary)" }}>
             {t("aiWorkbench:instances.emptyTitle", { label })}
           </div>
           <p className="max-w-[460px] text-[11px] leading-5" style={{ color: "var(--motehalo-text-tertiary)" }}>
-            {t("aiWorkbench:instances.emptyDesc")}
+            {t("aiWorkbench:instances.emptyDesc")
+              .split(/(Fail-Closed)/g)
+              .map((part, idx) =>
+                part === "Fail-Closed" ? (
+                  <span key={idx} className="whitespace-nowrap">{part}</span>
+                ) : (
+                  part
+                ),
+              )}
           </p>
-          <MoteHaloButton size="sm" variant="primary" icon={<Plus size={12} />} onClick={openCreate}>
+          <MoteHaloButton
+            size="sm"
+            variant="primary"
+            icon={<Plus size={12} />}
+            data-testid="instance-empty-create-btn"
+            onClick={openCreate}
+          >
             {t("aiWorkbench:instances.createFirstBtn")}
           </MoteHaloButton>
         </div>

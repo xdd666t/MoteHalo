@@ -158,7 +158,7 @@ export const InstanceCardItem: React.FC<InstanceCardItemProps> = ({
           type="button"
           title={t("aiWorkbench:instances.openDirTitle")}
           onClick={() => onOpenProfileDir(inst.profileDir)}
-          className="shrink-0 cursor-pointer hover:text-[var(--motehalo-accent)]"
+          className="shrink-0 cursor-pointer hover:text-[var(--motehalo-accent-text)]"
         >
           <FolderOpen size={12} />
         </button>

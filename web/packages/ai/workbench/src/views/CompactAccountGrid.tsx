@@ -95,6 +95,10 @@ export const CompactAccountGrid: React.FC<CompactAccountGridProps> = ({
         const switching = busySwitchKey === key;
         const refreshing = busyRefreshKey === key;
         const checkingIn = busyCheckinId === key || busyCheckinId === item.id;
+        const warnColor =
+          item.warningTone === "warning"
+            ? "var(--motehalo-warning-text)"
+            : "var(--motehalo-danger-text)";
 
         return (
           <SortableCompactCard
@@ -195,8 +199,10 @@ export const CompactAccountGrid: React.FC<CompactAccountGridProps> = ({
 
             {item.warning && (
               <div
+                data-testid={`compact-warning-${item.platform}-${item.id}`}
+                data-tone={item.warningTone ?? "danger"}
                 className="flex items-center justify-between gap-1.5 text-[10px]"
-                style={{ color: "var(--motehalo-danger)" }}
+                style={{ color: warnColor }}
               >
                 <MoteHaloTooltip
                   variant="card"
@@ -205,7 +211,7 @@ export const CompactAccountGrid: React.FC<CompactAccountGridProps> = ({
                   maxWidth="min(340px, calc(100vw - 16px))"
                   content={
                     <div className="flex max-w-[320px] flex-col gap-1">
-                      <div className="text-[11px] font-semibold" style={{ color: "var(--motehalo-danger)" }}>
+                      <div className="text-[11px] font-semibold" style={{ color: warnColor }}>
                         {t("aiWorkbench:cards.riskDetailTitle")}
                       </div>
                       <div className="whitespace-pre-wrap break-words text-[11.5px] leading-[1.45]" style={{ color: "var(--motehalo-text-primary)" }}>
@@ -225,7 +231,7 @@ export const CompactAccountGrid: React.FC<CompactAccountGridProps> = ({
                       onOpenDetail(item.platform, item.id, "risk");
                     }}
                     className="flex min-w-0 flex-1 items-center gap-1 truncate text-left cursor-pointer hover:underline"
-                    style={{ color: "var(--motehalo-danger)" }}
+                    style={{ color: warnColor }}
                   >
                     <AlertTriangle size={10} className="shrink-0" />
                     <span className="truncate">{item.warning}</span>
@@ -261,7 +267,7 @@ export const CompactAccountGrid: React.FC<CompactAccountGridProps> = ({
                   }`}
                 >
                   {switching ? <Loader2 size={10} className="animate-spin" /> : item.isActive ? <Check size={10} /> : <Play size={10} />}
-                  {t("aiWorkbench:cards.switchBtn")}
+                  {item.isActive ? t("aiWorkbench:views.reapplyBtn") : t("aiWorkbench:cards.switchBtn")}
                 </button>
                 <button
                   type="button"

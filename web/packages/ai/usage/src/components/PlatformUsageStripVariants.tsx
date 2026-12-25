@@ -114,7 +114,7 @@ export const CreditsLedgerUsageStrip: React.FC<{
         className="group motehalo-focus-ring flex h-7 w-full items-center justify-between gap-2 rounded-[9px] border border-[var(--motehalo-border)] bg-[var(--motehalo-surface-subtle)] px-2.5 text-left transition-colors cursor-pointer hover:border-[var(--motehalo-border-strong)] hover:bg-[var(--motehalo-surface-hover)]"
       >
         <span className="flex min-w-0 items-center gap-1.5 overflow-hidden whitespace-nowrap">
-          <Activity size={11} className="shrink-0 transition-colors" style={{ color: hasCr && usedCr > 0 ? "var(--motehalo-accent)" : "var(--motehalo-text-tertiary)" }} />
+          <Activity size={11} className="shrink-0 transition-colors" style={{ color: hasCr && usedCr > 0 ? "var(--motehalo-accent-text)" : "var(--motehalo-text-tertiary)" }} />
           {hasCr ? (
             <>
               <span className="font-mono text-[11px] font-semibold leading-none tabular-nums" style={{ color: "var(--motehalo-text-primary)" }}>

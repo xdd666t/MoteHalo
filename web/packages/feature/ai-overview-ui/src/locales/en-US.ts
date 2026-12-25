@@ -97,6 +97,7 @@ export const aiOverviewEnUS = {
   },
   popover: {
     skeletonAria: "Loading account quotas",
+    windowTitle: "MoteHalo · Quick Switcher",
     scrollLeftAria: "Scroll platform tabs left",
     scrollLeftTitle: "Scroll left for more platforms",
     scrollRightAria: "Scroll platform tabs right",
@@ -131,6 +132,8 @@ export const aiOverviewEnUS = {
     accountCount: "{{count}}",
     emptyFiltered: "No matching accounts in current filter",
     emptyNoAccounts: "No accounts added for this platform yet",
+    emptyNoAccountsHint: "Open the main window to import or sign in, then switch accounts right here.",
+    openMainAddBtn: "Open main window to add account",
     loadError: "Failed to load account quotas",
     retryLoad: "Retry",
     noActiveAccount: "No active {{name}} account",

@@ -54,7 +54,7 @@ export const CardSelectionBadge: React.FC<CardSelectionBadgeProps> = ({
       onToggleSelect();
     }}
     className={`motehalo-focus-ring absolute z-10 inline-flex items-center justify-center rounded-full transition-all duration-150 cursor-pointer ${
-      compact ? "-top-1.5 -right-1.5 h-[19px] w-[19px]" : "-top-2 -right-2 h-[22px] w-[22px]"
+      compact ? "-top-2 right-0 h-[19px] w-[19px]" : "-top-2 right-0 h-[22px] w-[22px]"
     }`}
     style={{
       backgroundColor: selected ? "var(--motehalo-accent)" : "var(--motehalo-surface)",

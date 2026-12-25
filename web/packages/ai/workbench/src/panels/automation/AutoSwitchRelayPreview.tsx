@@ -133,7 +133,7 @@ export const AutoSwitchTaskResumeCard: React.FC<{
             className="flex h-7 w-7 shrink-0 items-center justify-center rounded-[8px]"
             style={{
               backgroundColor: enabled ? "var(--motehalo-accent-soft)" : "var(--motehalo-surface-subtle)",
-              color: enabled ? "var(--motehalo-accent)" : "var(--motehalo-text-tertiary)",
+              color: enabled ? "var(--motehalo-accent-text)" : "var(--motehalo-text-tertiary)",
             }}
           >
             <PlayCircle size={14} />
@@ -212,7 +212,7 @@ export const AutoSwitchTaskResumeCard: React.FC<{
                     <div className="flex min-w-0 items-center gap-1.5">
                       <span
                         className="truncate text-xs font-semibold"
-                        style={{ color: active ? "var(--motehalo-accent)" : "var(--motehalo-text-primary)" }}
+                        style={{ color: active ? "var(--motehalo-accent-text)" : "var(--motehalo-text-primary)" }}
                       >
                         {opt.label}
                       </span>
@@ -276,7 +276,7 @@ export const AutoSwitchTaskResumeCard: React.FC<{
                       className="motehalo-focus-ring inline-flex h-8 items-center whitespace-nowrap rounded-[8px] px-2.5 text-xs font-medium cursor-pointer transition-colors hover:border-[var(--motehalo-border-strong)]"
                       style={{
                         backgroundColor: active ? "var(--motehalo-accent-soft)" : "var(--motehalo-surface-subtle)",
-                        color: active ? "var(--motehalo-accent)" : "var(--motehalo-text-secondary)",
+                        color: active ? "var(--motehalo-accent-text)" : "var(--motehalo-text-secondary)",
                         border: active ? "1px solid var(--motehalo-accent)" : "1px solid var(--motehalo-border)",
                       }}
                     >
@@ -290,7 +290,7 @@ export const AutoSwitchTaskResumeCard: React.FC<{
                   className="inline-flex h-8 items-center gap-1 rounded-[8px] px-2.5 text-xs font-medium cursor-text transition-colors focus-within:ring-2 focus-within:ring-[var(--motehalo-accent)]/25"
                   style={{
                     backgroundColor: !isPresetRelay ? "var(--motehalo-accent-soft)" : "var(--motehalo-surface-subtle)",
-                    color: !isPresetRelay ? "var(--motehalo-accent)" : "var(--motehalo-text-secondary)",
+                    color: !isPresetRelay ? "var(--motehalo-accent-text)" : "var(--motehalo-text-secondary)",
                     border: !isPresetRelay ? "1px solid var(--motehalo-accent)" : "1px solid var(--motehalo-border)",
                   }}
                 >
@@ -344,12 +344,12 @@ export const AutoSwitchTaskResumeCard: React.FC<{
                     }}
                     className="w-10 bg-transparent text-center font-mono text-xs font-medium tabular-nums outline-none placeholder:font-sans placeholder:text-[var(--motehalo-text-tertiary)]"
                     style={{
-                      color: !isPresetRelay ? "var(--motehalo-accent)" : "var(--motehalo-text-primary)",
+                      color: !isPresetRelay ? "var(--motehalo-accent-text)" : "var(--motehalo-text-primary)",
                     }}
                   />
                   <span
                     className="select-none text-[11px]"
-                    style={{ color: !isPresetRelay ? "var(--motehalo-accent)" : "var(--motehalo-text-tertiary)" }}
+                    style={{ color: !isPresetRelay ? "var(--motehalo-accent-text)" : "var(--motehalo-text-tertiary)" }}
                   >
                     {t("aiWorkbench:relay.relayUnitSuffix")}
                   </span>
@@ -454,7 +454,7 @@ export const AutoSwitchRelayQueue: React.FC<{
     <div data-testid="autoswitch-relay-queue" className={wrapperClass} style={wrapperStyle}>
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex min-w-0 items-center gap-1.5 text-xs font-semibold" style={{ color: "var(--motehalo-text-primary)" }}>
-          <UserCheck size={13} className="shrink-0" style={{ color: "var(--motehalo-accent)" }} />
+          <UserCheck size={13} className="shrink-0" style={{ color: "var(--motehalo-accent-text)" }} />
           <span>{t("aiWorkbench:relay.queueTitle")}</span>
           {view.triggerHint && (
             <span className="truncate text-[11px] font-normal" style={{ color: "var(--motehalo-text-tertiary)" }}>
@@ -610,7 +610,7 @@ export const AutoSwitchRelayQueue: React.FC<{
                 <div className="flex items-center justify-between gap-1">
                   <span
                     className="inline-flex min-w-0 items-center gap-1 text-[10px] font-semibold"
-                    style={{ color: idx === 0 ? "var(--motehalo-accent)" : "var(--motehalo-text-tertiary)" }}
+                    style={{ color: idx === 0 ? "var(--motehalo-accent-text)" : "var(--motehalo-text-tertiary)" }}
                   >
                     <span className="shrink-0">{idx === 0 ? t("aiWorkbench:relay.rankFirst") : t("aiWorkbench:relay.rankNth", { rank: idx + 1 })}</span>
                     {item.prewarmed && (
@@ -652,7 +652,7 @@ export const AutoSwitchRelayQueue: React.FC<{
               type="button"
               onClick={onOpenCandidatePicker}
               className="cursor-pointer font-medium hover:underline"
-              style={{ color: "var(--motehalo-accent)" }}
+              style={{ color: "var(--motehalo-accent-text)" }}
             >
               {t("aiWorkbench:relay.manageCandidatesBtn")}
             </button>

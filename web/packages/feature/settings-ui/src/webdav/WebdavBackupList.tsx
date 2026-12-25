@@ -60,7 +60,7 @@ export const WebdavBackupList: React.FC<WebdavBackupListProps> = ({
           disabled={busy || loading}
           onClick={onRefresh}
           className="inline-flex h-6 items-center justify-center gap-1 rounded px-1.5 text-xs font-medium leading-none cursor-pointer hover:underline disabled:opacity-50"
-          style={{ color: "var(--motehalo-accent)" }}
+          style={{ color: "var(--motehalo-accent-text)" }}
         >
           <RefreshCw size={12} className={loading ? "animate-spin" : ""} />
           {t("settings:webdav.refreshList")}

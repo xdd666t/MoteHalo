@@ -258,7 +258,7 @@ export const CodexDegradeHistoryTab: React.FC<CodexDegradeHistoryTabProps> = ({
               className="ml-0.5 inline-flex h-5 cursor-pointer items-center rounded-[5px] px-2 text-[10.5px] font-medium transition-colors hover:bg-[var(--motehalo-accent-soft)] disabled:cursor-not-allowed disabled:opacity-40"
               style={{
                 backgroundColor: "var(--motehalo-surface-subtle)",
-                color: "var(--motehalo-accent)",
+                color: "var(--motehalo-accent-text)",
               }}
             >
               {t("codex:degrade.history.save")}

@@ -130,9 +130,9 @@ export const RadarStudio: React.FC<RadarStudioProps> = ({ onCreateVaultKeyFromOf
 
   return (
     <div className="flex flex-col gap-3.5 p-4" data-testid="freebies-radar-studio">
-      <MoteHaloToolbar className="flex-wrap">
-        <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
-          <div className="relative min-w-[200px] max-w-[320px] flex-1">
+      <MoteHaloToolbar className="flex-col items-stretch gap-2">
+        <div className="flex w-full min-w-0 items-center justify-between gap-2">
+          <div className="relative min-w-0 max-w-[360px] flex-1">
             <MoteHaloInput value={query} onChange={(e) => setQuery(e.target.value)} placeholder={t("freebies:radar.searchPlaceholder")} className="h-8 pr-7 text-xs" />
             {query && (
               <button type="button" aria-label={t("freebies:radar.clearSearch")} onClick={() => setQuery("")} className="absolute right-2 top-1/2 -translate-y-1/2 cursor-pointer" style={{ color: "var(--motehalo-text-tertiary)" }}>
@@ -140,10 +140,43 @@ export const RadarStudio: React.FC<RadarStudioProps> = ({ onCreateVaultKeyFromOf
               </button>
             )}
           </div>
+          <div className="flex shrink-0 items-center gap-1.5">
+            <MoteHaloButton
+              size="sm"
+              variant="primary"
+              icon={refreshingFeeds ? <Square size={11} fill="currentColor" strokeWidth={0} /> : <RefreshCw size={13} />}
+              data-testid="radar-refresh-btn"
+              onClick={() => (refreshingFeeds ? void cancelTask("refresh_feeds") : void refreshFeeds("", true))}
+            >
+              {refreshingFeeds ? t("freebies:radar.stopSync") : t("freebies:radar.syncNow")}
+            </MoteHaloButton>
+            <MoteHaloDropdownMenu>
+              <MoteHaloDropdownMenuTrigger asChild>
+                <MoteHaloButton size="sm" variant="secondary" aria-label={t("freebies:radar.moreActions")}><MoreHorizontal size={14} /></MoteHaloButton>
+              </MoteHaloDropdownMenuTrigger>
+              <MoteHaloDropdownMenuContent align="end">
+                <MoteHaloDropdownMenuItem onSelect={() => setOnlyDiffStr(onlyDiff ? "false" : "true")}>
+                  <span>{t(onlyDiff ? "freebies:radar.showAll" : "freebies:radar.onlyDiff")}</span>
+                </MoteHaloDropdownMenuItem>
+                <MoteHaloDropdownMenuItem onSelect={() => setHideIgnored((v) => !v)}>
+                  <span>{t(hideIgnored ? "freebies:radar.showIgnored" : "freebies:radar.hideIgnored")}</span>
+                </MoteHaloDropdownMenuItem>
+                <MoteHaloDropdownMenuSeparator />
+                <MoteHaloDropdownMenuItem onSelect={() => setCustomOfferOpen(true)}>
+                  <span className="inline-flex items-center gap-1.5"><Plus size={12} /> {t("freebies:radar.addCustomOffer")}</span>
+                </MoteHaloDropdownMenuItem>
+                <MoteHaloDropdownMenuItem onSelect={() => setFeedsDialogOpen(true)}>
+                  <span className="inline-flex items-center gap-1.5"><Rss size={12} /> {t("freebies:radar.manageFeeds", { count: snapshot?.feeds?.length ?? 0 })}</span>
+                </MoteHaloDropdownMenuItem>
+              </MoteHaloDropdownMenuContent>
+            </MoteHaloDropdownMenu>
+          </div>
+        </div>
+        <div className="flex w-full flex-wrap items-center gap-1.5">
           <MoteHaloFilterPills
             value={category}
             onChange={setCategory}
-            className="max-w-full flex-nowrap gap-0.5 overflow-x-auto [&_button]:px-2"
+            className="max-w-full flex-wrap gap-1 [&_button]:px-2.5"
             items={[
               { id: "all", label: t("freebies:radar.filterAll"), count: counts.all },
               { id: "daily", label: t("freebies:radar.filterDaily"), count: counts.daily },
@@ -152,37 +185,6 @@ export const RadarStudio: React.FC<RadarStudioProps> = ({ onCreateVaultKeyFromOf
               { id: "other", label: t("freebies:radar.filterOther"), count: counts.other },
             ]}
           />
-        </div>
-        <div className="flex shrink-0 items-center gap-1.5">
-          <MoteHaloButton
-            size="sm"
-            variant="primary"
-            icon={refreshingFeeds ? <Square size={11} fill="currentColor" strokeWidth={0} /> : <RefreshCw size={13} />}
-            data-testid="radar-refresh-btn"
-            onClick={() => (refreshingFeeds ? void cancelTask("refresh_feeds") : void refreshFeeds("", true))}
-          >
-            {refreshingFeeds ? t("freebies:radar.stopSync") : t("freebies:radar.syncNow")}
-          </MoteHaloButton>
-          <MoteHaloDropdownMenu>
-            <MoteHaloDropdownMenuTrigger asChild>
-              <MoteHaloButton size="sm" variant="secondary" aria-label={t("freebies:radar.moreActions")}><MoreHorizontal size={14} /></MoteHaloButton>
-            </MoteHaloDropdownMenuTrigger>
-            <MoteHaloDropdownMenuContent align="end">
-              <MoteHaloDropdownMenuItem onSelect={() => setOnlyDiffStr(onlyDiff ? "false" : "true")}>
-                <span>{t(onlyDiff ? "freebies:radar.showAll" : "freebies:radar.onlyDiff")}</span>
-              </MoteHaloDropdownMenuItem>
-              <MoteHaloDropdownMenuItem onSelect={() => setHideIgnored((v) => !v)}>
-                <span>{t(hideIgnored ? "freebies:radar.showIgnored" : "freebies:radar.hideIgnored")}</span>
-              </MoteHaloDropdownMenuItem>
-              <MoteHaloDropdownMenuSeparator />
-              <MoteHaloDropdownMenuItem onSelect={() => setCustomOfferOpen(true)}>
-                <span className="inline-flex items-center gap-1.5"><Plus size={12} /> {t("freebies:radar.addCustomOffer")}</span>
-              </MoteHaloDropdownMenuItem>
-              <MoteHaloDropdownMenuItem onSelect={() => setFeedsDialogOpen(true)}>
-                <span className="inline-flex items-center gap-1.5"><Rss size={12} /> {t("freebies:radar.manageFeeds", { count: snapshot?.feeds?.length ?? 0 })}</span>
-              </MoteHaloDropdownMenuItem>
-            </MoteHaloDropdownMenuContent>
-          </MoteHaloDropdownMenu>
         </div>
       </MoteHaloToolbar>
 

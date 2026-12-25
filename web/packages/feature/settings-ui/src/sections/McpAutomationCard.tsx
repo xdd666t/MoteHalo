@@ -57,7 +57,7 @@ export const McpAutomationCard: React.FC = () => {
     <MoteHaloCard className="flex flex-col gap-3 p-5" data-testid="settings-mcp-card">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2">
-          <Terminal size={15} style={{ color: "var(--motehalo-accent)" }} />
+          <Terminal size={15} style={{ color: "var(--motehalo-accent-text)" }} />
           <span className="text-[14px] font-semibold">{t("settings:mcp.title")}</span>
           <MoteHaloBadge tone={cliDetected ? "success" : "neutral"} dot={cliDetected}>
             {cliDetected ? t("settings:mcp.readyBadge") : t("settings:mcp.standaloneBadge")}

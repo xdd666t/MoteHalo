@@ -202,7 +202,7 @@ export function formatUsageMoney(
   const abs = Math.abs(amount);
   const sign = amount < 0 ? "-" : "";
   if (compactBudget && abs >= 100) {
-    return `${sign}${meta.symbol}${Math.round(abs)}`;
+    return `${sign}${meta.symbol}${Math.round(abs).toLocaleString("en-US")}`;
   }
   if (meta.decimals === 0) {
     if (abs === 0) return `${meta.symbol}0`;
@@ -212,7 +212,7 @@ export function formatUsageMoney(
   if (abs !== 0 && abs < 0.01) {
     return `${sign}${meta.symbol}${abs.toFixed(4)}`;
   }
-  return `${sign}${meta.symbol}${abs.toFixed(2)}`;
+  return `${sign}${meta.symbol}${abs.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 }
 
 export function formatCreditUnitRate(

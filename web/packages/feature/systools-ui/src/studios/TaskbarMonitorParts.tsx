@@ -62,12 +62,12 @@ export const TaskbarMetricsGrid: React.FC<{
       <MoteHaloCard className="flex min-w-0 flex-col gap-2.5 p-4 lg:col-span-7">
         <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
           <div className="flex shrink-0 items-center gap-2 text-xs font-semibold whitespace-nowrap">
-            <Activity size={13} className="shrink-0" style={{ color: "var(--motehalo-accent)" }} />
+            <Activity size={13} className="shrink-0" style={{ color: "var(--motehalo-accent-text)" }} />
             <span>{t("systools:taskbar.throughputTitle")}</span>
           </div>
           <div className="flex min-w-0 items-center gap-2.5 text-[11px]">
-            <span className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap" style={{ color: "#10B981" }}><ArrowDown size={11} className="shrink-0" /> {t("systools:taskbar.download")}</span>
-            <span className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap" style={{ color: "#6366F1" }}><ArrowUp size={11} className="shrink-0" /> {t("systools:taskbar.upload")}</span>
+            <span className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap font-medium" style={{ color: "var(--motehalo-success-text)" }}><ArrowDown size={11} className="shrink-0" /> {t("systools:taskbar.download")}</span>
+            <span className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap font-medium" style={{ color: "var(--motehalo-purple-text)" }}><ArrowUp size={11} className="shrink-0" /> {t("systools:taskbar.upload")}</span>
             <span className="min-w-0" title={latest.adapterName || t("systools:taskbar.autoAggregate")}>
               <MoteHaloBadge tone="neutral" className="block max-w-[180px] truncate">{latest.adapterName || t("systools:taskbar.autoAggregate")}</MoteHaloBadge>
             </span>
@@ -79,25 +79,25 @@ export const TaskbarMetricsGrid: React.FC<{
       <div className="grid min-w-0 grid-cols-2 gap-2.5 lg:col-span-5">
         <MoteHaloCard className="flex min-w-0 flex-col justify-between p-3.5">
           <div className="flex items-center justify-between text-[11px]" style={{ color: "var(--motehalo-text-tertiary)" }}>
-            <span className="truncate">{t("systools:taskbar.realtimeDown")}</span><ArrowDown size={13} className="shrink-0" style={{ color: "#10B981" }} />
+            <span className="truncate">{t("systools:taskbar.realtimeDown")}</span><ArrowDown size={13} className="shrink-0" style={{ color: "var(--motehalo-success-text)" }} />
           </div>
           <span className="truncate font-mono text-[16px] font-bold tabular-nums">{formatSpeed(latest.downloadBps, unit)}</span>
         </MoteHaloCard>
         <MoteHaloCard className="flex min-w-0 flex-col justify-between p-3.5">
           <div className="flex items-center justify-between text-[11px]" style={{ color: "var(--motehalo-text-tertiary)" }}>
-            <span className="truncate">{t("systools:taskbar.realtimeUp")}</span><ArrowUp size={13} className="shrink-0" style={{ color: "#6366F1" }} />
+            <span className="truncate">{t("systools:taskbar.realtimeUp")}</span><ArrowUp size={13} className="shrink-0" style={{ color: "var(--motehalo-purple-text)" }} />
           </div>
           <span className="truncate font-mono text-[16px] font-bold tabular-nums">{formatSpeed(latest.uploadBps, unit)}</span>
         </MoteHaloCard>
         <MoteHaloCard className="flex min-w-0 flex-col justify-between gap-1.5 p-3.5">
           <div className="flex items-center justify-between text-[11px]" style={{ color: "var(--motehalo-text-tertiary)" }}>
-            <span className="truncate">{t("systools:taskbar.cpuTitle")}</span><Cpu size={13} className="shrink-0" style={{ color: "var(--motehalo-accent)" }} />
+            <span className="truncate">{t("systools:taskbar.cpuTitle")}</span><Cpu size={13} className="shrink-0" style={{ color: "var(--motehalo-accent-text)" }} />
           </div>
           <span className="font-mono text-[15px] font-bold tabular-nums">{cpuPct}%</span>
         </MoteHaloCard>
         <MoteHaloCard className="flex min-w-0 flex-col justify-between gap-1.5 p-3.5">
           <div className="flex items-center justify-between text-[11px]" style={{ color: "var(--motehalo-text-tertiary)" }}>
-            <span className="truncate">{t("systools:taskbar.ramTitle")}</span><HardDrive size={13} className="shrink-0" style={{ color: "var(--motehalo-accent)" }} />
+            <span className="truncate">{t("systools:taskbar.ramTitle")}</span><HardDrive size={13} className="shrink-0" style={{ color: "var(--motehalo-accent-text)" }} />
           </div>
           <div className="flex min-w-0 items-baseline justify-between gap-1">
             <span className="shrink-0 font-mono text-[15px] font-bold tabular-nums">{memPct}%</span>
@@ -145,7 +145,7 @@ export const TaskbarModulesConfigCard: React.FC<{
   <MoteHaloCard className="flex min-w-0 flex-col gap-3.5 p-4 lg:col-span-7">
     <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
       <div className="flex shrink-0 items-center gap-2 text-xs font-semibold whitespace-nowrap">
-        <Layers size={13} className="shrink-0" style={{ color: "var(--motehalo-accent)" }} />
+        <Layers size={13} className="shrink-0" style={{ color: "var(--motehalo-accent-text)" }} />
         <span>{t("systools:taskbar.modulesTitle")}</span>
       </div>
       <div className="flex flex-wrap items-center gap-1.5">
@@ -158,7 +158,7 @@ export const TaskbarModulesConfigCard: React.FC<{
             className="shrink-0 whitespace-nowrap rounded-[6px] px-2 py-0.5 text-[10.5px] font-medium cursor-pointer transition-colors hover:bg-[var(--motehalo-accent-soft)]"
             style={{
               backgroundColor: cfg.style === preset.id ? "var(--motehalo-accent-soft)" : "var(--motehalo-surface-subtle)",
-              color: cfg.style === preset.id ? "var(--motehalo-accent)" : "var(--motehalo-text-secondary)",
+              color: cfg.style === preset.id ? "var(--motehalo-accent-text)" : "var(--motehalo-text-secondary)",
             }}
           >
             {t(preset.titleKey)}
@@ -185,7 +185,7 @@ export const TaskbarModulesConfigCard: React.FC<{
           }}
         >
           <div className="flex w-full items-center justify-between">
-            <span className="text-xs font-semibold" style={{ color: mod.active ? "var(--motehalo-accent)" : "var(--motehalo-text-primary)" }}>{mod.title}</span>
+            <span className="text-xs font-semibold" style={{ color: mod.active ? "var(--motehalo-accent-text)" : "var(--motehalo-text-primary)" }}>{mod.title}</span>
             <span className="inline-flex h-4 w-4 items-center justify-center rounded-full" style={{ backgroundColor: mod.active ? "var(--motehalo-accent)" : "transparent", border: mod.active ? "none" : "1px solid var(--motehalo-border)", color: "var(--motehalo-on-accent)" }}>
               {mod.active && <Check size={10} strokeWidth={3} />}
             </span>
@@ -199,7 +199,7 @@ export const TaskbarModulesConfigCard: React.FC<{
       <div className="flex flex-col gap-2.5 rounded-[10px] p-3" style={{ backgroundColor: "var(--motehalo-surface-subtle)", border: "1px solid var(--motehalo-border)" }}>
         <div className="flex flex-wrap items-center justify-between gap-2">
           <span className="flex items-center gap-1.5 text-xs font-medium" style={{ color: "var(--motehalo-text-secondary)" }}>
-            <Sparkles size={12} style={{ color: "var(--motehalo-accent)" }} />
+            <Sparkles size={12} style={{ color: "var(--motehalo-accent-text)" }} />
             {t("systools:taskbar.aiPlatformsLabel")}
           </span>
           <MoteHaloFilterPills<TaskbarAiQuotaMode>
@@ -234,7 +234,7 @@ export const TaskbarModulesConfigCard: React.FC<{
                 className="inline-flex items-center gap-1 rounded-[7px] px-2.5 py-1 text-[11px] font-medium cursor-pointer transition-colors"
                 style={{
                   backgroundColor: selected ? "var(--motehalo-accent-soft)" : "var(--motehalo-surface)",
-                  color: selected ? "var(--motehalo-accent)" : "var(--motehalo-text-secondary)",
+                  color: selected ? "var(--motehalo-accent-text)" : "var(--motehalo-text-secondary)",
                   border: selected ? "1px solid var(--motehalo-accent)" : "1px solid var(--motehalo-border)",
                   opacity: hasAcc || selected ? 1 : 0.6,
                 }}
@@ -297,7 +297,7 @@ export const TaskbarBehaviorCard: React.FC<{
   return (
   <MoteHaloCard className="flex min-w-0 flex-col gap-3 p-4 lg:col-span-5">
     <div className="flex items-center gap-2 text-xs font-semibold">
-      <Wifi size={13} style={{ color: "var(--motehalo-accent)" }} />
+      <Wifi size={13} style={{ color: "var(--motehalo-accent-text)" }} />
       <span>{t("systools:taskbar.behaviorTitle")}</span>
     </div>
 

@@ -162,7 +162,7 @@ export const CodexRevProxyOverviewTab: React.FC<CodexRevProxyOverviewTabProps> =
       </div>
 
       {error && (
-        <div role="alert" className="rounded-[9px] px-3 py-2 text-xs" style={{ backgroundColor: "var(--motehalo-danger-soft)", color: "var(--motehalo-danger)" }}>
+        <div role="alert" className="rounded-[9px] px-3 py-2 text-xs" style={{ backgroundColor: "var(--motehalo-danger-soft)", color: "var(--motehalo-danger-text)" }}>
           {t("codex:revproxy.tabs.overview.loadError")}
         </div>
       )}
@@ -253,7 +253,8 @@ export const CodexRevProxyOverviewTab: React.FC<CodexRevProxyOverviewTabProps> =
 
       <small>
         {t("codex:revproxy.tabs.overview.footerPrefix")}
-        {s.running ? t("codex:revproxy.tabs.overview.footerRunning", { uptime: formatUptime(s.uptimeSec), pid: s.pid }) : ""}
+        {s.running ? t("codex:revproxy.tabs.overview.footerRunning", { uptime: formatUptime(s.uptimeSec) }) : ""}
+        {s.running && (s.pid ?? 0) > 0 ? t("codex:revproxy.tabs.overview.footerPid", { pid: s.pid }) : ""}
         {report?.since ? t("codex:revproxy.tabs.overview.footerSince", { since: formatDateTime(report.since), mb: (report.bytes / 1048576).toFixed(1) }) : ""}
         {t("codex:revproxy.tabs.overview.footerRetention")}
       </small>

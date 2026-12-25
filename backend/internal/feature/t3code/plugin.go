@@ -61,7 +61,7 @@ func (p *Plugin) Init(svc spi.RuntimeServices) {
 
 const (
 	providerWorkspaceRespTS = "{ t3InstanceId: string; stateDir: string; t3Running: boolean; providers: Array<{ instanceId: string; driver: string; displayName: string; enabled: boolean; boundAccountId?: string; boundAccountName?: string; boundPlan?: string; boundRemaining?: number; homePath?: string; authStatus?: string; statusMessage?: string; updatedAt?: number }>; bindableAccounts: Array<{ platform: string; accountId: string; title: string; subtitle?: string; planLabel?: string; remainingPct?: number; health?: string }> }"
-	usageSummaryRespTS      = "{ instanceId: string; stateDir: string; t3Running: boolean; liveConnected: boolean; fromCache: boolean; rangeDays: number; fetchedAt?: number; summary?: { source?: string; providerCount?: number; totalModels?: number; providers?: Array<{ instanceId?: string; driver?: string; displayName?: string; status?: string; modelCount?: number; checkedAt?: string; usageLimits?: unknown }> }; error?: string }"
+	usageSummaryRespTS      = "{ instanceId: string; stateDir: string; t3Running: boolean; liveConnected: boolean; fromCache: boolean; rangeDays: number; fetchedAt?: number; summary?: { source?: string; providerCount?: number; totalModels?: number; providers?: Array<{ instanceId?: string; driver?: string; displayName?: string; status?: string; modelCount?: number; checkedAt?: string; usageLimits?: unknown }> }; error?: string; errorCode?: string }"
 )
 
 func (p *Plugin) Contract() contract.FeatureContract {

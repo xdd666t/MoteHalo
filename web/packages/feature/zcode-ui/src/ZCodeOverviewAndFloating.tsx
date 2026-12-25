@@ -51,7 +51,7 @@ const MiniCell: React.FC<{
       </div>
       <MoteHaloProgressBar percent={pct} tone={tone} height={3} />
       <div
-        className={`flex items-center gap-0.5 truncate font-mono ${compact ? "text-[9px]" : "text-[10px]"}`}
+        className={`flex items-center gap-0.5 truncate font-sans tabular-nums ${compact ? "text-[10px] leading-[14px]" : "text-[10.5px] leading-[15px]"}`}
         style={{ color: "var(--motehalo-text-tertiary)" }}
       >
         <Clock size={compact ? 8 : 9} className="shrink-0 opacity-75" />
@@ -132,7 +132,7 @@ export const FloatingZCodeBody: React.FC<{
               data-testid="popover-active-refresh-spinner"
               className="inline-flex shrink-0 items-center"
             >
-              <Loader2 size={12} className="animate-spin" style={{ color: "var(--motehalo-accent)" }} />
+              <Loader2 size={12} className="animate-spin" style={{ color: "var(--motehalo-accent-text)" }} />
             </span>
           )}
         </div>
@@ -164,14 +164,17 @@ export const ZCodeProviderFilterExtra: React.FC<{
   const bmCount = accounts.length - zaiCount;
   const cur = ctx.partitionKey === "bigmodel" || ctx.partitionKey === "zai" ? ctx.partitionKey : "all";
   const items = [
-    { value: "all", label: t("zcode:overview.filterAll", { count: accounts.length }) },
-    { value: "bigmodel", label: `BigModel (${bmCount})` },
-    { value: "zai", label: `Z.ai (${zaiCount})` },
+    { value: "all", label: t("zcode:overview.filterAll") },
+    { value: "bigmodel", label: `BigModel ${bmCount}` },
+    { value: "zai", label: `Z.ai ${zaiCount}` },
   ];
 
   return (
     <div
-      className="inline-flex items-center rounded-[9px] p-0.5 text-[11px]"
+      role="group"
+      data-testid="zcode-region-filter"
+      aria-label={t("zcode:overview.pickerLabel")}
+      className="inline-flex h-8 shrink-0 items-center gap-0.5 rounded-[9px] p-0.5"
       style={{ backgroundColor: "var(--motehalo-surface-subtle)", border: "1px solid var(--motehalo-border)" }}
     >
       {items.map((it) => {
@@ -180,11 +183,14 @@ export const ZCodeProviderFilterExtra: React.FC<{
           <button
             key={it.value}
             type="button"
+            data-testid={`zcode-region-filter-${it.value}`}
+            aria-pressed={active}
             onClick={() => ctx.onChangePartitionKey?.(it.value)}
-            className="rounded-[7px] px-2.5 py-1 font-medium transition-colors cursor-pointer"
+            className="motehalo-focus-ring inline-flex h-[26px] shrink-0 items-center rounded-[7px] px-2 text-[11px] font-medium whitespace-nowrap cursor-pointer transition-colors"
             style={{
               backgroundColor: active ? "var(--motehalo-surface)" : "transparent",
-              color: active ? "var(--motehalo-text-primary)" : "var(--motehalo-text-secondary)",
+              color: active ? "var(--motehalo-accent-text)" : "var(--motehalo-text-secondary)",
+              boxShadow: active ? "var(--motehalo-shadow-pill)" : "none",
             }}
           >
             {it.label}

@@ -114,7 +114,7 @@ export const AntigravityDetailBody: React.FC<{
                     height={4}
                   />
                 </div>
-                <div className="font-mono text-[10px]" style={{ color: "var(--motehalo-text-tertiary)" }}>
+                <div className="font-sans text-[10.5px] tabular-nums" style={{ color: "var(--motehalo-text-tertiary)" }}>
                   {effective.resetLabel}
                 </div>
                 {liveLine && (

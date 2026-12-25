@@ -96,9 +96,10 @@ export const SidebarResizeHandle: React.FC<SidebarResizeHandleProps> = ({
 
   const hitWidth = ShellLayoutSpec.sidebarResizeHandleHitWidth;
   const indicatorWidth = ShellLayoutSpec.sidebarResizeHandleIndicatorWidth;
-  const indicatorColor = dragging
+  const activeIndicatorWidth = dragging || focused ? Math.max(3, indicatorWidth) : indicatorWidth;
+  const indicatorColor = dragging || focused
     ? "var(--motehalo-accent)"
-    : hovered || focused
+    : hovered
       ? "var(--motehalo-accent-ring)"
       : "transparent";
 
@@ -114,6 +115,8 @@ export const SidebarResizeHandle: React.FC<SidebarResizeHandleProps> = ({
     >
       <div
         data-testid={ShellTestTags.sidebarResizeHandle}
+        data-focused={focused ? "true" : undefined}
+        className="group/resize outline-none"
         role="separator"
         tabIndex={0}
         aria-orientation="vertical"
@@ -181,18 +184,20 @@ export const SidebarResizeHandle: React.FC<SidebarResizeHandleProps> = ({
             cursor: "col-resize",
             userSelect: "none",
             touchAction: "none",
-            outline: "none",
             WebkitAppRegion: "no-drag",
           } as React.CSSProperties
         }
       >
         <span
           aria-hidden="true"
+          data-testid="motehalo-sidebar-resize-indicator"
+          className="group-focus-visible/resize:!w-[3px] group-focus-visible/resize:!bg-[var(--motehalo-accent)] group-focus-visible/resize:shadow-[0_0_0_1px_var(--motehalo-accent-ring)]"
           style={{
-            width: `${indicatorWidth}px`,
+            width: `${activeIndicatorWidth}px`,
             height: "100%",
             backgroundColor: indicatorColor,
-            transition: dragging ? "none" : "background-color 140ms ease",
+            boxShadow: focused ? "0 0 0 1px var(--motehalo-accent-ring)" : undefined,
+            transition: dragging ? "none" : "background-color 140ms ease, width 140ms ease",
             pointerEvents: "none",
           }}
         />

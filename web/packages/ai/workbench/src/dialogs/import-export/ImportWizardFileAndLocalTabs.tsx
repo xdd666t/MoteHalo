@@ -77,7 +77,7 @@ export const ImportWizardFileTab: React.FC<ImportWizardFileTabProps> = ({
           border: dragActive ? "1.5px dashed var(--motehalo-accent)" : "1.5px dashed var(--motehalo-border-strong)",
         }}
       >
-        <Upload size={20} style={{ color: "var(--motehalo-accent)" }} />
+        <Upload size={20} style={{ color: "var(--motehalo-accent-text)" }} />
         <div className="text-xs font-semibold" style={{ color: "var(--motehalo-text-primary)" }}>
           {t("aiWorkbench:importWizard.dropTitle")}
         </div>
@@ -115,7 +115,7 @@ export const ImportWizardFileTab: React.FC<ImportWizardFileTabProps> = ({
           style={{ backgroundColor: "var(--motehalo-surface-subtle)", border: "1px solid var(--motehalo-border)" }}
         >
           <div className="flex items-center gap-1.5 text-xs font-semibold" style={{ color: "var(--motehalo-text-primary)" }}>
-            <Lock size={13} style={{ color: "var(--motehalo-accent)" }} />
+            <Lock size={13} style={{ color: "var(--motehalo-accent-text)" }} />
             {t("aiWorkbench:importWizard.encryptedPrompt", { source: preview.sourceLabel })}
           </div>
           <div className="flex items-center gap-2">

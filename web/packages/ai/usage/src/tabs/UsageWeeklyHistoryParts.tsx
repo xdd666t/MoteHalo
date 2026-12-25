@@ -350,7 +350,7 @@ export const WeeklyHistoryArchiveTable: React.FC<{
                   </td>
                   <td className="px-3 text-right text-[11.5px]" style={{ color: "var(--motehalo-text-secondary)" }}>
                     <span>{formatUsageMoney(row.observedLocalUsd, currency, fxRate)}</span>
-                    {(row.syncedOtherUsd ?? 0) > 0 && <span style={{ color: "var(--motehalo-accent)" }}> + {formatUsageMoney(row.syncedOtherUsd, currency, fxRate)}</span>}
+                    {(row.syncedOtherUsd ?? 0) > 0 && <span style={{ color: "var(--motehalo-accent-text)" }}> + {formatUsageMoney(row.syncedOtherUsd, currency, fxRate)}</span>}
                     {(row.estimatedGapUsd ?? 0) > 0 && (
                       <span style={{ color: "var(--motehalo-warning)" }}>
                         {t("aiUsage:weeklyHistory.gapPrefix", { val: formatUsageMoney(row.estimatedGapUsd, currency, fxRate) })}

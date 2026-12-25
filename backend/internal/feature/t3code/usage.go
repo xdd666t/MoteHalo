@@ -234,5 +234,6 @@ func (p *Plugin) GetUsageSummary(ctx context.Context, q UsageQuery) (UsageSummar
 		T3Running:  running,
 		RangeDays:  rangeDays,
 		Error:      i18n.T("t3code.noLocalUsageSnapshot"),
+		ErrorCode:  "no_local_usage_snapshot",
 	}, nil
 }

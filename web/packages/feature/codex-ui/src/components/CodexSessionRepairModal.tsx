@@ -105,7 +105,7 @@ export const CodexSessionRepairModal: React.FC<{
       icon={
         <span
           className="flex h-8 w-8 items-center justify-center rounded-[10px]"
-          style={{ backgroundColor: "var(--motehalo-accent-soft)", color: "var(--motehalo-accent)" }}
+          style={{ backgroundColor: "var(--motehalo-accent-soft)", color: "var(--motehalo-accent-text)" }}
         >
           <Wrench size={16} />
         </span>
@@ -161,7 +161,7 @@ export const CodexSessionRepairModal: React.FC<{
                 <span
                   data-testid="codex-session-repair-mismatch"
                   className="font-mono font-semibold"
-                  style={{ color: needsRepair ? "var(--motehalo-warning)" : "var(--motehalo-success)" }}
+                  style={{ color: needsRepair ? "var(--motehalo-warning-text)" : "var(--motehalo-success-text)" }}
                 >
                   {needsRepair
                     ? t("codex:repair.mismatchCount", {
@@ -191,7 +191,7 @@ export const CodexSessionRepairModal: React.FC<{
                 className="flex items-start gap-2 rounded-[10px] px-3 py-2 text-[11px]"
                 style={{
                   backgroundColor: "var(--motehalo-warning-soft)",
-                  color: "var(--motehalo-warning)",
+                  color: "var(--motehalo-warning-text)",
                   border: "1px solid color-mix(in srgb, var(--motehalo-warning) 30%, transparent)",
                 }}
               >
@@ -210,7 +210,7 @@ export const CodexSessionRepairModal: React.FC<{
                   border: "1px solid var(--motehalo-border)",
                 }}
               >
-                <AlertTriangle size={14} className="mt-0.5 shrink-0" style={{ color: "var(--motehalo-warning)" }} />
+                <AlertTriangle size={14} className="mt-0.5 shrink-0" style={{ color: "var(--motehalo-warning-text)" }} />
                 <span>{preview.encryptedContentWarning}</span>
               </div>
             )}
@@ -224,7 +224,7 @@ export const CodexSessionRepairModal: React.FC<{
                 className="flex items-start gap-2 rounded-[10px] px-3 py-2 text-[11px]"
                 style={{
                   backgroundColor: "color-mix(in srgb, var(--motehalo-success) 10%, var(--motehalo-surface))",
-                  color: "var(--motehalo-success)",
+                  color: "var(--motehalo-success-text)",
                   border: "1px solid color-mix(in srgb, var(--motehalo-success) 30%, transparent)",
                 }}
               >
@@ -245,7 +245,7 @@ export const CodexSessionRepairModal: React.FC<{
                       {t("codex:repair.backupPrefix", { dir: lastResult.backupDir })}
                     </span>
                   )}
-                  {lastResult.warning && <span style={{ color: "var(--motehalo-warning)" }}>{lastResult.warning}</span>}
+                  {lastResult.warning && <span style={{ color: "var(--motehalo-warning-text)" }}>{lastResult.warning}</span>}
                 </div>
               </div>
             )}
@@ -257,7 +257,7 @@ export const CodexSessionRepairModal: React.FC<{
             className="rounded-[10px] px-3 py-2 text-[11px]"
             style={{
               backgroundColor: "color-mix(in srgb, var(--motehalo-danger) 10%, var(--motehalo-surface))",
-              color: "var(--motehalo-danger)",
+              color: "var(--motehalo-danger-text)",
               border: "1px solid color-mix(in srgb, var(--motehalo-danger) 30%, transparent)",
             }}
           >

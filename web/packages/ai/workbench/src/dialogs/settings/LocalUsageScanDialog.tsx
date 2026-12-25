@@ -219,7 +219,7 @@ export const LocalUsageScanDialog: React.FC<LocalUsageScanDialogProps> = ({
           >
             <div className="flex items-center justify-between gap-2">
               <span className="inline-flex items-center gap-2 font-medium" style={{ color: "var(--motehalo-text-primary)" }}>
-                <RefreshCw size={14} className="animate-spin" style={{ color: "var(--motehalo-accent)" }} />
+                <RefreshCw size={14} className="animate-spin" style={{ color: "var(--motehalo-accent-text)" }} />
                 <span>{progress?.message || t("aiWorkbench:usageScan.runningFallback")}</span>
               </span>
               <span className="font-mono tabular-nums" style={{ color: "var(--motehalo-text-secondary)" }}>

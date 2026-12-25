@@ -7,8 +7,8 @@ import {
   Loader2,
   Play,
   Plus,
-  Power,
   RefreshCw,
+  RotateCw,
   Sparkles,
 } from "lucide-react";
 import {
@@ -153,7 +153,7 @@ const FallbackActiveProjectionBody: React.FC<{
               </div>
               {chip.resetHint && (
                 <div
-                  className="truncate font-mono text-[9.5px]"
+                  className="truncate font-sans text-[10.5px] leading-[14px] tabular-nums"
                   style={{ color: "var(--motehalo-text-tertiary)" }}
                 >
                   {chip.resetHint}
@@ -268,8 +268,9 @@ export const DashboardOverviewSection: React.FC<DashboardOverviewSectionProps> =
 
       {/* 全平台双半区仪表盘卡片 */}
       <div
-        className="grid gap-3"
-        style={{ gridTemplateColumns: "repeat(auto-fit, minmax(308px, 1fr))" }}
+        data-testid="aihub-dashboard-grid"
+        className="grid gap-2.5 sm:gap-3"
+        style={{ gridTemplateColumns: "repeat(auto-fit, minmax(264px, 1fr))" }}
       >
         {overview.platforms.map((card) => {
           const pid = card.descriptor.id;
@@ -334,11 +335,11 @@ const StatPill: React.FC<{
 }> = ({ label, value, extra, tone = "neutral" }) => {
   const color =
     tone === "success"
-      ? "var(--motehalo-success)"
+      ? "var(--motehalo-success-text)"
       : tone === "warning"
-        ? "var(--motehalo-warning)"
+        ? "var(--motehalo-warning-text)"
         : tone === "danger"
-          ? "var(--motehalo-danger)"
+          ? "var(--motehalo-danger-text)"
           : "var(--motehalo-text-primary)";
   return (
     <div className="inline-flex items-baseline gap-1.5">
@@ -351,7 +352,7 @@ const StatPill: React.FC<{
       {extra && (
         <span
           className="font-mono text-[10px] tabular-nums"
-          style={{ color: "var(--motehalo-warning)" }}
+          style={{ color: "var(--motehalo-warning-text)" }}
         >
           ({extra})
         </span>
@@ -403,12 +404,15 @@ const PlatformSplitCard: React.FC<{
   const accent = plugin?.brandColorLight ?? card.descriptor.brandColorLight ?? "var(--motehalo-accent)";
   const client = card.client;
   const badge = clientStatusBadge(client, totalCount);
-  const canRestart = Boolean(client && (client.clientExeExists || client.installKind === "msix"));
+  const isEmpty = totalCount === 0;
+  // 仅在本机客户端实际运行时展示重启电源图标，避免未运行/未纳管卡片引发误解
+  const canRestart = Boolean(client && client.running && (client.clientExeExists || client.installKind === "msix"));
 
   return (
     <section
       data-testid={`overview-card-${pid}`}
-      className="flex flex-col justify-between gap-3 rounded-[15px] p-4"
+      data-empty={isEmpty ? "true" : undefined}
+      className={`flex h-full flex-col justify-between rounded-[15px] ${isEmpty ? "min-h-[176px] gap-2.5 p-3.5" : "gap-3 p-3.5 sm:p-4"}`}
       style={{
         backgroundColor: "var(--motehalo-surface)",
         border: "1px solid var(--motehalo-border)",
@@ -461,41 +465,43 @@ const PlatformSplitCard: React.FC<{
               aria-label={t("aiOverview:dashboard.restartPlatformAria", { name: label })}
               onClick={onRestart}
             >
-              <Power size={13} />
+              <RotateCw size={13} />
             </MoteHaloIconButton>
           )}
         </div>
       </div>
 
-      {/* 上半区：当前生效账号 */}
+      {/* 上半区：当前生效账号（未纳管 0 账号卡片保持一致槽位高度与按钮描边层次） */}
       <div
-        className="flex flex-1 flex-col gap-2 rounded-[12px] p-3"
+        className={`flex flex-1 flex-col rounded-[12px] ${isEmpty ? "justify-center gap-2 px-3 py-2.5" : "gap-2 p-3"}`}
         style={{
           backgroundColor: "var(--motehalo-surface-subtle)",
           border: "1px solid var(--motehalo-border)",
         }}
       >
-        <div
-          className="flex items-center justify-between gap-2 text-[10px] font-semibold uppercase tracking-wide"
-          style={{ color: "var(--motehalo-text-tertiary)" }}
-        >
-          <span>{t("aiOverview:dashboard.currentLocalAccount")}</span>
-          {client?.syncWarning && (
-            <span
-              className="inline-flex items-center gap-1 normal-case"
-              style={{ color: "var(--motehalo-warning)" }}
-            >
-              <AlertTriangle size={10} />
-              {t("aiOverview:dashboard.syncDrift")}
-            </span>
-          )}
-        </div>
+        {!isEmpty && (
+          <div
+            className="flex items-center justify-between gap-2 text-[10px] font-semibold uppercase tracking-wide"
+            style={{ color: "var(--motehalo-text-tertiary)" }}
+          >
+            <span>{t("aiOverview:dashboard.currentLocalAccount")}</span>
+            {client?.syncWarning && (
+              <span
+                className="inline-flex items-center gap-1 normal-case"
+                style={{ color: "var(--motehalo-warning-text)" }}
+              >
+                <AlertTriangle size={10} />
+                {t("aiOverview:dashboard.syncDrift")}
+              </span>
+            )}
+          </div>
+        )}
         {currentBody ? (
           currentBody
         ) : (
-          <div className="flex flex-1 flex-col items-start justify-center gap-2 py-2">
+          <div className={`flex flex-col items-start justify-center gap-2 ${isEmpty ? "py-0.5" : "flex-1 py-2"}`}>
             <div className="text-xs" style={{ color: "var(--motehalo-text-tertiary)" }}>
-              {totalCount === 0
+              {isEmpty
                 ? t("aiOverview:dashboard.noAccountsImported", { name: label })
                 : t("aiOverview:dashboard.unmatchedLocalLogin")}
             </div>
@@ -519,18 +525,19 @@ const PlatformSplitCard: React.FC<{
               )}
               <MoteHaloButton
                 size="sm"
-                variant="ghost"
+                variant="secondary"
                 icon={<Plus size={12} />}
                 onClick={onOpenImport}
               >
-                {t("aiOverview:dashboard.importOrAdd")}
+                {isEmpty ? t("aiOverview:dashboard.addInline").replace(/^\+\s*/, "") : t("aiOverview:dashboard.importOrAdd")}
               </MoteHaloButton>
             </div>
           </div>
         )}
       </div>
 
-      {/* 下半区：推荐切换最佳备用账号 */}
+      {/* 下半区：推荐切换最佳备用账号（未纳管 0 账号卡片隐藏空占位区，减少首屏噪音） */}
+      {!isEmpty && (
       <div
         className="flex flex-col gap-2 rounded-[12px] p-3"
         style={{
@@ -543,14 +550,14 @@ const PlatformSplitCard: React.FC<{
         <div className="flex items-center justify-between gap-2">
           <span
             className="inline-flex items-center gap-1 text-[10px] font-semibold uppercase tracking-wide"
-            style={{ color: recommended ? "var(--motehalo-accent)" : "var(--motehalo-text-tertiary)" }}
+            style={{ color: recommended ? "var(--motehalo-accent-text)" : "var(--motehalo-text-tertiary)" }}
           >
             <Sparkles size={11} />
             {t("aiOverview:dashboard.recommendedSwitch")}
             {filterScoped && (
               <span
                 className="rounded px-1 py-0.5 text-[9px] font-medium normal-case"
-                style={{ backgroundColor: "var(--motehalo-surface)", color: "var(--motehalo-accent)" }}
+                style={{ backgroundColor: "var(--motehalo-surface)", color: "var(--motehalo-accent-text)" }}
               >
                 {t("aiOverview:dashboard.scopedBadge")}
               </span>
@@ -611,7 +618,7 @@ const PlatformSplitCard: React.FC<{
                 type="button"
                 onClick={onOpenImport}
                 className="shrink-0 font-medium cursor-pointer hover:underline"
-                style={{ color: "var(--motehalo-accent)" }}
+                style={{ color: "var(--motehalo-accent-text)" }}
               >
                 {t("aiOverview:dashboard.addInline")}
               </button>
@@ -619,6 +626,7 @@ const PlatformSplitCard: React.FC<{
           </div>
         )}
       </div>
+      )}
 
       {/* 底栏：进入完整平台视图 */}
       <button
@@ -632,7 +640,7 @@ const PlatformSplitCard: React.FC<{
         <ArrowRight
           size={13}
           className="transition-transform duration-150 group-hover/enter:translate-x-0.5"
-          style={{ color: "var(--motehalo-accent)" }}
+          style={{ color: "var(--motehalo-accent-text)" }}
         />
       </button>
     </section>

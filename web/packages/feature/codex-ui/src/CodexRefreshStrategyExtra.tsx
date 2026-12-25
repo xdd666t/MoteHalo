@@ -73,7 +73,7 @@ export const CodexRefreshStrategyExtra: React.FC<CodexRefreshStrategyExtraProps>
                 className={`h-6 rounded-full px-2 font-mono text-[10px] font-medium ${disabled ? "cursor-not-allowed opacity-60" : "cursor-pointer"}`}
                 style={{
                   backgroundColor: active ? "var(--motehalo-accent-soft)" : "var(--motehalo-surface)",
-                  color: active ? "var(--motehalo-accent)" : "var(--motehalo-text-secondary)",
+                  color: active ? "var(--motehalo-accent-text)" : "var(--motehalo-text-secondary)",
                   border: active ? "1px solid var(--motehalo-accent)" : "1px solid var(--motehalo-border)",
                 }}
               >
@@ -91,7 +91,7 @@ export const CodexRefreshStrategyExtra: React.FC<CodexRefreshStrategyExtraProps>
       >
         <div className="flex items-center justify-between gap-3">
           <div className="flex items-start gap-2">
-            <Gauge size={14} className="mt-0.5 shrink-0" style={{ color: "var(--motehalo-accent)" }} />
+            <Gauge size={14} className="mt-0.5 shrink-0" style={{ color: "var(--motehalo-accent-text)" }} />
             <div>
               <div className="text-xs font-semibold" style={{ color: "var(--motehalo-text-primary)" }}>
                 {t("codex:refresh.smartTitle")}

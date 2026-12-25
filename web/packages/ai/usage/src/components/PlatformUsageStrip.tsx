@@ -130,7 +130,7 @@ export const PlatformUsageStrip: React.FC<PlatformUsageStripProps> = ({
       <div className="flex items-center justify-between gap-2">
         <span className="text-[11px] font-semibold" style={{ color: "var(--motehalo-text-primary)" }}>{periodTitle}</span>
         {isCustomRange ? (
-          <span className="shrink-0 rounded-[5px] px-1.5 py-[1px] font-mono text-[9.5px] font-medium" style={{ backgroundColor: "var(--motehalo-surface-subtle)", color: "var(--motehalo-accent)", border: "1px solid var(--motehalo-border)" }}>
+          <span className="shrink-0 rounded-[5px] px-1.5 py-[1px] font-mono text-[9.5px] font-medium" style={{ backgroundColor: "var(--motehalo-surface-subtle)", color: "var(--motehalo-accent-text)", border: "1px solid var(--motehalo-border)" }}>
             {rangeShort}
           </span>
         ) : hasActiveWindow && summary?.windowResetMs ? (
@@ -247,8 +247,8 @@ export const PlatformUsageStrip: React.FC<PlatformUsageStripProps> = ({
                   ? t("aiUsage:strip.predScope", { scope: summary.budgetScopeLabel })
                   : t("aiUsage:strip.predPeriod", { period: periodLabel })
             }
-            value={`${predPrefix}${formatUsageMoney(predictedBudget, currency, fxRate, true)}`}
-            sub={t("aiUsage:strip.remaining", { amount: formatUsageMoney(remainingBudget, currency, fxRate, true) })}
+            value={`${predPrefix}${formatUsageMoney(predictedBudget, currency, fxRate)}`}
+            sub={t("aiUsage:strip.remaining", { amount: formatUsageMoney(remainingBudget, currency, fxRate) })}
           />
         )}
 
@@ -300,7 +300,7 @@ export const PlatformUsageStrip: React.FC<PlatformUsageStripProps> = ({
         className="group motehalo-focus-ring flex h-7 w-full items-center justify-between gap-2 rounded-[9px] border border-[var(--motehalo-border)] bg-[var(--motehalo-surface-subtle)] px-2.5 text-left transition-colors cursor-pointer hover:border-[var(--motehalo-border-strong)] hover:bg-[var(--motehalo-surface-hover)]"
       >
         <span className="flex min-w-0 items-center gap-1.5 overflow-hidden whitespace-nowrap">
-          <Activity size={11} className="shrink-0 transition-colors" style={{ color: hasUsage ? "var(--motehalo-accent)" : "var(--motehalo-text-tertiary)" }} />
+          <Activity size={11} className="shrink-0 transition-colors" style={{ color: hasUsage ? "var(--motehalo-accent-text)" : "var(--motehalo-text-tertiary)" }} />
           {isCustomRange ? (
             <>
               <span className="font-mono text-[10.5px] font-semibold leading-none tabular-nums" style={{ color: hasUsage ? "var(--motehalo-text-primary)" : "var(--motehalo-text-secondary)" }}>
@@ -308,7 +308,7 @@ export const PlatformUsageStrip: React.FC<PlatformUsageStripProps> = ({
               </span>
               {!spentOnly && (
                 <span className="truncate font-mono text-[10px] leading-none tabular-nums" style={{ color: "var(--motehalo-text-tertiary)" }}>
-                  · {periodLabel} {predPrefix}{formatUsageMoney(predictedBudget, currency, fxRate, true)}
+                  · {periodLabel} {predPrefix}{formatUsageMoney(predictedBudget, currency, fxRate)}
                 </span>
               )}
             </>
@@ -319,7 +319,7 @@ export const PlatformUsageStrip: React.FC<PlatformUsageStripProps> = ({
                 : t("aiUsage:strip.cycleZero", {
                     amount: formatUsageMoney(0, currency, fxRate),
                     period: periodLabel,
-                    pred: `${predPrefix}${formatUsageMoney(predictedBudget, currency, fxRate, true)}`,
+                    pred: `${predPrefix}${formatUsageMoney(predictedBudget, currency, fxRate)}`,
                   })}
             </span>
           ) : (
@@ -329,7 +329,7 @@ export const PlatformUsageStrip: React.FC<PlatformUsageStripProps> = ({
               </span>
               {!spentOnly ? (
                 <span className="truncate font-mono text-[10px] leading-none tabular-nums" style={{ color: "var(--motehalo-text-tertiary)" }}>
-                  / {predPrefix}{formatUsageMoney(predictedBudget, currency, fxRate, true)}
+                  / {predPrefix}{formatUsageMoney(predictedBudget, currency, fxRate)}
                 </span>
               ) : (
                 <span className="truncate font-mono text-[10px] leading-none" style={{ color: "var(--motehalo-text-tertiary)" }}>

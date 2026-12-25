@@ -11,6 +11,8 @@ import (
 	"sync/atomic"
 	"testing"
 	"time"
+
+	"motehalo/backend/internal/ai/spi"
 )
 
 func TestFirstStringOrNumberAndJSONHelpers(t *testing.T) {
@@ -218,5 +220,26 @@ func TestAccountRefreshFlightSingleflightAndCancel(t *testing.T) {
 		if err == nil || err.Error() != "upstream_boom" {
 			t.Fatalf("worker %d got unexpected err: %v", i, err)
 		}
+	}
+}
+
+func TestBuildStandardSummarySkipsIneligibleAutoAccounts(t *testing.T) {
+	accs := []spi.StoredAccount{
+		{ID: "active"},
+		{ID: "apikey-high"},
+		{ID: "pro-eligible"},
+	}
+	sum := BuildStandardSummary("demo", accs, "active", func(a spi.StoredAccount) spi.AccountProjection {
+		switch a.ID {
+		case "active":
+			return spi.AccountProjection{ID: a.ID, Health: "healthy", Score: 20, CanSwitch: true, EligibleForAuto: true}
+		case "apikey-high":
+			return spi.AccountProjection{ID: a.ID, Health: "healthy", Score: 99, CanSwitch: true, EligibleForAuto: false}
+		default:
+			return spi.AccountProjection{ID: a.ID, Health: "healthy", Score: 75, CanSwitch: true, EligibleForAuto: true}
+		}
+	})
+	if sum.Recommended == nil || sum.Recommended.ID != "pro-eligible" {
+		t.Fatalf("expected pro-eligible recommended, got %#v", sum.Recommended)
 	}
 }

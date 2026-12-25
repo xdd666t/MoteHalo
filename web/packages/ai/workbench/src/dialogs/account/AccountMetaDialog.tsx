@@ -489,7 +489,7 @@ export const AccountMetaDialog: React.FC<AccountMetaDialogProps> = ({
                   data-testid="meta-open-tag-manager"
                   onClick={onOpenTagManager}
                   className="inline-flex items-center gap-1 text-[11px] font-medium cursor-pointer hover:underline"
-                  style={{ color: "var(--motehalo-accent)" }}
+                  style={{ color: "var(--motehalo-accent-text)" }}
                 >
                   <Tags size={11} />
                   <span>{t("aiWorkbench:meta.manageTags")}</span>

@@ -311,6 +311,23 @@ func isUsableOAuthAccount(acc spi.StoredAccount) bool {
 	return pl.AuthMode != "apikey" && !acc.RequiresReauth && acc.Status != "disabled" && acc.Status != "banned" && !pl.DeviceRestricted && !pl.TokenRevoked
 }
 
+func localizeModelCatalog(cat proto.CodexModelCatalog) proto.CodexModelCatalog {
+	if len(cat.Models) == 0 {
+		return cat
+	}
+	models := make([]proto.CodexModelOption, len(cat.Models))
+	copy(models, cat.Models)
+	for i := range models {
+		name := strings.TrimSpace(models[i].DisplayName)
+		// @i18n-ignore: 匹配历史缓存中的双语默认推荐模型名以便按当前语种实时归一化
+		if models[i].ID == "gpt-6.3-astra" && (name == "" || name == "GPT-6.3 Astra（推荐）" || name == "GPT-6.3 Astra (Recommended)") {
+			models[i].DisplayName = i18n.T("codex.modelGpt63AstraRec")
+		}
+	}
+	cat.Models = models
+	return cat
+}
+
 func (m *Manager) loadCachedCatalog() (proto.CodexModelCatalog, bool) {
 	cat, ok := m.loadAnyCachedCatalog()
 	if !ok {
@@ -320,7 +337,7 @@ func (m *Manager) loadCachedCatalog() (proto.CodexModelCatalog, bool) {
 		return proto.CodexModelCatalog{}, false
 	}
 	cat.Source = "cache"
-	return cat, true
+	return localizeModelCatalog(cat), true
 }
 
 func (m *Manager) loadAnyCachedCatalog() (proto.CodexModelCatalog, bool) {
@@ -328,7 +345,7 @@ func (m *Manager) loadAnyCachedCatalog() (proto.CodexModelCatalog, bool) {
 	if m.cachedCatalog != nil && len(m.cachedCatalog.Models) > 0 {
 		cp := *m.cachedCatalog
 		m.modelsMu.Unlock()
-		return cp, true
+		return localizeModelCatalog(cp), true
 	}
 	m.modelsMu.Unlock()
 
@@ -348,7 +365,7 @@ func (m *Manager) loadAnyCachedCatalog() (proto.CodexModelCatalog, bool) {
 	m.modelsMu.Lock()
 	m.cachedCatalog = &cat
 	m.modelsMu.Unlock()
-	return cat, true
+	return localizeModelCatalog(cat), true
 }
 
 func (m *Manager) saveCachedCatalog(cat proto.CodexModelCatalog) {

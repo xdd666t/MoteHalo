@@ -385,4 +385,44 @@ describe("WebdavSyncSection", () => {
       expect(screen.queryByTestId("webdav-url-input")).toBeNull();
     });
   });
+
+  it("uses WCAG high-contrast semantic -text tokens for WebDAV status and warning labels", async () => {
+    const { env } = createMockEnv({
+      snapshot: {
+        config: {
+          enabled: true,
+          autoSync: false,
+          url: "https://dav.jianguoyun.com/dav",
+          username: "alice@example.com",
+          remoteDir: "MoteHaloBackups",
+          retentionDays: 30,
+          intervalHours: 24,
+          hasPassword: true,
+          hasSyncPassphrase: false,
+        },
+        operation: "idle",
+        deviceName: "DEV-PC",
+        lastSyncAt: 1764930600000,
+        lastSyncStatus: "ok",
+        lastUploadFileName: "backup.enc.zip",
+      },
+    });
+    render(
+      <AppEnvironmentProvider value={env}>
+        <WebdavSyncSection />
+      </AppEnvironmentProvider>,
+    );
+
+    const passphraseHint = await screen.findByTestId("webdav-upload-passphrase-hint");
+    expect(passphraseHint.style.color).toBe("var(--motehalo-warning-text)");
+    expect(
+      screen.getByText(/请先设置下方「同步加密主密码」/).parentElement?.parentElement?.style.color,
+    ).toBe("var(--motehalo-warning-text)");
+    expect(screen.getByText("已保存 · SecretVault").style.color).toBe("var(--motehalo-success-text)");
+    expect(screen.getByText("上传必填").style.color).toBe("var(--motehalo-warning-text)");
+    expect(screen.getByText("成功（backup.enc.zip）").style.color).toBe("var(--motehalo-success-text)");
+
+    fireEvent.change(screen.getByTestId("webdav-url-input"), { target: { value: "ftp://invalid" } });
+    expect(screen.getByText(/https:\/\/ 或 http:\/\//).style.color).toBe("var(--motehalo-danger-text)");
+  });
 });

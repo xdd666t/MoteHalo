@@ -14,9 +14,15 @@ function readInitialTargetFromURL(): string {
 }
 
 export const FileUnlockerWindowApp: React.FC = () => {
-  useAppLocale();
+  const locale = useAppLocale();
   const env = useAppEnvironment();
   const [targetPath, setTargetPath] = useState<string>(() => readInitialTargetFromURL());
+
+  useEffect(() => {
+    if (typeof document !== "undefined") {
+      document.title = t("systools:unlockerWin.title");
+    }
+  }, [locale]);
 
   useEffect(() => {
     const unsub = env.backend.subscribe("systools.unlockerTarget", (payload) => {
@@ -59,7 +65,7 @@ export const FileUnlockerWindowApp: React.FC = () => {
         <div className="flex items-center gap-2 text-xs font-semibold">
           <span
             className="flex h-6 w-6 items-center justify-center rounded-[7px]"
-            style={{ backgroundColor: "var(--motehalo-accent-soft)", color: "var(--motehalo-accent)" }}
+            style={{ backgroundColor: "var(--motehalo-accent-soft)", color: "var(--motehalo-accent-text)" }}
           >
             <Unlock size={13} />
           </span>

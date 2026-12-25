@@ -59,7 +59,7 @@ export const CodexDegradeAccountPicker: React.FC<{
   >
     <div className="flex flex-wrap items-center justify-between gap-1.5 px-0.5">
       <span className="inline-flex items-center gap-1.5 text-[12px] font-semibold tabular-nums" style={{ color: "var(--motehalo-text-primary)" }}>
-        <Shield size={13} style={{ color: "var(--motehalo-accent)" }} />
+        <Shield size={13} style={{ color: "var(--motehalo-accent-text)" }} />
         {t("codex:degrade.picker.heading", { selected: selectedIds.length, total: eligibleAccounts.length })}
       </span>
       <div className="flex flex-wrap items-center gap-1">
@@ -73,7 +73,7 @@ export const CodexDegradeAccountPicker: React.FC<{
             className="h-6 cursor-pointer rounded-full px-2 text-[10.5px] font-medium transition-colors hover:bg-[var(--motehalo-surface)] disabled:opacity-50"
             style={{
               backgroundColor: nonDegradedActive ? "var(--motehalo-accent-soft)" : undefined,
-              color: "var(--motehalo-accent)",
+              color: "var(--motehalo-accent-text)",
               border: nonDegradedActive ? "1px solid var(--motehalo-accent-ring)" : "1px solid var(--motehalo-border)",
             }}
           >
@@ -89,7 +89,7 @@ export const CodexDegradeAccountPicker: React.FC<{
             className="h-6 cursor-pointer rounded-full px-2 text-[10.5px] font-medium transition-colors hover:bg-[var(--motehalo-surface)] disabled:opacity-50"
             style={{
               backgroundColor: fullQuotaActive ? "var(--motehalo-success-soft)" : undefined,
-              color: "var(--motehalo-success)",
+              color: "var(--motehalo-success-text)",
               border: fullQuotaActive ? "1px solid var(--motehalo-success)" : "1px solid var(--motehalo-border)",
             }}
           >

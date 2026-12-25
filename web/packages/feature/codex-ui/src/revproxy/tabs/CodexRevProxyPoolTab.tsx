@@ -211,7 +211,7 @@ export const CodexRevProxyPoolTab: React.FC<CodexRevProxyPoolTabProps> = ({
                 className="rounded-[6px] px-2.5 py-1 text-[11px] font-medium transition-colors"
                 style={
                   pol.mode === mode
-                    ? { backgroundColor: "var(--motehalo-surface)", color: "var(--motehalo-accent)", boxShadow: "0 1px 2px rgba(0,0,0,0.06)" }
+                    ? { backgroundColor: "var(--motehalo-surface)", color: "var(--motehalo-accent-text)", boxShadow: "0 1px 2px rgba(0,0,0,0.06)" }
                     : { color: "var(--motehalo-text-secondary)" }
                 }
               >
@@ -383,7 +383,7 @@ export const CodexRevProxyPoolTab: React.FC<CodexRevProxyPoolTabProps> = ({
                   onClick={() => toggleOne(acc)}
                   className="flex min-w-0 flex-1 items-center gap-2.5 text-left disabled:opacity-55"
                 >
-                  <span style={{ color: checked ? "var(--motehalo-accent)" : "var(--motehalo-text-tertiary)" }}>
+                  <span style={{ color: checked ? "var(--motehalo-accent-text)" : "var(--motehalo-text-tertiary)" }}>
                     {checked ? <CheckSquare size={15} /> : <Square size={15} />}
                   </span>
                   <div className="min-w-0 flex-1">
@@ -413,7 +413,7 @@ export const CodexRevProxyPoolTab: React.FC<CodexRevProxyPoolTabProps> = ({
                     {acc.health !== "healthy" && (
                       <div
                         className="mt-0.5 truncate text-[11px] font-medium"
-                        style={{ color: acc.health === "cooldown" || acc.health === "protected" ? "var(--motehalo-warning)" : "var(--motehalo-danger)" }}
+                        style={{ color: acc.health === "cooldown" || acc.health === "protected" ? "var(--motehalo-warning-text)" : "var(--motehalo-danger-text)" }}
                       >
                         {!acc.eligible ? acc.ineligibleReason || t("codex:revproxy.tabs.pool.ineligible") : poolStatus(acc.health, acc.statusDetail, acc.cooldownUntil)}
                       </div>

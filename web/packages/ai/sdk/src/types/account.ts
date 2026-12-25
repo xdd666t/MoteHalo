@@ -451,6 +451,7 @@ export interface CompactAccountItem {
   readonly chips: readonly CompactQuotaChip[];
   readonly creditsText?: string;
   readonly warning?: string;
+  readonly warningTone?: "warning" | "danger";
   readonly alertAction?: ReactNode;
   readonly canRefresh: boolean;
   readonly canCheckin?: boolean;
@@ -483,6 +484,7 @@ export interface UnifiedTableRow {
   readonly resetHint?: string;
   readonly statusWarn?: string;
   readonly statusWarning?: string;
+  readonly warningTone?: "warning" | "danger";
   readonly alertAction?: ReactNode;
   readonly chips?: readonly CompactQuotaChip[];
   readonly canRefresh: boolean;

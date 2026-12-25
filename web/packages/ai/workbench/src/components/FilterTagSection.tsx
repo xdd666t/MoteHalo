@@ -79,7 +79,7 @@ export const FilterTagSection: React.FC<FilterTagSectionProps> = ({
               onOpenTagManager();
             }}
             className="motehalo-focus-ring inline-flex items-center gap-1 text-[11px] font-medium cursor-pointer hover:underline"
-            style={{ color: "var(--motehalo-accent)" }}
+            style={{ color: "var(--motehalo-accent-text)" }}
           >
             {t("aiWorkbench:filter.manageTags")}
           </button>
@@ -98,7 +98,7 @@ export const FilterTagSection: React.FC<FilterTagSectionProps> = ({
               className="motehalo-focus-ring inline-flex h-7 items-center gap-1 rounded-[8px] px-2 text-[11px] font-medium cursor-pointer transition-opacity hover:opacity-85"
               style={{
                 backgroundColor: "var(--motehalo-accent-soft)",
-                color: "var(--motehalo-accent)",
+                color: "var(--motehalo-accent-text)",
                 border: "1px solid var(--motehalo-accent)",
               }}
             >
@@ -137,12 +137,12 @@ export const FilterTagSection: React.FC<FilterTagSectionProps> = ({
             aria-label={t("aiWorkbench:filter.addTagAria")}
             title={t("aiWorkbench:filter.addTagAria")}
             onClick={() => setPickerOpen((prev) => !prev)}
-            className={`motehalo-focus-ring inline-flex h-7 items-center justify-center gap-1 rounded-[8px] text-[11px] font-medium cursor-pointer transition-colors hover:border-[var(--motehalo-accent)] hover:text-[var(--motehalo-accent)] ${
+            className={`motehalo-focus-ring inline-flex h-7 items-center justify-center gap-1 rounded-[8px] text-[11px] font-medium cursor-pointer transition-colors hover:border-[var(--motehalo-accent)] hover:text-[var(--motehalo-accent-text)] ${
               hasAnyTagFilter ? "w-7" : "px-2.5"
             }`}
             style={{
               backgroundColor: pickerOpen ? "var(--motehalo-accent-soft)" : "var(--motehalo-surface-subtle)",
-              color: pickerOpen ? "var(--motehalo-accent)" : "var(--motehalo-text-secondary)",
+              color: pickerOpen ? "var(--motehalo-accent-text)" : "var(--motehalo-text-secondary)",
               border: pickerOpen ? "1px solid var(--motehalo-accent)" : "1px dashed var(--motehalo-border)",
             }}
           >
@@ -194,7 +194,7 @@ export const FilterTagSection: React.FC<FilterTagSectionProps> = ({
                       effectiveMode === "include"
                         ? {
                             backgroundColor: "var(--motehalo-accent-soft)",
-                            color: "var(--motehalo-accent)",
+                            color: "var(--motehalo-accent-text)",
                           }
                         : { color: "var(--motehalo-text-tertiary)" }
                     }
@@ -329,7 +329,7 @@ export const FilterTagSection: React.FC<FilterTagSectionProps> = ({
                             : isInclude
                               ? {
                                   backgroundColor: "var(--motehalo-accent-soft)",
-                                  color: "var(--motehalo-accent)",
+                                  color: "var(--motehalo-accent-text)",
                                   border: "1px solid var(--motehalo-accent)",
                                 }
                               : {

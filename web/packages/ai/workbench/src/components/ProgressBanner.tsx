@@ -94,7 +94,7 @@ const ProgressTrackRow: React.FC<{
               className="inline-flex shrink-0 items-center gap-1 rounded-full px-1.5 py-[1px] text-[10px] font-medium"
               style={{
                 backgroundColor: "var(--motehalo-surface)",
-                color: "var(--motehalo-accent)",
+                color: "var(--motehalo-accent-text)",
               }}
             >
               <span className="h-1.5 w-1.5 rounded-full animate-pulse" style={{ backgroundColor: "var(--motehalo-accent)" }} />
@@ -191,7 +191,7 @@ const ProgressTrackRow: React.FC<{
           className="flex items-center gap-1.5 text-[10.5px] leading-tight"
           style={{ color: "var(--motehalo-text-secondary)" }}
         >
-          <Loader2 size={10} className="shrink-0 animate-spin" style={{ color: "var(--motehalo-accent)" }} />
+          <Loader2 size={10} className="shrink-0 animate-spin" style={{ color: "var(--motehalo-accent-text)" }} />
           <span className="truncate">{activeLabel}</span>
         </div>
       )}
@@ -311,7 +311,7 @@ export const ProgressBanner: React.FC<{
             </span>
           )}
           {(progress.already ?? 0) > 0 && (
-            <span style={{ color: "var(--motehalo-accent)" }}>{progress.already}{t("aiWorkbench:banner.suffixAlready")}</span>
+            <span style={{ color: "var(--motehalo-accent-text)" }}>{progress.already}{t("aiWorkbench:banner.suffixAlready")}</span>
           )}
           {progress.failed > 0 && <span style={{ color: "var(--motehalo-danger)" }}>{progress.failed}{t("aiWorkbench:banner.suffixFailed")}</span>}
           <button
@@ -345,7 +345,7 @@ export const ProgressBanner: React.FC<{
         <div className="flex flex-col gap-1.5 px-3 pb-3">
           {maskedCurrent && !done && (
             <div className="flex items-center gap-1.5 text-[11px]" style={{ color: "var(--motehalo-text-secondary)" }}>
-              <Loader2 size={10} className="shrink-0 animate-spin" style={{ color: "var(--motehalo-accent)" }} />
+              <Loader2 size={10} className="shrink-0 animate-spin" style={{ color: "var(--motehalo-accent-text)" }} />
               <span className="truncate">{maskedCurrent}</span>
             </div>
           )}

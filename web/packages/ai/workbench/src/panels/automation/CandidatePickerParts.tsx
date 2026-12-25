@@ -31,7 +31,7 @@ const PickerFilterChip: React.FC<{
     className="motehalo-focus-ring inline-flex h-6 items-center gap-1 rounded-[7px] px-2 text-[11px] font-medium cursor-pointer transition-colors"
     style={{
       backgroundColor: active ? "var(--motehalo-accent-soft)" : "var(--motehalo-surface)",
-      color: active ? "var(--motehalo-accent)" : "var(--motehalo-text-secondary)",
+      color: active ? "var(--motehalo-accent-text)" : "var(--motehalo-text-secondary)",
       border: active ? "1px solid var(--motehalo-accent)" : "1px solid var(--motehalo-border)",
     }}
   >
@@ -142,7 +142,7 @@ export const CandidatePickerFilterBar: React.FC<CandidatePickerFilterBarProps> =
               className="motehalo-focus-ring inline-flex h-7 items-center rounded-[8px] px-2.5 text-[11px] font-medium cursor-pointer transition-colors"
               style={{
                 backgroundColor: active ? "var(--motehalo-accent-soft)" : "var(--motehalo-surface-subtle)",
-                color: active ? "var(--motehalo-accent)" : "var(--motehalo-text-secondary)",
+                color: active ? "var(--motehalo-accent-text)" : "var(--motehalo-text-secondary)",
                 border: active ? "1px solid var(--motehalo-accent)" : "1px solid var(--motehalo-border)",
               }}
             >
@@ -158,7 +158,7 @@ export const CandidatePickerFilterBar: React.FC<CandidatePickerFilterBarProps> =
           data-testid="candidate-picker-select-filtered"
           onClick={onSelectAllFiltered}
           className="motehalo-focus-ring rounded-[6px] px-2 py-1 font-medium cursor-pointer transition-colors hover:underline"
-          style={{ color: "var(--motehalo-accent)" }}
+          style={{ color: "var(--motehalo-accent-text)" }}
         >
           {t("aiWorkbench:candidatePicker.selectFiltered")}
         </button>

@@ -226,7 +226,7 @@ export const InstanceFingerprintTab: React.FC<InstanceFingerprintTabProps> = ({
             type="button"
             onClick={onOpenFingerprintVault}
             className="cursor-pointer text-[11px] hover:underline"
-            style={{ color: "var(--motehalo-accent)" }}
+            style={{ color: "var(--motehalo-accent-text)" }}
           >
             {t("aiWorkbench:instanceEditor.manageFpVault")}
           </button>
@@ -309,7 +309,7 @@ export const InstanceProxyTab: React.FC<InstanceProxyTabProps> = ({
           type="button"
           onClick={onOpenProxyPool}
           className="cursor-pointer text-[11px] hover:underline"
-          style={{ color: "var(--motehalo-accent)" }}
+          style={{ color: "var(--motehalo-accent-text)" }}
         >
           {t("aiWorkbench:instanceEditor.manageProxyPool")}
         </button>

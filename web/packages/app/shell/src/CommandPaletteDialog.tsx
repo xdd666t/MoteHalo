@@ -247,7 +247,7 @@ export const CommandPaletteDialog: React.FC<{
                   </div>
                   <div className="flex items-center gap-2 shrink-0">
                     <MoteHaloBadge tone="accent">{item.category}</MoteHaloBadge>
-                    {active && <ArrowRight size={14} style={{ color: "var(--motehalo-accent)" }} />}
+                    {active && <ArrowRight size={14} style={{ color: "var(--motehalo-accent-text)" }} />}
                   </div>
                 </button>
               );

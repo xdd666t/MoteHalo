@@ -99,6 +99,7 @@ type UsageSummaryResponse struct {
 	FetchedAt     int64          `json:"fetchedAt,omitempty"`
 	Summary       map[string]any `json:"summary,omitempty"`
 	Error         string         `json:"error,omitempty"`
+	ErrorCode     string         `json:"errorCode,omitempty"`
 }
 
 func DefaultSettings() Settings {

@@ -81,7 +81,7 @@ export const PopoverPlatformOverflowPanel: React.FC<PopoverPlatformOverflowPanel
               data-testid={`popover-platform-menu-switch-${pid}`}
               onClick={() => onSelectPlatform(pid)}
               className="motehalo-focus-ring flex min-w-0 flex-1 items-center gap-2 rounded-[6px] py-0.5 text-left text-xs font-medium cursor-pointer"
-              style={{ color: active ? "var(--motehalo-accent)" : "var(--motehalo-text-primary)" }}
+              style={{ color: active ? "var(--motehalo-accent-text)" : "var(--motehalo-text-primary)" }}
             >
               <span
                 className="flex h-5 w-5 shrink-0 items-center justify-center rounded-[6px]"
@@ -119,7 +119,7 @@ export const PopoverPlatformOverflowPanel: React.FC<PopoverPlatformOverflowPanel
               }
               onClick={() => onTogglePlatformPinned(pid)}
               className="motehalo-focus-ring inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-[6px] cursor-pointer transition-colors hover:bg-black/5"
-              style={{ color: pinned ? "var(--motehalo-accent)" : "var(--motehalo-text-tertiary)" }}
+              style={{ color: pinned ? "var(--motehalo-accent-text)" : "var(--motehalo-text-tertiary)" }}
             >
               {pinned ? <Pin size={12} /> : <PinOff size={12} />}
             </button>
@@ -134,7 +134,7 @@ export const PopoverPlatformOverflowPanel: React.FC<PopoverPlatformOverflowPanel
     >
       <span>{t("aiOverview:popover.overflowFooterHint")}</span>
       {unpinnedCount > 0 && (
-        <button type="button" data-testid="popover-platform-show-all" onClick={onPinAllPlatforms} className="shrink-0 font-medium cursor-pointer hover:underline" style={{ color: "var(--motehalo-accent)" }}>
+        <button type="button" data-testid="popover-platform-show-all" onClick={onPinAllPlatforms} className="shrink-0 font-medium cursor-pointer hover:underline" style={{ color: "var(--motehalo-accent-text)" }}>
           {t("aiOverview:popover.pinAll")}
         </button>
       )}

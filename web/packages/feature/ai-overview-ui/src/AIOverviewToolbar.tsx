@@ -116,9 +116,9 @@ export const AIOverviewToolbar: React.FC<AIOverviewToolbarProps> = ({
         boxShadow: "var(--motehalo-shadow-card)",
       }}
     >
-      {/* 左侧：全平台紧凑健康态势摘要 + 跨平台搜索框 */}
+      {/* 左侧：全平台紧凑健康态势摘要 + 弹性跨平台搜索框 */}
       <div
-        className="flex min-w-0 max-w-full flex-wrap items-center gap-x-2 gap-y-1.5 xl:flex-nowrap xl:gap-x-2.5"
+        className="flex min-w-0 max-w-full flex-1 flex-wrap items-center gap-x-2 gap-y-1.5 xl:flex-nowrap xl:gap-x-2.5"
         data-testid="ai-overview-toolbar-left"
       >
         <div
@@ -149,7 +149,7 @@ export const AIOverviewToolbar: React.FC<AIOverviewToolbarProps> = ({
           value={searchQuery}
           onChange={onSearchChange}
           placeholder={t("aiOverview:toolbar.searchPlaceholder")}
-          className="min-w-[184px] flex-1 px-2 sm:w-[208px] sm:flex-none xl:w-[216px] xl:px-2.5"
+          className="w-auto xl:w-auto min-w-[160px] max-w-none flex-1 shrink px-2 xl:px-2.5"
         />
       </div>
 
@@ -183,7 +183,7 @@ export const AIOverviewToolbar: React.FC<AIOverviewToolbarProps> = ({
                 className="motehalo-focus-ring inline-flex h-8 shrink-0 items-center gap-1.5 rounded-[9px] px-2.5 text-xs font-medium whitespace-nowrap cursor-pointer transition-colors hover:bg-[var(--motehalo-surface-hover)] disabled:cursor-not-allowed disabled:opacity-45"
                 style={{
                   backgroundColor: checkinMenuOpen ? "var(--motehalo-accent-soft)" : "var(--motehalo-surface-subtle)",
-                  color: checkinMenuOpen ? "var(--motehalo-accent)" : "var(--motehalo-text-secondary)",
+                  color: checkinMenuOpen ? "var(--motehalo-accent-text)" : "var(--motehalo-text-secondary)",
                   border: checkinMenuOpen ? "1px solid var(--motehalo-accent)" : "1px solid var(--motehalo-border)",
                 }}
               >
@@ -213,7 +213,7 @@ export const AIOverviewToolbar: React.FC<AIOverviewToolbarProps> = ({
                 style={{ color: "var(--motehalo-text-primary)" }}
               >
                 <span className="flex min-w-0 items-center gap-2">
-                  <CalendarCheck2 size={13} className="shrink-0" style={{ color: "var(--motehalo-accent)" }} />
+                  <CalendarCheck2 size={13} className="shrink-0" style={{ color: "var(--motehalo-accent-text)" }} />
                   <span className="truncate">
                     {t("aiOverview:toolbar.checkinAllBtn", { label: btn.label, done: btn.done, total: btn.total })}
                   </span>
@@ -376,11 +376,11 @@ const SummaryStat: React.FC<{
 }> = ({ label, value, extra, tone = "neutral" }) => {
   const color =
     tone === "success"
-      ? "var(--motehalo-success)"
+      ? "var(--motehalo-success-text)"
       : tone === "warning"
-        ? "var(--motehalo-warning)"
+        ? "var(--motehalo-warning-text)"
         : tone === "danger"
-          ? "var(--motehalo-danger)"
+          ? "var(--motehalo-danger-text)"
           : "var(--motehalo-text-primary)";
   return (
     <div className="inline-flex shrink-0 items-baseline gap-1 whitespace-nowrap">
@@ -393,7 +393,7 @@ const SummaryStat: React.FC<{
       {extra && (
         <span
           className="font-mono text-[10px] tabular-nums"
-          style={{ color: "var(--motehalo-warning)" }}
+          style={{ color: "var(--motehalo-warning-text)" }}
         >
           ({extra})
         </span>

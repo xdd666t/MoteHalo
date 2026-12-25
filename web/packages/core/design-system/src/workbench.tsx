@@ -7,10 +7,11 @@ import React from "react";
 export const SplitWorkbenchLayout: React.FC<{
   readonly header?: React.ReactNode;
   readonly sidebar?: React.ReactNode;
+  readonly mobileNav?: React.ReactNode;
   readonly sidebarWidthClass?: string;
   readonly children: React.ReactNode;
   readonly footer?: React.ReactNode;
-}> = ({ header, sidebar, sidebarWidthClass = "w-[280px] xl:w-[310px]", children, footer }) => (
+}> = ({ header, sidebar, mobileNav, sidebarWidthClass = "w-[280px] xl:w-[310px]", children, footer }) => (
   <div className="flex h-full w-full flex-col overflow-hidden">
     {header && (
       <div
@@ -23,10 +24,22 @@ export const SplitWorkbenchLayout: React.FC<{
         {header}
       </div>
     )}
+    {mobileNav && (
+      <nav
+        data-testid="split-workbench-mobile-nav"
+        className="flex shrink-0 items-center gap-1 overflow-x-auto px-3 py-1.5 after:block after:w-1.5 after:shrink-0 after:content-[''] lg:hidden"
+        style={{
+          backgroundColor: "var(--motehalo-rail-bg)",
+          borderBottom: "1px solid var(--motehalo-border)",
+        }}
+      >
+        {mobileNav}
+      </nav>
+    )}
     <div className="flex min-h-0 flex-1 overflow-hidden">
       {sidebar && (
         <aside
-          className={`flex h-full shrink-0 flex-col overflow-y-auto ${sidebarWidthClass}`}
+          className={`${mobileNav ? "hidden lg:flex" : "flex"} h-full shrink-0 flex-col overflow-y-auto ${sidebarWidthClass}`}
           style={{
             backgroundColor: "var(--motehalo-rail-bg)",
             borderRight: "1px solid var(--motehalo-border)",

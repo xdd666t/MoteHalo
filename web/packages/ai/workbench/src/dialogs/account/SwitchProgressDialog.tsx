@@ -162,7 +162,7 @@ const SwitchStepRow: React.FC<{
           {isRunning && (
             <span
               className="inline-flex shrink-0 items-center gap-1 rounded-full px-1.5 py-[1px] text-[10px] font-medium"
-              style={{ backgroundColor: "var(--motehalo-surface)", color: "var(--motehalo-accent)" }}
+              style={{ backgroundColor: "var(--motehalo-surface)", color: "var(--motehalo-accent-text)" }}
             >
               <span className="h-1.5 w-1.5 rounded-full animate-pulse" style={{ backgroundColor: "var(--motehalo-accent)" }} />
               {t("aiWorkbench:switchProgress.stepRunning")}

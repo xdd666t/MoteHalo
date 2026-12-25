@@ -18,4 +18,5 @@ type PortEntry struct {
 	PID         int    `json:"pid"`
 	ProcessName string `json:"processName"`
 	MemoryKB    int64  `json:"memoryKb"`
+	Protected   bool   `json:"protected"`
 }

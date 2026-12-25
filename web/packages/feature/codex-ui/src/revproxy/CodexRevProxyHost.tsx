@@ -366,7 +366,7 @@ export const CodexRevProxyPopoverEntry: React.FC<{
     <>
       <div
         data-testid="codex-popover-revproxy-entry"
-        className="flex items-center justify-between gap-2 rounded-[11px] px-2.5 py-2 transition-colors"
+        className="flex flex-col gap-1.5 rounded-[11px] px-2.5 py-2 transition-colors"
         style={{
           backgroundColor: activeMode ? "var(--motehalo-accent-soft)" : "var(--motehalo-surface)",
           border: activeMode
@@ -374,66 +374,81 @@ export const CodexRevProxyPopoverEntry: React.FC<{
             : "1px solid var(--motehalo-border)",
         }}
       >
-        <div className="flex min-w-0 items-center gap-2">
-          <span
-            className="flex h-6 w-6 shrink-0 items-center justify-center rounded-[7px] bg-[var(--motehalo-accent-soft)] text-accent-ink"
-          >
-            <Network size={12} />
-          </span>
-          <div className="min-w-0">
-            <div className="flex items-center gap-1.5">
-              <span className="truncate text-[11.5px] font-semibold" style={{ color: "var(--motehalo-text-primary)" }}>
-                {t("codex:revproxy.card.compactTitle")}
-              </span>
-              <MoteHaloBadge tone={running ? "success" : "neutral"} dot>
-                {pq ? t("codex:revproxy.card.poolBadgeCompact", { healthy: pq.healthyCount, total: pq.totalCount }) : t("codex:revproxy.card.poolBadgeCompactZero")}
-              </MoteHaloBadge>
-              {(snap?.active?.length ?? 0) > 0 && (
-                <MoteHaloBadge tone="accent" dot>
-                  {t("codex:revproxy.card.activeCount", { count: snap!.active.length })}
-                </MoteHaloBadge>
-              )}
-            </div>
-            <div className="truncate font-mono text-[10px]" style={{ color: "var(--motehalo-text-tertiary)" }}>
-              5h {pq?.hasHourly ? `${pq.hourlyTotalPct}%` : "--"} · 7d {pq?.hasWeekly ? `${pq.weeklyTotalPct}%` : "--"}
-            </div>
-          </div>
-        </div>
-        <button
-          className="cursor-pointer text-[11px] text-accent-ink"
-          onClick={() => void backend.call("host.serviceWindow", { action: "open" })}
+        <div
+          data-testid="codex-popover-revproxy-row-top"
+          className="flex items-center justify-between gap-2"
         >
-          {t("codex:revproxy.host.popConsole")}
-        </button>
-        {running && activeMode ? (
-          <MoteHaloButton
-            size="sm"
-            variant="secondary"
-            icon={rev.busyAction === "stop" ? <Loader2 size={10} className="animate-spin" /> : <Square size={10} />}
-            disabled={rev.busyAction === "stop"}
-            onClick={() => void rev.stopProxy(true).then(() => ctx.onSwitched())}
+          <div className="flex min-w-0 items-center gap-1.5">
+            <span
+              className="flex h-6 w-6 shrink-0 items-center justify-center rounded-[7px] bg-[var(--motehalo-accent-soft)] text-accent-ink"
+            >
+              <Network size={12} />
+            </span>
+            <span
+              className="min-w-0 truncate whitespace-nowrap text-[11.5px] font-semibold"
+              style={{ color: "var(--motehalo-text-primary)" }}
+              title={t("codex:revproxy.card.compactTitle")}
+            >
+              {t("codex:revproxy.card.compactTitle")}
+            </span>
+            <MoteHaloBadge tone={running ? "success" : "neutral"} dot className="shrink-0 whitespace-nowrap">
+              {pq ? t("codex:revproxy.card.poolBadgeCompact", { healthy: pq.healthyCount, total: pq.totalCount }) : t("codex:revproxy.card.poolBadgeCompactZero")}
+            </MoteHaloBadge>
+          </div>
+          {running && activeMode ? (
+            <MoteHaloButton
+              size="sm"
+              variant="secondary"
+              className="shrink-0 whitespace-nowrap"
+              icon={rev.busyAction === "stop" ? <Loader2 size={10} className="animate-spin" /> : <Square size={10} />}
+              disabled={rev.busyAction === "stop"}
+              onClick={() => void rev.stopProxy(true).then(() => ctx.onSwitched())}
+            >
+              {t("codex:revproxy.host.popStop")}
+            </MoteHaloButton>
+          ) : (
+            <MoteHaloButton
+              size="sm"
+              variant="primary"
+              className="shrink-0 whitespace-nowrap"
+              icon={<Play size={10} />}
+              disabled={!snap?.engine.installed || (pq?.healthyCount ?? 0) === 0}
+              onClick={() => {
+                if (!snap?.boundOAuth || snap.boundOAuth.status !== "healthy") {
+                  dispatchOpenCodexRevProxyOAuthBind();
+                  showMoteHaloToast(t("codex:revproxy.host.popNeedBind"));
+                  return;
+                }
+                if (noticeRead) void startFromPopover();
+                else setRiskOpen(true);
+              }}
+            >
+              {t("codex:revproxy.host.popStart")}
+            </MoteHaloButton>
+          )}
+        </div>
+        <div
+          data-testid="codex-popover-revproxy-row-bottom"
+          className="flex items-center justify-between gap-2 pl-[30px]"
+        >
+          <div className="flex min-w-0 items-center gap-1.5">
+            <span className="truncate font-mono text-[10px]" style={{ color: "var(--motehalo-text-tertiary)" }}>
+              5h {pq?.hasHourly ? `${pq.hourlyTotalPct}%` : "--"} · 7d {pq?.hasWeekly ? `${pq.weeklyTotalPct}%` : "--"}
+            </span>
+            {(snap?.active?.length ?? 0) > 0 && (
+              <MoteHaloBadge tone="accent" dot className="shrink-0 whitespace-nowrap">
+                {t("codex:revproxy.card.activeCount", { count: snap!.active.length })}
+              </MoteHaloBadge>
+            )}
+          </div>
+          <button
+            type="button"
+            className="motehalo-focus-ring shrink-0 whitespace-nowrap cursor-pointer rounded px-0.5 text-[11px] font-medium text-accent-ink hover:underline"
+            onClick={() => void backend.call("host.serviceWindow", { action: "open" })}
           >
-            {t("codex:revproxy.host.popStop")}
-          </MoteHaloButton>
-        ) : (
-          <MoteHaloButton
-            size="sm"
-            variant="primary"
-            icon={<Play size={10} />}
-            disabled={!snap?.engine.installed || (pq?.healthyCount ?? 0) === 0}
-            onClick={() => {
-              if (!snap?.boundOAuth || snap.boundOAuth.status !== "healthy") {
-                dispatchOpenCodexRevProxyOAuthBind();
-                showMoteHaloToast(t("codex:revproxy.host.popNeedBind"));
-                return;
-              }
-              if (noticeRead) void startFromPopover();
-              else setRiskOpen(true);
-            }}
-          >
-            {t("codex:revproxy.host.popStart")}
-          </MoteHaloButton>
-        )}
+            {t("codex:revproxy.host.popConsole")}
+          </button>
+        </div>
       </div>
 
       <CodexRevProxyRiskModal

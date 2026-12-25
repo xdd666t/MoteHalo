@@ -25,7 +25,7 @@ let cachedPerfSnap: PerfRadarSnapshot | null = null;
 const normalizePerfSort = (raw: string): "mem" | "cpu" => (raw === "cpu" ? "cpu" : "mem");
 
 export const TaskbarPerfPopover: React.FC = () => {
-  useAppLocale();
+  const locale = useAppLocale();
   const env = useAppEnvironment();
   const [snap, setSnap] = useState<PerfRadarSnapshot | null>(() => cachedPerfSnap);
   const [sortBy, setSortBy] = useTraceState<"mem" | "cpu">(SysToolsTraceKeys.systoolsPerfSortBy, normalizePerfSort);
@@ -65,6 +65,12 @@ export const TaskbarPerfPopover: React.FC = () => {
     },
     [env, showNotice],
   );
+
+  useEffect(() => {
+    if (typeof document !== "undefined") {
+      document.title = t("systools:popover.perfWindowTitle");
+    }
+  }, [locale]);
 
   useEffect(() => {
     let popoverVisible = typeof document === "undefined" ? true : !document.hidden;

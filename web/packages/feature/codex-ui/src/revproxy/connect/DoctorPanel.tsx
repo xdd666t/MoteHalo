@@ -91,7 +91,7 @@ export const DoctorPanel: React.FC<DoctorPanelProps> = ({ snapshot, busyAction, 
 
       <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[11.5px]" style={{ color: "var(--motehalo-text-secondary)" }}>
         <span>
-          {t("codex:revproxy.connect.guardStatus")}<b style={{ color: wd.circuitOpen ? "var(--motehalo-danger)" : "var(--motehalo-text-primary)" }}>{wd.circuitOpen ? t("codex:revproxy.connect.circuitOpen") : t("codex:revproxy.connect.guardNormal")}</b>
+          {t("codex:revproxy.connect.guardStatus")}<b style={{ color: wd.circuitOpen ? "var(--motehalo-danger-text)" : "var(--motehalo-text-primary)" }}>{wd.circuitOpen ? t("codex:revproxy.connect.circuitOpen") : t("codex:revproxy.connect.guardNormal")}</b>
         </span>
         <span>{t("codex:revproxy.connect.reloadTimes")}<b className="font-mono">{wd.reloadCount}</b></span>
         <span>{t("codex:revproxy.connect.restartTimes")}<b className="font-mono">{wd.restartCount}</b></span>

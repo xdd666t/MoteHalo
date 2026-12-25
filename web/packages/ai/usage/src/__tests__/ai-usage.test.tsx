@@ -245,7 +245,7 @@ describe("@motehalo/ai-usage", () => {
     const gapText = stripEl.textContent ?? "";
     expect(gapText).toContain("$324.00");
     expect(gapText).not.toContain("≈$324.00");
-    expect(gapText).toContain("/ ~$600");
+    expect(gapText).toContain("/ ~$600.00");
 
     // 实测校准与双窗比例推导均显示 ≈ 前缀
     rerender(
@@ -1459,5 +1459,184 @@ describe("@motehalo/ai-usage", () => {
     } finally {
       await setAppLocale("zh-CN");
     }
+  });
+
+  it("updates PlatformUsageWindowApp document title and visible tabs reactively on locale hot-switch", async () => {
+    window.history.replaceState({}, "", "/?view=platform-usage&platform=alpha");
+    const call = vi.fn(async (method: string) => {
+      if (method === "ai.getGlobalSettings") {
+        return { displayCurrency: "USD", pricingMode: "standard", privacyMode: false, platformStrategies: {} };
+      }
+      if (method === "ai.getAccountUsagePref") {
+        return { platform: "alpha", accountKey: "all", preset: "weeklyQuota", activeTab: "overview", heatmapMetric: "tokens", updatedAt: 1 };
+      }
+      if (method === "ai.getUsageDashboard") {
+        return {
+          platform: "alpha",
+          capabilities: {
+            platform: "alpha", mode: "token_full", sourceKind: "local", sourceLabel: "DB",
+            hasCacheMetrics: true, hasLatencyMetrics: false, hasErrorEvents: true, hasBucketPrediction: true,
+            hasPricingTable: true, hasSmartRefresh: false, canManualSync: true, dataSourceHint: "",
+          },
+          updatedAtMs: 1, preset: "weeklyQuota", rangeStartMs: 1, rangeEndMs: 2, rangeStatus: "active",
+          selectedAccount: "all", availableAccounts: [], hasUnattributed: false,
+          totalRequests: 0, successCount: 0, errorCount: 0, recordedCount: 0, retryErrorCount: 0,
+          totalTokens: 0, inputTokens: 0, cacheReadTokens: 0, outputTokens: 0, thinkingTokens: 0,
+          pricedCount: 0, cacheSavingsUsd: 0, currency: "USD", fxRate: 1, pricingMode: "standard",
+          series: [], heatmap: [], models: [],
+        };
+      }
+      return {};
+    });
+    const env = {
+      backend: { call, subscribe: vi.fn(() => () => {}), close: vi.fn() },
+    } as unknown as AppEnvironment;
+
+    try {
+      await setAppLocale("zh-CN");
+      render(
+        <AppEnvironmentProvider value={env}>
+          <PlatformUsageWindowApp />
+        </AppEnvironmentProvider>,
+      );
+
+      await waitFor(() => {
+        expect(screen.getByTestId("platform-usage-tab-overview").textContent).toBe("概览");
+      });
+      expect(document.title).toContain("alpha");
+      expect(document.title).toContain("用量");
+
+      await act(async () => {
+        await setAppLocale("en-US");
+      });
+      await waitFor(() => {
+        expect(screen.getByTestId("platform-usage-tab-overview").textContent).toBe("Overview");
+        expect(screen.getByTestId("platform-usage-tab-requests").textContent).toBe("Requests");
+      });
+      expect(document.title).toContain("Usage");
+    } finally {
+      await setAppLocale("zh-CN");
+    }
+  });
+
+  it("wraps PlatformUsageHeader tabs onto row 2 below lg so title, refresh, and window controls stay visible", () => {
+    render(
+      <PlatformUsageHeader
+        platformLabel="Codex"
+        visibleTabs={[
+          { id: "overview", label: "Overview" },
+          { id: "requests", label: "Requests" },
+          { id: "errors", label: "Errors" },
+          { id: "pricing", label: "Pricing" },
+          { id: "weekly_history", label: "History" },
+        ]}
+        activeTab="overview"
+        officialShiftCount={0}
+        isSnapshotOnlyMode={false}
+        currency="USD"
+        scanTitle="Refresh"
+        scanning={false}
+        standaloneWindow
+        isScrolled={false}
+        onSelectTab={vi.fn()}
+        onToggleCurrency={vi.fn()}
+        onManualScan={vi.fn()}
+        onMinimize={vi.fn()}
+        onMaximize={vi.fn()}
+        onClose={vi.fn()}
+      />,
+    );
+    const header = screen.getByTestId("platform-usage-header");
+    expect(header.className).toContain("flex-wrap");
+    expect(header.className).toContain("lg:grid");
+    expect(screen.getByTestId("platform-usage-header-left-spacer").className).toContain("order-1");
+    expect(screen.getByTestId("platform-usage-header-right-spacer").className).toContain("order-2");
+    const tabsWrap = screen.getByTestId("platform-usage-header-tabs-wrap");
+    expect(tabsWrap.className).toContain("order-3");
+    expect(tabsWrap.className).toContain("w-full");
+    expect(screen.getByRole("tablist").className).toContain("max-w-full");
+    expect(screen.getByRole("tablist").className).toContain("overflow-x-auto");
+    expect(screen.getByTestId("platform-usage-rescan")).toBeTruthy();
+    expect(screen.getByTestId("platform-usage-minimize")).toBeTruthy();
+    expect(screen.getByTestId("platform-usage-maximize")).toBeTruthy();
+    expect(screen.getByTestId("platform-usage-close")).toBeTruthy();
+  });
+
+  it("uses high-contrast warning-text token on unattributed rebuild pill in UsageOverviewTab", () => {
+    render(
+      <UsageOverviewTab
+        dashboard={{
+          platform: "alpha",
+          capabilities: {
+            platform: "alpha",
+            mode: "token_full",
+            sourceKind: "local",
+            sourceLabel: "DB",
+            hasCacheMetrics: true,
+            hasLatencyMetrics: false,
+            hasErrorEvents: true,
+            hasBucketPrediction: false,
+            hasPricingTable: false,
+            hasSmartRefresh: false,
+            canManualSync: true,
+            dataSourceHint: "",
+          },
+          updatedAtMs: 1,
+          preset: "30d",
+          rangeStartMs: 1,
+          rangeEndMs: 2,
+          rangeStatus: "active",
+          selectedAccount: "all",
+          availableAccounts: [],
+          hasUnattributed: true,
+          unattributedCount: 3,
+          totalRequests: 0,
+          successCount: 0,
+          errorCount: 0,
+          recordedCount: 0,
+          retryErrorCount: 0,
+          totalTokens: 0,
+          inputTokens: 0,
+          cacheReadTokens: 0,
+          outputTokens: 0,
+          thinkingTokens: 0,
+          pricedCount: 0,
+          cacheSavingsUsd: 0,
+          currency: "USD",
+          fxRate: 1,
+          pricingMode: "standard",
+          series: [],
+          heatmap: [],
+          models: [],
+        }}
+        loading={false}
+        preset="30d"
+        accountEmail="all"
+        modelFilter=""
+        heatmapMetric="tokens"
+        privacyMode={false}
+        platformLabel="Alpha"
+        periodPresetLabel="7d"
+        hasErrorEvents
+        hasLatencyMetrics={false}
+        recoveryScanning={false}
+        onChangePreset={vi.fn()}
+        onChangeAccount={vi.fn()}
+        onChangeHeatmapMetric={vi.fn()}
+        onToggleModelFilter={vi.fn()}
+        onTriggerRecoveryScan={vi.fn()}
+        onCancelRecoveryScan={vi.fn()}
+        onDrillDown={vi.fn()}
+      />,
+    );
+    const recoveryBtn = screen.getByTestId("usage-overview-recovery-btn");
+    expect(recoveryBtn.style.color).toBe("var(--motehalo-warning-text)");
+    expect(recoveryBtn.className).toContain("shrink-0");
+    expect(recoveryBtn.className).toContain("whitespace-nowrap");
+    const metaGroup = screen.getByTestId("usage-overview-meta-group");
+    expect(metaGroup.contains(recoveryBtn)).toBe(true);
+    const rangeSpan = metaGroup.querySelector("span[title]") as HTMLElement;
+    expect(rangeSpan).toBeTruthy();
+    expect(rangeSpan.className).toContain("truncate");
   });
 });

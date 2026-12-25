@@ -221,7 +221,7 @@ export const TrendAreaChart: React.FC<TrendAreaChartProps> = ({
           </div>
           <div className="mt-0.5 flex items-center gap-2 font-mono text-[10px]" style={{ color: "var(--motehalo-text-secondary)" }}>
             <span>{t("codex:revproxy.charts.reqCount", { count: activePt.n })}</span>
-            {activePt.errors > 0 && <span style={{ color: "var(--motehalo-danger)" }}>{t("codex:revproxy.charts.errCount", { count: activePt.errors })}</span>}
+            {activePt.errors > 0 && <span style={{ color: "var(--motehalo-danger-text)" }}>{t("codex:revproxy.charts.errCount", { count: activePt.errors })}</span>}
           </div>
         </div>
       )}

@@ -167,7 +167,7 @@ export const DetailHeaderBar: React.FC<DetailHeaderBarProps> = ({
               className="motehalo-focus-ring inline-flex h-8 items-center gap-1.5 rounded-[9px] px-3 text-[12px] font-medium transition-colors cursor-pointer"
               style={{
                 backgroundColor: active ? "var(--motehalo-accent-soft)" : "transparent",
-                color: active ? "var(--motehalo-accent)" : "var(--motehalo-text-secondary)",
+                color: active ? "var(--motehalo-accent-text)" : "var(--motehalo-text-secondary)",
               }}
             >
               <Icon size={13} className="shrink-0" />

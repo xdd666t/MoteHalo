@@ -6,6 +6,7 @@ import {
   MoteHaloBadge,
   MoteHaloButton,
   MoteHaloDialogFrame,
+  MoteHaloDialogTitle,
   MoteHaloSegmentedTabs,
   showMoteHaloToast,
   type SegmentedTabItem,
@@ -78,15 +79,17 @@ const CodexDegradeHostHeader: React.FC<{
     <div className="flex min-w-0 flex-1 items-center gap-2">
       <span
         className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-[9px]"
-        style={{ backgroundColor: "var(--motehalo-accent-soft)", color: "var(--motehalo-accent)" }}
+        style={{ backgroundColor: "var(--motehalo-accent-soft)", color: "var(--motehalo-accent-text)" }}
       >
         <ShieldCheck size={16} />
       </span>
       <div className="min-w-0">
         <div className="flex min-w-0 items-center gap-1.5">
-          <h2 className="shrink-0 whitespace-nowrap text-[14.5px] font-semibold leading-snug tracking-tight" style={{ color: "var(--motehalo-text-primary)" }}>
-            {t("codex:degrade.host.title")}
-          </h2>
+          <MoteHaloDialogTitle asChild>
+            <h2 className="shrink-0 whitespace-nowrap text-[14.5px] font-semibold leading-snug tracking-tight" style={{ color: "var(--motehalo-text-primary)" }}>
+              {t("codex:degrade.host.title")}
+            </h2>
+          </MoteHaloDialogTitle>
           {cliReady && cliStatus?.updateAvailable && cliStatus.latestVersion ? (
             <button
               type="button"
@@ -95,7 +98,7 @@ const CodexDegradeHostHeader: React.FC<{
               className="inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-medium transition-opacity hover:opacity-85"
               style={{
                 backgroundColor: "var(--motehalo-accent-soft)",
-                color: "var(--motehalo-accent)",
+                color: "var(--motehalo-accent-text)",
                 border: "1px solid var(--motehalo-accent-ring)",
               }}
             >
@@ -112,7 +115,7 @@ const CodexDegradeHostHeader: React.FC<{
               className="group inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-medium transition-colors hover:brightness-95 disabled:opacity-60"
               style={{
                 backgroundColor: "var(--motehalo-success-soft)",
-                color: "var(--motehalo-success)",
+                color: "var(--motehalo-success-text)",
               }}
             >
               {checkingUpdate ? (
@@ -425,6 +428,7 @@ export const CodexDegradeHost: React.FC = () => {
         onClose={minimizeDegradeDialog}
         title={t("codex:degrade.host.title")}
         customHeader={customHeader}
+        customHeaderHasRadixTitle
         size="xl"
         tier="modal"
         maxWidth="min(1040px, 90vw)"

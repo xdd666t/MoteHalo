@@ -15,6 +15,7 @@ import {
   AccountCardFooter,
   AIRuntimeProvider,
   BatchActionBar,
+  CompactAccountGrid,
   CompactAccountTable,
   SortableCardShell,
   StandardPlatformWorkbench,
@@ -455,10 +456,120 @@ describe("CompactAccountTable layout and active action semantics", () => {
     expect(activeSwitchBtn.textContent).toContain("重写");
     expect(backupSwitchBtn.textContent).toContain("切号");
 
+    const planHeader = table.querySelector("thead th:nth-child(2)") as HTMLElement;
+    expect(planHeader.className).toContain("min-w-[112px]");
+    expect(planHeader.className).toContain("w-[30%]");
+    const planMeta = rows[0]!.querySelector('[data-testid="table-row-plan-meta"]') as HTMLElement;
+    expect(planMeta).toBeTruthy();
+    expect(planMeta.parentElement?.className).toContain("flex-col");
+
     const nowrapSpans = Array.from(rows[0]!.querySelectorAll("span.whitespace-nowrap")).map((el) => el.textContent);
     expect(nowrapSpans).toContain("5h 92%");
     expect(nowrapSpans).toContain("7d 68%");
     // 重复的 resetHint 不应再次渲染
     expect(rows[0]!.textContent?.match(/5h 92% · 7d 68%/g)?.length ?? 0).toBeLessThanOrEqual(1);
+  });
+
+  it("reserves drag spacer in header checkbox cell when sortable and respects warningTone in grid and table", () => {
+    render(
+      <>
+        <CompactAccountGrid
+          singlePlatform="demo"
+          canDragSort
+          onReorder={vi.fn()}
+          selectedKeys={new Set()}
+          busyRefreshKey={null}
+          busySwitchKey={null}
+          busyCheckinId={null}
+          onToggleSelect={vi.fn()}
+          onCopyIdentity={vi.fn()}
+          onOpenDetail={vi.fn()}
+          onSwitch={vi.fn()}
+          onOpenLaunchOptions={vi.fn()}
+          onRefresh={vi.fn()}
+          items={[
+            {
+              platform: "demo",
+              id: "w1",
+              title: "rate@example.com",
+              rawIdentity: "rate@example.com",
+              planLabel: "PRO",
+              isActive: false,
+              chips: [],
+              warning: "HTTP 429 cooldown",
+              warningTone: "warning",
+              canRefresh: true,
+            },
+            {
+              platform: "demo",
+              id: "d1",
+              title: "mdm@example.com",
+              rawIdentity: "mdm@example.com",
+              planLabel: "ENTERPRISE",
+              isActive: false,
+              chips: [],
+              warning: "MDM restricted",
+              warningTone: "danger",
+              canRefresh: true,
+            },
+          ]}
+        />
+        <CompactAccountTable
+          singlePlatform="demo"
+          canDragSort
+          onReorder={vi.fn()}
+          selectedKeys={new Set()}
+          busyRefreshKey={null}
+          busySwitchKey={null}
+          busyCheckinId={null}
+          onToggleSelect={vi.fn()}
+          onToggleSelectAll={vi.fn()}
+          onCopyIdentity={vi.fn()}
+          onOpenDetail={vi.fn()}
+          onSwitch={vi.fn()}
+          onRefresh={vi.fn()}
+          onDelete={vi.fn()}
+          rows={[
+            {
+              platform: "demo",
+              id: "w1",
+              title: "rate@example.com",
+              rawIdentity: "rate@example.com",
+              planLabel: "PRO",
+              isActive: false,
+              statusWarn: "HTTP 429 cooldown",
+              warningTone: "warning",
+              canRefresh: true,
+            },
+            {
+              platform: "demo",
+              id: "d1",
+              title: "mdm@example.com",
+              rawIdentity: "mdm@example.com",
+              planLabel: "ENTERPRISE",
+              isActive: false,
+              statusWarn: "MDM restricted",
+              warningTone: "danger",
+              canRefresh: false,
+            },
+          ]}
+        />
+      </>,
+    );
+
+    const headerSpacer = screen.getByTestId("table-header-drag-spacer");
+    expect(headerSpacer.className).toContain("w-[13px]");
+    expect(headerSpacer.closest("th")?.className).toContain("px-3");
+    expect(screen.getByTestId("compact-warning-demo-w1").style.color).toBe("var(--motehalo-warning-text)");
+    expect(screen.getByTestId("compact-warning-demo-d1").style.color).toBe("var(--motehalo-danger-text)");
+    expect(screen.getByTestId("table-warning-demo-w1").style.color).toBe("var(--motehalo-warning-text)");
+    expect(screen.getByTestId("table-warning-demo-d1").style.color).toBe("var(--motehalo-danger-text)");
+
+    const refreshSpacer = screen.getByTestId("table-action-refresh-spacer");
+    expect(refreshSpacer.getAttribute("aria-hidden")).toBe("true");
+    expect(refreshSpacer.className).toContain("h-7");
+    expect(refreshSpacer.className).toContain("w-7");
+    expect(refreshSpacer.className).toContain("xl:inline-block");
+    expect(refreshSpacer.closest("tr")?.textContent).toContain("mdm@example.com");
   });
 });

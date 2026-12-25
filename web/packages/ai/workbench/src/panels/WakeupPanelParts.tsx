@@ -151,7 +151,7 @@ export const WakeupTaskEditorDialog: React.FC<WakeupTaskEditorDialogProps> = ({
               className="h-8 flex-1 rounded-[8px] text-xs font-medium cursor-pointer"
               style={{
                 backgroundColor: taskMode === opt.id ? "var(--motehalo-accent-soft)" : "var(--motehalo-surface-subtle)",
-                color: taskMode === opt.id ? "var(--motehalo-accent)" : "var(--motehalo-text-secondary)",
+                color: taskMode === opt.id ? "var(--motehalo-accent-text)" : "var(--motehalo-text-secondary)",
                 border: taskMode === opt.id ? "1px solid var(--motehalo-accent)" : "1px solid var(--motehalo-border)",
               }}
             >

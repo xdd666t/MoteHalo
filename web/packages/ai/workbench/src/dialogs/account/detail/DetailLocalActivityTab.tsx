@@ -48,7 +48,7 @@ export const DetailLocalActivityTab: React.FC<DetailLocalActivityTabProps> = ({
           border: "1px solid var(--motehalo-border)",
         }}
       >
-        <HardDrive size={13} className="shrink-0" style={{ color: "var(--motehalo-accent)" }} />
+        <HardDrive size={13} className="shrink-0" style={{ color: "var(--motehalo-accent-text)" }} />
         <span>{t("aiWorkbench:detail.localOnlyNotice")}</span>
       </div>
 

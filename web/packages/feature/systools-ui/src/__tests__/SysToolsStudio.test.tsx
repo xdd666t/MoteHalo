@@ -355,8 +355,19 @@ describe("systools-ui", () => {
     );
 
     await waitFor(() => {
-      expect(screen.getByText("菜单栏监控")).toBeTruthy();
+      expect(screen.getByTestId("systools-item-taskbar-monitor").textContent).toContain("菜单栏监控");
+      expect(screen.getByTestId("systools-mobile-item-taskbar-monitor").textContent).toContain("菜单栏监控");
       expect(screen.queryByTestId("systools-item-file-unlocker")).toBeNull();
+      expect(screen.queryByTestId("systools-mobile-item-file-unlocker")).toBeNull();
+      expect(screen.getByTestId("split-workbench-mobile-nav").className).toContain("px-3");
+      const portsMobile = screen.getByTestId("systools-mobile-item-ports");
+      expect(portsMobile.textContent).toContain("端口透视");
+      expect(portsMobile.getAttribute("title")).toBe("端口与进程透视");
+      expect(portsMobile.className).toContain("px-2");
+      expect(portsMobile.className).toContain("gap-1");
+      expect(portsMobile.className).toContain("text-[11.5px]");
+      expect(screen.getByTestId("systools-mobile-item-hosts").textContent).toContain("Hosts 方案");
+      expect(screen.getByTestId("systools-mobile-item-env").textContent).toContain("PATH 环境");
     });
   });
 
@@ -490,7 +501,7 @@ describe("systools-ui", () => {
       expect(errState.innerHTML).toContain("break-words");
       expect(errState.innerHTML).not.toContain("break-all");
       expect(screen.getByRole("columnheader", { name: "PID" }).className).toContain("hidden");
-      expect(screen.getByRole("columnheader", { name: "PID" }).className).toContain("lg:table-cell");
+      expect(screen.getByRole("columnheader", { name: "PID" }).className).toContain("md:table-cell");
       unmountPorts();
 
       const { unmount: unmountHosts } = render(
@@ -556,5 +567,46 @@ describe("systools-ui", () => {
       errSpy.mockRestore();
       await setAppLocale("zh-CN");
     }
+  });
+
+  it("hides kill button and shows protected shield badge for protected system processes in PortsPanel", async () => {
+    const callSpy = vi.fn(async (method: string) => {
+      if (method === "systools.listPorts") {
+        return {
+          ports: [
+            { protocol: "TCP", localAddr: "0.0.0.0:135", port: 135, state: "LISTENING", pid: 888, processName: "svchost.exe", protected: true },
+            { protocol: "TCP", localAddr: "127.0.0.1:5173", port: 5173, state: "LISTENING", pid: 2222, processName: "node.exe", protected: false },
+          ],
+        };
+      }
+      return {};
+    });
+    const env = createMockEnv(callSpy);
+    render(
+      <AppEnvironmentProvider value={env}>
+        <PortsPanel />
+      </AppEnvironmentProvider>,
+    );
+
+    const badge = await screen.findByTestId("port-protected-888");
+    expect(badge.textContent).toContain("系统保护");
+    expect(screen.getAllByRole("button", { name: "结束" })).toHaveLength(1);
+    expect(screen.getByTestId("ports-toolbar")).toBeTruthy();
+
+    const addrHeader = screen.getByRole("columnheader", { name: "监听地址" });
+    const procHeader = screen.getByRole("columnheader", { name: "进程名" });
+    expect(addrHeader.className).toContain("max-w-[130px]");
+    expect(addrHeader.className).toContain("xl:max-w-[180px]");
+    expect(addrHeader.className).toContain("truncate");
+    expect(procHeader.className).toContain("max-w-[120px]");
+    expect(procHeader.className).toContain("xl:max-w-[180px]");
+    expect(procHeader.className).toContain("truncate");
+
+    const addrCell = screen.getByTitle("0.0.0.0:135");
+    expect(addrCell.className).toContain("max-w-[130px]");
+    expect(addrCell.className).toContain("truncate");
+    const procCell = screen.getByTitle("svchost.exe");
+    expect(procCell.className).toContain("max-w-[120px]");
+    expect(procCell.className).toContain("truncate");
   });
 });

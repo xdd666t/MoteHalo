@@ -9,6 +9,7 @@ import {
   filterAccountProjections,
   formatCompactTokens,
   formatCurrencyAmount,
+  formatUsageMoney,
   getAllAIPlatformPlugins,
   getAIPlatformPlugin,
   hydrateAITraceState,
@@ -20,11 +21,13 @@ import {
   resolveAccountAuthAlert,
   resolveEffectiveWindow,
   resolvePlatformDisplayCurrency,
+  resolvePlatformQuickView,
   serializePinnedPlatforms,
   viewModeTraceKey,
   DefaultAccountTabFilterState,
   parseAccountTabFilter,
   type AccountProjection,
+  type OverviewPlatformCard,
   type PlatformDescriptor,
 } from "../index";
 
@@ -606,5 +609,82 @@ describe("@motehalo/ai-sdk", () => {
     expect(
       filterAccountProjections(list, { ...DefaultAccountTabFilterState, tierFilters: ["PLUS"] }).map((x) => x.id),
     ).toEqual(["p2"]);
+  });
+
+  it("formats large USD and compact budget amounts with thousand separators", () => {
+    expect(formatUsageMoney(1631.19, "USD", 1)).toBe("$1,631.19");
+    expect(formatUsageMoney(1250.4, "USD", 1, true)).toBe("$1,250");
+  });
+
+  it("skips ineligible API key accounts when resolving quick-view recommendation", () => {
+    const desc: PlatformDescriptor = {
+      id: "demo",
+      displayName: "Demo",
+      shortName: "DM",
+      microCode: "DM",
+      brandColorLight: "#000",
+      brandColorDark: "#fff",
+      glyphKind: "demo",
+      subtitle: "",
+      order: 1,
+      defaultPinned: true,
+      supportsOAuth: true,
+      supportsCheckin: false,
+      supportsUsage: false,
+      supportsLive: false,
+      supportsMulti: false,
+      supportsWakeup: false,
+    };
+    const makeAcc = (id: string, planLabel: string, score: number, eligibleForAuto: boolean): AccountProjection => ({
+      id,
+      platform: "demo",
+      title: `${id}@example.com`,
+      planLabel,
+      tierKey: planLabel,
+      health: "healthy",
+      score,
+      primaryMetric: `${score}%`,
+      searchHaystack: id,
+      canRefresh: true,
+      canSwitch: true,
+      canCheckin: false,
+      eligibleForAuto,
+    });
+    const active = makeAcc("active", "FREE", 30, true);
+    const apiKey = makeAcc("apikey-high", "API KEY", 99, false);
+    const pro = makeAcc("pro-eligible", "PRO", 75, true);
+
+    const card: OverviewPlatformCard = {
+      descriptor: desc,
+      revision: 1,
+      activeAccountId: active.id,
+      client: {
+        platform: "demo",
+        displayName: "Demo",
+        detected: true,
+        running: false,
+        clientExeExists: true,
+        diskMatched: true,
+      },
+      summary: {
+        platform: "demo",
+        total: 3,
+        healthy: 3,
+        abnormal: 0,
+        activeAccount: active,
+        recommended: apiKey, // 模拟陈旧/错误的摘要也绝不应被采纳
+      },
+      accounts: [active, apiKey, pro],
+    };
+    const vm = resolvePlatformQuickView(card, { privacyMode: false });
+    expect(vm.recommended?.id).toBe("pro-eligible");
+    expect(vm.recommended?.tier).toBe("PRO");
+
+    const bestActiveCard: OverviewPlatformCard = {
+      ...card,
+      accounts: [{ ...active, score: 90 }, apiKey, pro],
+      summary: { ...card.summary, recommended: apiKey },
+    };
+    expect(resolvePlatformQuickView(bestActiveCard, { privacyMode: false }).recommended).toBeNull();
   });
 });

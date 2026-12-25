@@ -152,7 +152,7 @@ const CodexDegradeParamsCard: React.FC<{
               disabled={starting}
               onClick={onToggleCustomModel}
               className="cursor-pointer text-[10px] font-medium hover:underline disabled:opacity-50"
-              style={{ color: "var(--motehalo-accent)" }}
+              style={{ color: "var(--motehalo-accent-text)" }}
             >
               {customModelMode ? t("codex:degrade.setup.useList") : t("codex:degrade.setup.manualInput")}
             </button>
@@ -233,7 +233,7 @@ const CodexDegradeParamsCard: React.FC<{
       {concurrency > 1 && (
         <span
           className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10.5px] font-medium"
-          style={{ backgroundColor: "var(--motehalo-warning-soft)", color: "var(--motehalo-warning)" }}
+          style={{ backgroundColor: "var(--motehalo-warning-soft)", color: "var(--motehalo-warning-text)" }}
         >
           <AlertTriangle size={11} />
           {t("codex:degrade.setup.sameIpWarn")}
@@ -391,7 +391,7 @@ export const CodexDegradeSetupTab: React.FC<CodexDegradeSetupTabProps> = ({
                     className="h-6 shrink-0 cursor-pointer rounded-full px-2.5 text-[11px] font-medium whitespace-nowrap transition-all disabled:opacity-50"
                     style={{
                       backgroundColor: active ? "var(--motehalo-surface)" : "transparent",
-                      color: active ? "var(--motehalo-accent)" : "var(--motehalo-text-secondary)",
+                      color: active ? "var(--motehalo-accent-text)" : "var(--motehalo-text-secondary)",
                       boxShadow: active ? "var(--motehalo-shadow-pill)" : undefined,
                     }}
                   >
@@ -444,7 +444,7 @@ export const CodexDegradeSetupTab: React.FC<CodexDegradeSetupTabProps> = ({
                       )}
                       <span
                         className="truncate text-[12px] font-semibold"
-                        style={{ color: selected ? "var(--motehalo-accent)" : "var(--motehalo-text-primary)" }}
+                        style={{ color: selected ? "var(--motehalo-accent-text)" : "var(--motehalo-text-primary)" }}
                       >
                         {b.title}
                       </span>
@@ -471,7 +471,7 @@ export const CodexDegradeSetupTab: React.FC<CodexDegradeSetupTabProps> = ({
                   className="inline-flex items-center gap-1 rounded-full px-1.5 py-0.5 text-[10px] font-medium"
                   style={{
                     backgroundColor: activeBenchmark.editablePrompt ? "var(--motehalo-accent-soft)" : "var(--motehalo-surface-subtle)",
-                    color: activeBenchmark.editablePrompt ? "var(--motehalo-accent)" : "var(--motehalo-text-tertiary)",
+                    color: activeBenchmark.editablePrompt ? "var(--motehalo-accent-text)" : "var(--motehalo-text-tertiary)",
                   }}
                 >
                   {!activeBenchmark.editablePrompt && <Lock size={9} />}
@@ -484,7 +484,7 @@ export const CodexDegradeSetupTab: React.FC<CodexDegradeSetupTabProps> = ({
                     data-testid="codex-degrade-reset-prompt"
                     onClick={() => onChangeAnimationPrompt("")}
                     className="cursor-pointer text-[10px] font-medium hover:underline disabled:opacity-50"
-                    style={{ color: "var(--motehalo-accent)" }}
+                    style={{ color: "var(--motehalo-accent-text)" }}
                   >
                     {t("codex:degrade.setup.resetPrompt")}
                   </button>
@@ -500,7 +500,7 @@ export const CodexDegradeSetupTab: React.FC<CodexDegradeSetupTabProps> = ({
                     onClick={() => setRefOpen((v) => !v)}
                     className="inline-flex cursor-pointer items-center gap-1 rounded-full px-2 py-0.5 text-[10.5px] font-medium transition-colors hover:bg-[var(--motehalo-surface-subtle)]"
                     style={{
-                      color: refOpen ? "var(--motehalo-accent)" : "var(--motehalo-text-secondary)",
+                      color: refOpen ? "var(--motehalo-accent-text)" : "var(--motehalo-text-secondary)",
                       backgroundColor: refOpen ? "var(--motehalo-accent-soft)" : "transparent",
                     }}
                   >

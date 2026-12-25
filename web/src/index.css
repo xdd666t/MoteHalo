@@ -21,20 +21,25 @@
   --motehalo-card-border-hover: rgba(15, 23, 42, 0.17);
   --motehalo-text-primary: #111827;
   --motehalo-text-secondary: #4b5563;
-  --motehalo-text-tertiary: #8792a2;
+  --motehalo-text-tertiary: #5c687a;
   --motehalo-accent: #2563eb;
   --motehalo-accent-hover: #1d4ed8;
+  --motehalo-accent-text: #1d4ed8;
   --motehalo-accent-soft: rgba(37, 99, 235, 0.1);
   --motehalo-accent-soft-strong: rgba(37, 99, 235, 0.16);
   --motehalo-accent-ring: rgba(37, 99, 235, 0.28);
   --motehalo-on-accent: #ffffff;
   --motehalo-success: #16a34a;
+  --motehalo-success-text: #166534;
   --motehalo-success-soft: rgba(22, 163, 74, 0.11);
   --motehalo-warning: #d97706;
+  --motehalo-warning-text: #92400e;
   --motehalo-warning-soft: rgba(217, 119, 6, 0.12);
   --motehalo-danger: #e11d48;
+  --motehalo-danger-text: #be123c;
   --motehalo-danger-soft: rgba(225, 29, 72, 0.09);
   --motehalo-purple: #7c3aed;
+  --motehalo-purple-text: #6d28d9;
   --motehalo-purple-soft: rgba(124, 58, 237, 0.1);
   --motehalo-shadow-card: 0 1px 2px rgba(15, 23, 42, 0.055), 0 4px 12px -4px rgba(15, 23, 42, 0.065);
   --motehalo-shadow-card-hover: 0 3px 8px -2px rgba(15, 23, 42, 0.08), 0 12px 24px -8px rgba(15, 23, 42, 0.11);
@@ -59,7 +64,7 @@
   --color-surface-hover: 236 240 246;
   --color-ink: 17 24 39;
   --color-ink-muted: 75 85 99;
-  --color-ink-subtle: 135 146 162;
+  --color-ink-subtle: 92 104 122;
   --color-border: 220 226 236;
   --color-border-strong: 197 206 221;
   --color-accent: 37 99 235;
@@ -92,17 +97,22 @@
   --motehalo-card-border-hover: rgba(148, 163, 184, 0.26);
   --motehalo-text-primary: #f1f5f9;
   --motehalo-text-secondary: #9fb0c8;
-  --motehalo-text-tertiary: #6a7c96;
+  --motehalo-text-tertiary: #8ea0ba;
+  --motehalo-accent-text: #6caeff;
   --motehalo-accent-soft: rgba(59, 130, 246, 0.18);
   --motehalo-accent-soft-strong: rgba(59, 130, 246, 0.28);
   --motehalo-accent-ring: rgba(59, 130, 246, 0.42);
   --motehalo-success: #22c55e;
+  --motehalo-success-text: #4ade80;
   --motehalo-success-soft: rgba(34, 197, 94, 0.16);
   --motehalo-warning: #f59e0b;
+  --motehalo-warning-text: #fbbf24;
   --motehalo-warning-soft: rgba(245, 158, 11, 0.18);
   --motehalo-danger: #fb7185;
+  --motehalo-danger-text: #fda4af;
   --motehalo-danger-soft: rgba(251, 113, 133, 0.16);
   --motehalo-purple: #a78bfa;
+  --motehalo-purple-text: #c4b5fd;
   --motehalo-purple-soft: rgba(167, 139, 250, 0.18);
   --motehalo-shadow-card: 0 1px 2px rgba(0, 0, 0, 0.34), 0 6px 16px -6px rgba(0, 0, 0, 0.42), inset 0 1px 0 rgba(255, 255, 255, 0.045);
   --motehalo-shadow-card-hover: 0 4px 12px rgba(0, 0, 0, 0.42), 0 14px 28px -8px rgba(0, 0, 0, 0.52), inset 0 1px 0 rgba(255, 255, 255, 0.075);
@@ -124,7 +134,7 @@
   --color-surface-hover: 37 48 70;
   --color-ink: 241 245 249;
   --color-ink-muted: 159 176 200;
-  --color-ink-subtle: 106 124 150;
+  --color-ink-subtle: 142 160 186;
   --color-border: 38 50 72;
   --color-border-strong: 57 74 104;
   --color-accent: 59 130 246;
@@ -288,14 +298,14 @@ body,
 .motehalo-card-switch-group-active {
   border-color: color-mix(in srgb, var(--motehalo-accent) 28%, transparent);
   background-color: var(--motehalo-accent-soft);
-  color: var(--motehalo-accent);
+  color: var(--motehalo-accent-text);
   box-shadow: none;
 }
 .motehalo-account-card:hover .motehalo-card-switch-group:not(.motehalo-card-switch-group-active):not([data-disabled="true"]),
 .motehalo-account-row:hover .motehalo-card-switch-group:not(.motehalo-card-switch-group-active):not([data-disabled="true"]) {
   border-color: color-mix(in srgb, var(--motehalo-accent) 36%, transparent);
   background-color: var(--motehalo-accent-soft);
-  color: var(--motehalo-accent);
+  color: var(--motehalo-accent-text);
 }
 .motehalo-card-switch-main,
 .motehalo-card-switch-trigger {
@@ -679,12 +689,34 @@ input[type="range"] {
   color: var(--motehalo-text-secondary);
 }
 .motehalo-markdown a {
-  color: var(--motehalo-accent);
+  color: var(--motehalo-accent-text);
   text-decoration: underline;
   text-underline-offset: 2px;
 }
 .motehalo-markdown a:hover {
   color: var(--motehalo-accent-hover);
+}
+
+/* Sonner Toast 关闭钮内嵌右侧垂直居中，告别悬浮压在圆角外沿的圆点 */
+[data-sonner-toast][data-styled="true"].motehalo-sonner-toast {
+  padding-right: 36px;
+}
+[data-sonner-toast][data-styled="true"].motehalo-sonner-toast [data-close-button] {
+  left: auto;
+  right: 10px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 22px;
+  height: 22px;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--motehalo-text-tertiary);
+}
+[data-sonner-toast][data-styled="true"].motehalo-sonner-toast [data-close-button]:hover {
+  background: var(--motehalo-surface-hover);
+  color: var(--motehalo-text-primary);
+  border: none;
 }
 .motehalo-markdown hr {
   margin: 0.75em 0;

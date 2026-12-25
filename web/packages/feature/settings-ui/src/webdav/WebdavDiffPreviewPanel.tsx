@@ -47,13 +47,13 @@ export const WebdavDiffPreviewPanel: React.FC<WebdavDiffPreviewPanelProps> = ({ 
             <>
               <span
                 className="rounded-md px-2 py-0.5 text-[11px] font-semibold"
-                style={{ backgroundColor: "var(--motehalo-success-soft)", color: "var(--motehalo-success)" }}
+                style={{ backgroundColor: "var(--motehalo-success-soft)", color: "var(--motehalo-success-text)" }}
               >
                 {t("settings:webdav.diffTotalAdded", { count: diff.totalAdded })}
               </span>
               <span
                 className="rounded-md px-2 py-0.5 text-[11px] font-semibold"
-                style={{ backgroundColor: "var(--motehalo-accent-soft)", color: "var(--motehalo-accent)" }}
+                style={{ backgroundColor: "var(--motehalo-accent-soft)", color: "var(--motehalo-accent-text)" }}
               >
                 {t("settings:webdav.diffTotalUpdated", { count: diff.totalUpdated })}
               </span>
@@ -76,14 +76,14 @@ export const WebdavDiffPreviewPanel: React.FC<WebdavDiffPreviewPanelProps> = ({ 
             <>
               <span
                 className="rounded-md px-2 py-0.5 text-[11px] font-semibold"
-                style={{ backgroundColor: "var(--motehalo-accent-soft)", color: "var(--motehalo-accent)" }}
+                style={{ backgroundColor: "var(--motehalo-accent-soft)", color: "var(--motehalo-accent-text)" }}
               >
                 {t("settings:webdav.diffTotalWrite", { count: diff.totalAdded + diff.totalUpdated })}
               </span>
               {diff.totalRemoved > 0 && (
                 <span
                   className="rounded-md px-2 py-0.5 text-[11px] font-semibold"
-                  style={{ backgroundColor: "var(--motehalo-danger-soft)", color: "var(--motehalo-danger)" }}
+                  style={{ backgroundColor: "var(--motehalo-danger-soft)", color: "var(--motehalo-danger-text)" }}
                 >
                   {t("settings:webdav.diffTotalRemoved", { count: diff.totalRemoved })}
                 </span>

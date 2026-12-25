@@ -169,7 +169,7 @@ export const WebdavRestoreConfirmDialog: React.FC<WebdavRestoreConfirmDialogProp
             <div className="text-[11px]" style={{ color: "var(--motehalo-text-tertiary)" }}>
               {t("settings:webdav.dlgModules")}
             </div>
-            <div className="mt-0.5 font-semibold" style={{ color: "var(--motehalo-accent)" }}>
+            <div className="mt-0.5 font-semibold" style={{ color: "var(--motehalo-accent-text)" }}>
               {summaryText}
             </div>
           </div>
@@ -222,7 +222,7 @@ export const WebdavRestoreConfirmDialog: React.FC<WebdavRestoreConfirmDialogProp
                 <div>
                   <div
                     className="font-semibold"
-                    style={{ color: opt.danger ? "var(--motehalo-danger)" : "var(--motehalo-text-primary)" }}
+                    style={{ color: opt.danger ? "var(--motehalo-danger-text)" : "var(--motehalo-text-primary)" }}
                   >
                     {opt.title}
                   </div>
@@ -241,7 +241,7 @@ export const WebdavRestoreConfirmDialog: React.FC<WebdavRestoreConfirmDialogProp
             className="flex flex-wrap items-center justify-between gap-2 rounded-[10px] px-3.5 py-2.5 text-xs"
             style={{
               backgroundColor: "var(--motehalo-success-soft)",
-              color: "var(--motehalo-success)",
+              color: "var(--motehalo-success-text)",
             }}
           >
             <span className="inline-flex items-center gap-1.5 font-medium">
@@ -259,7 +259,7 @@ export const WebdavRestoreConfirmDialog: React.FC<WebdavRestoreConfirmDialogProp
         ) : (
           <div className="flex flex-col gap-2">
             <div className="flex items-center gap-1.5 text-xs font-semibold" style={{ color: "var(--motehalo-text-primary)" }}>
-              <KeyRound size={13} style={{ color: "var(--motehalo-accent)" }} />
+              <KeyRound size={13} style={{ color: "var(--motehalo-accent-text)" }} />
               <span>{t("settings:webdav.dlgEnterPassHeading")}</span>
             </div>
             <div className="flex flex-wrap items-center gap-2">

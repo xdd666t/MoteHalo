@@ -640,5 +640,49 @@ describe("PopoverPlatformHeader", () => {
     expect(setSpy).toHaveBeenCalledWith(AITraceKeys.aiTaskbarActivePlatform, "alpha");
     expect(flushSpy).toHaveBeenCalledWith({ keepalive: true });
     expect(call).toHaveBeenCalledWith("ai.setTaskbarPopoverPlatform", { platform: "alpha" });
+    expect(document.title).toBe("MoteHalo · 快捷切号");
+  });
+
+  it("renders unified zero-account card without misleading click-to-switch header and focuses main window", async () => {
+    const emptyOverview: OverviewSnapshot = {
+      ...MOCK_OVERVIEW,
+      totalAccounts: 0,
+      healthyAccounts: 0,
+      platforms: [
+        {
+          ...MOCK_OVERVIEW.platforms[0]!,
+          activeAccountId: "",
+          summary: { platform: "beta", total: 0, healthy: 0, abnormal: 0 },
+          accounts: [],
+        },
+      ],
+    };
+    const call = vi.fn(async (method: string) => (method === "ai.getOverview" ? emptyOverview : { ok: true }));
+    const backend = {
+      call,
+      subscribe: vi.fn(() => () => {}),
+      onStatusChange: vi.fn(() => () => {}),
+      getStatus: () => "connected",
+    } as unknown as BackendClient;
+    const traceManager = {
+      get: () => "",
+      set: vi.fn(),
+      flush: vi.fn(),
+      subscribe: () => () => {},
+    } as unknown as OperationTraceManager;
+
+    render(
+      <AppEnvironmentProvider value={{ backend, traceManager }}>
+        <TaskbarQuickSwitcherPopover />
+      </AppEnvironmentProvider>,
+    );
+
+    const zeroCard = await screen.findByTestId("popover-zero-account-card");
+    expect(zeroCard).toBeTruthy();
+    expect(screen.queryByText("点击账号立即切换")).toBeNull();
+    const hint = screen.getByText("前往主窗口导入或登录后，即可在此切号并查看余量。");
+    expect(hint.className).toContain("text-pretty");
+    fireEvent.click(screen.getByTestId("popover-open-main-add"));
+    expect(call).toHaveBeenCalledWith("ai.focusMainWindow", { platform: "beta" });
   });
 });

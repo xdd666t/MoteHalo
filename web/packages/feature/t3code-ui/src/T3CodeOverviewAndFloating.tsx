@@ -55,7 +55,7 @@ export const FloatingT3CodeBody: React.FC<{
             {maskIdentity(p.name || p.email || account.identity, privacyMode)}
           </span>
           {refreshing && (
-            <Loader2 size={12} className="shrink-0 animate-spin" style={{ color: "var(--motehalo-accent)" }} />
+            <Loader2 size={12} className="shrink-0 animate-spin" style={{ color: "var(--motehalo-accent-text)" }} />
           )}
         </div>
         <MoteHaloBadge tone={planBadgeTone(plan)}>{plan}</MoteHaloBadge>

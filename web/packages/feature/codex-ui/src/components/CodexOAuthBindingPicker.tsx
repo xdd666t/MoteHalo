@@ -150,7 +150,7 @@ export const CodexOAuthBindingRow: React.FC<CodexOAuthBindingRowProps> = ({
           title={statusDetail || (boundEmail && !privacyMode ? boundEmail : undefined)}
           style={{
             color: isWarning
-              ? "var(--motehalo-warning)"
+              ? "var(--motehalo-warning-text)"
               : boundEmail
                 ? "var(--motehalo-text-primary)"
                 : "var(--motehalo-text-tertiary)",
@@ -159,7 +159,7 @@ export const CodexOAuthBindingRow: React.FC<CodexOAuthBindingRowProps> = ({
           {displayEmail}
         </span>
         {isWarning && (
-          <AlertTriangle size={11} className="shrink-0" style={{ color: "var(--motehalo-warning)" }} />
+          <AlertTriangle size={11} className="shrink-0" style={{ color: "var(--motehalo-warning-text)" }} />
         )}
       </div>
 
@@ -171,7 +171,7 @@ export const CodexOAuthBindingRow: React.FC<CodexOAuthBindingRowProps> = ({
         className="motehalo-focus-ring inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-[7px] px-2 py-0.5 text-[10.5px] font-semibold transition-colors hover:brightness-95 disabled:opacity-55"
         style={{
           backgroundColor: "color-mix(in srgb, var(--motehalo-accent) 12%, var(--motehalo-surface))",
-          color: "var(--motehalo-accent)",
+          color: "var(--motehalo-accent-text)",
           border: "1px solid color-mix(in srgb, var(--motehalo-accent) 28%, transparent)",
         }}
       >
@@ -414,7 +414,7 @@ export const CodexOAuthBindingPicker: React.FC<CodexOAuthBindingPickerProps> = (
                     className="cursor-pointer rounded-[7px] px-2 py-1 text-[10.5px] font-medium transition-colors"
                     style={{
                       backgroundColor: active ? "var(--motehalo-accent-soft)" : "var(--motehalo-surface-subtle)",
-                      color: active ? "var(--motehalo-accent)" : "var(--motehalo-text-secondary)",
+                      color: active ? "var(--motehalo-accent-text)" : "var(--motehalo-text-secondary)",
                       border: active ? "1px solid var(--motehalo-accent-ring)" : "1px solid var(--motehalo-border)",
                     }}
                   >

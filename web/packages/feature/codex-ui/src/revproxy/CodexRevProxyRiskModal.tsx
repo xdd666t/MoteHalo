@@ -55,7 +55,7 @@ export const CodexRevProxyRiskModal: React.FC<CodexRevProxyRiskModalProps> = ({
           className="flex h-8 w-8 items-center justify-center rounded-[10px]"
           style={{
             backgroundColor: "color-mix(in srgb, var(--motehalo-danger) 14%, transparent)",
-            color: "var(--motehalo-danger)",
+            color: "var(--motehalo-danger-text)",
           }}
         >
           <ShieldAlert size={17} />
@@ -87,7 +87,7 @@ export const CodexRevProxyRiskModal: React.FC<CodexRevProxyRiskModalProps> = ({
             border: "1px solid color-mix(in srgb, var(--motehalo-danger) 30%, var(--motehalo-border))",
           }}
         >
-          <AlertTriangle size={16} className="mt-0.5 shrink-0" style={{ color: "var(--motehalo-danger)" }} />
+          <AlertTriangle size={16} className="mt-0.5 shrink-0" style={{ color: "var(--motehalo-danger-text)" }} />
           <div style={{ color: "var(--motehalo-text-primary)" }}>
             <div className="font-semibold">{t("codex:revproxy.risk.disclaimerTitle")}</div>
             <p className="mt-1" style={{ color: "var(--motehalo-text-secondary)" }}>

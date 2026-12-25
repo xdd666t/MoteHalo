@@ -80,7 +80,7 @@ export const NetRadarTabsCard: React.FC<NetRadarTabsCardProps> = ({
                 className="h-[22px] rounded-[6px] px-2 text-[10.5px] cursor-pointer transition-colors"
                 style={{
                   backgroundColor: active ? "var(--motehalo-surface)" : "transparent",
-                  color: active ? "var(--motehalo-accent)" : "var(--motehalo-text-secondary)",
+                  color: active ? "var(--motehalo-accent-text)" : "var(--motehalo-text-secondary)",
                   fontWeight: active ? 600 : 500,
                 }}
               >
@@ -123,7 +123,7 @@ export const NetRadarTabsCard: React.FC<NetRadarTabsCardProps> = ({
                   className="shrink-0 rounded-full px-1.5 py-[1px] font-mono text-[10px] font-semibold tabular-nums"
                   style={{
                     backgroundColor: "var(--motehalo-accent-soft)",
-                    color: "var(--motehalo-accent)",
+                    color: "var(--motehalo-accent-text)",
                   }}
                 >
                   {t("systools:popover.connsCount", { count: c.count })}
@@ -192,7 +192,7 @@ export const NetRadarTabsCard: React.FC<NetRadarTabsCardProps> = ({
                         style={{
                           backgroundColor: "var(--motehalo-surface)",
                           border: "1px solid var(--motehalo-border)",
-                          color: "var(--motehalo-accent)",
+                          color: "var(--motehalo-accent-text)",
                         }}
                       >
                         :{p.port}

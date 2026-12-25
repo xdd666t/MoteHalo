@@ -6,6 +6,7 @@ import {
   Plus,
   RefreshCw,
   Save,
+  Shield,
   ShieldAlert,
   Trash2,
   Zap,
@@ -40,6 +41,7 @@ interface PortEntry {
   pid: number;
   processName: string;
   memoryKb?: number;
+  protected?: boolean;
 }
 
 interface HostsProfile {
@@ -141,9 +143,18 @@ export const PortsPanel: React.FC = () => {
 
   return (
     <div className="flex h-full min-h-0 min-w-0 flex-col gap-2.5 p-3.5 sm:p-4">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex min-w-0 flex-wrap items-center gap-2">
-          <MoteHaloSearchInput value={query} onChange={setQuery} placeholder={t("systools:panels.portsSearchPlaceholder")} className="w-[180px] shrink-0 sm:w-[210px]" />
+      <div className="flex flex-wrap items-center gap-2" data-testid="ports-toolbar">
+        <MoteHaloSearchInput value={query} onChange={setQuery} placeholder={t("systools:panels.portsSearchPlaceholder")} className="order-1 h-8 min-w-[160px] flex-1 max-w-[260px]" />
+        <div className="order-2 ml-auto flex h-8 shrink-0 items-center gap-2 text-xs xl:order-3">
+          <label className="flex h-8 shrink-0 items-center gap-1.5 whitespace-nowrap leading-none">
+            <span style={{ color: "var(--motehalo-text-secondary)" }}>{t("systools:panels.autoRefreshPorts")}</span>
+            <MoteHaloSwitch checked={autoRefresh} onChange={setAutoRefresh} ariaLabel={t("systools:panels.autoRefreshAria")} />
+          </label>
+          <MoteHaloIconButton title={t("systools:panels.refreshNow")} disabled={loading} onClick={() => void loadPorts()}>
+            <RefreshCw size={14} className={loading ? "animate-spin" : ""} />
+          </MoteHaloIconButton>
+        </div>
+        <div className="order-3 flex w-full flex-wrap items-center gap-2 xl:order-2 xl:w-auto">
           <MoteHaloFilterPills
             value={proto}
             onChange={setProto}
@@ -153,16 +164,7 @@ export const PortsPanel: React.FC = () => {
               { id: "UDP", label: "UDP" },
             ]}
           />
-          <MoteHaloBadge tone="neutral" className="shrink-0 whitespace-nowrap">{t("systools:panels.portsCount", { count: filtered.length })}</MoteHaloBadge>
-        </div>
-        <div className="flex shrink-0 items-center gap-2 text-xs">
-          <label className="flex shrink-0 items-center gap-1.5 whitespace-nowrap">
-            <span style={{ color: "var(--motehalo-text-secondary)" }}>{t("systools:panels.autoRefreshPorts")}</span>
-            <MoteHaloSwitch checked={autoRefresh} onChange={setAutoRefresh} ariaLabel={t("systools:panels.autoRefreshAria")} />
-          </label>
-          <MoteHaloIconButton title={t("systools:panels.refreshNow")} disabled={loading} onClick={() => void loadPorts()}>
-            <RefreshCw size={14} className={loading ? "animate-spin" : ""} />
-          </MoteHaloIconButton>
+          <MoteHaloBadge tone="neutral" className="inline-flex h-6 shrink-0 items-center whitespace-nowrap">{t("systools:panels.portsCount", { count: filtered.length })}</MoteHaloBadge>
         </div>
       </div>
 
@@ -170,7 +172,7 @@ export const PortsPanel: React.FC = () => {
         <div
           data-testid="ports-error-banner"
           className="flex items-center justify-between gap-2 rounded-[10px] px-3 py-2 text-xs"
-          style={{ backgroundColor: "var(--motehalo-danger-soft)", color: "var(--motehalo-danger)" }}
+          style={{ backgroundColor: "var(--motehalo-danger-soft)", color: "var(--motehalo-danger-text)" }}
         >
           <span className="min-w-0 truncate" title={errorMessage}>{t("systools:panels.portsLoadErrorTitle")}: {errorMessage}</span>
           <MoteHaloButton size="sm" variant="secondary" className="h-6 shrink-0 px-2 text-[11px]" onClick={() => void loadPorts()}>
@@ -183,13 +185,13 @@ export const PortsPanel: React.FC = () => {
         <table className="w-full text-left text-xs">
           <thead className="sticky top-0 z-10" style={{ backgroundColor: "var(--motehalo-surface-subtle)", borderBottom: "1px solid var(--motehalo-border)", color: "var(--motehalo-text-tertiary)" }}>
             <tr>
-              <th className="whitespace-nowrap px-2.5 py-2.5 sm:px-3.5">{t("systools:panels.colProtocol")}</th>
-              <th className="whitespace-nowrap px-2 py-2.5 sm:px-3">{t("systools:panels.colPort")}</th>
-              <th className="hidden whitespace-nowrap px-3 py-2.5 lg:table-cell">{t("systools:panels.colAddr")}</th>
-              <th className="whitespace-nowrap px-2 py-2.5 sm:px-3">{t("systools:panels.colProc")}</th>
-              <th className="hidden whitespace-nowrap px-2 py-2.5 sm:px-3 lg:table-cell">PID</th>
-              <th className="hidden whitespace-nowrap px-3 py-2.5 text-right lg:table-cell">{t("systools:panels.colMem")}</th>
-              <th className="sticky right-0 whitespace-nowrap px-2.5 py-2.5 text-right sm:px-3.5" style={{ backgroundColor: "var(--motehalo-surface-subtle)" }}>{t("systools:panels.colAction")}</th>
+              <th className="whitespace-nowrap px-2.5 py-2.5 xl:px-3.5">{t("systools:panels.colProtocol")}</th>
+              <th className="whitespace-nowrap px-2 py-2.5 xl:px-3">{t("systools:panels.colPort")}</th>
+              <th className="hidden max-w-[130px] truncate whitespace-nowrap px-2 py-2.5 md:table-cell xl:max-w-[180px] xl:px-3">{t("systools:panels.colAddr")}</th>
+              <th className="max-w-[120px] truncate whitespace-nowrap px-2 py-2.5 xl:max-w-[180px] xl:px-3">{t("systools:panels.colProc")}</th>
+              <th className="hidden whitespace-nowrap px-2 py-2.5 md:table-cell xl:px-3">PID</th>
+              <th className="hidden whitespace-nowrap px-2 py-2.5 text-right md:table-cell xl:px-3">{t("systools:panels.colMem")}</th>
+              <th className="sticky right-0 whitespace-nowrap px-2.5 py-2.5 text-right xl:px-3.5" style={{ backgroundColor: "var(--motehalo-surface-subtle)" }}>{t("systools:panels.colAction")}</th>
             </tr>
           </thead>
           <tbody>
@@ -207,8 +209,8 @@ export const PortsPanel: React.FC = () => {
                     className="mx-auto flex max-w-[400px] flex-col items-center gap-2.5 rounded-[12px] p-5 text-center"
                     style={{ backgroundColor: "var(--motehalo-danger-soft)", border: "1px solid color-mix(in srgb, var(--motehalo-danger) 28%, transparent)" }}
                   >
-                    <AlertTriangle size={20} style={{ color: "var(--motehalo-danger)" }} />
-                    <div className="text-xs font-semibold" style={{ color: "var(--motehalo-danger)" }}>
+                    <AlertTriangle size={20} style={{ color: "var(--motehalo-danger-text)" }} />
+                    <div className="text-xs font-semibold" style={{ color: "var(--motehalo-danger-text)" }}>
                       {t("systools:panels.portsLoadErrorTitle")}
                     </div>
                     <div className="break-words text-[11.5px]" style={{ color: "var(--motehalo-text-secondary)" }}>
@@ -234,30 +236,47 @@ export const PortsPanel: React.FC = () => {
               </tr>
             ) : (
               <>
-                {filtered.slice(0, 200).map((e, idx) => (
+                {filtered.slice(0, 200).map((e, idx) => {
+                  const isProtected = Boolean(e.protected) || e.pid <= 4;
+                  return (
                   <tr key={`${e.protocol}-${e.localAddr}-${e.pid}-${idx}`} className="group hover:bg-[var(--motehalo-surface-subtle)]" style={{ borderBottom: "1px solid var(--motehalo-border)" }}>
-                    <td className="whitespace-nowrap px-2.5 py-2 sm:px-3.5"><MoteHaloBadge tone={e.protocol === "TCP" ? "accent" : "neutral"}>{e.protocol}</MoteHaloBadge></td>
-                    <td className="whitespace-nowrap px-2 py-2 font-mono font-bold tabular-nums sm:px-3">{e.port}</td>
-                    <td className="hidden whitespace-nowrap px-3 py-2 font-mono lg:table-cell" style={{ color: "var(--motehalo-text-secondary)" }}>{e.localAddr}</td>
-                    <td className="max-w-[130px] truncate px-2 py-2 font-medium sm:max-w-[140px] sm:px-3 lg:max-w-[240px]" title={e.processName || "-"}>{e.processName || "-"}</td>
-                    <td className="hidden whitespace-nowrap px-2 py-2 font-mono tabular-nums sm:px-3 lg:table-cell" style={{ color: "var(--motehalo-text-secondary)" }}>{e.pid}</td>
-                    <td className="hidden whitespace-nowrap px-3 py-2 text-right font-mono tabular-nums lg:table-cell" style={{ color: "var(--motehalo-text-tertiary)" }}>
+                    <td className="whitespace-nowrap px-2.5 py-2 xl:px-3.5"><MoteHaloBadge tone={e.protocol === "TCP" ? "accent" : "neutral"}>{e.protocol}</MoteHaloBadge></td>
+                    <td className="whitespace-nowrap px-2 py-2 font-mono font-bold tabular-nums xl:px-3">{e.port}</td>
+                    <td className="hidden max-w-[130px] truncate px-2 py-2 font-mono md:table-cell xl:max-w-[180px] xl:px-3" style={{ color: "var(--motehalo-text-secondary)" }} title={e.localAddr}>
+                      <span className="block max-w-[130px] truncate xl:max-w-[180px]">{e.localAddr}</span>
+                    </td>
+                    <td className="max-w-[120px] truncate px-2 py-2 font-medium xl:max-w-[180px] xl:px-3" title={e.processName || "-"}>
+                      <span className="block max-w-[120px] truncate xl:max-w-[180px]">{e.processName || "-"}</span>
+                    </td>
+                    <td className="hidden whitespace-nowrap px-2 py-2 font-mono tabular-nums md:table-cell xl:px-3" style={{ color: "var(--motehalo-text-secondary)" }}>{e.pid}</td>
+                    <td className="hidden whitespace-nowrap px-2 py-2 text-right font-mono tabular-nums md:table-cell xl:px-3" style={{ color: "var(--motehalo-text-tertiary)" }}>
                       {e.memoryKb ? `${(e.memoryKb / 1024).toFixed(1)} MB` : "-"}
                     </td>
-                    <td className="sticky right-0 whitespace-nowrap px-2.5 py-2 text-right group-hover:bg-[var(--motehalo-surface-subtle)] sm:px-3.5" style={{ backgroundColor: "var(--motehalo-surface)" }}>
-                      {e.pid > 4 && (
+                    <td className="sticky right-0 whitespace-nowrap px-2.5 py-2 text-right group-hover:bg-[var(--motehalo-surface-subtle)] xl:px-3.5" style={{ backgroundColor: "var(--motehalo-surface)" }}>
+                      {isProtected ? (
+                        <span
+                          data-testid={`port-protected-${e.pid}`}
+                          title={t("systools:popover.protectedProc")}
+                          className="inline-flex items-center gap-1 rounded-[7px] px-2 py-1 text-[11px] font-medium whitespace-nowrap"
+                          style={{ backgroundColor: "var(--motehalo-surface-subtle)", color: "var(--motehalo-text-secondary)", border: "1px solid var(--motehalo-border)" }}
+                        >
+                          <Shield size={11} className="shrink-0" />
+                          <span>{t("systools:panels.systemProtected")}</span>
+                        </span>
+                      ) : (
                         <button
                           type="button"
                           onClick={() => setKillTarget(e)}
                           className="rounded-[7px] px-2.5 py-1 text-[11px] font-semibold cursor-pointer"
-                          style={{ backgroundColor: "var(--motehalo-danger-soft)", color: "var(--motehalo-danger)" }}
+                          style={{ backgroundColor: "var(--motehalo-danger-soft)", color: "var(--motehalo-danger-text)" }}
                         >
                           {t("systools:panels.kill")}
                         </button>
                       )}
                     </td>
                   </tr>
-                ))}
+                  );
+                })}
                 {filtered.length > 200 && (
                   <tr>
                     <td colSpan={7} className="px-4 py-2.5 text-center text-[11px]" style={{ color: "var(--motehalo-text-tertiary)" }}>

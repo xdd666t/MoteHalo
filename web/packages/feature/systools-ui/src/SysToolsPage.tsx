@@ -31,21 +31,21 @@ const normalizeTool = (raw: string): SysToolsItemId =>
 
 const TOOL_GROUPS: readonly {
   readonly titleKey: string;
-  readonly items: readonly { id: SysToolsItemId; labelKey: string; icon: React.ReactNode }[];
+  readonly items: readonly { id: SysToolsItemId; labelKey: string; mobileLabelKey?: string; icon: React.ReactNode }[];
 }[] = [
   {
     titleKey: "systools:page.groupDesktop",
     items: [
       { id: "taskbar-monitor", labelKey: "systools:page.navTaskbar", icon: <TaskbarMonitorIcon size={15} /> },
-      { id: "file-unlocker", labelKey: "systools:page.navUnlocker", icon: <FileUnlockerIcon size={15} /> },
+      { id: "file-unlocker", labelKey: "systools:page.navUnlocker", mobileLabelKey: "systools:page.navUnlockerMobile", icon: <FileUnlockerIcon size={15} /> },
     ],
   },
   {
     titleKey: "systools:page.groupOps",
     items: [
-      { id: "ports", labelKey: "systools:page.navPorts", icon: <PortsRadarIcon size={15} /> },
-      { id: "hosts", labelKey: "systools:page.navHosts", icon: <HostsRouteIcon size={15} /> },
-      { id: "env", labelKey: "systools:page.navEnv", icon: <EnvPathIcon size={15} /> },
+      { id: "ports", labelKey: "systools:page.navPorts", mobileLabelKey: "systools:page.navPortsMobile", icon: <PortsRadarIcon size={15} /> },
+      { id: "hosts", labelKey: "systools:page.navHosts", mobileLabelKey: "systools:page.navHostsMobile", icon: <HostsRouteIcon size={15} /> },
+      { id: "env", labelKey: "systools:page.navEnv", mobileLabelKey: "systools:page.navEnvMobile", icon: <EnvPathIcon size={15} /> },
     ],
   },
 ];
@@ -83,6 +83,9 @@ export const SysToolsPage: React.FC = () => {
         .map((item) => ({
           ...item,
           label: item.id === "taskbar-monitor" ? monitorLabel : t(item.labelKey),
+          mobileLabel: item.id === "taskbar-monitor"
+            ? monitorLabel
+            : t(item.mobileLabelKey ?? item.labelKey),
         })),
     })).filter((group) => group.items.length > 0);
   }, [hostOS, supportsFileUnlocker, locale]);
@@ -137,6 +140,26 @@ export const SysToolsPage: React.FC = () => {
           </span>
         </>
       }
+      mobileNav={visibleGroups.flatMap((group) => group.items).map((item) => {
+        const active = tool === item.id;
+        return (
+          <button
+            key={item.id}
+            type="button"
+            data-testid={`systools-mobile-item-${item.id}`}
+            title={item.label}
+            onClick={() => setTool(item.id)}
+            className="motehalo-focus-ring inline-flex h-7 shrink-0 items-center gap-1 rounded-[8px] px-2 text-[11.5px] font-medium whitespace-nowrap cursor-pointer transition-colors"
+            style={{
+              backgroundColor: active ? "var(--motehalo-accent-soft)" : "transparent",
+              color: active ? "var(--motehalo-accent-text)" : "var(--motehalo-text-secondary)",
+            }}
+          >
+            <span className="shrink-0">{item.icon}</span>
+            <span>{item.mobileLabel}</span>
+          </button>
+        );
+      })}
       sidebar={
         <div className="flex flex-col gap-3.5 p-2.5">
           {visibleGroups.map((group) => (
@@ -158,7 +181,7 @@ export const SysToolsPage: React.FC = () => {
                     className="motehalo-focus-ring flex h-8 items-center gap-2 rounded-[9px] px-2.5 text-xs font-medium cursor-pointer transition-colors"
                     style={{
                       backgroundColor: active ? "var(--motehalo-accent-soft)" : "transparent",
-                      color: active ? "var(--motehalo-accent)" : "var(--motehalo-text-secondary)",
+                      color: active ? "var(--motehalo-accent-text)" : "var(--motehalo-text-secondary)",
                     }}
                   >
                     <span className="shrink-0">{item.icon}</span>

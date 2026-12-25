@@ -1144,4 +1144,251 @@ describe("@motehalo/feature-codex-ui", () => {
     expect(screen.queryByText("5h")).toBeNull();
     expect(screen.queryByText("7d")).toBeNull();
   });
+
+  it("renders inline alert summary with warning tone for 429 cooldown and danger tone for MDM restriction, and sans countdown font", () => {
+    const nowMs = Date.parse("2026-12-20T00:00:00Z");
+    const baseAccount = {
+      id: "rate-429",
+      platform: "codex",
+      identity: "rate@example.com",
+      priority: 0,
+      requiresReauth: false,
+      hasCredentials: true,
+      quotaError: "HTTP 429 rate limit cooldown (retry in 15m)",
+      createdAt: nowMs,
+      lastUsedAt: nowMs,
+      lastRefreshedAt: nowMs,
+      projection: {
+        id: "rate-429",
+        platform: "codex",
+        title: "rate@example.com",
+        planLabel: "PRO",
+        tierKey: "PRO",
+        health: "abnormal" as const,
+        score: 0,
+        primaryMetric: "5h 40%",
+        searchHaystack: "rate@example.com",
+        canRefresh: true,
+        canSwitch: true,
+        canCheckin: false,
+        eligibleForAuto: false,
+      },
+      payload: { authMode: "oauth" as const, planType: "pro" },
+      quota: {
+        hourlyPresent: true,
+        hourlyPercentage: 40,
+        hourlyResetAt: nowMs + 2 * 3_600_000,
+        weeklyPresent: false,
+        weeklyPercentage: 0,
+        updatedAt: nowMs,
+      },
+    };
+    const { rerender } = render(
+      <CodexAccountCard
+        ctx={{
+          account: baseAccount,
+          descriptor: {
+            id: "codex",
+            displayName: "Codex",
+            shortName: "Codex",
+            microCode: "CX",
+            brandColorLight: "#000",
+            brandColorDark: "#fff",
+            glyphKind: "codex",
+            subtitle: "",
+            order: 1,
+            defaultPinned: true,
+            supportsOAuth: true,
+            supportsCheckin: false,
+            supportsUsage: false,
+            supportsLive: false,
+            supportsMulti: false,
+            supportsWakeup: false,
+          },
+          nowMs,
+          isActive: true,
+          isSelected: false,
+          isRecommended: false,
+          isBusy: false,
+          privacyMode: false,
+          onToggleSelect: vi.fn(),
+          onSwitch: vi.fn(),
+          onRefresh: vi.fn(),
+          onDelete: vi.fn(),
+          onOpenDetail: vi.fn(),
+          onOpenMeta: vi.fn(),
+          onOpenLaunch: vi.fn(),
+        }}
+      />,
+    );
+
+    const warnIcon = screen.getByTestId("codex-error-icon-rate-429");
+    expect(warnIcon.getAttribute("data-tone")).toBe("warning");
+    const warnBanner = screen.getByTestId("codex-alert-banner-rate-429");
+    expect(warnBanner.getAttribute("data-tone")).toBe("warning");
+    expect(warnBanner.textContent).toContain("429");
+
+    // 激活态卡片主按钮与表格视图统一为「重写」
+    const activeCard = screen.getByTestId("codex-card-rate-429");
+    expect(activeCard.querySelector("button.motehalo-card-switch-main")?.textContent).toContain("重写");
+
+    // 中文重置倒计时必须使用 sans + tabular-nums，禁止 font-mono 导致笔画发糊
+    const countdownEl = screen.getByText(/后重置/).parentElement!;
+    expect(countdownEl.className).toContain("font-sans");
+    expect(countdownEl.className).toContain("tabular-nums");
+    expect(countdownEl.className).not.toContain("font-mono");
+
+    rerender(
+      <CodexAccountCard
+        ctx={{
+          account: {
+            ...baseAccount,
+            id: "mdm-blocked",
+            quotaError: undefined,
+            payload: { authMode: "oauth" as const, planType: "enterprise", deviceRestricted: true, deviceRestrictedReason: "MDM 设备策略受限" },
+          },
+          descriptor: {
+            id: "codex",
+            displayName: "Codex",
+            shortName: "Codex",
+            microCode: "CX",
+            brandColorLight: "#000",
+            brandColorDark: "#fff",
+            glyphKind: "codex",
+            subtitle: "",
+            order: 1,
+            defaultPinned: true,
+            supportsOAuth: true,
+            supportsCheckin: false,
+            supportsUsage: false,
+            supportsLive: false,
+            supportsMulti: false,
+            supportsWakeup: false,
+          },
+          nowMs,
+          isActive: false,
+          isSelected: false,
+          isRecommended: false,
+          isBusy: false,
+          privacyMode: false,
+          onToggleSelect: vi.fn(),
+          onSwitch: vi.fn(),
+          onRefresh: vi.fn(),
+          onDelete: vi.fn(),
+          onOpenDetail: vi.fn(),
+          onOpenMeta: vi.fn(),
+          onOpenLaunch: vi.fn(),
+        }}
+      />,
+    );
+    expect(screen.getByTestId("codex-error-icon-mdm-blocked").getAttribute("data-tone")).toBe("danger");
+    expect(screen.getByTestId("codex-alert-banner-mdm-blocked").getAttribute("data-tone")).toBe("danger");
+    expect(screen.getByTestId("codex-alert-banner-mdm-blocked").textContent).toContain("MDM 设备策略受限");
+
+    // 紧凑与表格视图与卡片复用同一错误分级与 MDM 设备受限告警
+    const rate429Acc = {
+      ...baseAccount,
+      id: "rate-429-row",
+      quotaError: "HTTP 429 cooldown",
+    };
+    const compact429 = codexAIPlugin.toCompactItem?.(rate429Acc, { isActive: false, privacyMode: false, nowMs, refreshing: false });
+    const row429 = codexAIPlugin.toTableRow?.(rate429Acc, { isActive: false, privacyMode: false, nowMs, refreshing: false });
+    expect(compact429?.warningTone).toBe("warning");
+    expect(row429?.warningTone).toBe("warning");
+
+    const mdmAcc = {
+      ...baseAccount,
+      id: "mdm-row",
+      quotaError: undefined,
+      payload: { authMode: "oauth" as const, planType: "enterprise", deviceRestricted: true, deviceRestrictedReason: "MDM 设备策略受限" },
+    };
+    const compactMdm = codexAIPlugin.toCompactItem?.(mdmAcc, { isActive: false, privacyMode: false, nowMs, refreshing: false });
+    const rowMdm = codexAIPlugin.toTableRow?.(mdmAcc, { isActive: false, privacyMode: false, nowMs, refreshing: false });
+    expect(compactMdm?.warning).toBe("MDM 设备策略受限");
+    expect(compactMdm?.warningTone).toBe("danger");
+    expect(rowMdm?.statusWarn).toBe("MDM 设备策略受限");
+    expect(rowMdm?.warningTone).toBe("danger");
+  });
+
+  it("uses high-contrast warning-text and danger-text tokens for CodexWindowTile percentage labels", () => {
+    const nowMs = Date.parse("2026-12-07T06:00:00Z");
+    const baseAccount = {
+      id: "pct-contrast",
+      platform: "codex" as const,
+      identity: "pct@example.com",
+      displayName: "pct@example.com",
+      status: "active" as const,
+      priority: 0,
+      requiresReauth: false,
+      hasCredentials: true,
+      payload: { authMode: "oauth" as const, planType: "plus" },
+      quota: {
+        hourlyPresent: true,
+        hourlyPercentage: 25,
+        hourlyResetTime: nowMs + 3_600_000,
+        weeklyPresent: true,
+        weeklyPercentage: 5,
+        weeklyResetTime: nowMs + 86_400_000,
+        updatedAt: nowMs,
+      },
+      projection: {
+        id: "pct-contrast",
+        platform: "codex",
+        title: "pct@example.com",
+        planLabel: "PLUS",
+        tierKey: "PLUS",
+        health: "healthy" as const,
+        score: 25,
+        primaryMetric: "5h 25%",
+        searchHaystack: "pct@example.com",
+        canRefresh: true,
+        canSwitch: true,
+        canCheckin: false,
+        eligibleForAuto: true,
+      },
+      createdAt: nowMs,
+      lastUsedAt: nowMs,
+      lastRefreshedAt: nowMs,
+    };
+    render(
+      <CodexAccountCard
+        ctx={{
+          account: baseAccount,
+          descriptor: {
+            id: "codex",
+            displayName: "Codex",
+            shortName: "Codex",
+            microCode: "CX",
+            brandColorLight: "#000",
+            brandColorDark: "#fff",
+            glyphKind: "codex",
+            subtitle: "",
+            order: 1,
+            defaultPinned: true,
+            supportsOAuth: true,
+            supportsCheckin: false,
+            supportsUsage: false,
+            supportsLive: false,
+            supportsMulti: false,
+            supportsWakeup: false,
+          },
+          nowMs,
+          isActive: false,
+          isSelected: false,
+          isRecommended: false,
+          isBusy: false,
+          privacyMode: false,
+          onToggleSelect: vi.fn(),
+          onSwitch: vi.fn(),
+          onRefresh: vi.fn(),
+          onDelete: vi.fn(),
+          onOpenDetail: vi.fn(),
+          onOpenMeta: vi.fn(),
+          onOpenLaunch: vi.fn(),
+        }}
+      />,
+    );
+    expect(screen.getByText("25%").style.color).toBe("var(--motehalo-warning-text)");
+    expect(screen.getByText("5%").style.color).toBe("var(--motehalo-danger-text)");
+  });
 });

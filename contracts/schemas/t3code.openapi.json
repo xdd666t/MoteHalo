@@ -147,7 +147,7 @@
           }
         },
         "x-req-ts": "{ instanceId?: string; rangeDays?: number; cacheOnly?: boolean }",
-        "x-resp-ts": "{ instanceId: string; stateDir: string; t3Running: boolean; liveConnected: boolean; fromCache: boolean; rangeDays: number; fetchedAt?: number; summary?: { source?: string; providerCount?: number; totalModels?: number; providers?: Array\u003c{ instanceId?: string; driver?: string; displayName?: string; status?: string; modelCount?: number; checkedAt?: string; usageLimits?: unknown }\u003e }; error?: string }"
+        "x-resp-ts": "{ instanceId: string; stateDir: string; t3Running: boolean; liveConnected: boolean; fromCache: boolean; rangeDays: number; fetchedAt?: number; summary?: { source?: string; providerCount?: number; totalModels?: number; providers?: Array\u003c{ instanceId?: string; driver?: string; displayName?: string; status?: string; modelCount?: number; checkedAt?: string; usageLimits?: unknown }\u003e }; error?: string; errorCode?: string }"
       }
     }
   }
