@@ -168,39 +168,46 @@ export const AccountCardHeader: React.FC<AccountCardHeaderProps> = ({
           </div>
         </div>
 
-        <div className="mt-1 flex flex-col gap-1">
-          <div
-            className="min-w-0 truncate text-[11px] leading-4"
-            title={subtitle}
-            style={{ color: "var(--motehalo-text-tertiary)" }}
-          >
-            {subtitle}
+        {(subtitle || hasTags) && (
+          <div className="mt-1 flex items-start justify-between gap-2">
+            {subtitle ? (
+              <div
+                className="min-w-[64px] flex-1 truncate text-[11px] leading-4"
+                title={subtitle}
+                style={{ color: "var(--motehalo-text-tertiary)" }}
+              >
+                {subtitle}
+              </div>
+            ) : null}
+            {hasTags && (
+              <div
+                className="ml-auto flex min-w-0 flex-wrap items-center justify-end gap-1"
+                data-testid="account-card-tags"
+              >
+                {subtitleRight}
+                {groupName && (
+                  <span
+                    title={groupName}
+                    className="max-w-[140px] shrink truncate whitespace-nowrap rounded-md px-1.5 py-0.5 text-[10px] leading-3 font-semibold"
+                    style={{ backgroundColor: "var(--motehalo-accent-soft)", color: "var(--motehalo-accent-text)" }}
+                  >
+                    {groupName}
+                  </span>
+                )}
+                {(tags ?? []).map((t) => (
+                  <span
+                    key={t}
+                    title={`#${t}`}
+                    className="max-w-[120px] shrink truncate whitespace-nowrap rounded-md px-1.5 py-0.5 text-[10px] leading-3 font-medium"
+                    style={{ backgroundColor: "var(--motehalo-surface-subtle)", color: "var(--motehalo-text-secondary)" }}
+                  >
+                    #{t}
+                  </span>
+                ))}
+              </div>
+            )}
           </div>
-          {hasTags && (
-            <div className="flex min-w-0 flex-wrap items-center justify-start gap-1" data-testid="account-card-tags">
-              {subtitleRight}
-              {groupName && (
-                <span
-                  title={groupName}
-                  className="max-w-[140px] shrink truncate whitespace-nowrap rounded-md px-1.5 py-0.5 text-[10px] leading-3 font-semibold"
-                  style={{ backgroundColor: "var(--motehalo-accent-soft)", color: "var(--motehalo-accent-text)" }}
-                >
-                  {groupName}
-                </span>
-              )}
-              {(tags ?? []).map((t) => (
-                <span
-                  key={t}
-                  title={`#${t}`}
-                  className="max-w-[120px] shrink truncate whitespace-nowrap rounded-md px-1.5 py-0.5 text-[10px] leading-3 font-medium"
-                  style={{ backgroundColor: "var(--motehalo-surface-subtle)", color: "var(--motehalo-text-secondary)" }}
-                >
-                  #{t}
-                </span>
-              ))}
-            </div>
-          )}
-        </div>
+        )}
       </div>
     </div>
   );

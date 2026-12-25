@@ -318,15 +318,16 @@ describe("AccountDetailDialog refactored 4-tab fixed modal", () => {
     expect(banner.classList.contains("cursor-help")).toBe(false);
   });
 
-  it("clamps and truncates overly long group badge inside AccountCardHeader", () => {
+  it("places group and tag badges on the right of the subtitle row and clamps overly long group names", () => {
     const longGroup = "这是一个非常非常长用来验证折行截断的账号分组名称示例";
-    render(
+    const { rerender } = render(
       <AccountCardHeader
         platform="demo"
         title="demo@example.com"
         subtitle="Demo Platform"
         copyLabel="复制"
         groupName={longGroup}
+        tags={["付费"]}
         badges={null}
         onCopyIdentity={vi.fn()}
       />,
@@ -336,11 +337,42 @@ describe("AccountDetailDialog refactored 4-tab fixed modal", () => {
     expect(badge.className).toContain("truncate");
 
     const tagsRow = screen.getByTestId("account-card-tags");
-    expect(tagsRow.className).toContain("justify-start");
+    expect(tagsRow.className).toContain("justify-end");
     expect(tagsRow.className).toContain("flex-wrap");
-    expect(tagsRow.parentElement?.className).toContain("flex-col");
+    expect(tagsRow.className).toContain("ml-auto");
+    expect(tagsRow.parentElement?.className).toContain("justify-between");
+    expect(tagsRow.parentElement?.className).not.toContain("flex-col");
     const subtitleEl = screen.getByTitle("Demo Platform");
     expect(subtitleEl.parentElement).toBe(tagsRow.parentElement);
+    expect(screen.getByTitle("#付费")).toBeTruthy();
+
+    rerender(
+      <AccountCardHeader
+        platform="demo"
+        title="empty-sub@example.com"
+        subtitle=""
+        copyLabel="复制"
+        tags={["付费"]}
+        badges={null}
+        onCopyIdentity={vi.fn()}
+      />,
+    );
+    const emptySubTagsRow = screen.getByTestId("account-card-tags");
+    expect(emptySubTagsRow.parentElement?.children.length).toBe(1);
+    expect(emptySubTagsRow.className).toContain("ml-auto");
+    expect(emptySubTagsRow.className).toContain("justify-end");
+
+    rerender(
+      <AccountCardHeader
+        platform="demo"
+        title="minimal@example.com"
+        subtitle=""
+        copyLabel="复制"
+        badges={null}
+        onCopyIdentity={vi.fn()}
+      />,
+    );
+    expect(screen.queryByTestId("account-card-tags")).toBeNull();
   });
 
   it("renders high-contrast semantic warning/danger tokens on error icon and alert banner", () => {
