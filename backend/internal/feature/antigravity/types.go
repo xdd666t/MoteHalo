@@ -251,7 +251,7 @@ func applyAccountBucketProjection(proj *spi.AccountProjection, q *Quota, nowMs i
 			eb := effList[i]
 			proj.QuotaChips = append(proj.QuotaChips, spi.QuotaChip{
 				Key: eb.Bucket.Key, Label: eb.Bucket.Label, Percentage: eb.Percentage,
-				ValueText: fmt.Sprintf("%d%%", eb.Percentage), ResetAtMs: eb.Bucket.ResetAt, Tone: toneForPct(eb.Percentage), Live: eb.Bucket.Live,
+				ValueText: fmt.Sprintf("%d%%", eb.Percentage), ResetAtMs: effectiveBucketResetAt(eb.Bucket, nowMs), Tone: toneForPct(eb.Percentage), Live: eb.Bucket.Live,
 			})
 		}
 	}
@@ -276,20 +276,34 @@ func applyAccountBucketProjection(proj *spi.AccountProjection, q *Quota, nowMs i
 	applyEarliestResetHint(proj, effList, q.Buckets, nowMs)
 }
 
+func effectiveBucketResetAt(b QuotaBucket, nowMs int64) int64 {
+	if b.Live != nil {
+		if b.Live.EstimatedResetAtMs > nowMs {
+			return b.Live.EstimatedResetAtMs
+		}
+		if b.Live.ResetUnstarted {
+			return 0
+		}
+	}
+	return b.ResetAt
+}
+
 func applyEarliestResetHint(proj *spi.AccountProjection, effList []effectiveAGBucket, allBuckets []QuotaBucket, nowMs int64) {
 	for _, eb := range effList {
-		if eb.Bucket.ResetAt > nowMs && (proj.ResetAtMs == 0 || eb.Bucket.ResetAt < proj.ResetAtMs) {
-			proj.ResetAtMs = eb.Bucket.ResetAt
-			proj.ResetHint = hostenv.FormatShortResetDuration(eb.Bucket.ResetAt - nowMs)
+		rst := effectiveBucketResetAt(eb.Bucket, nowMs)
+		if rst > nowMs && (proj.ResetAtMs == 0 || rst < proj.ResetAtMs) {
+			proj.ResetAtMs = rst
+			proj.ResetHint = hostenv.FormatShortResetDuration(rst - nowMs)
 		}
 	}
 	if proj.ResetAtMs != 0 {
 		return
 	}
 	for _, b := range allBuckets {
-		if b.ResetAt > nowMs && (proj.ResetAtMs == 0 || b.ResetAt < proj.ResetAtMs) {
-			proj.ResetAtMs = b.ResetAt
-			proj.ResetHint = hostenv.FormatShortResetDuration(b.ResetAt - nowMs)
+		rst := effectiveBucketResetAt(b, nowMs)
+		if rst > nowMs && (proj.ResetAtMs == 0 || rst < proj.ResetAtMs) {
+			proj.ResetAtMs = rst
+			proj.ResetHint = hostenv.FormatShortResetDuration(rst - nowMs)
 		}
 	}
 }

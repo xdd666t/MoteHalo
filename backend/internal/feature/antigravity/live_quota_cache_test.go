@@ -446,3 +446,129 @@ func TestAntigravityReconcileMulti5hWindowAndSummaryPostReset(t *testing.T) {
 		t.Fatalf("expected summary to sync fresh floor-clamped live remaining 0.05 when anchorAt < nowMs, got %+v", liveSum.Buckets)
 	}
 }
+
+func TestLiveQuotaIdleRollingPlaceholderReset(t *testing.T) {
+	p, _, _ := newTestAntigravityPlugin(t)
+	ctx := context.Background()
+	fiveH := int64(5 * 3600 * 1000)
+	anchorAt := int64(1_800_000_000_000)
+	placeholderReset := anchorAt + fiveH - 2_000 // 官方满额未开窗返回的滚动占位：查询时刻 + 5h
+	fullFrac := 1.0
+	cost60 := 0.60
+
+	makeIdleAcc := func(id, email string, resetAt int64, frac float64) spi.StoredAccount {
+		f := frac
+		q, err := json.Marshal(Quota{
+			SubscriptionTier: "PRO",
+			UpdatedAt:        anchorAt,
+			Buckets: []QuotaBucket{{
+				Key: "gemini:5h", Group: "gemini", Period: "5h", Label: "Gemini · 5h",
+				Percentage: int(frac*100 + 0.5), RemainingFraction: &f, ResetAt: resetAt,
+			}},
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return spi.StoredAccount{ID: id, Identity: email, Quota: q}
+	}
+
+	// 1. 早上满额刷新后在 4h44m 时首次发起请求：倒计时应从首请求起算 (+5h)，不得停留在早上占位 resetAt。
+	firstReqAt := anchorAt + 4*3600*1000 + 44*60*1000
+	nowActive := firstReqAt + 60*1000
+	midReqAt := anchorAt + 30*60*1000
+	cost10 := 10.0
+	p.Scanner.SetArchiveEvents("idle-rolling-fixture", []spi.UsageEvent{
+		{
+			ID: "ev-start", AccountEmail: "started@example.org", TimestampMs: firstReqAt,
+			Model: "gemini-4-helium-high", InputTokens: 100_000, CostUsd: &cost60, Status: "success",
+		},
+		{
+			ID: "ev-mid", AccountEmail: "mid@example.org", TimestampMs: midReqAt,
+			Model: "gemini-4-helium-high", InputTokens: 100_000, CostUsd: &cost10, Status: "success",
+		},
+		{
+			ID: "ev-wk", AccountEmail: "wk@example.org", TimestampMs: firstReqAt,
+			Model: "gemini-4-helium-high", InputTokens: 100_000, CostUsd: &cost10, Status: "success",
+		},
+	})
+	accStarted := makeIdleAcc("ag-started", "started@example.org", placeholderReset, fullFrac)
+	outStarted, changed := p.ProjectLiveQuota(ctx, accStarted, nowActive)
+	if !changed {
+		t.Fatal("expected idle rolling bucket with first local event to project")
+	}
+	accStarted.Quota = outStarted
+	bStarted := decodeQuota(accStarted).Buckets[0]
+	wantReset := firstReqAt + fiveH
+	if bStarted.Live == nil || bStarted.Live.EstimatedResetAtMs != wantReset || bStarted.Live.ResetUnstarted || bStarted.Live.AnchorFromReset {
+		t.Fatalf("expected EstimatedResetAtMs=%d with ResetUnstarted=false AnchorFromReset=false, got %+v", wantReset, bStarted.Live)
+	}
+	if proj := p.ProjectAccount(accStarted, nowActive); proj.ResetAtMs != wantReset {
+		t.Fatalf("expected ProjectAccount ResetAtMs=%d, got %d", wantReset, proj.ResetAtMs)
+	}
+
+	// 2. 早上满额刷新后仍零消耗：标记 ResetUnstarted，投影不再展示虚假的即将重置倒计时。
+	accIdle := makeIdleAcc("ag-idle", "idle@example.org", placeholderReset, fullFrac)
+	outIdle, changed := p.ProjectLiveQuota(ctx, accIdle, nowActive)
+	if !changed {
+		t.Fatal("expected untouched idle rolling bucket to mark ResetUnstarted")
+	}
+	accIdle.Quota = outIdle
+	bIdle := decodeQuota(accIdle).Buckets[0]
+	if bIdle.Percentage != 100 || bIdle.Live == nil || !bIdle.Live.ResetUnstarted || bIdle.Live.EstimatedResetAtMs != 0 {
+		t.Fatalf("expected 100%% with ResetUnstarted=true and no estimated reset, got %+v", bIdle)
+	}
+	if proj := p.ProjectAccount(accIdle, nowActive); proj.ResetAtMs != 0 || proj.ResetHint != "" {
+		t.Fatalf("expected idle unstarted bucket to clear ResetAtMs/ResetHint, got %d / %q", proj.ResetAtMs, proj.ResetHint)
+	}
+
+	// 3. 越过虚假占位 resetAt 但真实 5h 窗口尚未到期时，不得提前回满 100%；真实到期后应恢复 100% + ResetUnstarted。
+	accMid := makeIdleAcc("ag-mid", "mid@example.org", placeholderReset, fullFrac)
+	outMid, changed := p.ProjectLiveQuota(ctx, accMid, placeholderReset+10*60*1000)
+	if !changed {
+		t.Fatal("expected active window spanning past placeholder reset to keep projected spend")
+	}
+	accMid.Quota = outMid
+	bMid := decodeQuota(accMid).Buckets[0]
+	if bMid.Percentage >= 100 || bMid.Live == nil || bMid.Live.EstimatedResetAtMs != midReqAt+fiveH {
+		t.Fatalf("expected bucket still active until %d (<100%%), got pct=%d live=%+v", midReqAt+fiveH, bMid.Percentage, bMid.Live)
+	}
+	outMidDone, changed := p.ProjectLiveQuota(ctx, accMid, midReqAt+fiveH+60*1000)
+	if !changed {
+		t.Fatal("expected bucket to reset once real 5h window elapsed")
+	}
+	accMid.Quota = outMidDone
+	bMidDone := decodeQuota(accMid).Buckets[0]
+	if bMidDone.Percentage != 100 || bMidDone.Live == nil || !bMidDone.Live.ResetUnstarted || bMidDone.Live.EstimatedResetAtMs != 0 {
+		t.Fatalf("expected post-real-reset 100%% + ResetUnstarted, got pct=%d live=%+v", bMidDone.Percentage, bMidDone.Live)
+	}
+
+	// 4. 满额 weekly 滚动占位（查询时刻 + 7d）同样从首笔消费起算 7 天窗口。
+	sevenD := int64(7 * 24 * 3600 * 1000)
+	wkFrac := 1.0
+	wkQ, _ := json.Marshal(Quota{
+		SubscriptionTier: "PRO", UpdatedAt: anchorAt,
+		Buckets: []QuotaBucket{{
+			Key: "gemini:weekly", Group: "gemini", Period: "weekly", Label: "Gemini · Weekly",
+			Percentage: 100, RemainingFraction: &wkFrac, ResetAt: anchorAt + sevenD - 27_000,
+		}},
+	})
+	accWk := spi.StoredAccount{ID: "ag-wk", Identity: "wk@example.org", Quota: wkQ}
+	outWk, changed := p.ProjectLiveQuota(ctx, accWk, nowActive)
+	if !changed {
+		t.Fatal("expected idle rolling weekly bucket with first local event to project")
+	}
+	accWk.Quota = outWk
+	if bWk := decodeQuota(accWk).Buckets[0]; bWk.Live == nil || bWk.Live.EstimatedResetAtMs != firstReqAt+sevenD {
+		t.Fatalf("expected weekly EstimatedResetAtMs=%d, got %+v", firstReqAt+sevenD, bWk.Live)
+	}
+
+	// 5. 远端已开始扣费 (<1.0) 或满额但 resetAt 远早于 anchorAt+5h 时，不得误判为滚动占位。
+	accStartedRemote := makeIdleAcc("ag-rem", "rem@example.org", anchorAt+fiveH-60_000, 0.99)
+	if _, changed := p.ProjectLiveQuota(ctx, accStartedRemote, nowActive); changed {
+		t.Fatal("expected started remote bucket (<1.0) not treated as idle rolling placeholder")
+	}
+	accEarlyReset := makeIdleAcc("ag-early", "early@example.org", anchorAt+3*3600*1000, fullFrac)
+	if _, changed := p.ProjectLiveQuota(ctx, accEarlyReset, anchorAt+2*3600*1000); changed {
+		t.Fatal("expected full bucket with earlier committed resetAt not treated as idle rolling placeholder")
+	}
+}

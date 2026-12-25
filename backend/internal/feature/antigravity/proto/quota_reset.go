@@ -60,6 +60,21 @@ func BucketBasePercentage(b QuotaBucket, authoritative bool) int {
 	return hostenv.ClampQuotaInt(b.Percentage)
 }
 
+const IdleRollingResetToleranceMs = 3 * 60 * 1000 // 3 分钟 CLI 往返与时钟容差
+
+// IsIdleRollingResetAnchor 判断远端满额（remaining_fraction == 1）桶携带的 resetAt 是否仅为官方未开窗时的滚动占位时间（约等于查询时刻 + 窗口时长）。
+func IsIdleRollingResetAnchor(b QuotaBucket, anchorAtMs, winMs int64) bool {
+	if anchorAtMs <= 0 || winMs <= 0 || b.ResetAt <= anchorAtMs {
+		return false
+	}
+	_, rFrac := RemoteBucketAnchor(b)
+	if rFrac < 1.0-1e-6 {
+		return false
+	}
+	diff := b.ResetAt - anchorAtMs
+	return diff >= winMs-IdleRollingResetToleranceMs && diff <= winMs+IdleRollingResetToleranceMs
+}
+
 func IsBucketLocallyExpired(b QuotaBucket, nowMs int64, authoritative bool) bool {
 	if b.ResetAt <= 0 || nowMs < b.ResetAt {
 		return false

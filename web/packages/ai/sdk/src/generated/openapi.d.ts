@@ -1843,6 +1843,7 @@ export interface operations {
                                         lastReconcileKind?: string;
                                         lastReconciledAtMs?: number;
                                         projected: boolean;
+                                        resetUnstarted?: boolean;
                                         unpricedRequests?: number;
                                     };
                                     observedCostUsd: number;
@@ -2098,6 +2099,7 @@ export interface operations {
                                         lastReconcileKind?: string;
                                         lastReconciledAtMs?: number;
                                         projected: boolean;
+                                        resetUnstarted?: boolean;
                                         unpricedRequests?: number;
                                     };
                                     percentage: number;
@@ -2565,6 +2567,7 @@ export interface operations {
                                         lastReconcileKind?: string;
                                         lastReconciledAtMs?: number;
                                         projected: boolean;
+                                        resetUnstarted?: boolean;
                                         unpricedRequests?: number;
                                     };
                                     percentage: number;
@@ -2635,6 +2638,7 @@ export interface operations {
                                         lastReconcileKind?: string;
                                         lastReconciledAtMs?: number;
                                         projected: boolean;
+                                        resetUnstarted?: boolean;
                                         unpricedRequests?: number;
                                     };
                                     percentage: number;
@@ -2803,6 +2807,7 @@ export interface operations {
                                         lastReconcileKind?: string;
                                         lastReconciledAtMs?: number;
                                         projected: boolean;
+                                        resetUnstarted?: boolean;
                                         unpricedRequests?: number;
                                     };
                                     percentage: number;
@@ -3270,6 +3275,7 @@ export interface operations {
                                         lastReconcileKind?: string;
                                         lastReconciledAtMs?: number;
                                         projected: boolean;
+                                        resetUnstarted?: boolean;
                                         unpricedRequests?: number;
                                     };
                                     percentage: number;
@@ -3340,6 +3346,7 @@ export interface operations {
                                         lastReconcileKind?: string;
                                         lastReconciledAtMs?: number;
                                         projected: boolean;
+                                        resetUnstarted?: boolean;
                                         unpricedRequests?: number;
                                     };
                                     percentage: number;
@@ -3879,6 +3886,7 @@ export interface operations {
                                             lastReconcileKind?: string;
                                             lastReconciledAtMs?: number;
                                             projected: boolean;
+                                            resetUnstarted?: boolean;
                                             unpricedRequests?: number;
                                         };
                                         percentage: number;
@@ -3958,6 +3966,7 @@ export interface operations {
                                                 lastReconcileKind?: string;
                                                 lastReconciledAtMs?: number;
                                                 projected: boolean;
+                                                resetUnstarted?: boolean;
                                                 unpricedRequests?: number;
                                             };
                                             percentage: number;
@@ -4105,6 +4114,7 @@ export interface operations {
                                                 lastReconcileKind?: string;
                                                 lastReconciledAtMs?: number;
                                                 projected: boolean;
+                                                resetUnstarted?: boolean;
                                                 unpricedRequests?: number;
                                             };
                                             percentage: number;
@@ -4175,6 +4185,7 @@ export interface operations {
                                                 lastReconcileKind?: string;
                                                 lastReconciledAtMs?: number;
                                                 projected: boolean;
+                                                resetUnstarted?: boolean;
                                                 unpricedRequests?: number;
                                             };
                                             percentage: number;
@@ -4338,6 +4349,7 @@ export interface operations {
                                         lastReconcileKind?: string;
                                         lastReconciledAtMs?: number;
                                         projected: boolean;
+                                        resetUnstarted?: boolean;
                                         unpricedRequests?: number;
                                     };
                                     observedCostUsd: number;
@@ -4542,6 +4554,7 @@ export interface operations {
                                         lastReconcileKind?: string;
                                         lastReconciledAtMs?: number;
                                         projected: boolean;
+                                        resetUnstarted?: boolean;
                                         unpricedRequests?: number;
                                     };
                                     percentage: number;
@@ -5009,6 +5022,7 @@ export interface operations {
                                         lastReconcileKind?: string;
                                         lastReconciledAtMs?: number;
                                         projected: boolean;
+                                        resetUnstarted?: boolean;
                                         unpricedRequests?: number;
                                     };
                                     percentage: number;
@@ -5079,6 +5093,7 @@ export interface operations {
                                         lastReconcileKind?: string;
                                         lastReconciledAtMs?: number;
                                         projected: boolean;
+                                        resetUnstarted?: boolean;
                                         unpricedRequests?: number;
                                     };
                                     percentage: number;
@@ -5271,6 +5286,7 @@ export interface operations {
                                         lastReconcileKind?: string;
                                         lastReconciledAtMs?: number;
                                         projected: boolean;
+                                        resetUnstarted?: boolean;
                                         unpricedRequests?: number;
                                     };
                                     percentage: number;
@@ -5738,6 +5754,7 @@ export interface operations {
                                         lastReconcileKind?: string;
                                         lastReconciledAtMs?: number;
                                         projected: boolean;
+                                        resetUnstarted?: boolean;
                                         unpricedRequests?: number;
                                     };
                                     percentage: number;
@@ -5808,6 +5825,7 @@ export interface operations {
                                         lastReconcileKind?: string;
                                         lastReconciledAtMs?: number;
                                         projected: boolean;
+                                        resetUnstarted?: boolean;
                                         unpricedRequests?: number;
                                     };
                                     percentage: number;
@@ -6000,6 +6018,7 @@ export interface operations {
                                         lastReconcileKind?: string;
                                         lastReconciledAtMs?: number;
                                         projected: boolean;
+                                        resetUnstarted?: boolean;
                                         unpricedRequests?: number;
                                     };
                                     percentage: number;
@@ -6467,6 +6486,7 @@ export interface operations {
                                         lastReconcileKind?: string;
                                         lastReconciledAtMs?: number;
                                         projected: boolean;
+                                        resetUnstarted?: boolean;
                                         unpricedRequests?: number;
                                     };
                                     percentage: number;
@@ -6537,6 +6557,7 @@ export interface operations {
                                         lastReconcileKind?: string;
                                         lastReconciledAtMs?: number;
                                         projected: boolean;
+                                        resetUnstarted?: boolean;
                                         unpricedRequests?: number;
                                     };
                                     percentage: number;
@@ -6941,6 +6962,7 @@ export interface operations {
                                         lastReconcileKind?: string;
                                         lastReconciledAtMs?: number;
                                         projected: boolean;
+                                        resetUnstarted?: boolean;
                                         unpricedRequests?: number;
                                     };
                                     observedCostUsd: number;
@@ -7511,6 +7533,7 @@ export interface operations {
                                         lastReconcileKind?: string;
                                         lastReconciledAtMs?: number;
                                         projected: boolean;
+                                        resetUnstarted?: boolean;
                                         unpricedRequests?: number;
                                     };
                                     percentage: number;
@@ -7590,6 +7613,7 @@ export interface operations {
                                             lastReconcileKind?: string;
                                             lastReconciledAtMs?: number;
                                             projected: boolean;
+                                            resetUnstarted?: boolean;
                                             unpricedRequests?: number;
                                         };
                                         percentage: number;
@@ -7737,6 +7761,7 @@ export interface operations {
                                             lastReconcileKind?: string;
                                             lastReconciledAtMs?: number;
                                             projected: boolean;
+                                            resetUnstarted?: boolean;
                                             unpricedRequests?: number;
                                         };
                                         percentage: number;
@@ -7807,6 +7832,7 @@ export interface operations {
                                             lastReconcileKind?: string;
                                             lastReconciledAtMs?: number;
                                             projected: boolean;
+                                            resetUnstarted?: boolean;
                                             unpricedRequests?: number;
                                         };
                                         percentage: number;
@@ -7958,6 +7984,7 @@ export interface operations {
                                         lastReconcileKind?: string;
                                         lastReconciledAtMs?: number;
                                         projected: boolean;
+                                        resetUnstarted?: boolean;
                                         unpricedRequests?: number;
                                     };
                                     percentage: number;
@@ -8425,6 +8452,7 @@ export interface operations {
                                         lastReconcileKind?: string;
                                         lastReconciledAtMs?: number;
                                         projected: boolean;
+                                        resetUnstarted?: boolean;
                                         unpricedRequests?: number;
                                     };
                                     percentage: number;
@@ -8495,6 +8523,7 @@ export interface operations {
                                         lastReconcileKind?: string;
                                         lastReconciledAtMs?: number;
                                         projected: boolean;
+                                        resetUnstarted?: boolean;
                                         unpricedRequests?: number;
                                     };
                                     percentage: number;
@@ -8607,6 +8636,7 @@ export interface operations {
                                 lastReconcileKind?: string;
                                 lastReconciledAtMs?: number;
                                 projected: boolean;
+                                resetUnstarted?: boolean;
                                 unpricedRequests?: number;
                             };
                             observedCostUsd: number;
@@ -9118,6 +9148,7 @@ export interface operations {
                                         lastReconcileKind?: string;
                                         lastReconciledAtMs?: number;
                                         projected: boolean;
+                                        resetUnstarted?: boolean;
                                         unpricedRequests?: number;
                                     };
                                     observedCostUsd: number;
@@ -9384,6 +9415,7 @@ export interface operations {
                                         lastReconcileKind?: string;
                                         lastReconciledAtMs?: number;
                                         projected: boolean;
+                                        resetUnstarted?: boolean;
                                         unpricedRequests?: number;
                                     };
                                     percentage: number;
@@ -9851,6 +9883,7 @@ export interface operations {
                                         lastReconcileKind?: string;
                                         lastReconciledAtMs?: number;
                                         projected: boolean;
+                                        resetUnstarted?: boolean;
                                         unpricedRequests?: number;
                                     };
                                     percentage: number;
@@ -9921,6 +9954,7 @@ export interface operations {
                                         lastReconcileKind?: string;
                                         lastReconciledAtMs?: number;
                                         projected: boolean;
+                                        resetUnstarted?: boolean;
                                         unpricedRequests?: number;
                                     };
                                     percentage: number;
@@ -10223,6 +10257,7 @@ export interface operations {
                                             lastReconcileKind?: string;
                                             lastReconciledAtMs?: number;
                                             projected: boolean;
+                                            resetUnstarted?: boolean;
                                             unpricedRequests?: number;
                                         };
                                         percentage: number;
@@ -10302,6 +10337,7 @@ export interface operations {
                                                 lastReconcileKind?: string;
                                                 lastReconciledAtMs?: number;
                                                 projected: boolean;
+                                                resetUnstarted?: boolean;
                                                 unpricedRequests?: number;
                                             };
                                             percentage: number;
@@ -10449,6 +10485,7 @@ export interface operations {
                                                 lastReconcileKind?: string;
                                                 lastReconciledAtMs?: number;
                                                 projected: boolean;
+                                                resetUnstarted?: boolean;
                                                 unpricedRequests?: number;
                                             };
                                             percentage: number;
@@ -10519,6 +10556,7 @@ export interface operations {
                                                 lastReconcileKind?: string;
                                                 lastReconciledAtMs?: number;
                                                 projected: boolean;
+                                                resetUnstarted?: boolean;
                                                 unpricedRequests?: number;
                                             };
                                             percentage: number;
@@ -10658,6 +10696,7 @@ export interface operations {
                                         lastReconcileKind?: string;
                                         lastReconciledAtMs?: number;
                                         projected: boolean;
+                                        resetUnstarted?: boolean;
                                         unpricedRequests?: number;
                                     };
                                     percentage: number;
@@ -11125,6 +11164,7 @@ export interface operations {
                                         lastReconcileKind?: string;
                                         lastReconciledAtMs?: number;
                                         projected: boolean;
+                                        resetUnstarted?: boolean;
                                         unpricedRequests?: number;
                                     };
                                     percentage: number;
@@ -11195,6 +11235,7 @@ export interface operations {
                                         lastReconcileKind?: string;
                                         lastReconciledAtMs?: number;
                                         projected: boolean;
+                                        resetUnstarted?: boolean;
                                         unpricedRequests?: number;
                                     };
                                     percentage: number;
@@ -12240,6 +12281,7 @@ export interface operations {
                                         lastReconcileKind?: string;
                                         lastReconciledAtMs?: number;
                                         projected: boolean;
+                                        resetUnstarted?: boolean;
                                         unpricedRequests?: number;
                                     };
                                     percentage: number;
@@ -12319,6 +12361,7 @@ export interface operations {
                                             lastReconcileKind?: string;
                                             lastReconciledAtMs?: number;
                                             projected: boolean;
+                                            resetUnstarted?: boolean;
                                             unpricedRequests?: number;
                                         };
                                         percentage: number;
@@ -12466,6 +12509,7 @@ export interface operations {
                                             lastReconcileKind?: string;
                                             lastReconciledAtMs?: number;
                                             projected: boolean;
+                                            resetUnstarted?: boolean;
                                             unpricedRequests?: number;
                                         };
                                         percentage: number;
@@ -12536,6 +12580,7 @@ export interface operations {
                                             lastReconcileKind?: string;
                                             lastReconciledAtMs?: number;
                                             projected: boolean;
+                                            resetUnstarted?: boolean;
                                             unpricedRequests?: number;
                                         };
                                         percentage: number;
@@ -12663,6 +12708,7 @@ export interface operations {
                                         lastReconcileKind?: string;
                                         lastReconciledAtMs?: number;
                                         projected: boolean;
+                                        resetUnstarted?: boolean;
                                         unpricedRequests?: number;
                                     };
                                     percentage: number;
@@ -13130,6 +13176,7 @@ export interface operations {
                                         lastReconcileKind?: string;
                                         lastReconciledAtMs?: number;
                                         projected: boolean;
+                                        resetUnstarted?: boolean;
                                         unpricedRequests?: number;
                                     };
                                     percentage: number;
@@ -13200,6 +13247,7 @@ export interface operations {
                                         lastReconcileKind?: string;
                                         lastReconciledAtMs?: number;
                                         projected: boolean;
+                                        resetUnstarted?: boolean;
                                         unpricedRequests?: number;
                                     };
                                     percentage: number;
@@ -13344,6 +13392,7 @@ export interface operations {
                                         lastReconcileKind?: string;
                                         lastReconciledAtMs?: number;
                                         projected: boolean;
+                                        resetUnstarted?: boolean;
                                         unpricedRequests?: number;
                                     };
                                     percentage: number;
@@ -13811,6 +13860,7 @@ export interface operations {
                                         lastReconcileKind?: string;
                                         lastReconciledAtMs?: number;
                                         projected: boolean;
+                                        resetUnstarted?: boolean;
                                         unpricedRequests?: number;
                                     };
                                     percentage: number;
@@ -13881,6 +13931,7 @@ export interface operations {
                                         lastReconcileKind?: string;
                                         lastReconciledAtMs?: number;
                                         projected: boolean;
+                                        resetUnstarted?: boolean;
                                         unpricedRequests?: number;
                                     };
                                     percentage: number;
@@ -14124,6 +14175,7 @@ export interface operations {
                                         lastReconcileKind?: string;
                                         lastReconciledAtMs?: number;
                                         projected: boolean;
+                                        resetUnstarted?: boolean;
                                         unpricedRequests?: number;
                                     };
                                     percentage: number;
@@ -14591,6 +14643,7 @@ export interface operations {
                                         lastReconcileKind?: string;
                                         lastReconciledAtMs?: number;
                                         projected: boolean;
+                                        resetUnstarted?: boolean;
                                         unpricedRequests?: number;
                                     };
                                     percentage: number;
@@ -14661,6 +14714,7 @@ export interface operations {
                                         lastReconcileKind?: string;
                                         lastReconciledAtMs?: number;
                                         projected: boolean;
+                                        resetUnstarted?: boolean;
                                         unpricedRequests?: number;
                                     };
                                     percentage: number;
@@ -14805,6 +14859,7 @@ export interface operations {
                                         lastReconcileKind?: string;
                                         lastReconciledAtMs?: number;
                                         projected: boolean;
+                                        resetUnstarted?: boolean;
                                         unpricedRequests?: number;
                                     };
                                     percentage: number;
@@ -15272,6 +15327,7 @@ export interface operations {
                                         lastReconcileKind?: string;
                                         lastReconciledAtMs?: number;
                                         projected: boolean;
+                                        resetUnstarted?: boolean;
                                         unpricedRequests?: number;
                                     };
                                     percentage: number;
@@ -15342,6 +15398,7 @@ export interface operations {
                                         lastReconcileKind?: string;
                                         lastReconciledAtMs?: number;
                                         projected: boolean;
+                                        resetUnstarted?: boolean;
                                         unpricedRequests?: number;
                                     };
                                     percentage: number;
@@ -15534,6 +15591,7 @@ export interface operations {
                                         lastReconcileKind?: string;
                                         lastReconciledAtMs?: number;
                                         projected: boolean;
+                                        resetUnstarted?: boolean;
                                         unpricedRequests?: number;
                                     };
                                     percentage: number;
@@ -16001,6 +16059,7 @@ export interface operations {
                                         lastReconcileKind?: string;
                                         lastReconciledAtMs?: number;
                                         projected: boolean;
+                                        resetUnstarted?: boolean;
                                         unpricedRequests?: number;
                                     };
                                     percentage: number;
@@ -16071,6 +16130,7 @@ export interface operations {
                                         lastReconcileKind?: string;
                                         lastReconciledAtMs?: number;
                                         projected: boolean;
+                                        resetUnstarted?: boolean;
                                         unpricedRequests?: number;
                                     };
                                     percentage: number;
@@ -16350,6 +16410,7 @@ export interface operations {
                                         lastReconcileKind?: string;
                                         lastReconciledAtMs?: number;
                                         projected: boolean;
+                                        resetUnstarted?: boolean;
                                         unpricedRequests?: number;
                                     };
                                     percentage: number;
@@ -16817,6 +16878,7 @@ export interface operations {
                                         lastReconcileKind?: string;
                                         lastReconciledAtMs?: number;
                                         projected: boolean;
+                                        resetUnstarted?: boolean;
                                         unpricedRequests?: number;
                                     };
                                     percentage: number;
@@ -16887,6 +16949,7 @@ export interface operations {
                                         lastReconcileKind?: string;
                                         lastReconciledAtMs?: number;
                                         projected: boolean;
+                                        resetUnstarted?: boolean;
                                         unpricedRequests?: number;
                                     };
                                     percentage: number;
@@ -17031,6 +17094,7 @@ export interface operations {
                                         lastReconcileKind?: string;
                                         lastReconciledAtMs?: number;
                                         projected: boolean;
+                                        resetUnstarted?: boolean;
                                         unpricedRequests?: number;
                                     };
                                     percentage: number;
@@ -17498,6 +17562,7 @@ export interface operations {
                                         lastReconcileKind?: string;
                                         lastReconciledAtMs?: number;
                                         projected: boolean;
+                                        resetUnstarted?: boolean;
                                         unpricedRequests?: number;
                                     };
                                     percentage: number;
@@ -17568,6 +17633,7 @@ export interface operations {
                                         lastReconcileKind?: string;
                                         lastReconciledAtMs?: number;
                                         projected: boolean;
+                                        resetUnstarted?: boolean;
                                         unpricedRequests?: number;
                                     };
                                     percentage: number;
@@ -17747,6 +17813,7 @@ export interface operations {
                                         lastReconcileKind?: string;
                                         lastReconciledAtMs?: number;
                                         projected: boolean;
+                                        resetUnstarted?: boolean;
                                         unpricedRequests?: number;
                                     };
                                     percentage: number;
@@ -18214,6 +18281,7 @@ export interface operations {
                                         lastReconcileKind?: string;
                                         lastReconciledAtMs?: number;
                                         projected: boolean;
+                                        resetUnstarted?: boolean;
                                         unpricedRequests?: number;
                                     };
                                     percentage: number;
@@ -18284,6 +18352,7 @@ export interface operations {
                                         lastReconcileKind?: string;
                                         lastReconciledAtMs?: number;
                                         projected: boolean;
+                                        resetUnstarted?: boolean;
                                         unpricedRequests?: number;
                                     };
                                     percentage: number;
@@ -18593,6 +18662,7 @@ export interface operations {
                                         lastReconcileKind?: string;
                                         lastReconciledAtMs?: number;
                                         projected: boolean;
+                                        resetUnstarted?: boolean;
                                         unpricedRequests?: number;
                                     };
                                     percentage: number;
@@ -19060,6 +19130,7 @@ export interface operations {
                                         lastReconcileKind?: string;
                                         lastReconciledAtMs?: number;
                                         projected: boolean;
+                                        resetUnstarted?: boolean;
                                         unpricedRequests?: number;
                                     };
                                     percentage: number;
@@ -19130,6 +19201,7 @@ export interface operations {
                                         lastReconcileKind?: string;
                                         lastReconciledAtMs?: number;
                                         projected: boolean;
+                                        resetUnstarted?: boolean;
                                         unpricedRequests?: number;
                                     };
                                     percentage: number;
@@ -19390,6 +19462,7 @@ export interface operations {
                                         lastReconcileKind?: string;
                                         lastReconciledAtMs?: number;
                                         projected: boolean;
+                                        resetUnstarted?: boolean;
                                         unpricedRequests?: number;
                                     };
                                     percentage: number;
@@ -19857,6 +19930,7 @@ export interface operations {
                                         lastReconcileKind?: string;
                                         lastReconciledAtMs?: number;
                                         projected: boolean;
+                                        resetUnstarted?: boolean;
                                         unpricedRequests?: number;
                                     };
                                     percentage: number;
@@ -19927,6 +20001,7 @@ export interface operations {
                                         lastReconcileKind?: string;
                                         lastReconciledAtMs?: number;
                                         projected: boolean;
+                                        resetUnstarted?: boolean;
                                         unpricedRequests?: number;
                                     };
                                     percentage: number;
@@ -20063,6 +20138,7 @@ export interface operations {
                                         lastReconcileKind?: string;
                                         lastReconciledAtMs?: number;
                                         projected: boolean;
+                                        resetUnstarted?: boolean;
                                         unpricedRequests?: number;
                                     };
                                     observedCostUsd: number;
@@ -20687,6 +20763,7 @@ export interface operations {
                                         lastReconcileKind?: string;
                                         lastReconciledAtMs?: number;
                                         projected: boolean;
+                                        resetUnstarted?: boolean;
                                         unpricedRequests?: number;
                                     };
                                     percentage: number;
@@ -21154,6 +21231,7 @@ export interface operations {
                                         lastReconcileKind?: string;
                                         lastReconciledAtMs?: number;
                                         projected: boolean;
+                                        resetUnstarted?: boolean;
                                         unpricedRequests?: number;
                                     };
                                     percentage: number;
@@ -21224,6 +21302,7 @@ export interface operations {
                                         lastReconcileKind?: string;
                                         lastReconciledAtMs?: number;
                                         projected: boolean;
+                                        resetUnstarted?: boolean;
                                         unpricedRequests?: number;
                                     };
                                     percentage: number;
@@ -21406,6 +21485,7 @@ export interface operations {
                                         lastReconcileKind?: string;
                                         lastReconciledAtMs?: number;
                                         projected: boolean;
+                                        resetUnstarted?: boolean;
                                         unpricedRequests?: number;
                                     };
                                     percentage: number;
@@ -21873,6 +21953,7 @@ export interface operations {
                                         lastReconcileKind?: string;
                                         lastReconciledAtMs?: number;
                                         projected: boolean;
+                                        resetUnstarted?: boolean;
                                         unpricedRequests?: number;
                                     };
                                     percentage: number;
@@ -21943,6 +22024,7 @@ export interface operations {
                                         lastReconcileKind?: string;
                                         lastReconciledAtMs?: number;
                                         projected: boolean;
+                                        resetUnstarted?: boolean;
                                         unpricedRequests?: number;
                                     };
                                     percentage: number;
@@ -22217,6 +22299,7 @@ export interface operations {
                                         lastReconcileKind?: string;
                                         lastReconciledAtMs?: number;
                                         projected: boolean;
+                                        resetUnstarted?: boolean;
                                         unpricedRequests?: number;
                                     };
                                     percentage: number;
@@ -22684,6 +22767,7 @@ export interface operations {
                                         lastReconcileKind?: string;
                                         lastReconciledAtMs?: number;
                                         projected: boolean;
+                                        resetUnstarted?: boolean;
                                         unpricedRequests?: number;
                                     };
                                     percentage: number;
@@ -22754,6 +22838,7 @@ export interface operations {
                                         lastReconcileKind?: string;
                                         lastReconciledAtMs?: number;
                                         projected: boolean;
+                                        resetUnstarted?: boolean;
                                         unpricedRequests?: number;
                                     };
                                     percentage: number;

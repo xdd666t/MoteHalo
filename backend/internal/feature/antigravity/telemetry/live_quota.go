@@ -352,13 +352,18 @@ func (e *Engine) projectSingleBucket(
 		b.RemotePercentage, b.RemoteFraction = &pctCopy, &fracCopy
 	}
 
+	idleRollingReset := strat.CrossResetVirtualAnchor && proto.IsIdleRollingResetAnchor(*b, anchorAt, winMs)
 	anchorFromReset := strat.CrossResetVirtualAnchor && b.ResetAt > 0 && nowMs >= b.ResetAt && anchorAt < b.ResetAt
-	budUsd, budSrc, budConf, cycCost, cycTok, cycReqs := e.resolveLiveBucketBudget(key, tier, pool, period, b, rFrac, mine, unattributed, matcher, strat.BudgetSourceMode, pricingMode, anchorAt, winMs, anchorFromReset)
+	budUsd, budSrc, budConf, cycCost, cycTok, cycReqs := e.resolveLiveBucketBudget(key, tier, pool, period, b, rFrac, mine, unattributed, matcher, strat.BudgetSourceMode, pricingMode, anchorAt, winMs, anchorFromReset || idleRollingReset)
 
 	effAnchorAt := anchorAt
 	var estResetAt int64
-	if anchorFromReset {
-		effAnchorAt, estResetAt = usage.ResolveCrossResetWindowDESCByBillingTime(mine, func(ev spi.UsageEvent) bool { return proto.EventPoolKey(ev.Model) == pool }, b.ResetAt, winMs, nowMs, period == "weekly")
+	matchPool := func(ev spi.UsageEvent) bool { return proto.EventPoolKey(ev.Model) == pool }
+	if idleRollingReset {
+		// 官方满额未开窗时返回的 resetAt 仅是查询时刻+窗口时长占位；改从远端基准时刻起按首笔本地消费推算真实滚动重置点。
+		effAnchorAt, estResetAt = usage.ResolveCrossResetWindowDESCByBillingTime(mine, matchPool, anchorAt, winMs, nowMs, false)
+	} else if anchorFromReset {
+		effAnchorAt, estResetAt = usage.ResolveCrossResetWindowDESCByBillingTime(mine, matchPool, b.ResetAt, winMs, nowMs, period == "weekly")
 	}
 	dCost, _, dReqs, dUnp := measurePoolWindowDESC(mine, pool, effAnchorAt, nowMs, matcher, pricingMode)
 	projPct, projFrac, meta := usage.ProjectWindowQuota(
@@ -368,6 +373,8 @@ func (e *Engine) projectSingleBucket(
 	)
 	if estResetAt > nowMs {
 		meta.EstimatedResetAtMs = estResetAt
+	} else if idleRollingReset {
+		meta.ResetUnstarted = true
 	}
 	if !isLiveProjectionMeaningful(b, projPct, meta) {
 		return false, estResetAt
@@ -426,11 +433,12 @@ func (e *Engine) resolveLiveBucketBudget(
 func isLiveProjectionMeaningful(b *proto.QuotaBucket, projPct int, meta spi.LiveQuotaWindowMeta) bool {
 	prevLive := b.Live
 	if prevLive == nil {
-		return meta.Projected || meta.AnchorFromReset
+		return meta.Projected || meta.AnchorFromReset || meta.ResetUnstarted
 	}
 	return b.Percentage != projPct ||
 		prevLive.Projected != meta.Projected ||
 		prevLive.AnchorFromReset != meta.AnchorFromReset ||
+		prevLive.ResetUnstarted != meta.ResetUnstarted ||
 		prevLive.EstimatedResetAtMs != meta.EstimatedResetAtMs ||
 		prevLive.FloorClamped != meta.FloorClamped ||
 		prevLive.DeltaRequests != meta.DeltaRequests ||

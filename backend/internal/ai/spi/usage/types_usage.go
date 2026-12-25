@@ -34,6 +34,7 @@ type LiveQuotaWindowMeta struct {
 	AnchorAtMs             int64   `json:"anchorAtMs"`
 	AnchorFromReset        bool    `json:"anchorFromReset,omitempty"`
 	EstimatedResetAtMs     int64   `json:"estimatedResetAtMs,omitempty"`
+	ResetUnstarted         bool    `json:"resetUnstarted,omitempty"`
 	EstimatedDropPct       float64 `json:"estimatedDropPct"`
 	DeltaCostUsd           float64 `json:"deltaCostUsd"`
 	DeltaRequests          int     `json:"deltaRequests"`

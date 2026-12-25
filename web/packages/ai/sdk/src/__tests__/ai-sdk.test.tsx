@@ -554,6 +554,31 @@ describe("@motehalo/ai-sdk", () => {
     expect(untouched.percentage).toBe(100);
     expect(untouched.expiredReset).toBe(false);
     expect(untouched.resetLabel).toBe("正常");
+
+    // 远端满额占位 resetAt 尚未过期但本地已开启真实滚动窗口时，优先展示 estimatedResetAtMs
+    const rollingStarted = resolveEffectiveWindow(97, nowMs + 15 * 60_000, nowMs, false, {
+      ...baseLive,
+      anchorFromReset: false,
+      estimatedDropPct: 3,
+      deltaCostUsd: 0.6,
+      deltaRequests: 5,
+      estimatedResetAtMs: nowMs + 4 * 3_600_000 + 59 * 60_000,
+    });
+    expect(rollingStarted.percentage).toBe(97);
+    expect(rollingStarted.resetLabel).toBe("4小时59分后重置");
+
+    // 远端满额占位 resetAt 尚未产生本地消费时，展示正常而非虚假的即将重置倒计时
+    const rollingIdle = resolveEffectiveWindow(100, nowMs + 16 * 60_000, nowMs, false, {
+      ...baseLive,
+      projected: false,
+      anchorFromReset: false,
+      resetUnstarted: true,
+      estimatedDropPct: 0,
+      deltaCostUsd: 0,
+      deltaRequests: 0,
+    });
+    expect(rollingIdle.percentage).toBe(100);
+    expect(rollingIdle.resetLabel).toBe("正常");
   });
 
   it("classifies explicit token expiration and revocation into readable alerts while ignoring transient noise", () => {

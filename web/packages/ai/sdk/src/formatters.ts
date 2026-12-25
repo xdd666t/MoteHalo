@@ -411,6 +411,26 @@ export function resolveEffectiveWindow(
   live?: LiveQuotaWindowMeta,
 ): EffectiveWindowQuota {
   const clamped = Math.max(0, Math.min(100, Math.round(rawPct)));
+  if (live?.estimatedResetAtMs && live.estimatedResetAtMs > nowMs) {
+    return {
+      percentage: clamped,
+      rawPercentage: clamped,
+      expiredReset: false,
+      predictedRestored: false,
+      resetLabel: t("aiSdk:formatters.resetIn", { dur: formatRemainingDuration(live.estimatedResetAtMs, nowMs) }),
+      live,
+    };
+  }
+  if (live?.resetUnstarted) {
+    return {
+      percentage: clamped,
+      rawPercentage: clamped,
+      expiredReset: false,
+      predictedRestored: false,
+      resetLabel: exhausted || clamped <= 0 ? t("aiSdk:formatters.exhausted") : t("aiSdk:formatters.normal"),
+      live,
+    };
+  }
   if (resetAt && resetAt > 0 && nowMs > 0 && resetAt <= nowMs) {
     if (live?.anchorFromReset && live.projected) {
       const estResetAt = live.estimatedResetAtMs;

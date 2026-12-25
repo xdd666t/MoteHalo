@@ -326,11 +326,16 @@ func applyAGSummaryPostAnchor(
 	if anchorAt >= nowMs {
 		return obsCost, obsReqs, 0
 	}
-	if b.ResetAt > 0 && nowMs >= b.ResetAt && anchorAt < b.ResetAt {
+	isIdle := proto.IsIdleRollingResetAnchor(b, anchorAt, winMs)
+	if isIdle || (b.ResetAt > 0 && nowMs >= b.ResetAt && anchorAt < b.ResetAt) {
+		baseReset, isWeekly := b.ResetAt, period == "weekly"
+		if isIdle {
+			baseReset, isWeekly = anchorAt, false
+		}
 		filteredDESC := usage.EnsureSortedDESC(filtered)
 		effStart, _ := usage.ResolveCrossResetWindowDESCByBillingTime(filteredDESC, func(ev spi.UsageEvent) bool {
 			return proto.EventPoolKey(ev.Model) == pool
-		}, b.ResetAt, winMs, nowMs, period == "weekly")
+		}, baseReset, winMs, nowMs, isWeekly)
 		nowCost, nowTok, nowReqs, _ := measurePoolWindow(filtered, pool, effStart, nowMs, rates, pricingMode)
 		est.RemainingFraction = 1.0
 		est.RemainingUsd = est.PredictedTotalUsd

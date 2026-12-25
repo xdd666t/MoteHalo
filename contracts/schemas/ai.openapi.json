@@ -235,6 +235,9 @@
                                       "projected": {
                                         "type": "boolean"
                                       },
+                                      "resetUnstarted": {
+                                        "type": "boolean"
+                                      },
                                       "unpricedRequests": {
                                         "type": "integer"
                                       }
@@ -1038,6 +1041,9 @@
                                         "projected": {
                                           "type": "boolean"
                                         },
+                                        "resetUnstarted": {
+                                          "type": "boolean"
+                                        },
                                         "unpricedRequests": {
                                           "type": "integer"
                                         }
@@ -2716,6 +2722,9 @@
                                       "projected": {
                                         "type": "boolean"
                                       },
+                                      "resetUnstarted": {
+                                        "type": "boolean"
+                                      },
                                       "unpricedRequests": {
                                         "type": "integer"
                                       }
@@ -2961,6 +2970,9 @@
                                         "type": "integer"
                                       },
                                       "projected": {
+                                        "type": "boolean"
+                                      },
+                                      "resetUnstarted": {
                                         "type": "boolean"
                                       },
                                       "unpricedRequests": {
@@ -3463,6 +3475,9 @@
                                         "projected": {
                                           "type": "boolean"
                                         },
+                                        "resetUnstarted": {
+                                          "type": "boolean"
+                                        },
                                         "unpricedRequests": {
                                           "type": "integer"
                                         }
@@ -5141,6 +5156,9 @@
                                       "projected": {
                                         "type": "boolean"
                                       },
+                                      "resetUnstarted": {
+                                        "type": "boolean"
+                                      },
                                       "unpricedRequests": {
                                         "type": "integer"
                                       }
@@ -5386,6 +5404,9 @@
                                         "type": "integer"
                                       },
                                       "projected": {
+                                        "type": "boolean"
+                                      },
+                                      "resetUnstarted": {
                                         "type": "boolean"
                                       },
                                       "unpricedRequests": {
@@ -6893,6 +6914,9 @@
                                               "projected": {
                                                 "type": "boolean"
                                               },
+                                              "resetUnstarted": {
+                                                "type": "boolean"
+                                              },
                                               "unpricedRequests": {
                                                 "type": "integer"
                                               }
@@ -7165,6 +7189,9 @@
                                                   "type": "integer"
                                                 },
                                                 "projected": {
+                                                  "type": "boolean"
+                                                },
+                                                "resetUnstarted": {
                                                   "type": "boolean"
                                                 },
                                                 "unpricedRequests": {
@@ -7725,6 +7752,9 @@
                                                 "projected": {
                                                   "type": "boolean"
                                                 },
+                                                "resetUnstarted": {
+                                                  "type": "boolean"
+                                                },
                                                 "unpricedRequests": {
                                                   "type": "integer"
                                                 }
@@ -7970,6 +8000,9 @@
                                                   "type": "integer"
                                                 },
                                                 "projected": {
+                                                  "type": "boolean"
+                                                },
+                                                "resetUnstarted": {
                                                   "type": "boolean"
                                                 },
                                                 "unpricedRequests": {
@@ -8490,6 +8523,9 @@
                                         "type": "integer"
                                       },
                                       "projected": {
+                                        "type": "boolean"
+                                      },
+                                      "resetUnstarted": {
                                         "type": "boolean"
                                       },
                                       "unpricedRequests": {
@@ -9152,6 +9188,9 @@
                                         "projected": {
                                           "type": "boolean"
                                         },
+                                        "resetUnstarted": {
+                                          "type": "boolean"
+                                        },
                                         "unpricedRequests": {
                                           "type": "integer"
                                         }
@@ -10830,6 +10869,9 @@
                                       "projected": {
                                         "type": "boolean"
                                       },
+                                      "resetUnstarted": {
+                                        "type": "boolean"
+                                      },
                                       "unpricedRequests": {
                                         "type": "integer"
                                       }
@@ -11075,6 +11117,9 @@
                                         "type": "integer"
                                       },
                                       "projected": {
+                                        "type": "boolean"
+                                      },
+                                      "resetUnstarted": {
                                         "type": "boolean"
                                       },
                                       "unpricedRequests": {
@@ -11606,6 +11651,9 @@
                                         "projected": {
                                           "type": "boolean"
                                         },
+                                        "resetUnstarted": {
+                                          "type": "boolean"
+                                        },
                                         "unpricedRequests": {
                                           "type": "integer"
                                         }
@@ -13284,6 +13332,9 @@
                                       "projected": {
                                         "type": "boolean"
                                       },
+                                      "resetUnstarted": {
+                                        "type": "boolean"
+                                      },
                                       "unpricedRequests": {
                                         "type": "integer"
                                       }
@@ -13529,6 +13580,9 @@
                                         "type": "integer"
                                       },
                                       "projected": {
+                                        "type": "boolean"
+                                      },
+                                      "resetUnstarted": {
                                         "type": "boolean"
                                       },
                                       "unpricedRequests": {
@@ -14060,6 +14114,9 @@
                                         "projected": {
                                           "type": "boolean"
                                         },
+                                        "resetUnstarted": {
+                                          "type": "boolean"
+                                        },
                                         "unpricedRequests": {
                                           "type": "integer"
                                         }
@@ -15738,6 +15795,9 @@
                                       "projected": {
                                         "type": "boolean"
                                       },
+                                      "resetUnstarted": {
+                                        "type": "boolean"
+                                      },
                                       "unpricedRequests": {
                                         "type": "integer"
                                       }
@@ -15983,6 +16043,9 @@
                                         "type": "integer"
                                       },
                                       "projected": {
+                                        "type": "boolean"
+                                      },
+                                      "resetUnstarted": {
                                         "type": "boolean"
                                       },
                                       "unpricedRequests": {
@@ -16915,6 +16978,9 @@
                                         "type": "integer"
                                       },
                                       "projected": {
+                                        "type": "boolean"
+                                      },
+                                      "resetUnstarted": {
                                         "type": "boolean"
                                       },
                                       "unpricedRequests": {
@@ -18720,6 +18786,9 @@
                                           "projected": {
                                             "type": "boolean"
                                           },
+                                          "resetUnstarted": {
+                                            "type": "boolean"
+                                          },
                                           "unpricedRequests": {
                                             "type": "integer"
                                           }
@@ -18992,6 +19061,9 @@
                                               "type": "integer"
                                             },
                                             "projected": {
+                                              "type": "boolean"
+                                            },
+                                            "resetUnstarted": {
                                               "type": "boolean"
                                             },
                                             "unpricedRequests": {
@@ -19552,6 +19624,9 @@
                                             "projected": {
                                               "type": "boolean"
                                             },
+                                            "resetUnstarted": {
+                                              "type": "boolean"
+                                            },
                                             "unpricedRequests": {
                                               "type": "integer"
                                             }
@@ -19797,6 +19872,9 @@
                                               "type": "integer"
                                             },
                                             "projected": {
+                                              "type": "boolean"
+                                            },
+                                            "resetUnstarted": {
                                               "type": "boolean"
                                             },
                                             "unpricedRequests": {
@@ -20221,6 +20299,9 @@
                                           "type": "integer"
                                         },
                                         "projected": {
+                                          "type": "boolean"
+                                        },
+                                        "resetUnstarted": {
                                           "type": "boolean"
                                         },
                                         "unpricedRequests": {
@@ -21901,6 +21982,9 @@
                                       "projected": {
                                         "type": "boolean"
                                       },
+                                      "resetUnstarted": {
+                                        "type": "boolean"
+                                      },
                                       "unpricedRequests": {
                                         "type": "integer"
                                       }
@@ -22146,6 +22230,9 @@
                                         "type": "integer"
                                       },
                                       "projected": {
+                                        "type": "boolean"
+                                      },
+                                      "resetUnstarted": {
                                         "type": "boolean"
                                       },
                                       "unpricedRequests": {
@@ -22531,6 +22618,9 @@
                                 "type": "integer"
                               },
                               "projected": {
+                                "type": "boolean"
+                              },
+                              "resetUnstarted": {
                                 "type": "boolean"
                               },
                               "unpricedRequests": {
@@ -24215,6 +24305,9 @@
                                     "projected": {
                                       "type": "boolean"
                                     },
+                                    "resetUnstarted": {
+                                      "type": "boolean"
+                                    },
                                     "unpricedRequests": {
                                       "type": "integer"
                                     }
@@ -24980,6 +25073,9 @@
                                           "type": "integer"
                                         },
                                         "projected": {
+                                          "type": "boolean"
+                                        },
+                                        "resetUnstarted": {
                                           "type": "boolean"
                                         },
                                         "unpricedRequests": {
@@ -26660,6 +26756,9 @@
                                       "projected": {
                                         "type": "boolean"
                                       },
+                                      "resetUnstarted": {
+                                        "type": "boolean"
+                                      },
                                       "unpricedRequests": {
                                         "type": "integer"
                                       }
@@ -26905,6 +27004,9 @@
                                         "type": "integer"
                                       },
                                       "projected": {
+                                        "type": "boolean"
+                                      },
+                                      "resetUnstarted": {
                                         "type": "boolean"
                                       },
                                       "unpricedRequests": {
@@ -27964,6 +28066,9 @@
                                               "projected": {
                                                 "type": "boolean"
                                               },
+                                              "resetUnstarted": {
+                                                "type": "boolean"
+                                              },
                                               "unpricedRequests": {
                                                 "type": "integer"
                                               }
@@ -28236,6 +28341,9 @@
                                                   "type": "integer"
                                                 },
                                                 "projected": {
+                                                  "type": "boolean"
+                                                },
+                                                "resetUnstarted": {
                                                   "type": "boolean"
                                                 },
                                                 "unpricedRequests": {
@@ -28796,6 +28904,9 @@
                                                 "projected": {
                                                   "type": "boolean"
                                                 },
+                                                "resetUnstarted": {
+                                                  "type": "boolean"
+                                                },
                                                 "unpricedRequests": {
                                                   "type": "integer"
                                                 }
@@ -29041,6 +29152,9 @@
                                                   "type": "integer"
                                                 },
                                                 "projected": {
+                                                  "type": "boolean"
+                                                },
+                                                "resetUnstarted": {
                                                   "type": "boolean"
                                                 },
                                                 "unpricedRequests": {
@@ -29496,6 +29610,9 @@
                                           "type": "integer"
                                         },
                                         "projected": {
+                                          "type": "boolean"
+                                        },
+                                        "resetUnstarted": {
                                           "type": "boolean"
                                         },
                                         "unpricedRequests": {
@@ -31176,6 +31293,9 @@
                                       "projected": {
                                         "type": "boolean"
                                       },
+                                      "resetUnstarted": {
+                                        "type": "boolean"
+                                      },
                                       "unpricedRequests": {
                                         "type": "integer"
                                       }
@@ -31421,6 +31541,9 @@
                                         "type": "integer"
                                       },
                                       "projected": {
+                                        "type": "boolean"
+                                      },
+                                      "resetUnstarted": {
                                         "type": "boolean"
                                       },
                                       "unpricedRequests": {
@@ -33962,6 +34085,9 @@
                                           "projected": {
                                             "type": "boolean"
                                           },
+                                          "resetUnstarted": {
+                                            "type": "boolean"
+                                          },
                                           "unpricedRequests": {
                                             "type": "integer"
                                           }
@@ -34234,6 +34360,9 @@
                                               "type": "integer"
                                             },
                                             "projected": {
+                                              "type": "boolean"
+                                            },
+                                            "resetUnstarted": {
                                               "type": "boolean"
                                             },
                                             "unpricedRequests": {
@@ -34794,6 +34923,9 @@
                                             "projected": {
                                               "type": "boolean"
                                             },
+                                            "resetUnstarted": {
+                                              "type": "boolean"
+                                            },
                                             "unpricedRequests": {
                                               "type": "integer"
                                             }
@@ -35039,6 +35171,9 @@
                                               "type": "integer"
                                             },
                                             "projected": {
+                                              "type": "boolean"
+                                            },
+                                            "resetUnstarted": {
                                               "type": "boolean"
                                             },
                                             "unpricedRequests": {
@@ -35434,6 +35569,9 @@
                                           "type": "integer"
                                         },
                                         "projected": {
+                                          "type": "boolean"
+                                        },
+                                        "resetUnstarted": {
                                           "type": "boolean"
                                         },
                                         "unpricedRequests": {
@@ -37114,6 +37252,9 @@
                                       "projected": {
                                         "type": "boolean"
                                       },
+                                      "resetUnstarted": {
+                                        "type": "boolean"
+                                      },
                                       "unpricedRequests": {
                                         "type": "integer"
                                       }
@@ -37359,6 +37500,9 @@
                                         "type": "integer"
                                       },
                                       "projected": {
+                                        "type": "boolean"
+                                      },
+                                      "resetUnstarted": {
                                         "type": "boolean"
                                       },
                                       "unpricedRequests": {
@@ -37832,6 +37976,9 @@
                                         "projected": {
                                           "type": "boolean"
                                         },
+                                        "resetUnstarted": {
+                                          "type": "boolean"
+                                        },
                                         "unpricedRequests": {
                                           "type": "integer"
                                         }
@@ -39510,6 +39657,9 @@
                                       "projected": {
                                         "type": "boolean"
                                       },
+                                      "resetUnstarted": {
+                                        "type": "boolean"
+                                      },
                                       "unpricedRequests": {
                                         "type": "integer"
                                       }
@@ -39755,6 +39905,9 @@
                                         "type": "integer"
                                       },
                                       "projected": {
+                                        "type": "boolean"
+                                      },
+                                      "resetUnstarted": {
                                         "type": "boolean"
                                       },
                                       "unpricedRequests": {
@@ -40414,6 +40567,9 @@
                                         "projected": {
                                           "type": "boolean"
                                         },
+                                        "resetUnstarted": {
+                                          "type": "boolean"
+                                        },
                                         "unpricedRequests": {
                                           "type": "integer"
                                         }
@@ -42092,6 +42248,9 @@
                                       "projected": {
                                         "type": "boolean"
                                       },
+                                      "resetUnstarted": {
+                                        "type": "boolean"
+                                      },
                                       "unpricedRequests": {
                                         "type": "integer"
                                       }
@@ -42337,6 +42496,9 @@
                                         "type": "integer"
                                       },
                                       "projected": {
+                                        "type": "boolean"
+                                      },
+                                      "resetUnstarted": {
                                         "type": "boolean"
                                       },
                                       "unpricedRequests": {
@@ -42810,6 +42972,9 @@
                                         "projected": {
                                           "type": "boolean"
                                         },
+                                        "resetUnstarted": {
+                                          "type": "boolean"
+                                        },
                                         "unpricedRequests": {
                                           "type": "integer"
                                         }
@@ -44488,6 +44653,9 @@
                                       "projected": {
                                         "type": "boolean"
                                       },
+                                      "resetUnstarted": {
+                                        "type": "boolean"
+                                      },
                                       "unpricedRequests": {
                                         "type": "integer"
                                       }
@@ -44733,6 +44901,9 @@
                                         "type": "integer"
                                       },
                                       "projected": {
+                                        "type": "boolean"
+                                      },
+                                      "resetUnstarted": {
                                         "type": "boolean"
                                       },
                                       "unpricedRequests": {
@@ -45264,6 +45435,9 @@
                                         "projected": {
                                           "type": "boolean"
                                         },
+                                        "resetUnstarted": {
+                                          "type": "boolean"
+                                        },
                                         "unpricedRequests": {
                                           "type": "integer"
                                         }
@@ -46942,6 +47116,9 @@
                                       "projected": {
                                         "type": "boolean"
                                       },
+                                      "resetUnstarted": {
+                                        "type": "boolean"
+                                      },
                                       "unpricedRequests": {
                                         "type": "integer"
                                       }
@@ -47187,6 +47364,9 @@
                                         "type": "integer"
                                       },
                                       "projected": {
+                                        "type": "boolean"
+                                      },
+                                      "resetUnstarted": {
                                         "type": "boolean"
                                       },
                                       "unpricedRequests": {
@@ -47939,6 +48119,9 @@
                                         "projected": {
                                           "type": "boolean"
                                         },
+                                        "resetUnstarted": {
+                                          "type": "boolean"
+                                        },
                                         "unpricedRequests": {
                                           "type": "integer"
                                         }
@@ -49617,6 +49800,9 @@
                                       "projected": {
                                         "type": "boolean"
                                       },
+                                      "resetUnstarted": {
+                                        "type": "boolean"
+                                      },
                                       "unpricedRequests": {
                                         "type": "integer"
                                       }
@@ -49862,6 +50048,9 @@
                                         "type": "integer"
                                       },
                                       "projected": {
+                                        "type": "boolean"
+                                      },
+                                      "resetUnstarted": {
                                         "type": "boolean"
                                       },
                                       "unpricedRequests": {
@@ -50335,6 +50524,9 @@
                                         "projected": {
                                           "type": "boolean"
                                         },
+                                        "resetUnstarted": {
+                                          "type": "boolean"
+                                        },
                                         "unpricedRequests": {
                                           "type": "integer"
                                         }
@@ -52013,6 +52205,9 @@
                                       "projected": {
                                         "type": "boolean"
                                       },
+                                      "resetUnstarted": {
+                                        "type": "boolean"
+                                      },
                                       "unpricedRequests": {
                                         "type": "integer"
                                       }
@@ -52258,6 +52453,9 @@
                                         "type": "integer"
                                       },
                                       "projected": {
+                                        "type": "boolean"
+                                      },
+                                      "resetUnstarted": {
                                         "type": "boolean"
                                       },
                                       "unpricedRequests": {
@@ -52800,6 +52998,9 @@
                                         "projected": {
                                           "type": "boolean"
                                         },
+                                        "resetUnstarted": {
+                                          "type": "boolean"
+                                        },
                                         "unpricedRequests": {
                                           "type": "integer"
                                         }
@@ -54478,6 +54679,9 @@
                                       "projected": {
                                         "type": "boolean"
                                       },
+                                      "resetUnstarted": {
+                                        "type": "boolean"
+                                      },
                                       "unpricedRequests": {
                                         "type": "integer"
                                       }
@@ -54723,6 +54927,9 @@
                                         "type": "integer"
                                       },
                                       "projected": {
+                                        "type": "boolean"
+                                      },
+                                      "resetUnstarted": {
                                         "type": "boolean"
                                       },
                                       "unpricedRequests": {
@@ -55552,6 +55759,9 @@
                                         "projected": {
                                           "type": "boolean"
                                         },
+                                        "resetUnstarted": {
+                                          "type": "boolean"
+                                        },
                                         "unpricedRequests": {
                                           "type": "integer"
                                         }
@@ -57230,6 +57440,9 @@
                                       "projected": {
                                         "type": "boolean"
                                       },
+                                      "resetUnstarted": {
+                                        "type": "boolean"
+                                      },
                                       "unpricedRequests": {
                                         "type": "integer"
                                       }
@@ -57475,6 +57688,9 @@
                                         "type": "integer"
                                       },
                                       "projected": {
+                                        "type": "boolean"
+                                      },
+                                      "resetUnstarted": {
                                         "type": "boolean"
                                       },
                                       "unpricedRequests": {
@@ -58136,6 +58352,9 @@
                                         "projected": {
                                           "type": "boolean"
                                         },
+                                        "resetUnstarted": {
+                                          "type": "boolean"
+                                        },
                                         "unpricedRequests": {
                                           "type": "integer"
                                         }
@@ -59814,6 +60033,9 @@
                                       "projected": {
                                         "type": "boolean"
                                       },
+                                      "resetUnstarted": {
+                                        "type": "boolean"
+                                      },
                                       "unpricedRequests": {
                                         "type": "integer"
                                       }
@@ -60059,6 +60281,9 @@
                                         "type": "integer"
                                       },
                                       "projected": {
+                                        "type": "boolean"
+                                      },
+                                      "resetUnstarted": {
                                         "type": "boolean"
                                       },
                                       "unpricedRequests": {
@@ -60533,6 +60758,9 @@
                                         "type": "integer"
                                       },
                                       "projected": {
+                                        "type": "boolean"
+                                      },
+                                      "resetUnstarted": {
                                         "type": "boolean"
                                       },
                                       "unpricedRequests": {
@@ -62528,6 +62756,9 @@
                                         "projected": {
                                           "type": "boolean"
                                         },
+                                        "resetUnstarted": {
+                                          "type": "boolean"
+                                        },
                                         "unpricedRequests": {
                                           "type": "integer"
                                         }
@@ -64206,6 +64437,9 @@
                                       "projected": {
                                         "type": "boolean"
                                       },
+                                      "resetUnstarted": {
+                                        "type": "boolean"
+                                      },
                                       "unpricedRequests": {
                                         "type": "integer"
                                       }
@@ -64451,6 +64685,9 @@
                                         "type": "integer"
                                       },
                                       "projected": {
+                                        "type": "boolean"
+                                      },
+                                      "resetUnstarted": {
                                         "type": "boolean"
                                       },
                                       "unpricedRequests": {
@@ -65008,6 +65245,9 @@
                                         "projected": {
                                           "type": "boolean"
                                         },
+                                        "resetUnstarted": {
+                                          "type": "boolean"
+                                        },
                                         "unpricedRequests": {
                                           "type": "integer"
                                         }
@@ -66686,6 +66926,9 @@
                                       "projected": {
                                         "type": "boolean"
                                       },
+                                      "resetUnstarted": {
+                                        "type": "boolean"
+                                      },
                                       "unpricedRequests": {
                                         "type": "integer"
                                       }
@@ -66931,6 +67174,9 @@
                                         "type": "integer"
                                       },
                                       "projected": {
+                                        "type": "boolean"
+                                      },
+                                      "resetUnstarted": {
                                         "type": "boolean"
                                       },
                                       "unpricedRequests": {
@@ -67750,6 +67996,9 @@
                                         "projected": {
                                           "type": "boolean"
                                         },
+                                        "resetUnstarted": {
+                                          "type": "boolean"
+                                        },
                                         "unpricedRequests": {
                                           "type": "integer"
                                         }
@@ -69428,6 +69677,9 @@
                                       "projected": {
                                         "type": "boolean"
                                       },
+                                      "resetUnstarted": {
+                                        "type": "boolean"
+                                      },
                                       "unpricedRequests": {
                                         "type": "integer"
                                       }
@@ -69673,6 +69925,9 @@
                                         "type": "integer"
                                       },
                                       "projected": {
+                                        "type": "boolean"
+                                      },
+                                      "resetUnstarted": {
                                         "type": "boolean"
                                       },
                                       "unpricedRequests": {
@@ -70882,6 +71137,9 @@
                                 "projected": {
                                   "type": "boolean"
                                 },
+                                "resetUnstarted": {
+                                  "type": "boolean"
+                                },
                                 "unpricedRequests": {
                                   "type": "integer"
                                 }
@@ -71154,6 +71412,9 @@
                                     "type": "integer"
                                   },
                                   "projected": {
+                                    "type": "boolean"
+                                  },
+                                  "resetUnstarted": {
                                     "type": "boolean"
                                   },
                                   "unpricedRequests": {
@@ -71714,6 +71975,9 @@
                                   "projected": {
                                     "type": "boolean"
                                   },
+                                  "resetUnstarted": {
+                                    "type": "boolean"
+                                  },
                                   "unpricedRequests": {
                                     "type": "integer"
                                   }
@@ -71959,6 +72223,9 @@
                                     "type": "integer"
                                   },
                                   "projected": {
+                                    "type": "boolean"
+                                  },
+                                  "resetUnstarted": {
                                     "type": "boolean"
                                   },
                                   "unpricedRequests": {
@@ -72331,6 +72598,9 @@
                                 "type": "integer"
                               },
                               "projected": {
+                                "type": "boolean"
+                              },
+                              "resetUnstarted": {
                                 "type": "boolean"
                               },
                               "unpricedRequests": {
@@ -74011,6 +74281,9 @@
                             "projected": {
                               "type": "boolean"
                             },
+                            "resetUnstarted": {
+                              "type": "boolean"
+                            },
                             "unpricedRequests": {
                               "type": "integer"
                             }
@@ -74256,6 +74529,9 @@
                               "type": "integer"
                             },
                             "projected": {
+                              "type": "boolean"
+                            },
+                            "resetUnstarted": {
                               "type": "boolean"
                             },
                             "unpricedRequests": {
