@@ -206,15 +206,15 @@ describe("AIHubSettingsDialog multi-variant client path resolution", () => {
 
     const leftGroup = screen.getByTestId("aihub-toolbar-left");
     const rightGroup = screen.getByTestId("aihub-toolbar").children[1] as HTMLElement;
-    expect(leftGroup.className).toContain("flex-auto");
-    expect(rightGroup.className).not.toContain("sm:w-auto");
-    expect(rightGroup.className).not.toContain("justify-between");
-    expect(rightGroup.className).toContain("xl:w-auto");
-    const secondaryLeft = screen.getByTestId("aihub-toolbar-secondary-left");
-    expect(secondaryLeft.contains(configBtn)).toBe(true);
+    const leftClasses = leftGroup.className.split(/\s+/);
+    const rightClasses = rightGroup.className.split(/\s+/);
+    expect(leftClasses).not.toContain("flex-auto");
+    expect(rightClasses).toContain("ml-auto");
+    expect(rightClasses).not.toContain("w-full");
+    expect(rightClasses).toContain("justify-end");
+    expect(rightGroup.contains(configBtn)).toBe(true);
     const actionsGroup = screen.getByTestId("aihub-toolbar-actions");
-    expect(actionsGroup.className).toContain("ml-auto");
-    const searchBox = screen.getByTestId("ai-search-box");
-    expect(searchBox.className).toContain("min-w-[200px]");
+    expect(actionsGroup.className.split(/\s+/)).not.toContain("ml-auto");
+    expect(rightGroup.contains(actionsGroup)).toBe(true);
   });
 });
