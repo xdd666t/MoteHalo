@@ -2,7 +2,7 @@
   "name": "motehalo-web",
   "private": true,
   "license": "MIT",
-  "version": "0.2.72",
+  "version": "0.2.73",
   "type": "module",
   "packageManager": "pnpm@12.23.0",
   "scripts": {
