@@ -346,11 +346,18 @@ export interface ImportPreviewResult {
   readonly warnings?: readonly string[];
 }
 
+export interface ImportFailureSample {
+  readonly platform?: string;
+  readonly label?: string;
+  readonly reason: string;
+}
+
 export interface ImportCommitResult {
   readonly importedCount: number;
   readonly updatedCount: number;
   readonly groupCount: number;
   readonly skippedCount: number;
+  readonly skippedReasons?: readonly ImportFailureSample[];
   readonly platforms: readonly string[];
   readonly detectedFormat?: string;
   readonly encrypted?: boolean;

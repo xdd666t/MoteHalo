@@ -403,34 +403,15 @@ func (s *SwitchSafety) pruneSnapshots() {
 	}
 }
 
-func (s *SwitchSafety) RecordHistory(ctx context.Context, entry spi.SwitchHistoryEntry) {
-	if s == nil || s.repo == nil {
-		return
-	}
-	sealedRef := ""
-	if strings.TrimSpace(entry.SnapshotID) != "" {
-		sealedRef = "disk:" + strings.TrimSpace(entry.SnapshotID)
-	}
-	_ = s.repo.AppendSwitchHistory(ctx, entry, sealedRef)
-}
-
-func (s *SwitchSafety) ListHistory(ctx context.Context, platformID string) ([]spi.SwitchHistoryEntry, error) {
-	if s == nil || s.repo == nil {
-		return nil, nil
-	}
-	return s.repo.ListSwitchHistory(ctx, platformID)
-}
-
 // RollbackSnapshot 原子恢复本机凭据文件与系统凭据，返回被回滚的平台 ID。
 func (s *SwitchSafety) RollbackSnapshot(ctx context.Context, snapshotID string) (string, error) {
-	cleanID := filepath.Base(strings.TrimSpace(snapshotID))
-	if cleanID == "" || cleanID == "." || cleanID == ".." || strings.ContainsAny(cleanID, `/\`) {
+	cleanID, snapDir, ok := s.resolveSafeSnapshotDir(snapshotID)
+	if !ok {
 		return "", fmt.Errorf("%s", i18n.T("ai.automation.snapInvalidID"))
 	}
 	if err := s.waitPendingID(ctx, cleanID); err != nil {
 		return "", fmt.Errorf("%s", i18n.T("ai.automation.snapWaitErr", i18n.Vars{"err": err}))
 	}
-	snapDir := filepath.Join(s.SnapshotsDir(), cleanID)
 	raw, err := os.ReadFile(filepath.Join(snapDir, "manifest.json"))
 	if err != nil {
 		return "", fmt.Errorf("%s", i18n.T("ai.automation.snapNotFound", i18n.Vars{"id": cleanID, "err": err}))

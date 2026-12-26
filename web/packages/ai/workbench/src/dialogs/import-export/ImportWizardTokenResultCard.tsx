@@ -1,10 +1,12 @@
 import React from "react";
-import { CheckCircle2, RotateCcw } from "lucide-react";
+import { AlertCircle, AlertTriangle, CheckCircle2, RotateCcw } from "lucide-react";
 import { MoteHaloBadge, MoteHaloButton } from "@motehalo/core-design-system";
 import { t, useAppLocale } from "@motehalo/core-i18n";
 import {
   PlatformBrandIcon,
   getAIPlatformPlugin,
+  maskEmailsInText,
+  maskIdentity,
   type ImportCommitResult,
   type ImportPlatformPreview,
 } from "@motehalo/ai-sdk";
@@ -13,6 +15,7 @@ export interface TokenImportResultCardProps {
   readonly importResult: ImportCommitResult;
   readonly resultSummaries: readonly ImportPlatformPreview[];
   readonly resultTotal: number;
+  readonly privacyMode?: boolean;
   readonly onResetForNext: () => void;
   readonly onClose: () => void;
 }
@@ -21,13 +24,35 @@ export const TokenImportResultCard: React.FC<TokenImportResultCardProps> = ({
   importResult,
   resultSummaries,
   resultTotal,
+  privacyMode = false,
   onResetForNext,
   onClose,
 }) => {
   useAppLocale();
+  const skipped = importResult.skippedCount ?? 0;
+  const allSkipped = resultTotal === 0 && skipped > 0;
+  const hasSkips = skipped > 0;
+  const skippedReasons = importResult.skippedReasons ?? [];
+  const headerTone = allSkipped ? "danger" : hasSkips ? "warning" : "success";
+  const iconBg = allSkipped
+    ? "var(--motehalo-danger-soft)"
+    : hasSkips
+      ? "var(--motehalo-warning-soft)"
+      : "var(--motehalo-success-soft)";
+  const iconColor = allSkipped
+    ? "var(--motehalo-danger)"
+    : hasSkips
+      ? "var(--motehalo-warning)"
+      : "var(--motehalo-success)";
+  const headerTitle = allSkipped
+    ? t("aiWorkbench:tokenImport.allSkippedTitle")
+    : hasSkips
+      ? t("aiWorkbench:tokenImport.doneWithSkipsTitle")
+      : t("aiWorkbench:tokenImport.doneTitle");
   return (
   <div
     data-testid="token-import-result-card"
+    data-status={headerTone}
     className="motehalo-animate-panel flex flex-col gap-3.5 rounded-[12px] p-4"
     style={{ backgroundColor: "var(--motehalo-surface-subtle)", border: "1px solid var(--motehalo-border)" }}
   >
@@ -35,14 +60,14 @@ export const TokenImportResultCard: React.FC<TokenImportResultCardProps> = ({
       <div className="flex items-start gap-2.5">
         <span
           className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-full"
-          style={{ backgroundColor: "var(--motehalo-success-soft)", color: "var(--motehalo-success)" }}
+          style={{ backgroundColor: iconBg, color: iconColor }}
         >
-          <CheckCircle2 size={16} />
+          {allSkipped ? <AlertCircle size={16} /> : hasSkips ? <AlertTriangle size={16} /> : <CheckCircle2 size={16} />}
         </span>
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-1.5">
             <span className="text-[13px] font-semibold" style={{ color: "var(--motehalo-text-primary)" }}>
-              {t("aiWorkbench:tokenImport.doneTitle")}
+              {headerTitle}
             </span>
             <MoteHaloBadge tone={importResult.encrypted ? "accent" : "neutral"}>
               {importResult.encrypted ? t("aiWorkbench:tokenImport.encryptedBadge") : t("aiWorkbench:tokenImport.autoDetectBadge")}
@@ -51,11 +76,36 @@ export const TokenImportResultCard: React.FC<TokenImportResultCardProps> = ({
           <div className="mt-0.5 font-mono text-[11px] tabular-nums" style={{ color: "var(--motehalo-text-secondary)" }}>
             {t("aiWorkbench:tokenImport.summaryCounts", { imported: importResult.importedCount, updated: importResult.updatedCount })}
             {importResult.groupCount > 0 ? t("aiWorkbench:tokenImport.summaryGroups", { count: importResult.groupCount }) : ""}
+            {hasSkips ? t("aiWorkbench:tokenImport.toastSkippedSuffix", { count: skipped }) : ""}
           </div>
         </div>
       </div>
-      <MoteHaloBadge tone="success">{t("aiWorkbench:tokenImport.totalAccounts", { count: resultTotal })}</MoteHaloBadge>
+      <MoteHaloBadge tone={headerTone}>
+        {allSkipped
+          ? t("aiWorkbench:tokenImport.skippedBadge", { count: skipped })
+          : t("aiWorkbench:tokenImport.totalAccounts", { count: resultTotal })}
+      </MoteHaloBadge>
     </div>
+
+    {hasSkips && skippedReasons.length > 0 && (
+      <div
+        data-testid="token-import-skipped-reasons"
+        className="flex flex-col gap-1 rounded-[10px] px-3 py-2 text-[11px]"
+        style={{
+          backgroundColor: allSkipped ? "var(--motehalo-danger-soft)" : "var(--motehalo-warning-soft)",
+          border: allSkipped ? "1px solid var(--motehalo-danger)" : "1px solid var(--motehalo-warning)",
+          color: allSkipped ? "var(--motehalo-danger-text)" : "var(--motehalo-warning-text)",
+        }}
+      >
+        <div className="font-semibold">{t("aiWorkbench:tokenImport.skippedSectionTitle")}</div>
+        {skippedReasons.map((item, idx) => (
+          <div key={`${item.platform ?? "item"}-${item.label ?? idx}-${idx}`} className="break-words leading-snug">
+            {item.label ? `${maskIdentity(item.label, privacyMode)}: ` : ""}
+            {maskEmailsInText(item.reason, privacyMode)}
+          </div>
+        ))}
+      </div>
+    )}
 
     {resultSummaries.length > 0 && (
       <div
@@ -97,13 +147,13 @@ export const TokenImportResultCard: React.FC<TokenImportResultCardProps> = ({
               </div>
               {p.samples && p.samples.length > 0 && (
                 <div className="flex flex-wrap gap-1 pt-0.5">
-                  {p.samples.map((sample) => (
+                  {p.samples.map((sample, idx) => (
                     <span
-                      key={sample}
+                      key={`${sample}-${idx}`}
                       className="max-w-full truncate rounded-[6px] px-1.5 py-0.5 font-mono text-[10px]"
                       style={{ backgroundColor: "var(--motehalo-surface-subtle)", color: "var(--motehalo-text-tertiary)" }}
                     >
-                      {sample}
+                      {maskIdentity(sample, privacyMode)}
                     </span>
                   ))}
                 </div>

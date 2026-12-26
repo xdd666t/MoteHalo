@@ -1,6 +1,6 @@
-import React, { useMemo, useState } from "react";
+import React, { useMemo, useRef, useState } from "react";
 import { Activity, Globe, Square } from "lucide-react";
-import { MoteHaloButton, MoteHaloDialogFrame, MoteHaloSelect } from "@motehalo/core-design-system";
+import { MoteHaloButton, MoteHaloConfirmDialog, MoteHaloDialogFrame, MoteHaloSelect } from "@motehalo/core-design-system";
 import { t, useAppLocale } from "@motehalo/core-i18n";
 import {
   getAIPlatformPlugin,
@@ -30,6 +30,8 @@ export interface ProxyPoolDialogProps {
   readonly platform: string;
   readonly proxyProfiles: readonly ProxyProfileView[];
   readonly platformDefaultProxy?: ProxyBindingConfig;
+  readonly proxyInstanceCounts?: Readonly<Record<string, number>>;
+  readonly proxyAccountCounts?: Readonly<Record<string, number>>;
   readonly onClose: () => void;
   readonly onUpsertProxy: (input: ProxyProfileInput) => Promise<ProxyProfileView | null>;
   readonly onDeleteProxy: (id: string) => Promise<boolean>;
@@ -60,6 +62,8 @@ export const ProxyPoolDialog: React.FC<ProxyPoolDialogProps> = ({
   platform,
   proxyProfiles,
   platformDefaultProxy,
+  proxyInstanceCounts,
+  proxyAccountCounts,
   onClose,
   onUpsertProxy,
   onDeleteProxy,
@@ -73,6 +77,24 @@ export const ProxyPoolDialog: React.FC<ProxyPoolDialogProps> = ({
   const [saving, setSaving] = useState(false);
   const [probingId, setProbingId] = useState<string | null>(null);
   const [probingAll, setProbingAll] = useState(false);
+  const [deleteTarget, setDeleteTarget] = useState<ProxyProfileView | null>(null);
+  const [deleting, setDeleting] = useState(false);
+  const deleteBusyRef = useRef(false);
+  const saveBusyRef = useRef(false);
+  const probeBusyRef = useRef(false);
+
+  const handleConfirmDelete = async () => {
+    if (!deleteTarget || deleteBusyRef.current) return;
+    deleteBusyRef.current = true;
+    setDeleting(true);
+    try {
+      const ok = await onDeleteProxy(deleteTarget.id);
+      if (ok) setDeleteTarget(null);
+    } finally {
+      deleteBusyRef.current = false;
+      setDeleting(false);
+    }
+  };
 
   const plugin = getAIPlatformPlugin(platform);
   const label = plugin?.displayName ?? platform;
@@ -121,7 +143,8 @@ export const ProxyPoolDialog: React.FC<ProxyPoolDialogProps> = ({
   };
 
   const handleSave = async () => {
-    if (!form.name.trim() || (!form.rawUrl.trim() && !form.host.trim())) return;
+    if (saveBusyRef.current || !form.name.trim() || (!form.rawUrl.trim() && !form.host.trim())) return;
+    saveBusyRef.current = true;
     setSaving(true);
     try {
       const saved = await onUpsertProxy({
@@ -140,6 +163,7 @@ export const ProxyPoolDialog: React.FC<ProxyPoolDialogProps> = ({
       });
       if (saved) resetForm();
     } finally {
+      saveBusyRef.current = false;
       setSaving(false);
     }
   };
@@ -173,17 +197,20 @@ export const ProxyPoolDialog: React.FC<ProxyPoolDialogProps> = ({
           <MoteHaloButton
             variant="secondary"
             size="sm"
-            disabled={!probingAll && proxyProfiles.length === 0}
+            disabled={!probingAll && (proxyProfiles.length === 0 || probingId !== null)}
             icon={probingAll ? <Square size={11} fill="currentColor" strokeWidth={0} /> : <Activity size={12} />}
             onClick={async () => {
               if (probingAll) {
                 onCancelProbeAll?.();
                 return;
               }
+              if (probeBusyRef.current || proxyProfiles.length === 0) return;
+              probeBusyRef.current = true;
               setProbingAll(true);
               try {
                 await onProbeAllProxies();
               } finally {
+                probeBusyRef.current = false;
                 setProbingAll(false);
               }
             }}
@@ -226,12 +253,21 @@ export const ProxyPoolDialog: React.FC<ProxyPoolDialogProps> = ({
             proxyProfiles={proxyProfiles}
             editingId={form.editingId}
             probingId={probingId}
+            probingAll={probingAll}
             onProbe={(id) => {
+              if (probeBusyRef.current) return;
+              probeBusyRef.current = true;
               setProbingId(id);
-              void onProbeProxy(id).finally(() => setProbingId(null));
+              void onProbeProxy(id).finally(() => {
+                probeBusyRef.current = false;
+                setProbingId((cur) => (cur === id ? null : cur));
+              });
             }}
             onEdit={loadForEdit}
-            onDelete={(id) => void onDeleteProxy(id)}
+            onDelete={(id) => {
+              const hit = proxyProfiles.find((p) => p.id === id);
+              if (hit) setDeleteTarget(hit);
+            }}
           />
           <ProxyProfileEditorForm
             form={form}
@@ -243,6 +279,32 @@ export const ProxyPoolDialog: React.FC<ProxyPoolDialogProps> = ({
           />
         </div>
       </div>
+      <MoteHaloConfirmDialog
+        open={deleteTarget !== null}
+        danger
+        busy={deleting}
+        title={t("aiWorkbench:proxyPool.deleteConfirmTitle")}
+        description={
+          deleteTarget
+            ? t("aiWorkbench:proxyPool.deleteConfirmDesc", {
+                name: deleteTarget.name,
+                count: proxyInstanceCounts?.[deleteTarget.id] ?? 0,
+                accountCount: proxyAccountCounts?.[deleteTarget.id] ?? 0,
+                defaultNote:
+                  platformDefaultProxy?.mode === "profile" && platformDefaultProxy.profileId === deleteTarget.id
+                    ? platformDefaultProxy.failClosed
+                      ? t("aiWorkbench:proxyPool.deleteDefaultFailClosedNote")
+                      : t("aiWorkbench:proxyPool.deleteDefaultResetNote")
+                    : "",
+              })
+            : ""
+        }
+        confirmLabel={t("aiWorkbench:proxyPool.deleteConfirmBtn")}
+        onCancel={() => {
+          if (!deleteBusyRef.current) setDeleteTarget(null);
+        }}
+        onConfirm={() => void handleConfirmDelete()}
+      />
     </MoteHaloDialogFrame>
   );
 };

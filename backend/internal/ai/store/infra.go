@@ -181,34 +181,89 @@ func (r *Repository) SaveProxyProfile(ctx context.Context, p spi.StoredProxyProf
 	return err
 }
 
+func applyProxyBindingCascade(ctx context.Context, tx *sql.Tx, pid string) error {
+	rows, err := tx.QueryContext(ctx, `SELECT scope_key, config_json FROM ai_proxy_bindings`)
+	if err != nil {
+		return err
+	}
+	type bindingUpdate struct {
+		key string
+		raw string
+	}
+	var dropKeys []string
+	var updates []bindingUpdate
+	for rows.Next() {
+		var k, raw string
+		if sErr := rows.Scan(&k, &raw); sErr != nil {
+			rows.Close()
+			return sErr
+		}
+		var cfg spi.ProxyBindingConfig
+		if uErr := json.Unmarshal([]byte(raw), &cfg); uErr != nil {
+			rows.Close()
+			return uErr
+		}
+		if cfg.Mode != spi.ProxyModeProfile || cfg.ProfileID != pid {
+			continue
+		}
+		if cfg.FailClosed {
+			cfg.Mode = spi.ProxyModeProfile
+			cfg.ProfileID = ""
+			cfg.FailClosed = true
+			encoded, mErr := json.Marshal(&cfg)
+			if mErr != nil {
+				rows.Close()
+				return mErr
+			}
+			updates = append(updates, bindingUpdate{key: k, raw: string(encoded)})
+			continue
+		}
+		dropKeys = append(dropKeys, k)
+	}
+	rErr := rows.Err()
+	rows.Close()
+	if rErr != nil {
+		return rErr
+	}
+	for _, k := range dropKeys {
+		if _, err := tx.ExecContext(ctx, `DELETE FROM ai_proxy_bindings WHERE scope_key = ?`, k); err != nil {
+			return err
+		}
+	}
+	now := time.Now().UnixMilli()
+	for _, u := range updates {
+		if _, err := tx.ExecContext(ctx, `UPDATE ai_proxy_bindings SET config_json = ?, updated_at = ? WHERE scope_key = ?`, u.raw, now, u.key); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
 func (r *Repository) DeleteProxyProfile(ctx context.Context, id string) error {
 	pid := strings.TrimSpace(id)
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	res, err := r.db.ExecContext(ctx, `DELETE FROM ai_proxies WHERE id = ?`, pid)
+	tx, err := r.db.BeginTx(ctx, nil)
 	if err != nil {
 		return err
 	}
-	if aff, _ := res.RowsAffected(); aff == 0 {
+	defer func() { _ = tx.Rollback() }()
+	res, err := tx.ExecContext(ctx, `DELETE FROM ai_proxies WHERE id = ?`, pid)
+	if err != nil {
+		return err
+	}
+	aff, err := res.RowsAffected()
+	if err != nil {
+		return err
+	}
+	if aff == 0 {
 		return fmt.Errorf("%s", i18n.T("ai.store.proxyNotFound", i18n.Vars{"id": pid}))
 	}
-	// 级联清理引用此档案的绑定
-	rows, qErr := r.db.QueryContext(ctx, `SELECT scope_key, config_json FROM ai_proxy_bindings`)
-	if qErr == nil {
-		var dropKeys []string
-		for rows.Next() {
-			var k, raw string
-			if rows.Scan(&k, &raw) == nil {
-				var cfg spi.ProxyBindingConfig
-				if json.Unmarshal([]byte(raw), &cfg) == nil && cfg.Mode == spi.ProxyModeProfile && cfg.ProfileID == pid {
-					dropKeys = append(dropKeys, k)
-				}
-			}
-		}
-		rows.Close()
-		for _, k := range dropKeys {
-			_, _ = r.db.ExecContext(ctx, `DELETE FROM ai_proxy_bindings WHERE scope_key = ?`, k)
-		}
+	if err := applyProxyBindingCascade(ctx, tx, pid); err != nil {
+		return err
+	}
+	if err := tx.Commit(); err != nil {
+		return err
 	}
 	r.bumpRevisionLocked("")
 	return nil

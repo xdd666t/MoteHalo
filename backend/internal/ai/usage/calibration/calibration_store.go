@@ -4,6 +4,8 @@ import (
 	"math"
 	"sort"
 	"strings"
+
+	"motehalo/backend/internal/ai/usage/calibration/checkpoint"
 )
 
 func normalizeTierTag(raw string) string {
@@ -105,60 +107,22 @@ func sampleEvictionTier(s quotaSample, nowMs int64) int {
 	return 2
 }
 
-// compactCheckpoints 在单周期检查点超限时保留周期首个锚点、所有重置/断层边界点与尾部近期检查点，
-// 仅对连续干净中段执行稀疏化，彻底杜绝旧版 FIFO 裁切丢失周期头部锚点的问题。
+// compactCheckpoints 在单周期检查点超限时保留周期首个锚点、所有重置/断层边界点与尾部近期检查点。
 func compactCheckpoints(pts []quotaCheckpoint, maxKeep int) []quotaCheckpoint {
 	if len(pts) <= maxKeep || maxKeep < 8 {
 		return pts
 	}
-	keep := make([]bool, len(pts))
-	keep[0] = true
-	tailStart := len(pts) - maxKeep/2
-	if tailStart < 1 {
-		tailStart = 1
+	in := make([]checkpoint.SamplePoint, len(pts))
+	for i, p := range pts {
+		in[i] = checkpoint.SamplePoint{Fraction: p.Fraction, ObservedCost: p.ObservedCost, ObservedRequests: p.ObservedRequests, UnpricedRequests: p.UnpricedRequests}
 	}
-	for i := tailStart; i < len(pts); i++ {
-		keep[i] = true
+	idxs := checkpoint.SelectKeepIndices(in, maxKeep)
+	if len(idxs) == 0 {
+		return pts
 	}
-	// 强制保留任何重置跳升或零消费掉额断层的前后边界点
-	for i := 1; i < tailStart; i++ {
-		prev, cur := pts[i-1], pts[i]
-		dFrac := prev.Fraction - cur.Fraction
-		if dFrac <= -0.05 || (dFrac >= 0.005 && (cur.ObservedCost <= prev.ObservedCost || cur.ObservedRequests <= prev.ObservedRequests)) ||
-			cur.UnpricedRequests != prev.UnpricedRequests {
-			keep[i-1] = true
-			keep[i] = true
-		}
-	}
-	used := 0
-	for _, k := range keep {
-		if k {
-			used++
-		}
-	}
-	// 剩余名额在中间区域按跌幅跨度均匀抽样
-	budget := maxKeep - used
-	if budget > 0 && tailStart > 2 {
-		step := float64(tailStart-1) / float64(budget+1)
-		for k := 1; k <= budget; k++ {
-			idx := int(math.Round(float64(k) * step))
-			if idx >= 1 && idx < tailStart {
-				keep[idx] = true
-			}
-		}
-	}
-	out := make([]quotaCheckpoint, 0, maxKeep)
-	for i, pt := range pts {
-		if keep[i] {
-			out = append(out, pt)
-		}
-	}
-	if len(out) > maxKeep {
-		// 极端大量断层点时仍保证首点 + 最后 maxKeep-1 点
-		trimmed := make([]quotaCheckpoint, 0, maxKeep)
-		trimmed = append(trimmed, out[0])
-		trimmed = append(trimmed, out[len(out)-(maxKeep-1):]...)
-		return trimmed
+	out := make([]quotaCheckpoint, 0, len(idxs))
+	for _, i := range idxs {
+		out = append(out, pts[i])
 	}
 	return out
 }
@@ -243,8 +207,8 @@ func (c *QuotaCalibrator) RecordWindowPairRatio(pairKey string, dFracShort, dFra
 		c.pairRatios = make(map[string]calibratedRatio)
 	}
 	prev := c.pairRatios[pk]
-	if prev.Ratio > 0 && prev.SampleWeight >= 0.30 && dFracLong < 0.015 &&
-		(rawRatio < prev.Ratio*0.72 || rawRatio > prev.Ratio*1.35) {
+	if prev.Ratio > 0 && prev.SampleWeight >= 0.30 && (dFracLong < 0.15 || dFracShort < 0.40) &&
+		(rawRatio < prev.Ratio*0.85 || rawRatio > prev.Ratio*1.15) {
 		return
 	}
 	nextRatio := rawRatio

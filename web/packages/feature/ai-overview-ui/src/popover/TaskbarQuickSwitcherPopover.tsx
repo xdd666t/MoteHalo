@@ -46,7 +46,7 @@ function isAccountRefreshProgressKind(kind: string | undefined): boolean {
 export const TaskbarQuickSwitcherPopover: React.FC = () => {
   const locale = useAppLocale();
   const env = useAppEnvironment();
-  const store = useScopedStore(() => createAIStore(env.backend));
+  const store = useScopedStore(() => createAIStore(env.backend, { deferEffects: true }));
   const { overview, loadingOverview, refreshingAll, busySwitchKey, busyRefreshKey, progress } =
     useStore(
       store,

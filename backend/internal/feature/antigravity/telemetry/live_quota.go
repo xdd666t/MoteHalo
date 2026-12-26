@@ -259,9 +259,10 @@ func (e *Engine) reconcilePrevBucket(
 	if prevB.Live != nil && prevB.Live.BudgetUsd > 0 {
 		budUsd, budSrc = prevB.Live.BudgetUsd, prevB.Live.BudgetSource
 	}
+	inflight := countInflightAt(mine, pool, prevAnchorMs)
 	e.LiveLog.LogReconcile(strat.LocalCalcDebugLog, proto.PlatformID, accID, key, tier, b.Key, pricingMode, strat.BudgetSourceMode,
 		prevAnchorPct, prevAnchorFrac, prevAnchorMs, b.ResetAt, nowMs, prevProjFrac, nextFrac, nextPct,
-		dCost, dReqs, dUnp, budUsd, budSrc, kind, corrPct, suppressed)
+		dCost, dReqs, dUnp, budUsd, budSrc, kind, corrPct, suppressed, inflight)
 	return suppressed
 }
 

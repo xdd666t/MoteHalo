@@ -926,3 +926,96 @@ func TestSyncBundlePreservesAccountGroupAssignmentAndRemapsCollisions(t *testing
 		t.Fatalf("expected imported account groupId remapped to %s, got %+v", localGroupC.ID, acc4)
 	}
 }
+
+func TestCommitImportReportsSkippedReasonsAndBatchPreview(t *testing.T) {
+	ctx := context.Background()
+	repo, err := store.NewRepository(nil, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer repo.Close()
+	vault, err := persistence.OpenSecretVault(filepath.Join(t.TempDir(), "vault.key"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	dir := t.TempDir()
+	env := &hostenv.Env{
+		AppPaths:    foundation.AppPaths{DataDir: dir, BackupsDir: filepath.Join(dir, "backups")},
+		Home:        dir,
+		Isolated:    true,
+		SecretVault: vault,
+	}
+	host := &mockTransferHost{plugins: []spi.PlatformPlugin{
+		&mockTransferPlugin{id: "alpha"},
+		&mockTransferPlugin{id: "beta"},
+	}}
+	svc := NewService(repo, env, host, ctx, nil)
+
+	f1, _ := json.Marshal(spi.PortableBundleV2{
+		Schema: spi.BundleSchemaV2,
+		Accounts: []spi.PortableAccount{
+			{ID: "a1", Platform: "alpha", Identity: "a1@alpha.test"},
+		},
+	})
+	f2, _ := json.Marshal(spi.PortableBundleV2{
+		Schema: spi.BundleSchemaV2,
+		Accounts: []spi.PortableAccount{
+			{ID: "b1", Platform: "beta", Identity: "b1@beta.test"},
+		},
+	})
+	prev, err := svc.PreviewImportBytesBatch(ctx, []ImportUploadFile{
+		{FileName: "alpha.json", Data: f1},
+		{FileName: "beta.json", Data: f2},
+	}, "", "")
+	if err != nil {
+		t.Fatalf("PreviewImportBytesBatch: %v", err)
+	}
+	if prev.TotalAccounts != 2 || !strings.Contains(prev.SourceLabel, "alpha.json") || !strings.Contains(prev.SourceLabel, "beta.json") {
+		t.Fatalf("unexpected merged batch preview: %+v", prev)
+	}
+
+	// 仅勾选 alpha，beta 应被跳过且透出 SkippedReasons
+	res, err := svc.CommitImport(ctx, spi.ImportCommitInput{
+		PreviewID: prev.PreviewID,
+		Platforms: []string{"alpha"},
+	})
+	if err != nil {
+		t.Fatalf("CommitImport: %v", err)
+	}
+	if res.ImportedCount != 1 || res.SkippedCount != 1 || len(res.SkippedReasons) != 1 || res.SkippedReasons[0].Platform != "beta" {
+		t.Fatalf("expected skipped beta with reason, got %+v", res)
+	}
+
+	// 超出 20 份文件上限应直接报错
+	tooMany := make([]ImportUploadFile, maxImportUploadFiles+1)
+	for i := range tooMany {
+		tooMany[i] = ImportUploadFile{FileName: "x.json", Data: f1}
+	}
+	if _, err := svc.PreviewImportBytesBatch(ctx, tooMany, "", ""); err == nil {
+		t.Fatalf("expected error when batch exceeds %d files", maxImportUploadFiles)
+	}
+
+	// BUG-8: 单空文件报错；混合批次含空文件时在 Warnings 明确列出
+	if _, err := svc.PreviewImportBytesBatch(ctx, []ImportUploadFile{{FileName: "empty.json", Data: nil}}, "", ""); err == nil {
+		t.Fatalf("expected empty upload error for single empty file")
+	}
+	mixedPrev, err := svc.PreviewImportBytesBatch(ctx, []ImportUploadFile{
+		{FileName: "empty.json", Data: nil},
+		{FileName: "alpha.json", Data: f1},
+	}, "", "")
+	if err != nil {
+		t.Fatalf("expected mixed batch with valid file to succeed, got %v", err)
+	}
+	if mixedPrev.TotalAccounts != 1 || len(mixedPrev.Warnings) == 0 || !strings.Contains(strings.Join(mixedPrev.Warnings, ";"), "empty.json") {
+		t.Fatalf("expected warning listing skipped empty.json, got %+v", mixedPrev.Warnings)
+	}
+
+	// BUG-8B: PreviewImportFromRequest 单空文件传 fileName 且 fileBytesBase64="" 应返回上传为空错误
+	_, emptyReqErr := svc.PreviewImportFromRequest(ctx, PreviewImportRequest{
+		FileName:        "empty.json",
+		FileBytesBase64: "",
+	})
+	if emptyReqErr == nil || !strings.Contains(emptyReqErr.Error(), "为空") && !strings.Contains(strings.ToLower(emptyReqErr.Error()), "empty") {
+		t.Fatalf("expected uploadEmpty error for single empty file request, got %v", emptyReqErr)
+	}
+}

@@ -9,7 +9,38 @@ import (
 	"motehalo/backend/internal/ai/hostenv"
 	"motehalo/backend/internal/ai/spi"
 	"motehalo/backend/internal/core/i18n"
+	"motehalo/backend/internal/core/logging"
 )
+
+const (
+	maxProgressFailures     = 5
+	maxProgressReasonRunes  = 140
+)
+
+func appendProgressFailure(list []spi.ProgressFailureItem, tk RefreshTarget, err error) []spi.ProgressFailureItem {
+	if err == nil || len(list) >= maxProgressFailures {
+		return list
+	}
+	reason := strings.TrimSpace(logging.RedactSecrets(err.Error()))
+	runes := []rune(reason)
+	if len(runes) > maxProgressReasonRunes {
+		reason = string(runes[:maxProgressReasonRunes-1]) + "…"
+	}
+	return append(list, spi.ProgressFailureItem{
+		Label:  spi.NonEmptyOr(tk.Label, tk.AccountID),
+		Reason: reason,
+	})
+}
+
+func resolveRefreshFinishOutcome(total, succeeded, failed int) (status, message string) {
+	if total > 0 && failed >= total {
+		return "failed", i18n.T("ai.automation.rfAllFailedMsg", i18n.Vars{"total": total})
+	}
+	if failed > 0 {
+		return "completed", i18n.T("ai.automation.rfPartialMsg", i18n.Vars{"ok": succeeded, "fail": failed})
+	}
+	return "completed", i18n.T("ai.automation.rfCompletedMsg", i18n.Vars{"total": total})
+}
 
 // RefreshRunner 统一管理批量/后台/分阶段配额刷新任务、防风控并发限速与任务取消。
 type RefreshRunner struct {
@@ -106,6 +137,7 @@ type refreshProgressTracker struct {
 	succeeded int
 	failed    int
 	aborted   bool
+	failures  []spi.ProgressFailureItem
 }
 
 func (p *refreshProgressTracker) markAborted() {
@@ -121,6 +153,7 @@ func (p *refreshProgressTracker) record(t RefreshTarget, err error) {
 		p.touched[t.Platform] = true
 	} else {
 		p.failed++
+		p.failures = appendProgressFailure(p.failures, t, err)
 	}
 	p.completed++
 	if p.taskID != "" && p.host != nil {
@@ -130,6 +163,7 @@ func (p *refreshProgressTracker) record(t RefreshTarget, err error) {
 			CurrentKey: t.Key(), CurrentLabel: curLabel, Label: curLabel,
 			Done: p.completed, Completed: p.completed, Total: p.total, Succeeded: p.succeeded, Failed: p.failed,
 			Message: fmt.Sprintf("%s (%d/%d)", curLabel, p.completed, p.total), Status: "running",
+			Failures: append([]spi.ProgressFailureItem(nil), p.failures...),
 		})
 	}
 	p.mu.Unlock()
@@ -171,10 +205,12 @@ func (r *RefreshRunner) RunRefreshTargetsSync(ctx context.Context, taskID, kind 
 		}
 	}
 	if taskID != "" {
+		status, msg := resolveRefreshFinishOutcome(total, tracker.succeeded, tracker.failed)
 		host.BroadcastProgress(spi.ProgressEvent{
 			TaskID: taskID, Kind: kind, Label: i18n.T("ai.automation.rfCompletedLabel"),
 			Done: total, Completed: total, Total: total, Succeeded: tracker.succeeded, Failed: tracker.failed,
-			Message: i18n.T("ai.automation.rfCompletedMsg", i18n.Vars{"total": total}), Status: "completed",
+			Message: msg, Status: status,
+			Failures: append([]spi.ProgressFailureItem(nil), tracker.failures...),
 		})
 	}
 }

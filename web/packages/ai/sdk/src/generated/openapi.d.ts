@@ -4228,6 +4228,11 @@ export interface operations {
                         }[];
                         platforms: string[];
                         skippedCount: number;
+                        skippedReasons?: {
+                            label?: string;
+                            platform?: string;
+                            reason: string;
+                        }[];
                         updatedCount: number;
                     };
                 };
@@ -10599,6 +10604,11 @@ export interface operations {
                         }[];
                         platforms: string[];
                         skippedCount: number;
+                        skippedReasons?: {
+                            label?: string;
+                            platform?: string;
+                            reason: string;
+                        }[];
                         updatedCount: number;
                     };
                 };

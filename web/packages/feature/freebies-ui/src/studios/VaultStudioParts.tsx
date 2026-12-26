@@ -157,7 +157,7 @@ export const VaultKeyCard: React.FC<{
   readonly onProbe: (id: string) => void;
   readonly onCopySnippet: (id: string, kind: "env" | "claude_code" | "curl" | "raw_key") => void;
   readonly onEdit: (item: VaultKeyView) => void;
-  readonly onDelete: (id: string) => void;
+  readonly onDelete: (item: VaultKeyView) => void;
 }> = ({ item: k, busy, onProbe, onCopySnippet, onEdit, onDelete }) => {
   useAppLocale();
   const sb = STATUS_BADGE[k.status] ?? STATUS_BADGE.unknown;
@@ -225,7 +225,7 @@ export const VaultKeyCard: React.FC<{
                 <span className="inline-flex items-center gap-1.5"><Edit3 size={12} /> {t("freebies:vault.editDetails")}</span>
               </MoteHaloDropdownMenuItem>
               <MoteHaloDropdownMenuSeparator />
-              <MoteHaloDropdownMenuItem danger onSelect={() => onDelete(k.id)}>
+              <MoteHaloDropdownMenuItem danger onSelect={() => onDelete(k)}>
                 <span className="inline-flex items-center gap-1.5"><Trash2 size={12} /> {t("freebies:vault.deleteEntry")}</span>
               </MoteHaloDropdownMenuItem>
             </MoteHaloDropdownMenuContent>

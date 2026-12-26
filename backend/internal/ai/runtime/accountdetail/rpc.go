@@ -25,7 +25,15 @@ func RPCContracts() []contract.RPCSchemaEntry {
 }
 
 // RegisterRPC 向统一 JSON-RPC 服务器注册账号详情与风控时间线路由。
-func RegisterRPC(reg contract.RPCRegistrar, repo *store.Repository, usageEngine *usage.Engine, lookup PluginLookup) {
+func RegisterRPC(reg contract.RPCRegistrar, repo *store.Repository, usageEngine *usage.Engine, lookup PluginLookup, checkSnapshots ...func([]spi.SwitchHistoryEntry)) {
+	applySnapshots := func(view spi.AccountDetailView) spi.AccountDetailView {
+		for _, fn := range checkSnapshots {
+			if fn != nil {
+				fn(view.LocalActivity.SwitchHistory)
+			}
+		}
+		return view
+	}
 	contract.Handle(reg, "ai.getAccountDetail", func(ctx context.Context, p struct {
 		Platform  string `json:"platform"`
 		AccountID string `json:"accountId"`
@@ -34,14 +42,22 @@ func RegisterRPC(reg contract.RPCRegistrar, repo *store.Repository, usageEngine 
 		if !ok {
 			return spi.AccountDetailView{}, fmt.Errorf("%s", i18n.T("ai.runtime.unregisteredPlatform", i18n.Vars{"platform": p.Platform}))
 		}
-		return GetDetail(ctx, repo, usageEngine, plug, p.AccountID)
+		view, err := GetDetail(ctx, repo, usageEngine, plug, p.AccountID)
+		if err != nil {
+			return spi.AccountDetailView{}, err
+		}
+		return applySnapshots(view), nil
 	})
 	contract.Handle(reg, "ai.addAccountRiskEvent", func(ctx context.Context, in spi.AddAccountRiskEventInput) (spi.AccountDetailView, error) {
 		plug, ok := lookup(in.Platform)
 		if !ok {
 			return spi.AccountDetailView{}, fmt.Errorf("%s", i18n.T("ai.runtime.unregisteredPlatform", i18n.Vars{"platform": in.Platform}))
 		}
-		return AddManualEvent(ctx, repo, usageEngine, plug, in)
+		view, err := AddManualEvent(ctx, repo, usageEngine, plug, in)
+		if err != nil {
+			return spi.AccountDetailView{}, err
+		}
+		return applySnapshots(view), nil
 	})
 	contract.Handle(reg, "ai.updateAccountRiskEventNote", func(ctx context.Context, p struct {
 		Platform  string `json:"platform"`
@@ -53,7 +69,11 @@ func RegisterRPC(reg contract.RPCRegistrar, repo *store.Repository, usageEngine 
 		if !ok {
 			return spi.AccountDetailView{}, fmt.Errorf("%s", i18n.T("ai.runtime.unregisteredPlatform", i18n.Vars{"platform": p.Platform}))
 		}
-		return UpdateEventNote(ctx, repo, usageEngine, plug, p.AccountID, p.EventID, p.Note)
+		view, err := UpdateEventNote(ctx, repo, usageEngine, plug, p.AccountID, p.EventID, p.Note)
+		if err != nil {
+			return spi.AccountDetailView{}, err
+		}
+		return applySnapshots(view), nil
 	})
 	contract.Handle(reg, "ai.deleteAccountRiskEvent", func(ctx context.Context, p struct {
 		Platform  string `json:"platform"`
@@ -64,6 +84,10 @@ func RegisterRPC(reg contract.RPCRegistrar, repo *store.Repository, usageEngine 
 		if !ok {
 			return spi.AccountDetailView{}, fmt.Errorf("%s", i18n.T("ai.runtime.unregisteredPlatform", i18n.Vars{"platform": p.Platform}))
 		}
-		return DeleteManualEvent(ctx, repo, usageEngine, plug, p.AccountID, p.EventID)
+		view, err := DeleteManualEvent(ctx, repo, usageEngine, plug, p.AccountID, p.EventID)
+		if err != nil {
+			return spi.AccountDetailView{}, err
+		}
+		return applySnapshots(view), nil
 	})
 }

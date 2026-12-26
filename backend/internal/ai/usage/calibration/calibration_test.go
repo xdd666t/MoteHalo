@@ -1,9 +1,15 @@
 package calibration
 
 import (
+	"encoding/json"
 	"fmt"
+	"math"
+	"os"
+	"path/filepath"
 	"testing"
 	"time"
+
+	"motehalo/backend/internal/ai/spi"
 )
 
 func TestIdleSamplesDoNotEvictActive5hCheckpoints(t *testing.T) {
@@ -337,5 +343,133 @@ func TestLegacyHistoryIDTierScopedFallback(t *testing.T) {
 	estFree := cal.EstimateOnly(freeSplit, 0, 0, 0, 0, now)
 	if estFree.Source != "prior" || estFree.PredictedTotalUsd != 25 {
 		t.Fatalf("FREE account must stay isolated from TEAM legacy memory, got %+v", estFree)
+	}
+}
+
+func TestQ01LowDeltaAdmissionAndPreauthGuard(t *testing.T) {
+	cal := NewQuotaCalibrator(t.TempDir())
+	now := time.Now().UnixMilli()
+	fiveH := int64(5 * 3600 * 1000)
+	sevenD := int64(7 * 24 * 3600 * 1000)
+
+	// Antigravity 5h 污染场景：dF=0.01095, cost=$0.49 -> rawWhole=$44.75 << ref=$140.69
+	agHasGap := false
+	admitAG := evaluateWholeCycleAdmission(0.01095, 0.49, 0, 0, 0.02, 140.69, 0, 20, true, false, &agHasGap)
+	if admitAG || !agHasGap {
+		t.Fatalf("expected AG 5h low-delta pollution blocked (admit=%v gap=%v)", admitAG, agHasGap)
+	}
+
+	// Codex 7d 污染场景：dF=0.01, cost=$0.38 -> rawWhole=$38 << ref=$118
+	cxHasGap := false
+	admitCX := evaluateWholeCycleAdmission(0.01, 0.38, 0, 0, 0.02, 118.0, 0, 8, false, false, &cxHasGap)
+	if admitCX || !cxHasGap {
+		t.Fatalf("expected Codex 7d low-delta pollution blocked (admit=%v gap=%v)", admitCX, cxHasGap)
+	}
+
+	// 无满额起点且 dF<0.03 & obsReqs<10 时，0.65*ref (<0.75) 也必须拦截抵御并发预扣
+	preHasGap := false
+	if evaluateWholeCycleAdmission(0.02, 1.82, 0, 0, 0.02, 140.0, 0, 5, false, false, &preHasGap) || !preHasGap {
+		t.Fatalf("expected pre-auth small single-checkpoint ratio 0.65*ref blocked")
+	}
+
+	// 端到端验证稳态合法段 dF=0.01, cost=$1.39, ref=$141.52 仍被允许
+	okGap := false
+	if !evaluateWholeCycleAdmission(0.01, 1.39, 0, 0, 0.02, 141.52, 0, 21, true, false, &okGap) || okGap {
+		t.Fatalf("expected legitimate steady-state dF=0.01 segment admitted")
+	}
+
+	// Q-02: RecordWindowPairRatio 拦截预扣拉偏（2.867 / 3.148），放行大样本真实比例变更
+	pk := "nova::ULTRA LITE::pool"
+	cal.RecordWindowPairRatio(pk, 0.40, 0.10, now-fiveH) // 4.0 (w=0.40)
+	cal.RecordWindowPairRatio(pk, 0.60, 0.15, now-sevenD/100)
+	cal.RecordWindowPairRatio(pk, 0.086, 0.03, now) // 2.867, dFracLong=0.03 >= 0.015 仍须被拦截
+	cal.RecordWindowPairRatio(pk, 0.0944, 0.03, now) // 3.147
+	if got := cal.pairRatios[pk].Ratio; got != 4.0 {
+		t.Fatalf("expected pairRatio protected at 4.0 from preauth noise, got %.4f", got)
+	}
+	cal.RecordWindowPairRatio(pk, 0.80, 0.20, now) // 大样本真实变迁 4.0 -> 4.0
+	cal.RecordWindowPairRatio(pk, 0.60, 0.20, now) // 大样本 dFracLong=0.20 >= 0.15 && dFracShort=0.60 >= 0.40 -> 允许跟随 3.0
+	if got := cal.pairRatios[pk].Ratio; got >= 3.99 {
+		t.Fatalf("expected large-sample true ratio shift to update pairRatio, got %.4f", got)
+	}
+}
+
+func TestV4ToV5MigrationHealsLedgerMemoryAndPairRatiosLosslessly(t *testing.T) {
+	dir := t.TempDir()
+	raw := calibratorDisk{
+		Version: 4,
+		Samples: []quotaSample{
+			{
+				HistoryID: "acc@test::pool:5h::t=ULTRA_LITE::m=standard", CycleStartMs: 1000, ResetTimeMs: 999999,
+				Checkpoints: []quotaCheckpoint{
+					{AtMs: 10000, Fraction: 1.00},
+					{AtMs: 20000, Fraction: 0.96},
+					{AtMs: 30000, Fraction: 0.92},
+					{AtMs: 40000, Fraction: 0.88},
+				},
+			},
+			{
+				HistoryID: "acc@test::pool:weekly::t=ULTRA_LITE::m=standard", CycleStartMs: 1000, ResetTimeMs: 9999999,
+				Checkpoints: []quotaCheckpoint{
+					{AtMs: 10500, Fraction: 1.00},
+					{AtMs: 20500, Fraction: 0.99},
+					{AtMs: 30500, Fraction: 0.98},
+					{AtMs: 40500, Fraction: 0.9660}, // 噪点 2.86
+				},
+			},
+		},
+		Memories: map[string]calibratedMemory{
+			"acc@test::pool:5h::t=ULTRA_LITE::m=standard": {BudgetUsd: 135.54, Confidence: "high", CleanDeltaFrac: 0.20},
+		},
+		PairRatios: map[string]calibratedRatio{
+			"nova::ULTRA LITE::pool": {Ratio: 3.8245, UpdatedAt: 1000, SampleWeight: 2.0},
+		},
+		CycleLedger: map[string][]cycleLedgerRecord{
+			"acc@test::pool:5h::t=ULTRA_LITE::m=standard": {
+				{CleanCostUsd: 0.49, CleanDeltaFrac: 0.0109, CleanRequests: 20, ImpliedBudgetUsd: 44.39, FinalBudgetUsd: 135.54, BaselineBeforeUsd: 140.69, ShiftPct: -68.4, ResetTimeMs: 300000},
+				{CleanCostUsd: 15.00, CleanDeltaFrac: 0.10, CleanRequests: 40, ImpliedBudgetUsd: 150.00, FinalBudgetUsd: 150.00, ResetTimeMs: 200000},
+				{CleanCostUsd: 1.39, CleanDeltaFrac: 0.01, CleanRequests: 21, ImpliedBudgetUsd: 138.69, FinalBudgetUsd: 141.36, BaselineBeforeUsd: 141.52, ShiftPct: -2.0, ResetTimeMs: 100000},
+			},
+		},
+		DeviceLedgers: map[string]spi.PortableDeviceCycleSummary{
+			"dev1": {DeviceID: "dev1", ObservedCostUsd: 42.0},
+		},
+		OfficialShifts: []spi.OfficialQuotaShiftEvent{
+			{ID: "shift1", Kind: "expand"},
+		},
+	}
+	b, err := json.Marshal(raw)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "ai_quota_calibration_v1.json"), b, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	cal := NewQuotaCalibrator(dir)
+	const key = "acc@test::pool:5h::t=ULTRA_LITE::m=standard"
+	if len(cal.cycleLedger[key]) != 2 {
+		t.Fatalf("expected poisoned entry removed while keeping 2 clean entries, got %+v", cal.cycleLedger[key])
+	}
+	if got := cal.memories[key].BudgetUsd; got < 148 || got > 151 {
+		t.Fatalf("expected rebuilt clean memory ~$149, got %.2f (%+v)", got, cal.memories[key])
+	}
+	if got := cal.pairRatios["nova::ULTRA LITE::pool"].Ratio; math.Abs(got-4.0) > 0.001 {
+		t.Fatalf("expected pairRatio healed to median 4.0000, got %.4f", got)
+	}
+	if len(cal.samples) != 2 || len(cal.deviceLedgers) != 1 || len(cal.officialShifts) != 1 {
+		t.Fatalf("migration must preserve samples/deviceLedgers/officialShifts: s=%d d=%d o=%d", len(cal.samples), len(cal.deviceLedgers), len(cal.officialShifts))
+	}
+	// 幂等性：重新加载 v5 文件必须保持一致且版本为 5
+	diskRaw, err := os.ReadFile(filepath.Join(dir, "ai_quota_calibration_v1.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var saved calibratorDisk
+	if err := json.Unmarshal(diskRaw, &saved); err != nil || saved.Version != 5 {
+		t.Fatalf("expected persisted version=5, got %d err=%v", saved.Version, err)
+	}
+	cal2 := NewQuotaCalibrator(dir)
+	if cal2.memories[key].BudgetUsd != cal.memories[key].BudgetUsd || cal2.pairRatios["nova::ULTRA LITE::pool"].Ratio != 4.0 {
+		t.Fatalf("expected idempotent reload after v5 migration")
 	}
 }

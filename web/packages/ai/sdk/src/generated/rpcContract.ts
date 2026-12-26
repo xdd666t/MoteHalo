@@ -84,7 +84,7 @@ declare module "@motehalo/app-desktop-ipc" {
     "ai.stopAllInstances": { req: { platform?: string; force?: boolean }; resp: { stopped: number } };
     "ai.focusInstance": { req: { id: string }; resp: { focused: boolean } };
     "ai.exportData": { req: ExportRequest; resp: ExportResult };
-    "ai.previewImport": { req: { filePaths?: readonly string[]; fileName?: string; fileBytesBase64?: string; rawText?: string; platformHint?: string; passphrase?: string }; resp: ImportPreviewResult };
+    "ai.previewImport": { req: { filePaths?: readonly string[]; fileName?: string; fileBytesBase64?: string; files?: readonly { fileName: string; fileBytesBase64: string }[]; rawText?: string; platformHint?: string; passphrase?: string }; resp: ImportPreviewResult };
     "ai.importTokens": { req: { platform?: string; rawText: string; partitionKey?: string; passphrase?: string; forcePlatform?: boolean; refreshAfter?: boolean }; resp: ImportCommitResult };
     "ai.commitImport": { req: { previewId: string; platforms?: readonly string[]; importGroups?: boolean; refreshAfter?: boolean }; resp: ImportCommitResult };
     "ai.listBackups": { req: Record<string, never>; resp: { backupDir: string; items: AutoBackupEntry[] } };

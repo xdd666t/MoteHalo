@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from "react";
+import React, { useMemo, useRef, useState } from "react";
 import { AlarmClock, Edit3, History, Loader2, Play, Plus, Trash2 } from "lucide-react";
 import { useAppEnvironment, useRpcQuery, useTraceBool } from "@motehalo/app-desktop-ipc";
 import {
@@ -45,6 +45,10 @@ export const WakeupPanel: React.FC<WakeupPanelProps> = ({ platform, snapshot }) 
   const [taskAccountIds, setTaskAccountIds] = useState<string[]>([]);
   const [savingTask, setSavingTask] = useState(false);
   const [pendingRiskAction, setPendingRiskAction] = useState<(() => Promise<void>) | null>(null);
+  const [riskBusy, setRiskBusy] = useState(false);
+  const [deleteTarget, setDeleteTarget] = useState<WakeupTask | null>(null);
+  const deleteBusyRef = useRef(false);
+  const riskBusyRef = useRef(false);
 
   const supportsWakeup = Boolean(snapshot.descriptor.supportsWakeup);
   const privacyMode = snapshot.globalSettings.privacyMode;
@@ -112,15 +116,50 @@ export const WakeupPanel: React.FC<WakeupPanelProps> = ({ platform, snapshot }) 
     await loadPlatform(platform, true);
   };
 
-  const deleteWakeupTask = async (id: string) => {
+  const deleteWakeupTask = async (id: string): Promise<boolean> => {
     setBusyWakeupId(id);
     try {
       await env.backend.call("ai.deleteWakeupTask", { platform, id });
       await loadPlatform(platform, true);
+      return true;
     } catch (error) {
-      showMoteHaloToast(error instanceof Error ? error.message : t("aiWorkbench:wakeup.opFailedToast"));
+      showMoteHaloToast(error instanceof Error ? error.message : t("aiWorkbench:wakeup.opFailedToast"), { tone: "error" });
+      return false;
     } finally {
       setBusyWakeupId(null);
+    }
+  };
+
+  const handleConfirmDelete = async () => {
+    if (!deleteTarget || deleteBusyRef.current) return;
+    deleteBusyRef.current = true;
+    try {
+      if (await deleteWakeupTask(deleteTarget.id)) setDeleteTarget(null);
+    } finally {
+      deleteBusyRef.current = false;
+    }
+  };
+
+  const handleConfirmRisk = async () => {
+    const act = pendingRiskAction;
+    if (!act || riskBusyRef.current) return;
+    riskBusyRef.current = true;
+    setRiskBusy(true);
+    try {
+      await updateGlobalSettings({
+        ...snapshot.globalSettings,
+        wakeupRiskAccepted: true,
+      });
+      setPendingRiskAction(null);
+      await act();
+    } catch (error) {
+      showMoteHaloToast(
+        error instanceof Error ? error.message : t("aiWorkbench:wakeup.riskSaveFailedToast"),
+        { tone: "error" },
+      );
+    } finally {
+      riskBusyRef.current = false;
+      setRiskBusy(false);
     }
   };
 
@@ -130,7 +169,7 @@ export const WakeupPanel: React.FC<WakeupPanelProps> = ({ platform, snapshot }) 
       await env.backend.call("ai.runWakeupTaskNow", { id });
       await loadPlatform(platform, true);
     } catch (error) {
-      showMoteHaloToast(error instanceof Error ? error.message : t("aiWorkbench:wakeup.opFailedToast"));
+      showMoteHaloToast(error instanceof Error ? error.message : t("aiWorkbench:wakeup.opFailedToast"), { tone: "error" });
     } finally {
       setBusyWakeupId(null);
     }
@@ -159,7 +198,7 @@ export const WakeupPanel: React.FC<WakeupPanelProps> = ({ platform, snapshot }) 
         });
         setTaskDialogOpen(false);
       } catch (error) {
-        showMoteHaloToast(error instanceof Error ? error.message : t("aiWorkbench:wakeup.saveFailedToast"));
+        showMoteHaloToast(error instanceof Error ? error.message : t("aiWorkbench:wakeup.saveFailedToast"), { tone: "error" });
       } finally {
         setSavingTask(false);
       }
@@ -285,7 +324,7 @@ export const WakeupPanel: React.FC<WakeupPanelProps> = ({ platform, snapshot }) 
                             accountIds: item.accountIds,
                             model: item.model,
                           }).catch((error) => {
-                            showMoteHaloToast(error instanceof Error ? error.message : t("aiWorkbench:wakeup.updateFailedToast"));
+                            showMoteHaloToast(error instanceof Error ? error.message : t("aiWorkbench:wakeup.updateFailedToast"), { tone: "error" });
                           });
                         if (nextEnabled) runWithRiskConfirmation(toggle);
                         else void toggle();
@@ -309,7 +348,7 @@ export const WakeupPanel: React.FC<WakeupPanelProps> = ({ platform, snapshot }) 
                       title={t("aiWorkbench:wakeup.deleteTaskTitle")}
                       aria-label={t("aiWorkbench:wakeup.deleteTaskTitle")}
                       disabled={busy}
-                      onClick={() => void deleteWakeupTask(item.id)}
+                      onClick={() => setDeleteTarget(item)}
                     >
                       <Trash2 size={12} />
                     </MoteHaloIconButton>
@@ -353,20 +392,27 @@ export const WakeupPanel: React.FC<WakeupPanelProps> = ({ platform, snapshot }) 
 
       <MoteHaloConfirmDialog
         open={Boolean(pendingRiskAction)}
+        busy={riskBusy}
         title={t("aiWorkbench:wakeup.riskDialogTitle")}
         description={t("aiWorkbench:wakeup.riskDialogDesc")}
         confirmLabel={t("aiWorkbench:wakeup.riskDialogConfirm")}
-        onCancel={() => setPendingRiskAction(null)}
-        onConfirm={() => {
-          const act = pendingRiskAction;
-          setPendingRiskAction(null);
-          if (act) {
-            void updateGlobalSettings({
-              ...snapshot.globalSettings,
-              wakeupRiskAccepted: true,
-            }).then(() => act());
-          }
-        }}
+        onCancel={() => { if (!riskBusyRef.current) setPendingRiskAction(null); }}
+        onConfirm={() => void handleConfirmRisk()}
+      />
+
+      <MoteHaloConfirmDialog
+        open={deleteTarget !== null}
+        danger
+        busy={Boolean(deleteTarget && busyWakeupId === deleteTarget.id)}
+        title={t("aiWorkbench:wakeup.deleteConfirmTitle")}
+        description={
+          deleteTarget
+            ? t("aiWorkbench:wakeup.deleteConfirmDesc", { name: deleteTarget.name })
+            : ""
+        }
+        confirmLabel={t("aiWorkbench:wakeup.deleteConfirmBtn")}
+        onCancel={() => { if (!deleteBusyRef.current) setDeleteTarget(null); }}
+        onConfirm={() => void handleConfirmDelete()}
       />
     </div>
   );

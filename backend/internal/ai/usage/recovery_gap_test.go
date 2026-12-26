@@ -129,7 +129,8 @@ func TestPerAccountUsagePrefsAndSummaryLinkage(t *testing.T) {
 			{ID: "b_old", TimestampMs: now - 72*3600_000, Model: "claude-sonnet-4-5", AccountEmail: "b@example.com", InputTokens: 30000, OutputTokens: 5000, Status: "success"},
 		},
 	}
-	eng := NewEngine(repo, nil, &mockUsageHost{plug: plug})
+	recHost := &recordingUsageHost{plug: plug}
+	eng := NewEngine(repo, nil, recHost)
 
 	p24 := "24h"
 	tabReq := "requests"
@@ -138,6 +139,12 @@ func TestPerAccountUsagePrefsAndSummaryLinkage(t *testing.T) {
 	})
 	if err != nil || saved.Preset != "24h" || saved.ActiveTab != "requests" {
 		t.Fatalf("SetAccountUsagePref failed: err=%v saved=%+v", err, saved)
+	}
+	if len(recHost.prefsUpdates) != 1 || recHost.prefsUpdates[0].Preset != "24h" {
+		t.Fatalf("expected exactly 1 BroadcastUsagePrefsUpdated(24h), got %+v", recHost.prefsUpdates)
+	}
+	if len(recHost.usageUpdates) != 0 {
+		t.Fatalf("SetAccountUsagePref must not broadcast ai.usageUpdated, got %v", recHost.usageUpdates)
 	}
 
 	res, err := eng.GetSummaries(ctx, "nova", true)
@@ -253,6 +260,7 @@ func TestCrossWindowRatioAndWeakenedPriorClamping(t *testing.T) {
 type recordingUsageHost struct {
 	plug         spi.PlatformPlugin
 	usageUpdates []string
+	prefsUpdates []spi.AccountUsagePref
 	progressEvs  []spi.ProgressEvent
 }
 
@@ -271,7 +279,9 @@ func (h *recordingUsageHost) AllPlugins() []spi.PlatformPlugin {
 func (h *recordingUsageHost) BroadcastUsageUpdated(platformID string) {
 	h.usageUpdates = append(h.usageUpdates, platformID)
 }
-func (h *recordingUsageHost) BroadcastUsagePrefsUpdated(_ spi.AccountUsagePref) {}
+func (h *recordingUsageHost) BroadcastUsagePrefsUpdated(pref spi.AccountUsagePref) {
+	h.prefsUpdates = append(h.prefsUpdates, pref)
+}
 func (h *recordingUsageHost) BroadcastProgress(ev spi.ProgressEvent) {
 	h.progressEvs = append(h.progressEvs, ev)
 }

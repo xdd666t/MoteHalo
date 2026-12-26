@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useRef, useState } from "react";
 import { Download, FolderOpen, Shield, Upload } from "lucide-react";
 import { useAppEnvironment } from "@motehalo/app-desktop-ipc";
 import { formatBytes } from "@motehalo/core-foundation";
@@ -42,13 +42,16 @@ export const BackupLocalSection: React.FC<BackupLocalSectionProps> = ({
   const [importError, setImportError] = useState<string | null>(null);
   const [importBusy, setImportBusy] = useState(false);
   const [exportBusy, setExportBusy] = useState(false);
+  const importBusyRef = useRef(false);
+  const exportBusyRef = useRef(false);
 
   const handleExportBackup = async (encrypted: boolean) => {
-    if (exportBusy) return;
+    if (exportBusyRef.current) return;
     if (encrypted && !backupPassphrase.trim()) {
       showMoteHaloToast(t("settings:localBackup.exportPassRequired"));
       return;
     }
+    exportBusyRef.current = true;
     setExportBusy(true);
     try {
       const res = await env.backend.call("settings.exportBackup", {
@@ -60,11 +63,13 @@ export const BackupLocalSection: React.FC<BackupLocalSectionProps> = ({
     } catch (err) {
       showMoteHaloToast(err instanceof Error ? err.message : t("settings:localBackup.exportFailed"));
     } finally {
+      exportBusyRef.current = false;
       setExportBusy(false);
     }
   };
 
   const handlePreviewBackup = async (targetPath?: string, withPassword = false) => {
+    if (importBusyRef.current) return;
     const clean = (targetPath ?? importPath).trim();
     if (!clean) {
       showMoteHaloToast(t("settings:localBackup.importPathRequired"));
@@ -75,6 +80,7 @@ export const BackupLocalSection: React.FC<BackupLocalSectionProps> = ({
       setImportPass("");
     }
     setImportError(null);
+    importBusyRef.current = true;
     setImportBusy(true);
     try {
       const prev = await env.backend.call("settings.previewBackup", {
@@ -91,16 +97,20 @@ export const BackupLocalSection: React.FC<BackupLocalSectionProps> = ({
         setImportError(msg);
       } else {
         setImportPreview(null);
+        setImportError(msg);
       }
       showMoteHaloToast(msg);
     } finally {
+      importBusyRef.current = false;
       setImportBusy(false);
     }
   };
 
   const handleConfirmImport = async () => {
-    if (!importPreview || importPreview.needsPassword) return;
+    if (!importPreview || importPreview.needsPassword || importBusyRef.current) return;
+    importBusyRef.current = true;
     setImportBusy(true);
+    setImportError(null);
     try {
       const res = await env.backend.call("settings.importBackup", {
         path: importPreview.path,
@@ -111,10 +121,24 @@ export const BackupLocalSection: React.FC<BackupLocalSectionProps> = ({
       setImportPreview(null);
       setImportPass("");
       await onRestored?.();
-      showMoteHaloToast(t("settings:localBackup.importSuccessToast", { count: res.restoredAccounts }));
+      const parts: string[] = [];
+      if (res.restoredSettings) parts.push(t("settings:localBackup.partSettings"));
+      if (res.restoredTaskbar) parts.push(t("settings:localBackup.partTaskbar"));
+      if (res.restoredAccounts > 0) parts.push(t("settings:localBackup.partAccounts", { count: res.restoredAccounts }));
+      if (res.restoredHosts > 0) parts.push(t("settings:localBackup.partHosts", { count: res.restoredHosts }));
+      if (res.restoredFreebies > 0) parts.push(t("settings:localBackup.partFreebies", { count: res.restoredFreebies }));
+      if (res.restoredTrace > 0) parts.push(t("settings:localBackup.partTrace", { count: res.restoredTrace }));
+      showMoteHaloToast(
+        parts.length > 0
+          ? t("settings:localBackup.importSuccessDetails", { details: parts.join(" · ") })
+          : t("settings:localBackup.importSuccessNone"),
+      );
     } catch (err) {
-      showMoteHaloToast(err instanceof Error ? err.message : t("settings:localBackup.importFailed"));
+      const msg = err instanceof Error ? err.message : t("settings:localBackup.importFailed");
+      setImportError(msg);
+      showMoteHaloToast(msg, { tone: "error" });
     } finally {
+      importBusyRef.current = false;
       setImportBusy(false);
     }
   };
@@ -299,10 +323,20 @@ export const BackupLocalSection: React.FC<BackupLocalSectionProps> = ({
               </MoteHaloButton>
             </div>
             {importError && (
-              <div className="text-xs font-medium" style={{ color: "var(--motehalo-danger)" }}>
+              <div className="text-xs font-medium" style={{ color: "var(--motehalo-danger-text)" }}>
                 {importError}
               </div>
             )}
+          </div>
+        )}
+
+        {importError && !importPreview?.needsPassword && (
+          <div
+            data-testid="local-backup-import-error"
+            className="rounded-[9px] px-3 py-2 text-xs font-medium"
+            style={{ backgroundColor: "var(--motehalo-danger-soft)", color: "var(--motehalo-danger-text)" }}
+          >
+            {importError}
           </div>
         )}
 

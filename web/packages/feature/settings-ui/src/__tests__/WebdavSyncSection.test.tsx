@@ -1,7 +1,8 @@
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, renderHook, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { AppEnvironmentProvider, type AppEnvironment } from "@motehalo/app-desktop-ipc";
 import { WebdavSyncSection } from "../webdav/WebdavSyncSection";
+import { useWebdavController } from "../webdav/useWebdavController";
 
 afterEach(() => {
   cleanup();
@@ -171,8 +172,73 @@ describe("WebdavSyncSection", () => {
     fireEvent.click(screen.getByTestId("webdav-test-btn"));
 
     await waitFor(() => {
-      expect(callSpy).toHaveBeenCalledWith("webdav.testConnection", {});
+      expect(callSpy).toHaveBeenCalledWith(
+        "webdav.testConnection",
+        expect.objectContaining({
+          enabled: true,
+          url: "https://dav.jianguoyun.com/dav/",
+          username: "alice@example.com",
+        }),
+      );
     });
+  });
+
+  it("does not persist invalid draft when testConnection fails and does not force enabled=true when previewLatest fails", async () => {
+    const { env, callSpy } = createMockEnv({
+      snapshot: {
+        config: {
+          enabled: false,
+          autoSync: false,
+          url: "https://valid.example/dav",
+          username: "saved-user",
+          remoteDir: "MoteHaloBackups",
+          retentionDays: 30,
+          intervalHours: 24,
+          hasPassword: true,
+          hasSyncPassphrase: true,
+        },
+        operation: "idle",
+        deviceName: "DEV-PC",
+      },
+      onCall: (method) => {
+        if (method === "webdav.testConnection") throw new Error("401 Unauthorized");
+        if (method === "webdav.listBackups") throw new Error("network down");
+        return undefined;
+      },
+    });
+
+    const { result } = renderHook(() => useWebdavController(), {
+      wrapper: ({ children }) => <AppEnvironmentProvider value={env}>{children}</AppEnvironmentProvider>,
+    });
+
+    await waitFor(() => {
+      expect(result.current.snapshot.config.url).toBe("https://valid.example/dav");
+    });
+    expect(result.current.enabled).toBe(false);
+
+    // 停用态调 handlePreviewLatest 失败后，绝不提前调用 updateConfig 强开 enabled=true
+    await act(async () => {
+      await result.current.handlePreviewLatest();
+    });
+    expect(callSpy).toHaveBeenCalledWith("webdav.listBackups", {});
+    expect(callSpy).not.toHaveBeenCalledWith("webdav.updateConfig", expect.anything());
+    expect(result.current.enabled).toBe(false);
+
+    // 编辑无效 URL 调 handleSaveAndTest 失败，绝不提前落盘覆写原配置
+    callSpy.mockClear();
+    act(() => {
+      result.current.setUrl("https://bad.example/dav");
+    });
+    await act(async () => {
+      await result.current.handleSaveAndTest();
+    });
+    expect(callSpy).toHaveBeenCalledWith(
+      "webdav.testConnection",
+      expect.objectContaining({ url: "https://bad.example/dav" }),
+    );
+    expect(callSpy).not.toHaveBeenCalledWith("webdav.updateConfig", expect.anything());
+    expect(result.current.snapshot.config.url).toBe("https://valid.example/dav");
+    expect(result.current.enabled).toBe(false);
   });
 
   it("shows remote notice banner, opens restore diff preview, and supports 2-step delete", async () => {

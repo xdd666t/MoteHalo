@@ -1,12 +1,15 @@
 import React from "react";
-import { ArrowLeftRight, BarChart3, BellRing, CalendarCheck2, HardDrive } from "lucide-react";
-import { MoteHaloBadge } from "@motehalo/core-design-system";
+import { AlertTriangle, ArrowLeftRight, BarChart3, BellRing, CalendarCheck2, HardDrive, RotateCcw } from "lucide-react";
+import { MoteHaloBadge, MoteHaloButton } from "@motehalo/core-design-system";
 import { t, useAppLocale } from "@motehalo/core-i18n";
 import type { AccountLocalActivity } from "@motehalo/ai-sdk";
 import { formatDurationZh, formatFullDateTime } from "./riskHelpers";
 
 export interface DetailLocalActivityTabProps {
   readonly loading: boolean;
+  readonly isError?: boolean;
+  readonly errorMessage?: string;
+  readonly onRetry?: () => void;
   readonly activity?: AccountLocalActivity;
 }
 
@@ -30,6 +33,9 @@ function switchTriggerBadge(trigger: string): {
 
 export const DetailLocalActivityTab: React.FC<DetailLocalActivityTabProps> = ({
   loading,
+  isError = false,
+  errorMessage,
+  onRetry,
   activity,
 }) => {
   useAppLocale();
@@ -38,8 +44,54 @@ export const DetailLocalActivityTab: React.FC<DetailLocalActivityTabProps> = ({
   const wakeups = activity?.wakeupHistory ?? [];
   const usage = activity?.usageSummary;
 
+  if (isError && !activity) {
+    return (
+      <div
+        data-testid="local-activity-error"
+        className="flex flex-col items-center justify-center gap-2 rounded-[12px] py-12 text-center"
+        style={{
+          backgroundColor: "var(--motehalo-danger-soft)",
+          border: "1px solid var(--motehalo-danger)",
+        }}
+      >
+        <AlertTriangle size={24} style={{ color: "var(--motehalo-danger-text)" }} />
+        <div className="text-xs font-semibold" style={{ color: "var(--motehalo-danger-text)" }}>
+          {t("aiWorkbench:detail.localLoadErrorTitle")}
+        </div>
+        {errorMessage && (
+          <div className="max-w-[360px] text-[11px] leading-5" style={{ color: "var(--motehalo-text-secondary)" }}>
+            {errorMessage}
+          </div>
+        )}
+        {onRetry && (
+          <MoteHaloButton size="sm" variant="secondary" icon={<RotateCcw size={12} />} onClick={onRetry}>
+            {t("aiWorkbench:detail.retryBtn")}
+          </MoteHaloButton>
+        )}
+      </div>
+    );
+  }
+
   return (
     <div className="flex flex-col gap-3.5" data-testid="account-detail-panel-local">
+      {isError && (
+        <div
+          data-testid="local-activity-error-banner"
+          className="flex items-center justify-between gap-2 rounded-[9px] px-3 py-2 text-[11px]"
+          style={{
+            backgroundColor: "var(--motehalo-warning-soft)",
+            border: "1px solid var(--motehalo-warning)",
+            color: "var(--motehalo-warning-text)",
+          }}
+        >
+          <span className="truncate">{errorMessage || t("aiWorkbench:detail.localLoadErrorTitle")}</span>
+          {onRetry && (
+            <MoteHaloButton size="sm" variant="secondary" icon={<RotateCcw size={11} />} onClick={onRetry}>
+              {t("aiWorkbench:detail.retryBtn")}
+            </MoteHaloButton>
+          )}
+        </div>
+      )}
       <div
         className="flex items-center gap-2 rounded-[10px] px-3 py-2 text-[11px]"
         style={{

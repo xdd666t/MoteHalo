@@ -7,6 +7,7 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"fmt"
+	"html"
 	"net"
 	"net/http"
 	"net/url"
@@ -202,10 +203,10 @@ func SpawnLoopbackServer(
 		ok, msg := onCallback(req.URL.Query())
 		w.Header().Set("Content-Type", "text/html; charset=utf-8")
 		if ok {
-			_, _ = w.Write([]byte("<!doctype html><html><meta charset='utf-8'><body style='font-family:system-ui;padding:32px;text-align:center'><h2>" + i18n.T("ai.oauth.authSuccessTitle") + "</h2><p>" + msg + "</p><p>" + i18n.T("ai.oauth.authCloseHint") + "</p></body></html>"))
+			_, _ = w.Write([]byte("<!doctype html><html><meta charset='utf-8'><body style='font-family:system-ui;padding:32px;text-align:center'><h2>" + html.EscapeString(i18n.T("ai.oauth.authSuccessTitle")) + "</h2><p>" + html.EscapeString(msg) + "</p><p>" + html.EscapeString(i18n.T("ai.oauth.authCloseHint")) + "</p></body></html>"))
 		} else {
 			w.WriteHeader(http.StatusBadRequest)
-			_, _ = w.Write([]byte("<!doctype html><html><meta charset='utf-8'><body style='font-family:system-ui;padding:32px;text-align:center'><h2>" + i18n.T("ai.oauth.authFailedTitle") + "</h2><p>" + msg + "</p></body></html>"))
+			_, _ = w.Write([]byte("<!doctype html><html><meta charset='utf-8'><body style='font-family:system-ui;padding:32px;text-align:center'><h2>" + html.EscapeString(i18n.T("ai.oauth.authFailedTitle")) + "</h2><p>" + html.EscapeString(msg) + "</p></body></html>"))
 		}
 		once.Do(func() {
 			go func() {
@@ -239,9 +240,9 @@ func SpawnLoopbackListener(
 		w.Header().Set("Content-Type", "text/html; charset=utf-8")
 		if err != nil {
 			w.WriteHeader(http.StatusBadRequest)
-			_, _ = fmt.Fprintf(w, "<!doctype html><html><meta charset='utf-8'><body style='font-family:system-ui;padding:40px;text-align:center'><h2>%s</h2><p>%s</p></body></html>", i18n.T("ai.oauth.authFailedTitle"), err.Error())
+			_, _ = fmt.Fprintf(w, "<!doctype html><html><meta charset='utf-8'><body style='font-family:system-ui;padding:40px;text-align:center'><h2>%s</h2><p>%s</p></body></html>", html.EscapeString(i18n.T("ai.oauth.authFailedTitle")), html.EscapeString(err.Error()))
 		} else {
-			_, _ = fmt.Fprintf(w, "<!doctype html><html><meta charset='utf-8'><body style='font-family:system-ui;padding:40px;text-align:center'><h2>%s</h2><p>%s</p></body></html>", i18n.T("ai.oauth.authSuccessTitle"), i18n.T("ai.oauth.authImportedHint", i18n.Vars{"label": label}))
+			_, _ = fmt.Fprintf(w, "<!doctype html><html><meta charset='utf-8'><body style='font-family:system-ui;padding:40px;text-align:center'><h2>%s</h2><p>%s</p></body></html>", html.EscapeString(i18n.T("ai.oauth.authSuccessTitle")), html.EscapeString(i18n.T("ai.oauth.authImportedHint", i18n.Vars{"label": label})))
 		}
 		once.Do(func() {
 			go func() {

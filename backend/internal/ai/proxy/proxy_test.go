@@ -19,6 +19,7 @@ import (
 	"motehalo/backend/internal/ai/hostenv"
 	"motehalo/backend/internal/ai/spi"
 	"motehalo/backend/internal/ai/store"
+	"motehalo/backend/internal/core/i18n"
 )
 
 func TestProxyServiceCRUDAndResolution(t *testing.T) {
@@ -412,3 +413,111 @@ func TestRoundTripperFailClosedBuildLaunchArtifactsAndProbe(t *testing.T) {
 type roundTripFunc func(*http.Request) (*http.Response, error)
 
 func (f roundTripFunc) RoundTrip(req *http.Request) (*http.Response, error) { return f(req) }
+
+func TestDeleteProfileFailClosedAndPlatformDefaultCleared(t *testing.T) {
+	ctx := context.Background()
+	repo, err := store.NewRepository(nil, nil)
+	if err != nil {
+		t.Fatalf("NewRepository: %v", err)
+	}
+	defer repo.Close()
+	svc := NewService(repo, &hostenv.Env{Isolated: true}, nil, nil)
+
+	prof, err := svc.UpsertProfile(ctx, spi.ProxyProfileInput{
+		Name: "DelTarget", Scheme: "http", Host: "10.0.0.2", Port: 8080,
+	})
+	if err != nil {
+		t.Fatalf("UpsertProfile: %v", err)
+	}
+	if err = svc.SetPlatformDefault(ctx, "platx", spi.ProxyBindingConfig{
+		Mode: spi.ProxyModeProfile, ProfileID: prof.ID,
+	}); err != nil {
+		t.Fatalf("SetPlatformDefault: %v", err)
+	}
+	if err = svc.SetPlatformDefault(ctx, "platfc", spi.ProxyBindingConfig{
+		Mode: spi.ProxyModeProfile, ProfileID: prof.ID, FailClosed: true,
+	}); err != nil {
+		t.Fatalf("SetPlatformDefault platfc: %v", err)
+	}
+	if err = svc.SetAccountBinding(ctx, "platfc", "acc_fc", spi.ProxyBindingConfig{
+		Mode: spi.ProxyModeProfile, ProfileID: prof.ID, FailClosed: true,
+	}); err != nil {
+		t.Fatalf("SetAccountBinding acc_fc: %v", err)
+	}
+	instFC := spi.ManagedInstance{
+		ID: "inst_fc", Platform: "platx", Name: "FC",
+		Proxy: spi.ProxyBindingConfig{Mode: spi.ProxyModeProfile, ProfileID: prof.ID, FailClosed: true},
+	}
+	instOpen := spi.ManagedInstance{
+		ID: "inst_open", Platform: "platx", Name: "Open",
+		Proxy: spi.ProxyBindingConfig{Mode: spi.ProxyModeProfile, ProfileID: prof.ID, FailClosed: false},
+	}
+	if err = repo.SaveInstance(ctx, instFC); err != nil {
+		t.Fatal(err)
+	}
+	if err = repo.SaveInstance(ctx, instOpen); err != nil {
+		t.Fatal(err)
+	}
+
+	if err = svc.DeleteProfile(ctx, prof.ID); err != nil {
+		t.Fatalf("DeleteProfile: %v", err)
+	}
+	if _, ok := repo.GetProxyBinding(ctx, "platform:platx"); ok {
+		t.Fatal("expected platform default proxy binding cleared after profile deletion")
+	}
+	if platFC, ok := repo.GetProxyBinding(ctx, "platform:platfc"); !ok || platFC.Mode != spi.ProxyModeProfile || !platFC.FailClosed || platFC.ProfileID != "" {
+		t.Fatalf("Fail-Closed platform default must retain profile mode, got ok=%v cfg=%+v", ok, platFC)
+	}
+	if accFC, ok := repo.GetProxyBinding(ctx, "account:platfc:acc_fc"); !ok || accFC.Mode != spi.ProxyModeProfile || !accFC.FailClosed || accFC.ProfileID != "" {
+		t.Fatalf("Fail-Closed account binding must retain profile mode, got ok=%v cfg=%+v", ok, accFC)
+	}
+
+	afterFC, ok, _ := repo.GetInstance(ctx, "inst_fc")
+	if !ok || afterFC.Proxy.Mode != spi.ProxyModeProfile || !afterFC.Proxy.FailClosed {
+		t.Fatalf("Fail-Closed instance must retain profile mode, got ok=%v proxy=%+v", ok, afterFC.Proxy)
+	}
+	effFC := svc.ResolveEffectiveForInstance(ctx, afterFC)
+	if effFC.Mode != spi.ProxyModeProfile || !effFC.FailClosed || effFC.Host != "" || effFC.Label == "" {
+		t.Fatalf("expected missing profile Fail-Closed spec with readable label, got %+v", effFC)
+	}
+	if effFC.Label == i18n.T("ai.proxy.inheritSystem") {
+		t.Fatalf("Fail-Closed instance must never fall back to inheritSystem label, got %q", effFC.Label)
+	}
+	probeFC := svc.ProbeResolved(ctx, effFC)
+	if probeFC.Reachable || probeFC.Error == "" {
+		t.Fatalf("expected unreachable probe with readable error, got %+v", probeFC)
+	}
+	fallbackCalled := 0
+	rt := &AccountProxyRoundTripper{
+		Pool: NewTransportPool(),
+		Fallback: roundTripFunc(func(_ *http.Request) (*http.Response, error) {
+			fallbackCalled++
+			return &http.Response{StatusCode: http.StatusOK, Body: io.NopCloser(strings.NewReader("leak"))}, nil
+		}),
+	}
+	req, _ := http.NewRequestWithContext(context.WithValue(ctx, accountProxyCtxKey{}, effFC), http.MethodGet, "https://api.example.com", nil)
+	if _, rtErr := rt.RoundTrip(req); rtErr == nil || fallbackCalled != 0 {
+		t.Fatalf("Fail-Closed deleted profile must block direct fallback: err=%v fallbackCalled=%d", rtErr, fallbackCalled)
+	}
+
+	afterOpen, ok, _ := repo.GetInstance(ctx, "inst_open")
+	if !ok || afterOpen.Proxy.Mode != spi.ProxyModeAccount || afterOpen.Proxy.ProfileID != "" {
+		t.Fatalf("non-Fail-Closed instance should revert to account mode, got ok=%v proxy=%+v", ok, afterOpen.Proxy)
+	}
+
+	// 账号级与平台默认级 Fail-Closed 绑定在档案删除后同样拒绝直连
+	for _, accID := range []string{"acc_fc", "other_acc"} {
+		eff := svc.ResolveEffectiveForAccount("platfc", accID)
+		if eff.Mode != spi.ProxyModeProfile || !eff.FailClosed || eff.Host != "" || eff.Label != i18n.T("ai.proxy.missingProfileLabel") {
+			t.Fatalf("expected deleted Fail-Closed spec for %s, got %+v", accID, eff)
+		}
+		probe := svc.ProbeResolved(ctx, eff)
+		if probe.Reachable || probe.Error == "" {
+			t.Fatalf("expected unreachable probe for %s, got %+v", accID, probe)
+		}
+		reqAcc, _ := http.NewRequestWithContext(context.WithValue(ctx, accountProxyCtxKey{}, eff), http.MethodGet, "https://api.example.com", nil)
+		if _, rtErr := rt.RoundTrip(reqAcc); rtErr == nil || fallbackCalled != 0 {
+			t.Fatalf("Fail-Closed deleted profile must block direct fallback for %s: err=%v fallbackCalled=%d", accID, rtErr, fallbackCalled)
+		}
+	}
+}

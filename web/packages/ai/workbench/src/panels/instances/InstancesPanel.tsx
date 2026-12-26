@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from "react";
+import React, { useMemo, useRef, useState } from "react";
 import { AlertTriangle, Fingerprint, Globe, Layers, Plus, Square } from "lucide-react";
 import { useAppEnvironment } from "@motehalo/app-desktop-ipc";
 import { t, useAppLocale } from "@motehalo/core-i18n";
@@ -38,6 +38,8 @@ export const InstancesPanel: React.FC<InstancesPanelProps> = ({ platform, snapsh
   } | null>(null);
   const [resetTarget, setResetTarget] = useState<ManagedInstance | null>(null);
   const [resetKeepPrefs, setResetKeepPrefs] = useState(true);
+  const [deleteTarget, setDeleteTarget] = useState<ManagedInstance | null>(null);
+  const deleteBusyRef = useRef(false);
 
   const privacyMode = snapshot.globalSettings.privacyMode;
   const label = plugin?.displayName ?? snapshot.descriptor.displayName ?? platform;
@@ -84,7 +86,7 @@ export const InstancesPanel: React.FC<InstancesPanelProps> = ({ platform, snapsh
     try {
       return await fn();
     } catch (err) {
-      showMoteHaloToast(err instanceof Error ? err.message : t("aiWorkbench:instances.opFailedToast"));
+      showMoteHaloToast(err instanceof Error ? err.message : t("aiWorkbench:instances.opFailedToast"), { tone: "error" });
       return null;
     } finally {
       setBusyInstance((cur) => (cur?.id === id && cur.action === action ? null : cur));
@@ -98,7 +100,7 @@ export const InstancesPanel: React.FC<InstancesPanelProps> = ({ platform, snapsh
       showMoteHaloToast(form.id ? t("aiWorkbench:instances.updatedToast") : t("aiWorkbench:instances.createdToast"));
       return saved;
     } catch (err) {
-      showMoteHaloToast(err instanceof Error ? err.message : t("aiWorkbench:instances.saveFailedToast"));
+      showMoteHaloToast(err instanceof Error ? err.message : t("aiWorkbench:instances.saveFailedToast"), { tone: "error" });
       return null;
     }
   };
@@ -126,7 +128,7 @@ export const InstancesPanel: React.FC<InstancesPanelProps> = ({ platform, snapsh
       await loadPlatform(platform, true);
       showMoteHaloToast(t("aiWorkbench:instances.stopAllDoneToast", { count: res?.stopped ?? 0 }));
     } catch (err) {
-      showMoteHaloToast(err instanceof Error ? err.message : t("aiWorkbench:instances.stopAllFailedToast"));
+      showMoteHaloToast(err instanceof Error ? err.message : t("aiWorkbench:instances.stopAllFailedToast"), { tone: "error" });
     } finally {
       setBatchBusy(false);
     }
@@ -147,12 +149,25 @@ export const InstancesPanel: React.FC<InstancesPanelProps> = ({ platform, snapsh
     });
   };
 
-  const handleDelete = async (inst: ManagedInstance) => {
-    await withInstanceBusy(inst.id, "delete", async () => {
+  const handleDelete = async (inst: ManagedInstance): Promise<boolean> => {
+    const ok = await withInstanceBusy(inst.id, "delete", async () => {
       await env.backend.call("ai.deleteInstance", { id: inst.id });
       await loadPlatform(platform, true);
       showMoteHaloToast(t("aiWorkbench:instances.deletedToast"));
+      return true;
     });
+    return ok === true;
+  };
+
+  const handleConfirmDelete = async () => {
+    if (!deleteTarget || deleteBusyRef.current) return;
+    const target = deleteTarget;
+    deleteBusyRef.current = true;
+    try {
+      if (await handleDelete(target)) setDeleteTarget(null);
+    } finally {
+      deleteBusyRef.current = false;
+    }
   };
 
   const handleResetProfile = async (id: string, preserveEditorPrefs: boolean) => {
@@ -297,7 +312,7 @@ export const InstancesPanel: React.FC<InstancesPanelProps> = ({ platform, snapsh
                 setEditingInstance(item);
                 setEditorOpen(true);
               }}
-              onDelete={(item) => void handleDelete(item)}
+              onDelete={(item) => setDeleteTarget(item)}
             />
           ))}
         </div>
@@ -316,6 +331,13 @@ export const InstancesPanel: React.FC<InstancesPanelProps> = ({ platform, snapsh
         preflightReport={preflightReport}
         resetTarget={resetTarget}
         resetKeepPrefs={resetKeepPrefs}
+        deleteTarget={deleteTarget}
+        deleteBoundLabel={
+          deleteTarget?.bindAccountId
+            ? accountLabelById.get(deleteTarget.bindAccountId) || deleteTarget.bindAccountId
+            : t("aiWorkbench:instances.unboundLabel")
+        }
+        deleting={Boolean(deleteTarget && busyInstance?.id === deleteTarget.id && busyInstance.action === "delete")}
         onCloseEditor={() => setEditorOpen(false)}
         onSaveInstance={handleUpsertInstance}
         onSetProxyDialogOpen={setProxyDialogOpen}
@@ -325,6 +347,10 @@ export const InstancesPanel: React.FC<InstancesPanelProps> = ({ platform, snapsh
         onCloseReset={() => setResetTarget(null)}
         onSetResetKeepPrefs={setResetKeepPrefs}
         onConfirmReset={handleResetProfile}
+        onCloseDelete={() => {
+          if (!deleteBusyRef.current) setDeleteTarget(null);
+        }}
+        onConfirmDelete={handleConfirmDelete}
         onReloadPlatform={async (p) => { await loadPlatform(p); }}
       />
     </div>

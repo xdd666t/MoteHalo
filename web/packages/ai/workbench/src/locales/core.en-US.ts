@@ -70,6 +70,7 @@ export const workbenchCoreEnUS = {
     suffixAlready: " already",
     suffixFailed: " failed",
     closeProgressAria: "Dismiss progress banner",
+    failuresSummary: "Failure details ({{count}})",
   },
   cards: {
     bannedDetailTitle: "Suspension / Ban Details",

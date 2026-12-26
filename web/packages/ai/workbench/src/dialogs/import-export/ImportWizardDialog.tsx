@@ -8,7 +8,9 @@ import {
   PlatformBrandIcon,
   getAIPlatformPlugin,
   getAllAIPlatformPlugins,
+  maskEmailsInText,
   useAIStore,
+  type ImportCommitResult,
   type ImportPreviewResult,
   type OAuthSessionView,
   type PlatformSnapshot,
@@ -30,8 +32,25 @@ interface PreviewRequest {
   readonly filePaths?: string[];
   readonly fileName?: string;
   readonly fileBytesBase64?: string;
+  readonly files?: readonly { readonly fileName: string; readonly fileBytesBase64: string }[];
   readonly rawText?: string;
   readonly passphrase?: string;
+}
+
+function formatCommitToastMessage(res: ImportCommitResult, privacyMode: boolean): { readonly message: string; readonly tone?: "warning" | "error"; readonly allSkipped: boolean } {
+  const imported = res.importedCount ?? 0;
+  const updated = res.updatedCount ?? 0;
+  const skipped = res.skippedCount ?? 0;
+  const rawReason = res.skippedReasons?.[0]?.reason;
+  const firstReason = rawReason ? maskEmailsInText(rawReason, privacyMode) : undefined;
+  if (imported === 0 && updated === 0 && skipped > 0) {
+    const base = t("aiWorkbench:importWizard.allSkippedErr", { count: skipped });
+    return { message: firstReason ? `${base}: ${firstReason}` : base, tone: "error", allSkipped: true };
+  }
+  const groups = res.groupCount > 0 ? t("aiWorkbench:importWizard.commitGroupsSuffix", { count: res.groupCount }) : "";
+  const skippedText = skipped > 0 ? t("aiWorkbench:importWizard.commitSkippedSuffix", { count: skipped }) : "";
+  const msg = `${t("aiWorkbench:importWizard.commitDoneToast", { imported, updated, groups })}${skippedText}${firstReason ? ` (${firstReason})` : ""}`;
+  return { message: msg, tone: skipped > 0 ? "warning" : undefined, allSkipped: false };
 }
 
 async function fileToBase64(file: File): Promise<string> {
@@ -134,6 +153,7 @@ export const ImportWizardDialog: React.FC<ImportWizardDialogProps> = ({
         filePaths: params.filePaths,
         fileName: params.fileName,
         fileBytesBase64: params.fileBytesBase64,
+        files: params.files,
         rawText: params.rawText,
         passphrase: params.passphrase,
       });
@@ -169,9 +189,17 @@ export const ImportWizardDialog: React.FC<ImportWizardDialogProps> = ({
     }
   };
 
-  const handleBrowserFile = async (file: File | undefined) => {
-    if (!file) return;
-    await runPreview({ fileName: file.name, fileBytesBase64: await fileToBase64(file) });
+  const handleBrowserFiles = async (files: readonly File[]) => {
+    if (files.length === 0) return;
+    if (files.length === 1) {
+      const f = files[0];
+      await runPreview({ fileName: f.name, fileBytesBase64: await fileToBase64(f) });
+      return;
+    }
+    const payload = await Promise.all(
+      files.map(async (f) => ({ fileName: f.name, fileBytesBase64: await fileToBase64(f) })),
+    );
+    await runPreview({ files: payload });
   };
 
   const handleDecryptPreview = async () => {
@@ -194,13 +222,14 @@ export const ImportWizardDialog: React.FC<ImportWizardDialogProps> = ({
         refreshAfter,
       });
       await Promise.all([loadOverview(), ...chosen.map((p) => loadPlatform(p))]);
-      showMoteHaloToast(
-        t("aiWorkbench:importWizard.commitDoneToast", {
-          imported: res.importedCount,
-          updated: res.updatedCount,
-          groups: res.groupCount > 0 ? t("aiWorkbench:importWizard.commitGroupsSuffix", { count: res.groupCount }) : "",
-        }),
-      );
+      const privacy = Boolean(overview?.globalSettings.privacyMode);
+      const feedback = formatCommitToastMessage(res, privacy);
+      showMoteHaloToast(feedback.message, feedback.tone ? { tone: feedback.tone } : undefined);
+      if (feedback.allSkipped) {
+        setPreview((prev) => (prev ? { ...prev, previewId: "" } : null));
+        setPreviewError(`${feedback.message} · ${t("aiWorkbench:importWizard.reselectFileHint")}`);
+        return;
+      }
       onClose();
     } catch (err) {
       setPreviewError(err instanceof Error ? err.message : t("aiWorkbench:importWizard.commitFailedErr"));
@@ -264,12 +293,13 @@ export const ImportWizardDialog: React.FC<ImportWizardDialogProps> = ({
             parsing={parsing}
             committing={committing}
             chosenCount={chosenCount}
+            privacyMode={Boolean(overview?.globalSettings.privacyMode)}
             onChangePassphrase={setPassphrase}
             onTogglePlatform={(pid, checked) => setSelectedPlatforms((prev) => ({ ...prev, [pid]: checked }))}
             onChangeImportGroups={setImportGroups}
             onChangeRefreshAfter={setRefreshAfter}
             onPickFiles={(fallback) => void handlePickFiles(fallback)}
-            onBrowserFile={(f) => void handleBrowserFile(f)}
+            onBrowserFiles={(files) => void handleBrowserFiles(files)}
             onDecryptPreview={() => void handleDecryptPreview()}
             onCommit={() => void handleCommit()}
           />
@@ -414,6 +444,7 @@ export const ImportWizardDialog: React.FC<ImportWizardDialogProps> = ({
             platform={platform}
             catalogIds={catalogIds}
             partitionKey={partitionKey}
+            privacyMode={Boolean(overview?.globalSettings.privacyMode)}
             onChangePartitionKey={setPartitionKey}
             onImportTokens={(p, raw, opts) =>
               importTokens(p, raw, {

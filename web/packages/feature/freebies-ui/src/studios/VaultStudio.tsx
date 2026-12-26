@@ -1,11 +1,12 @@
 import "../locales/zh-CN";
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import { Activity, Loader2, MoreHorizontal, SlidersHorizontal, Sparkles, Square } from "lucide-react";
 import { useAppEnvironment } from "@motehalo/app-desktop-ipc";
 import { t, useAppLocale } from "@motehalo/core-i18n";
 import {
   MoteHaloButton,
   MoteHaloCard,
+  MoteHaloConfirmDialog,
   MoteHaloDropdownMenu,
   MoteHaloDropdownMenuContent,
   MoteHaloDropdownMenuItem,
@@ -68,6 +69,23 @@ export const VaultStudio: React.FC<VaultStudioProps> = ({ initialOffer, onConsum
   const [offerKeyInput, setOfferKeyInput] = useState("");
   const [dialogOpen, setDialogOpen] = useState(false);
   const [form, setForm] = useState<VaultKeyFormState>(EMPTY_FORM);
+  const [deleteKeyTarget, setDeleteKeyTarget] = useState<VaultKeyView | null>(null);
+  const [deletingKey, setDeletingKey] = useState(false);
+  const deleteKeyBusyRef = useRef(false);
+
+  const handleConfirmDeleteKey = async () => {
+    if (!deleteKeyTarget || deleteKeyBusyRef.current) return;
+    const targetId = deleteKeyTarget.id;
+    deleteKeyBusyRef.current = true;
+    setDeletingKey(true);
+    try {
+      await deleteVaultKey(targetId);
+      setDeleteKeyTarget(null);
+    } finally {
+      deleteKeyBusyRef.current = false;
+      setDeletingKey(false);
+    }
+  };
 
   useEffect(() => {
     if (!initialOffer) return;
@@ -268,7 +286,7 @@ export const VaultStudio: React.FC<VaultStudioProps> = ({ initialOffer, onConsum
               onProbe={(id) => void probeVaultKey(id)}
               onCopySnippet={(id, kind) => void copyVaultSnippet(id, kind)}
               onEdit={openEdit}
-              onDelete={(id) => void deleteVaultKey(id)}
+              onDelete={(item) => setDeleteKeyTarget(item)}
             />
           ))}
         </div>
@@ -281,6 +299,25 @@ export const VaultStudio: React.FC<VaultStudioProps> = ({ initialOffer, onConsum
         onPatch={(patch) => setForm((prev) => ({ ...prev, ...patch }))}
         onClose={() => setDialogOpen(false)}
         onSave={() => void handleSaveDialog()}
+      />
+      <MoteHaloConfirmDialog
+        open={deleteKeyTarget !== null}
+        danger
+        busy={deletingKey}
+        title={t("freebies:vault.confirmDeleteKeyTitle")}
+        description={
+          deleteKeyTarget
+            ? t("freebies:vault.confirmDeleteKeyDesc", {
+                name: deleteKeyTarget.name,
+                mask: deleteKeyTarget.keyMask || t("freebies:vault.noKey"),
+              })
+            : ""
+        }
+        confirmLabel={t("freebies:vault.confirmDeleteKeyBtn")}
+        onCancel={() => {
+          if (!deleteKeyBusyRef.current) setDeleteKeyTarget(null);
+        }}
+        onConfirm={() => void handleConfirmDeleteKey()}
       />
     </div>
   );

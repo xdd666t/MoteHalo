@@ -2,6 +2,7 @@ import React, { useState } from "react";
 import { AlertTriangle, Check, Copy, Search, X } from "lucide-react";
 import { MoteHaloButton, MoteHaloSelect } from "@motehalo/core-design-system";
 import { t, useAppLocale } from "@motehalo/core-i18n";
+import { UsageErrorNotice } from "../components/UsageErrorNotice";
 import "../locales/zh-CN";
 import {
   cacheHitColor,
@@ -21,6 +22,7 @@ export interface UsageEventsTabProps {
   readonly page: UsageEventsPage | null;
   readonly items: readonly UsageEvent[];
   readonly loading: boolean;
+  readonly error?: string;
   readonly query: string;
   readonly accountEmail: string;
   readonly model: string;
@@ -34,6 +36,7 @@ export interface UsageEventsTabProps {
   readonly onClearModelGroup: () => void;
   readonly onChangeStatus: (status: string) => void;
   readonly onLoadMore: () => void;
+  readonly onRetry?: () => void;
   readonly onResetFilters: () => void;
 }
 
@@ -279,6 +282,7 @@ export const UsageEventsTab: React.FC<UsageEventsTabProps> = ({
   page,
   items,
   loading,
+  error,
   query,
   accountEmail,
   model,
@@ -292,6 +296,7 @@ export const UsageEventsTab: React.FC<UsageEventsTabProps> = ({
   onClearModelGroup,
   onChangeStatus,
   onLoadMore,
+  onRetry,
   onResetFilters,
 }) => {
   useAppLocale();
@@ -431,6 +436,10 @@ export const UsageEventsTab: React.FC<UsageEventsTabProps> = ({
         )}
       </div>
 
+      {error && items.length > 0 && (
+        <UsageErrorNotice stale message={error} testId="usage-events-stale-error" onRetry={onRetry} />
+      )}
+
       {/* 事件表格主体 */}
       <div
         className="overflow-hidden rounded-[14px]"
@@ -449,6 +458,8 @@ export const UsageEventsTab: React.FC<UsageEventsTabProps> = ({
               />
             ))}
           </div>
+        ) : error && items.length === 0 ? (
+          <UsageErrorNotice message={error} testId="usage-events-error" onRetry={onRetry} />
         ) : items.length === 0 ? (
           <div className="flex flex-col items-center justify-center gap-2 py-12 text-center">
             <span className="text-xs font-medium" style={{ color: "var(--motehalo-text-secondary)" }}>

@@ -12,7 +12,7 @@ import {
   useFeatureRegistryRevision,
   type MainRouteId,
 } from "@motehalo/core-navigation";
-import { MoteHaloBadge, MoteHaloOverlayPortal } from "@motehalo/core-design-system";
+import { MoteHaloBadge, MoteHaloOverlayPortal, showMoteHaloToast } from "@motehalo/core-design-system";
 import { RouteGlyph } from "./sidebar/NavIcons";
 
 interface PaletteItem {
@@ -102,8 +102,6 @@ export const CommandPaletteDialog: React.FC<{
       // @i18n-ignore: bilingual search keywords
       searchable: "language locale switch english chinese 切换语言 中文 英文 简体中文 yuyan qiehuanyuyan",
       run: () => {
-        env.traceManager.set(OperationTraceKeys.settingsLocale, nextLocale);
-        void setAppLocale(nextLocale);
         void env.backend
           .call("settings.snapshot", {})
           .then((raw) => {
@@ -113,7 +111,16 @@ export const CommandPaletteDialog: React.FC<{
               locale: nextLocale,
             });
           })
-          .catch(() => {});
+          .then(() => {
+            env.traceManager.set(OperationTraceKeys.settingsLocale, nextLocale);
+            void setAppLocale(nextLocale);
+          })
+          .catch((err) => {
+            showMoteHaloToast(
+              err instanceof Error ? err.message : t("shell:commandPalette.localeSaveFailed"),
+              { tone: "error" },
+            );
+          });
         onClose();
       },
     };

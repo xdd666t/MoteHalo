@@ -3,6 +3,7 @@ package telemetry
 import (
 	"context"
 	"maps"
+	"math"
 	"slices"
 	"sync"
 
@@ -147,4 +148,20 @@ func measurePoolWindowDESC(descEvents []spi.UsageEvent, pool string, startMs, en
 		matcher,
 		mode,
 	)
+}
+
+func countInflightAt(events []spi.UsageEvent, pool string, anchorMs int64) int {
+	if anchorMs <= 0 {
+		return 0
+	}
+	count := 0
+	for _, ev := range events {
+		if ev.TimestampMs <= 0 || ev.TimestampMs > anchorMs || proto.EventPoolKey(ev.Model) != pool {
+			continue
+		}
+		if ev.DurationMs != nil && *ev.DurationMs > 0 && ev.TimestampMs+int64(math.Ceil(*ev.DurationMs)) >= anchorMs {
+			count++
+		}
+	}
+	return count
 }

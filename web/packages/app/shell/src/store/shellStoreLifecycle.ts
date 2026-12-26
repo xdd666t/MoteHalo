@@ -1,3 +1,4 @@
+import { showMoteHaloToast } from "@motehalo/core-design-system";
 import type { AppEnvironment } from "@motehalo/app-desktop-ipc";
 import type { StoreApi } from "@motehalo/core-foundation";
 import {
@@ -115,6 +116,17 @@ export function bindShellStoreSubscriptions(
       if (payload && typeof payload === "object" && typeof payload.maximized === "boolean") {
         store.setState({ windowMaximized: payload.maximized });
       }
+    }),
+    env.backend.subscribe("host.toast", (payload) => {
+      const data = payload as { message?: unknown; tone?: unknown } | null;
+      const message = typeof data?.message === "string" ? data.message.trim() : "";
+      if (!message) return;
+      const rawTone = typeof data?.tone === "string" ? data.tone : "";
+      const tone =
+        rawTone === "success" || rawTone === "warning" || rawTone === "error" || rawTone === "info"
+          ? rawTone
+          : undefined;
+      showMoteHaloToast(message, tone ? { tone } : undefined);
     }),
     env.backend.subscribe("host.navigateRoute", (payload) => {
       const targetRoute = typeof payload?.route === "string" ? payload.route.trim() : "";

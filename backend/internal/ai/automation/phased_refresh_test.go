@@ -3,6 +3,8 @@ package automation
 import (
 	"context"
 	"encoding/json"
+	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -246,6 +248,75 @@ func TestBatchRefreshExecutesImmediatelyWithoutJitterDelay(t *testing.T) {
 	defer host.mu.Unlock()
 	if len(host.refreshed) != 4 {
 		t.Fatalf("expected 4 refreshed accounts, got %v", host.refreshed)
+	}
+}
+
+type failingAutoHost struct {
+	mockAutoHost
+	failMap map[string]error
+}
+
+func (h *failingAutoHost) RefreshAccount(_ context.Context, platformID, accountID string, _ bool) error {
+	if err := h.failMap[accountID]; err != nil {
+		return err
+	}
+	return nil
+}
+
+func TestPhasedAndBatchRefreshFailureAggregation(t *testing.T) {
+	repo, err := store.NewRepository(nil, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer repo.Close()
+
+	// 1. 全部失败 -> status="failed"，Failures 最多 5 条且脱敏
+	var wg sync.WaitGroup
+	failMap := make(map[string]error)
+	targets := make([]RefreshTarget, 0, 7)
+	for i := range 7 {
+		id := fmt.Sprintf("f%d", i)
+		targets = append(targets, RefreshTarget{Platform: "nova", AccountID: id, Label: id + "@nova.dev"})
+		failMap[id] = fmt.Errorf("Bearer secret-tok-%d failed", i)
+	}
+	host := &failingAutoHost{
+		mockAutoHost: mockAutoHost{plugins: map[string]spi.PlatformPlugin{"nova": &mockAutoPlugin{id: "nova"}}},
+		failMap:      failMap,
+	}
+	env := &hostenv.Env{AppPaths: foundation.AppPaths{DataDir: t.TempDir()}, Isolated: true}
+	coord := NewCoordinator(repo, env, host, context.Background(), &wg)
+
+	coord.LaunchPhasedRefresh("refresh_all", targets, nil, true)
+	wg.Wait()
+	host.mu.Lock()
+	last := host.events[len(host.events)-1]
+	host.events = nil
+	host.mu.Unlock()
+	if last.Status != "failed" || last.Failed != 7 || last.Succeeded != 0 || len(last.Failures) != 5 {
+		t.Fatalf("expected all-failed status=failed with 5 capped failures, got %+v", last)
+	}
+	for _, item := range last.Failures {
+		if strings.Contains(item.Reason, "secret-tok-") || !strings.Contains(item.Reason, "[REDACTED]") {
+			t.Fatalf("expected redacted failure reason, got %+v", item)
+		}
+	}
+
+	// 2. 部分失败（LaunchAsyncRefreshTargets）-> status="completed"，Failed=1，Failures 含失败项
+	partialHost := &failingAutoHost{
+		mockAutoHost: mockAutoHost{plugins: map[string]spi.PlatformPlugin{"nova": &mockAutoPlugin{id: "nova"}}},
+		failMap:      map[string]error{"p2": errors.New("upstream 503")},
+	}
+	coord2 := NewCoordinator(repo, env, partialHost, context.Background(), &wg)
+	coord2.LaunchAsyncRefreshTargets("batch_refresh", []RefreshTarget{
+		{Platform: "nova", AccountID: "p1", Label: "ok@nova.dev"},
+		{Platform: "nova", AccountID: "p2", Label: "bad@nova.dev"},
+	}, true)
+	wg.Wait()
+	partialHost.mu.Lock()
+	plast := partialHost.events[len(partialHost.events)-1]
+	partialHost.mu.Unlock()
+	if plast.Status != "completed" || plast.Succeeded != 1 || plast.Failed != 1 || len(plast.Failures) != 1 || plast.Failures[0].Label != "bad@nova.dev" {
+		t.Fatalf("expected partial failure completed event with detail, got %+v", plast)
 	}
 }
 

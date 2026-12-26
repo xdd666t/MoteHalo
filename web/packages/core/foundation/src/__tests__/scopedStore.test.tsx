@@ -143,4 +143,35 @@ describe("scopedStore (Zustand Vanilla Scoped Store primitives)", () => {
       "CounterStore must be used inside its Provider",
     );
   });
+
+  it("defers activate() until commit, stays leak-free under StrictMode, and cleans up on unmount", () => {
+    const activate = vi.fn();
+    const deactivate = vi.fn();
+    activate.mockImplementation(() => deactivate);
+
+    const Harness: React.FC = () => {
+      const store = useScopedStore(() => ({
+        ...makeCounterStore(),
+        activate,
+      }));
+      return (
+        <CounterCtx.Provider store={store}>
+          <span data-testid="ready">ok</span>
+        </CounterCtx.Provider>
+      );
+    };
+
+    const { unmount } = render(
+      <React.StrictMode>
+        <Harness />
+      </React.StrictMode>,
+    );
+    expect(screen.getByTestId("ready").textContent).toBe("ok");
+    // StrictMode runs effect -> cleanup -> effect; active count must always equal 1
+    expect(activate).toHaveBeenCalledTimes(2);
+    expect(deactivate).toHaveBeenCalledTimes(1);
+
+    unmount();
+    expect(deactivate).toHaveBeenCalledTimes(2);
+  });
 });

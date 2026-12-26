@@ -158,11 +158,23 @@ func TestRepositoryProxyFingerprintAndHistory(t *testing.T) {
 	if err = repo.SetProxyBinding(ctx, "account:alpha:a1", &spi.ProxyBindingConfig{Mode: spi.ProxyModeProfile, ProfileID: "p1"}); err != nil {
 		t.Fatalf("SetProxyBinding failed: %v", err)
 	}
+	if err = repo.SetProxyBinding(ctx, "platform:beta", &spi.ProxyBindingConfig{Mode: spi.ProxyModeProfile, ProfileID: "p1", FailClosed: true}); err != nil {
+		t.Fatalf("SetProxyBinding platform fail-closed failed: %v", err)
+	}
+	if err = repo.SetProxyBinding(ctx, "account:beta:a2", &spi.ProxyBindingConfig{Mode: spi.ProxyModeProfile, ProfileID: "p1", FailClosed: true}); err != nil {
+		t.Fatalf("SetProxyBinding account fail-closed failed: %v", err)
+	}
 	if err = repo.DeleteProxyProfile(ctx, "p1"); err != nil {
 		t.Fatalf("DeleteProxyProfile failed: %v", err)
 	}
 	if _, ok := repo.GetProxyBinding(ctx, "account:alpha:a1"); ok {
 		t.Fatalf("expected cascade removal of proxy binding")
+	}
+	if platCfg, ok := repo.GetProxyBinding(ctx, "platform:beta"); !ok || platCfg.Mode != spi.ProxyModeProfile || !platCfg.FailClosed || platCfg.ProfileID != "" {
+		t.Fatalf("expected fail-closed platform binding retained with empty profileId, got ok=%v cfg=%+v", ok, platCfg)
+	}
+	if accCfg, ok := repo.GetProxyBinding(ctx, "account:beta:a2"); !ok || accCfg.Mode != spi.ProxyModeProfile || !accCfg.FailClosed || accCfg.ProfileID != "" {
+		t.Fatalf("expected fail-closed account binding retained with empty profileId, got ok=%v cfg=%+v", ok, accCfg)
 	}
 
 	if err = repo.AppendSwitchHistory(ctx, spi.SwitchHistoryEntry{

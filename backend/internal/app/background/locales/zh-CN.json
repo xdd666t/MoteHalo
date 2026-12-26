@@ -4,7 +4,8 @@
     "supportedFiles": "支持的文件",
     "exportFiles": "导出文件",
     "readSourceFailed": "读取源文件失败: %w",
-    "encryptedBackupNeedPass": "该备份已加密，请先输入解密主密码"
+    "encryptedBackupNeedPass": "该备份已加密，请先输入解密主密码",
+    "invalidBackupModule": "备份中模块「%s」数据结构损坏，已中止恢复: %s"
   },
   "runtime": {
     "readyLog": "MoteHalo 本地全能运行时就绪 (v%s, %s)",
@@ -21,6 +22,14 @@
     "hosts": "Hosts 方案库",
     "freebies": "羊毛雷达",
     "trace": "操作现场记忆"
+  },
+  "tray": {
+    "actionFailedLog": "托盘操作失败 action=%s err=%s",
+    "actionFailedTitle": "托盘操作未完成",
+    "actionFailedMsg": "操作失败：%s",
+    "switchDoneLog": "托盘切号完成 action=%s",
+    "switchDoneTitle": "托盘切号完成",
+    "switchDoneMsg": "已切换目标账号"
   },
   "contract": {
     "duplicateMethodCore": "RPC 方法重复声明 (%s): %s 与 core",

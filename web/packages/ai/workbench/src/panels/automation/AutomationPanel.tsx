@@ -118,65 +118,86 @@ function resolveAutomationStatusBadge(
   };
 }
 
-export const AutomationPanel: React.FC<AutomationPanelProps> = ({
-  platform,
-  snapshot,
-  onOpenSettings,
-}) => {
-  useAppLocale();
-  const plugin = useAIPlatformPlugin(platform);
-  const updatePlatformSettings = useAIStore((s) => s.updatePlatformSettings);
-  const dryRunAutoSwitch = useAIStore((s) => s.dryRunAutoSwitch);
-  const resetAutoSwitchGuard = useAIStore((s) => s.resetAutoSwitchGuard);
-  const openDialog = useAIStore((s) => s.openDialog);
-  const [advancedOpen, setAdvancedOpen] = useTraceBool(automationAdvancedOpenTraceKey(platform) as never);
-
-  const initialSettings = (snapshot.platformSettings ?? {}) as Record<string, unknown>;
+function useAutomationDraftSync(
+  platform: string,
+  snapshotSettings: Record<string, unknown>,
+  updatePlatformSettings: (platform: string, next: Record<string, unknown>) => Promise<unknown>,
+) {
   // @ephemeral-state: 表单防抖草稿，每次修改自动落盘同步至后端
-  const [draftSettings, setDraftSettings] = useState<Record<string, unknown>>(initialSettings);
+  const [draftSettings, setDraftSettings] = useState<Record<string, unknown>>(snapshotSettings);
   // @ephemeral-state: 异步保存进行中微指示
   const [savingGuard, setSavingGuard] = useState(false);
-  // @ephemeral-state: 演练测试结果横幅，关闭页面即释放
-  const [dryRunResult, setDryRunResult] = useState<AutoSwitchDryRunResult | null>(null);
-  // @ephemeral-state: 演练 RPC 执行中标记
-  const [dryRunning, setDryRunning] = useState(false);
-  // @ephemeral-state: 解除熔断 RPC 执行中标记
-  const [resettingStorm, setResettingStorm] = useState(false);
-  // @ephemeral-state: 自定义候选账号选择弹窗开关，关闭即释放
-  const [candidatePickerOpen, setCandidatePickerOpen] = useState(false);
 
+  const platformRef = useRef(platform);
+  const pendingPlatformRef = useRef<string | null>(null);
   const dirtyRef = useRef(false);
   const debounceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const latestRef = useRef<Record<string, unknown>>(initialSettings);
+  const latestRef = useRef<Record<string, unknown>>(snapshotSettings);
+  const snapshotRef = useRef<Record<string, unknown>>(snapshotSettings);
+  const updateFnRef = useRef(updatePlatformSettings);
 
-  useEffect(() => {
-    if (!dirtyRef.current) {
-      const next = (snapshot.platformSettings ?? {}) as Record<string, unknown>;
-      setDraftSettings(next);
+  snapshotRef.current = snapshotSettings;
+  updateFnRef.current = updatePlatformSettings;
+
+  const persistForPlatform = async (targetPlatform: string, next: Record<string, unknown>) => {
+    const isCurrent = targetPlatform === platformRef.current;
+    if (isCurrent) {
       latestRef.current = next;
+      dirtyRef.current = true;
+      setSavingGuard(true);
     }
-  }, [snapshot.platformSettings]);
-
-  useEffect(() => {
-    setDryRunResult(null);
-    setCandidatePickerOpen(false);
-  }, [platform]);
-
-  useEffect(() => () => { if (debounceTimerRef.current) clearTimeout(debounceTimerRef.current); }, []);
-
-  const persistPlatformSettings = async (next: Record<string, unknown>) => {
-    latestRef.current = next;
-    dirtyRef.current = true;
-    setSavingGuard(true);
     try {
-      await updatePlatformSettings(platform, next);
-      dirtyRef.current = false;
+      await updateFnRef.current(targetPlatform, next);
+      if (targetPlatform === platformRef.current && latestRef.current === next) {
+        dirtyRef.current = false;
+      }
     } catch (err) {
-      showMoteHaloToast(err instanceof Error ? err.message : t("aiWorkbench:automation.saveFailedToast"));
+      showMoteHaloToast(
+        err instanceof Error ? err.message : t("aiWorkbench:automation.saveFailedToast"),
+        { tone: "error" },
+      );
+      if (targetPlatform === platformRef.current) {
+        dirtyRef.current = false;
+        latestRef.current = snapshotRef.current;
+        setDraftSettings(snapshotRef.current);
+      }
     } finally {
-      setSavingGuard(false);
+      if (targetPlatform === platformRef.current) {
+        setSavingGuard(false);
+      }
     }
   };
+
+  const flushPending = () => {
+    if (debounceTimerRef.current) {
+      clearTimeout(debounceTimerRef.current);
+      debounceTimerRef.current = null;
+    }
+    const pendingPlatform = pendingPlatformRef.current;
+    if (!pendingPlatform) return;
+    pendingPlatformRef.current = null;
+    const payload = latestRef.current;
+    void persistForPlatform(pendingPlatform, payload);
+  };
+
+  useEffect(() => {
+    platformRef.current = platform;
+    dirtyRef.current = false;
+    pendingPlatformRef.current = null;
+    latestRef.current = snapshotRef.current;
+    setDraftSettings(snapshotRef.current);
+    setSavingGuard(false);
+    return () => {
+      flushPending();
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [platform]);
+
+  useEffect(() => {
+    if (platformRef.current !== platform || dirtyRef.current) return;
+    setDraftSettings(snapshotSettings);
+    latestRef.current = snapshotSettings;
+  }, [platform, snapshotSettings]);
 
   const mergeSection = (prev: Record<string, unknown>, patch: Record<string, unknown>) => {
     const key = resolveSettingsSectionKey(prev);
@@ -192,22 +213,69 @@ export const AutomationPanel: React.FC<AutomationPanelProps> = ({
       clearTimeout(debounceTimerRef.current);
       debounceTimerRef.current = null;
     }
+    pendingPlatformRef.current = null;
     const next = mergeSection(latestRef.current, patch);
     setDraftSettings(next);
-    void persistPlatformSettings(next);
+    void persistForPlatform(platform, next);
   };
 
   const patchSectionDebounced = (patch: Record<string, unknown>) => {
     const next = mergeSection(latestRef.current, patch);
     latestRef.current = next;
     dirtyRef.current = true;
+    pendingPlatformRef.current = platform;
     setDraftSettings(next);
     if (debounceTimerRef.current) clearTimeout(debounceTimerRef.current);
     debounceTimerRef.current = setTimeout(() => {
       debounceTimerRef.current = null;
-      void persistPlatformSettings(latestRef.current);
+      const targetPlat = pendingPlatformRef.current;
+      pendingPlatformRef.current = null;
+      if (targetPlat) void persistForPlatform(targetPlat, latestRef.current);
     }, 400);
   };
+
+  const saveAll = async (merged: Record<string, unknown>) => {
+    if (debounceTimerRef.current) {
+      clearTimeout(debounceTimerRef.current);
+      debounceTimerRef.current = null;
+    }
+    pendingPlatformRef.current = null;
+    setDraftSettings(merged);
+    await persistForPlatform(platform, merged);
+  };
+
+  return { draftSettings, savingGuard, saveAll, patchSectionImmediate, patchSectionDebounced };
+}
+
+export const AutomationPanel: React.FC<AutomationPanelProps> = ({
+  platform,
+  snapshot,
+  onOpenSettings,
+}) => {
+  useAppLocale();
+  const plugin = useAIPlatformPlugin(platform);
+  const updatePlatformSettings = useAIStore((s) => s.updatePlatformSettings);
+  const dryRunAutoSwitch = useAIStore((s) => s.dryRunAutoSwitch);
+  const resetAutoSwitchGuard = useAIStore((s) => s.resetAutoSwitchGuard);
+  const openDialog = useAIStore((s) => s.openDialog);
+  const [advancedOpen, setAdvancedOpen] = useTraceBool(automationAdvancedOpenTraceKey(platform) as never);
+
+  const initialSettings = (snapshot.platformSettings ?? {}) as Record<string, unknown>;
+  const { draftSettings, savingGuard, saveAll, patchSectionImmediate, patchSectionDebounced } =
+    useAutomationDraftSync(platform, initialSettings, updatePlatformSettings);
+  // @ephemeral-state: 演练测试结果横幅，关闭页面即释放
+  const [dryRunResult, setDryRunResult] = useState<AutoSwitchDryRunResult | null>(null);
+  // @ephemeral-state: 演练 RPC 执行中标记
+  const [dryRunning, setDryRunning] = useState(false);
+  // @ephemeral-state: 解除熔断 RPC 执行中标记
+  const [resettingStorm, setResettingStorm] = useState(false);
+  // @ephemeral-state: 自定义候选账号选择弹窗开关，关闭即释放
+  const [candidatePickerOpen, setCandidatePickerOpen] = useState(false);
+
+  useEffect(() => {
+    setDryRunResult(null);
+    setCandidatePickerOpen(false);
+  }, [platform]);
 
   const autoSwitchUnsupported = Boolean(snapshot.descriptor.autoSwitchUnsupported);
   const supportsTaskResume = Boolean(snapshot.descriptor.supportsTaskResume);
@@ -462,10 +530,7 @@ export const AutomationPanel: React.FC<AutomationPanelProps> = ({
             autoCheckin={autoCheckin}
             advancedOpen={advancedOpen}
             onOpenCandidatePicker={() => setCandidatePickerOpen(true)}
-            onSaveAll={async (merged) => {
-              setDraftSettings(merged);
-              await persistPlatformSettings(merged);
-            }}
+            onSaveAll={saveAll}
             onPatchImmediate={patchSectionImmediate}
             onPatchDebounced={patchSectionDebounced}
             onOpenRefreshStrategy={() => openDialog({ kind: "refresh_strategy", scope: platform })}

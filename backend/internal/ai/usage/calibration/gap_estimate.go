@@ -168,7 +168,11 @@ func evaluateWholeCycleAdmission(
 			}
 			return false
 		}
-		if delta >= 0.03 && rawWhole < refBudget*lowFactor {
+		if rawWhole < refBudget*lowFactor {
+			*hasRemoteGap = true
+			return false
+		}
+		if !hasFullStart && delta < 0.03 && obsReqs < 10 && rawWhole < refBudget*0.75 {
 			*hasRemoteGap = true
 			return false
 		}

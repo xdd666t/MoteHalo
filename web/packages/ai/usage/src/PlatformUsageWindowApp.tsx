@@ -62,7 +62,7 @@ export const PlatformUsageWindowApp: React.FC<PlatformUsageWindowAppProps> = ({
 }) => {
   const locale = useAppLocale();
   const env = useAppEnvironment();
-  const store = useScopedStore(() => createAIStore(env.backend));
+  const store = useScopedStore(() => createAIStore(env.backend, { deferEffects: true }));
   const overview = useStore(store, (s) => s.overview);
   const platforms = useStore(store, (s) => s.platforms);
   const [target, setTarget] = useState<UsageTarget>(readInitialTargetFromURL);

@@ -3,6 +3,7 @@ package oauth
 import (
 	"context"
 	"encoding/base64"
+	"errors"
 	"io"
 	"net"
 	"net/http"
@@ -201,6 +202,76 @@ func TestSpawnLoopbackServerAndListener(t *testing.T) {
 	}
 	lCancel()
 	wg.Wait()
+}
+
+func TestOAuthCallbackHTMLEscapesXSS(t *testing.T) {
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	xss := `<script>alert("x")</script>`
+
+	port, err := SpawnLoopbackServer(ctx, nil, "/cb", func(_ url.Values) (bool, string) {
+		return true, xss
+	})
+	if err != nil {
+		t.Fatalf("SpawnLoopbackServer: %v", err)
+	}
+	resp, err := http.Get("http://127.0.0.1:" + strconv.Itoa(port) + "/cb")
+	if err != nil {
+		t.Fatalf("GET /cb: %v", err)
+	}
+	bodyBytes, _ := io.ReadAll(resp.Body)
+	_ = resp.Body.Close()
+	body := string(bodyBytes)
+	if strings.Contains(body, "<script>") || !strings.Contains(body, "&lt;script&gt;") {
+		t.Fatalf("expected escaped script tag in SpawnLoopbackServer response, got: %s", body)
+	}
+
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatalf("listen: %v", err)
+	}
+	lCtx, lCancel := context.WithCancel(context.Background())
+	var wg sync.WaitGroup
+	SpawnLoopbackListener(&wg, lCtx, ln, "/oauth", func(reqURL *url.URL) (string, error) {
+		if reqURL.Query().Get("err") != "" {
+			return "", errors.New(xss)
+		}
+		return xss, nil
+	})
+	respErr, err := http.Get("http://" + ln.Addr().String() + "/oauth?err=1")
+	if err != nil {
+		t.Fatalf("GET /oauth?err=1: %v", err)
+	}
+	errBodyBytes, _ := io.ReadAll(respErr.Body)
+	_ = respErr.Body.Close()
+	errBody := string(errBodyBytes)
+	if strings.Contains(errBody, "<script>") || !strings.Contains(errBody, "&lt;script&gt;") {
+		t.Fatalf("expected escaped script tag in error response, got: %s", errBody)
+	}
+	lCancel()
+	wg.Wait()
+
+	ln2, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatalf("listen2: %v", err)
+	}
+	lCtx2, lCancel2 := context.WithCancel(context.Background())
+	var wg2 sync.WaitGroup
+	SpawnLoopbackListener(&wg2, lCtx2, ln2, "/oauth", func(_ *url.URL) (string, error) {
+		return xss, nil
+	})
+	respOk, err := http.Get("http://" + ln2.Addr().String() + "/oauth")
+	if err != nil {
+		t.Fatalf("GET /oauth: %v", err)
+	}
+	okBodyBytes, _ := io.ReadAll(respOk.Body)
+	_ = respOk.Body.Close()
+	okBody := string(okBodyBytes)
+	if strings.Contains(okBody, "<script>") || !strings.Contains(okBody, "&lt;script&gt;") {
+		t.Fatalf("expected escaped script tag in success label response, got: %s", okBody)
+	}
+	lCancel2()
+	wg2.Wait()
 }
 
 func TestOAuthCryptoAndParsingHelpers(t *testing.T) {

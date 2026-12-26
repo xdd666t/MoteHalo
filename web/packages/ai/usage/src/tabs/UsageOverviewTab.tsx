@@ -21,6 +21,7 @@ import {
   type HeatmapMetric,
 } from "../components/UsageCharts";
 import { formatCompactCount } from "../components/UsageSurfaceTokens";
+import { UsageErrorNotice } from "../components/UsageErrorNotice";
 import { UsageModelDetailTable } from "../sections/UsageModelDetailTable";
 
 export type UsageDatePreset = "weeklyQuota" | "today" | "24h" | "yesterday" | "week" | "30d" | "all";
@@ -28,6 +29,7 @@ export type UsageDatePreset = "weeklyQuota" | "today" | "24h" | "yesterday" | "w
 export interface UsageOverviewTabProps {
   readonly dashboard: UsageDashboardResult | null;
   readonly loading: boolean;
+  readonly error?: string;
   readonly preset: UsageDatePreset;
   readonly accountEmail: string;
   readonly modelFilter: string;
@@ -44,6 +46,7 @@ export interface UsageOverviewTabProps {
   readonly onToggleModelFilter: (modelId: string) => void;
   readonly onTriggerRecoveryScan?: () => void;
   readonly onCancelRecoveryScan?: () => void;
+  readonly onRetry?: () => void;
   readonly onDrillDown: (opts: { tab: "requests" | "errors"; modelGroup?: string }) => void;
 }
 
@@ -222,6 +225,7 @@ const UsageOverviewFilterBar: React.FC<{
 export const UsageOverviewTab: React.FC<UsageOverviewTabProps> = ({
   dashboard,
   loading,
+  error,
   preset,
   accountEmail,
   modelFilter,
@@ -238,6 +242,7 @@ export const UsageOverviewTab: React.FC<UsageOverviewTabProps> = ({
   onToggleModelFilter,
   onTriggerRecoveryScan,
   onCancelRecoveryScan,
+  onRetry,
   onDrillDown,
 }) => {
   useAppLocale();
@@ -262,6 +267,9 @@ export const UsageOverviewTab: React.FC<UsageOverviewTabProps> = ({
   }
 
   if (!dashboard || !Array.isArray(dashboard.models)) {
+    if (error) {
+      return <UsageErrorNotice message={error} testId="usage-overview-error" onRetry={onRetry} />;
+    }
     return (
       <div className="py-12 text-center text-xs" style={{ color: "var(--motehalo-text-tertiary)" }}>
         {t("aiUsage:overview.emptyRecords", { platform: platformLabel ? ` ${platformLabel} ` : "" })}
@@ -316,6 +324,10 @@ export const UsageOverviewTab: React.FC<UsageOverviewTabProps> = ({
         onTriggerRecoveryScan={onTriggerRecoveryScan}
         onCancelRecoveryScan={onCancelRecoveryScan}
       />
+
+      {error && (
+        <UsageErrorNotice stale message={error} testId="usage-overview-stale-error" onRetry={onRetry} />
+      )}
 
       {/* 三大核心 KPI 卡片 */}
       <div className="grid grid-cols-1 gap-3.5 md:grid-cols-3">

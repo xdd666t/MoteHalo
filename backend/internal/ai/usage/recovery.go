@@ -48,9 +48,6 @@ func (e *Engine) SetAccountUsagePref(ctx context.Context, patch spi.AccountUsage
 	}
 	if e.host != nil {
 		e.host.BroadcastUsagePrefsUpdated(saved)
-		if patch.Preset != nil {
-			e.host.BroadcastUsageUpdated(plat)
-		}
 	}
 	return saved, nil
 }

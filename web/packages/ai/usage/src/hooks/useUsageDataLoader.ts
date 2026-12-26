@@ -98,6 +98,7 @@ export function useUsageDataSync({
   loadPricing,
 }: UseUsageDataSyncArgs) {
   const lastDashParamsRef = useRef("");
+  const inFlightDashBaseRef = useRef("");
   const lastEventsParamsRef = useRef("");
 
   useEffect(() => {
@@ -105,7 +106,8 @@ export function useUsageDataSync({
       if (skipPropReloadRef.current) {
         skipPropReloadRef.current = false;
       } else {
-        const key = `${cleanPlatform}|${preset}|${accountKey || "all"}|${modelFilter}|${targetVersion}|${propPricingModeInput ?? ""}|${propCurrencyInput ?? ""}`;
+        const baseKey = `${cleanPlatform}|${preset}|${accountKey || "all"}|${modelFilter}|${targetVersion}|`;
+        const key = `${baseKey}${propPricingModeInput ?? ""}|${propCurrencyInput ?? ""}`;
         const alreadyMatchesDashboard =
           dashboard !== null &&
           dashboard.platform === cleanPlatform &&
@@ -113,12 +115,15 @@ export function useUsageDataSync({
           dashboard.selectedAccount === (accountKey || "all") &&
           (!propCurrencyInput || dashboard.currency === propCurrencyInput) &&
           (!propPricingModeInput || dashboard.pricingMode === propPricingModeInput) &&
-          lastDashParamsRef.current.startsWith(
-            `${cleanPlatform}|${preset}|${accountKey || "all"}|${modelFilter}|${targetVersion}|`,
-          );
-        if (!alreadyMatchesDashboard) {
+          lastDashParamsRef.current.startsWith(baseKey);
+        if (!alreadyMatchesDashboard && inFlightDashBaseRef.current !== baseKey) {
           lastDashParamsRef.current = key;
-          void loadDashboard(false);
+          inFlightDashBaseRef.current = baseKey;
+          void loadDashboard(false).finally(() => {
+            if (inFlightDashBaseRef.current === baseKey) {
+              inFlightDashBaseRef.current = "";
+            }
+          });
         }
       }
     }
@@ -183,17 +188,22 @@ export function useUsageDataState(args: {
   } = args;
   const dashSeqRef = useRef(0);
   const evSeqRef = useRef(0);
+  const priceSeqRef = useRef(0);
   const [dashboard, setDashboard] = useState<UsageDashboardResult | null>(null);
   const [dashLoading, setDashLoading] = useState(false);
+  const [dashError, setDashError] = useState("");
   const [eventsPage, setEventsPage] = useState<UsageEventsPage | null>(null);
   const [eventsItems, setEventsItems] = useState<readonly UsageEvent[]>([]);
   const [eventsLoading, setEventsLoading] = useState(false);
+  const [eventsError, setEventsError] = useState("");
   const [pricing, setPricing] = useState<PricingState | null>(null);
+  const [pricingError, setPricingError] = useState("");
 
   const loadDashboard = useCallback(
     async (forceScan = false) => {
       const seq = ++dashSeqRef.current;
       setDashLoading(true);
+      setDashError("");
       try {
         const res = await env.backend.call("ai.getUsageDashboard", {
           platform: cleanPlatform,
@@ -209,8 +219,10 @@ export function useUsageDataState(args: {
             capabilities: res.capabilities ?? FALLBACK_USAGE_CAPABILITIES,
           });
         }
-      } catch {
-        // ignore transient error
+      } catch (err) {
+        if (seq === dashSeqRef.current) {
+          setDashError(err instanceof Error ? err.message : String(err));
+        }
       } finally {
         if (seq === dashSeqRef.current) setDashLoading(false);
       }
@@ -223,6 +235,7 @@ export function useUsageDataState(args: {
       if (isSnapshotOnlyMode) return;
       const seq = ++evSeqRef.current;
       setEventsLoading(true);
+      setEventsError("");
       try {
         const res = await env.backend.call("ai.getUsageEvents", {
           platform: cleanPlatform,
@@ -240,8 +253,10 @@ export function useUsageDataState(args: {
           setEventsPage(res);
           setEventsItems((prev) => (opts.append ? [...prev, ...(res.items ?? [])] : (res.items ?? [])));
         }
-      } catch {
-        // ignore
+      } catch (err) {
+        if (seq === evSeqRef.current) {
+          setEventsError(err instanceof Error ? err.message : String(err));
+        }
       } finally {
         if (seq === evSeqRef.current) setEventsLoading(false);
       }
@@ -251,11 +266,15 @@ export function useUsageDataState(args: {
 
   const loadPricing = useCallback(async () => {
     if (isSnapshotOnlyMode) return;
+    const seq = ++priceSeqRef.current;
+    setPricingError("");
     try {
       const res = await env.backend.call("ai.getUsagePricing", { platform: cleanPlatform });
-      if (res) setPricing(res);
-    } catch {
-      // ignore
+      if (seq === priceSeqRef.current && res) setPricing(res);
+    } catch (err) {
+      if (seq === priceSeqRef.current) {
+        setPricingError(err instanceof Error ? err.message : String(err));
+      }
     }
   }, [cleanPlatform, env, isSnapshotOnlyMode]);
 
@@ -263,13 +282,16 @@ export function useUsageDataState(args: {
     dashboard,
     setDashboard,
     dashLoading,
+    dashError,
     eventsPage,
     setEventsPage,
     eventsItems,
     setEventsItems,
     eventsLoading,
+    eventsError,
     pricing,
     setPricing,
+    pricingError,
     loadDashboard,
     loadEvents,
     loadPricing,

@@ -218,7 +218,9 @@ func (r *repository) deleteProxy(ctx context.Context, id string) error {
 		return err
 	}
 	defer func() { _ = tx.Rollback() }()
-	_, _ = tx.ExecContext(ctx, `UPDATE freebies_vault_keys SET proxy_id = '' WHERE proxy_id = ?`, id)
+	if _, err = tx.ExecContext(ctx, `UPDATE freebies_vault_keys SET proxy_id = '' WHERE proxy_id = ?`, id); err != nil {
+		return err
+	}
 	if _, err = tx.ExecContext(ctx, `DELETE FROM freebies_proxies WHERE id = ?`, id); err != nil {
 		return err
 	}

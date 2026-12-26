@@ -25,6 +25,7 @@ export const shellEnUS = {
     themeToggleAria: "Toggle light/dark theme",
     switchToLight: "Switch to light theme",
     switchToDark: "Switch to dark theme",
+    themeSaveFailed: "Failed to save theme preference",
   },
   errorBoundary: {
     title: "“{{label}}” Failed to Render",
@@ -40,6 +41,7 @@ export const shellEnUS = {
     switchToEnDesc: "Switch UI, tray, taskbar menu, and CLI output to English",
     switchToZhLabel: "Switch Language to 简体中文",
     switchToZhDesc: "Switch UI, tray, taskbar menu, and CLI output to Simplified Chinese",
+    localeSaveFailed: "Failed to save language preference",
   },
   dropOverlay: {
     stagingAria: "Staging files securely to local bus",

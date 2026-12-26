@@ -25,8 +25,14 @@ export {
   type ShellStoreState,
 } from "./shellStoreTypes";
 
-export function createShellStore(env: AppEnvironment): ShellStore {
+export function createShellStore(
+  env: AppEnvironment,
+  opts?: { readonly deferEffects?: boolean },
+): ShellStore {
   let disposed = false;
+  let active = false;
+  let runSeq = 0;
+  let unsubs: Array<() => void> = [];
   const isDisposed = () => disposed;
   const pinnedTracker = createShellPinnedTracker(env);
 
@@ -39,16 +45,41 @@ export function createShellStore(env: AppEnvironment): ShellStore {
   };
 
   hydrateLocalTrace();
-  const unsubs = bindShellStoreSubscriptions(env, store, pinnedTracker, hydrateLocalTrace);
-  void bootstrapShellHostStatus(env, store, isDisposed, hydrateLocalTrace);
+
+  const deactivate = (): void => {
+    if (!active && disposed) return;
+    active = false;
+    disposed = true;
+    runSeq += 1;
+    const toClear = unsubs;
+    unsubs = [];
+    for (const unsub of toClear) {
+      unsub();
+    }
+  };
+
+  const activate = (): (() => void) => {
+    if (active) return deactivate;
+    active = true;
+    disposed = false;
+    const currentRun = ++runSeq;
+    hydrateLocalTrace();
+    unsubs = bindShellStoreSubscriptions(env, store, pinnedTracker, hydrateLocalTrace);
+    void bootstrapShellHostStatus(
+      env,
+      store,
+      () => disposed || runSeq !== currentRun,
+      hydrateLocalTrace,
+    );
+    return deactivate;
+  };
+
+  if (!opts?.deferEffects) {
+    activate();
+  }
 
   return Object.assign(store, {
-    dispose: () => {
-      if (disposed) return;
-      disposed = true;
-      for (const unsub of unsubs) {
-        unsub();
-      }
-    },
+    activate,
+    dispose: deactivate,
   });
 }

@@ -2,16 +2,20 @@ import React, { Suspense } from "react";
 import { AlertTriangle, CheckCircle2, Play, XCircle } from "lucide-react";
 import { useAppEnvironment } from "@motehalo/app-desktop-ipc";
 import { t, useAppLocale } from "@motehalo/core-i18n";
-import { MoteHaloButton, MoteHaloDialogFrame, MoteHaloSwitch, showMoteHaloToast } from "@motehalo/core-design-system";
+import {
+  MoteHaloButton,
+  MoteHaloConfirmDialog,
+  MoteHaloDialogFrame,
+  MoteHaloSwitch,
+  showMoteHaloToast,
+} from "@motehalo/core-design-system";
 import type {
   InstancePreflightReport,
   ManagedInstance,
   PlatformSnapshot,
-  ProxyBindingConfig,
 } from "@motehalo/ai-sdk";
-import type { FingerprintProfileInput } from "../../dialogs/infra/FingerprintVaultDialog";
 import type { ManagedInstanceForm } from "../../dialogs/infra/InstanceEditorDialog";
-import type { ProxyProfileInput } from "../../dialogs/infra/ProxyPoolDialog";
+import { computeInfraBindingCounts, useInfraVaultHandlers } from "../../dialogs/infra/useInfraVaultHandlers";
 import {
   FingerprintVaultDialog,
   InstanceEditorDialog,
@@ -31,6 +35,9 @@ export interface InstancesDialogsHostProps {
   readonly preflightReport: { name: string; report: InstancePreflightReport } | null;
   readonly resetTarget: ManagedInstance | null;
   readonly resetKeepPrefs: boolean;
+  readonly deleteTarget: ManagedInstance | null;
+  readonly deleteBoundLabel: string;
+  readonly deleting: boolean;
   readonly onCloseEditor: () => void;
   readonly onSaveInstance: (form: ManagedInstanceForm) => Promise<ManagedInstance | null>;
   readonly onSetProxyDialogOpen: (open: boolean) => void;
@@ -40,6 +47,8 @@ export interface InstancesDialogsHostProps {
   readonly onCloseReset: () => void;
   readonly onSetResetKeepPrefs: (keep: boolean) => void;
   readonly onConfirmReset: (id: string, keepPrefs: boolean) => Promise<void>;
+  readonly onCloseDelete: () => void;
+  readonly onConfirmDelete: () => Promise<void>;
   readonly onReloadPlatform: (platform: string) => Promise<void>;
 }
 
@@ -56,6 +65,9 @@ export const InstancesDialogsHost: React.FC<InstancesDialogsHostProps> = ({
   preflightReport,
   resetTarget,
   resetKeepPrefs,
+  deleteTarget,
+  deleteBoundLabel,
+  deleting,
   onCloseEditor,
   onSaveInstance,
   onSetProxyDialogOpen,
@@ -65,10 +77,25 @@ export const InstancesDialogsHost: React.FC<InstancesDialogsHostProps> = ({
   onCloseReset,
   onSetResetKeepPrefs,
   onConfirmReset,
+  onCloseDelete,
+  onConfirmDelete,
   onReloadPlatform,
 }) => {
   const env = useAppEnvironment();
   useAppLocale();
+
+  const {
+    proxyInstanceCounts,
+    proxyAccountCounts,
+    fingerprintInstanceCounts,
+    fingerprintAccountCounts,
+  } = computeInfraBindingCounts(snapshot);
+  const { toastErr, proxyHandlers, fingerprintHandlers } = useInfraVaultHandlers({
+    env,
+    onReloadProxies: () => onReloadPlatform(platform),
+    onReloadFingerprints: () => onReloadPlatform(platform),
+    onReloadPlatformDefault: (plat) => onReloadPlatform(plat),
+  });
 
   return (
     <>
@@ -76,6 +103,7 @@ export const InstancesDialogsHost: React.FC<InstancesDialogsHostProps> = ({
         <InstanceEditorDialog
         open={editorOpen}
         platform={platform}
+        traceManager={env.traceManager}
         editingInstance={editingInstance}
         defaultName={t("aiWorkbench:instances.defaultInstanceName", { label, index: scopedCount + 1 })}
         accountOptions={accountOptions}
@@ -94,8 +122,15 @@ export const InstancesDialogsHost: React.FC<InstancesDialogsHostProps> = ({
               bindAccountId,
               binding: proxy,
             });
-          } catch {
-            return null;
+          } catch (err) {
+            const msg = toastErr(err, "aiWorkbench:instanceEditor.probeFailed");
+            return {
+              reachable: false,
+              latencyMs: 0,
+              countryMatched: false,
+              error: msg,
+              checkedAt: Date.now(),
+            };
           }
         }}
         onOpenProxyPool={() => onSetProxyDialogOpen(true)}
@@ -107,59 +142,20 @@ export const InstancesDialogsHost: React.FC<InstancesDialogsHostProps> = ({
         platform={platform}
         proxyProfiles={snapshot.proxyProfiles}
         platformDefaultProxy={snapshot.platformProxy}
+        proxyInstanceCounts={proxyInstanceCounts}
+        proxyAccountCounts={proxyAccountCounts}
         onClose={() => onSetProxyDialogOpen(false)}
-        onUpsertProxy={async (input: ProxyProfileInput) => {
-          const saved = await env.backend.call("ai.upsertProxyProfile", input);
-          await onReloadPlatform(platform);
-          return saved;
-        }}
-        onDeleteProxy={async (id) => {
-          await env.backend.call("ai.deleteProxyProfile", { id });
-          await onReloadPlatform(platform);
-          return true;
-        }}
-        onProbeProxy={async (id) => {
-          const res = await env.backend.call("ai.probeProxyProfile", { id });
-          await onReloadPlatform(platform);
-          return res;
-        }}
-        onProbeAllProxies={async () => {
-          const res = await env.backend.call("ai.probeAllProxies", {});
-          await onReloadPlatform(platform);
-          return res;
-        }}
-        onSetPlatformDefaultProxy={async (plat, proxy: ProxyBindingConfig) => {
-          await env.backend.call("ai.setPlatformProxy", { platform: plat, binding: proxy });
-          await onReloadPlatform(platform);
-          return true;
-        }}
+        {...proxyHandlers}
       />
 
       <FingerprintVaultDialog
         open={fpDialogOpen}
         platform={platform}
         profiles={snapshot.fingerprintProfiles}
+        fingerprintInstanceCounts={fingerprintInstanceCounts}
+        fingerprintAccountCounts={fingerprintAccountCounts}
         onClose={() => onSetFpDialogOpen(false)}
-        onGenerate={async (name, platformHint) => {
-          const fp = await env.backend.call("ai.generateFingerprint", { name, platformHint });
-          await onReloadPlatform(platform);
-          return fp;
-        }}
-        onCaptureHost={async (plat, name) => {
-          const fp = await env.backend.call("ai.captureHostFingerprint", { platform: plat, name });
-          await onReloadPlatform(platform);
-          return fp;
-        }}
-        onUpsert={async (input: FingerprintProfileInput) => {
-          const fp = await env.backend.call("ai.upsertFingerprint", input);
-          await onReloadPlatform(platform);
-          return fp;
-        }}
-        onDelete={async (id) => {
-          await env.backend.call("ai.deleteFingerprint", { id });
-          await onReloadPlatform(platform);
-          return true;
-        }}
+        {...fingerprintHandlers}
         onCopyText={(text, lbl) => {
           void env.backend.call("host.writeClipboard", { text }).catch(() => {});
           showMoteHaloToast(t("aiWorkbench:instances.copiedToast", { label: lbl }));
@@ -262,6 +258,24 @@ export const InstancesDialogsHost: React.FC<InstancesDialogsHostProps> = ({
           </div>
         </div>
       </MoteHaloDialogFrame>
+      <MoteHaloConfirmDialog
+        open={Boolean(deleteTarget)}
+        danger
+        busy={deleting}
+        title={t("aiWorkbench:instances.deleteConfirmTitle")}
+        description={
+          deleteTarget
+            ? t("aiWorkbench:instances.deleteConfirmDesc", {
+                name: deleteTarget.name,
+                account: deleteBoundLabel,
+                dir: deleteTarget.profileDir,
+              })
+            : ""
+        }
+        confirmLabel={t("aiWorkbench:instances.deleteConfirmBtn")}
+        onCancel={onCloseDelete}
+        onConfirm={() => void onConfirmDelete()}
+      />
     </>
   );
 };

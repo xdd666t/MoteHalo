@@ -54,7 +54,10 @@ func (p *backgroundWebdavPort) CollectPortableData() (webdav.PortableData, webda
 	var freebiesBundle *freebies.PortableBundle
 	var freebiesKeys int
 	if p.g.FreebiesRuntime != nil {
-		fb := p.g.FreebiesRuntime.ExportPortableBundle(context.Background())
+		fb, fbErr := p.g.FreebiesRuntime.ExportPortableBundle(context.Background())
+		if fbErr != nil {
+			return webdav.PortableData{}, webdav.ManifestStats{}, fbErr
+		}
 		freebiesBundle = &fb
 		freebiesKeys = len(fb.VaultKeys)
 	}

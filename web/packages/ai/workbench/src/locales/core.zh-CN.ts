@@ -70,6 +70,7 @@ export const workbenchCoreZhCN = {
     suffixAlready: "已签",
     suffixFailed: "失败",
     closeProgressAria: "关闭进度提示",
+    failuresSummary: "失败明细 ({{count}})",
   },
   cards: {
     bannedDetailTitle: "封禁 / 停用详情",

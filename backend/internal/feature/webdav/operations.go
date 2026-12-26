@@ -41,12 +41,14 @@ func (r *Runtime) TestConnection(ctx context.Context, override *ConfigInput) (Te
 		if err != nil {
 			return TestConnectionResult{}, err
 		}
-		if effectiveDir != remoteDir {
+		if effectiveDir != remoteDir && override == nil {
 			effectiveTargetURL = baseURL + "/" + encodeRemoteDirPath(effectiveDir)
 			r.mu.Lock()
 			r.config.RemoteDir = effectiveDir
 			_ = r.saveConfigLocked(ctx)
 			r.mu.Unlock()
+		} else if effectiveDir != remoteDir {
+			effectiveTargetURL = baseURL + "/" + encodeRemoteDirPath(effectiveDir)
 		}
 	}
 

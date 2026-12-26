@@ -110,13 +110,17 @@ func normalizeStringSliceLower(in []string) []string {
 	return out
 }
 
-// normalizeHealthValue 把已落盘的旧筛选值 reauth 向前迁移为统一的 abnormal。
+// normalizeHealthValue 把已落盘的旧筛选值 reauth 向前迁移为统一的 abnormal，
+// 并丢弃已废弃的非 healthy|abnormal|reauth 值（如 low / expiring），与前端 filters.ts 严格对齐。
 func normalizeHealthValue(s string) string {
-	t := strings.ToLower(strings.TrimSpace(s))
-	if t == "reauth" {
+	switch strings.ToLower(strings.TrimSpace(s)) {
+	case "healthy":
+		return "healthy"
+	case "abnormal", "reauth":
 		return "abnormal"
+	default:
+		return ""
 	}
-	return t
 }
 
 func normalizeHealthFilters(in []string) []string {
@@ -241,7 +245,7 @@ func matchesProjectionFilter(a spi.AccountProjection, flt tabFilterState, groupF
 	if !matchesPartitionFilter(a.PartitionKey, partFilter) {
 		return false
 	}
-	if len(tierFilters) > 0 && !containsLower(tierFilters, a.TierKey) {
+	if len(tierFilters) > 0 && !matchesTierFilters(a.TierKey, tierFilters) {
 		return false
 	}
 	if len(healthFilters) > 0 && !containsLower(healthFilters, a.Health) {
@@ -259,8 +263,101 @@ func matchesProjectionFilter(a spi.AccountProjection, flt tabFilterState, groupF
 	return matchesTagFilters(a.Tags, flt.TagFilters, flt.ExcludeTagFilters)
 }
 
+func normalizeTierKey(raw string) string {
+	u := strings.ToUpper(strings.TrimSpace(raw))
+	switch {
+	case u == "":
+		return "FREE"
+	case strings.Contains(u, "API"):
+		return "API_KEY"
+	case (strings.Contains(u, "ULTRA") && strings.Contains(u, "LITE")) || strings.Contains(u, "5X"):
+		return "ULTRA_LITE"
+	// @i18n-ignore: 匹配上游中文套餐关键字
+	case strings.Contains(u, "ULTRA") || strings.Contains(u, "FLAGSHIP") || strings.Contains(u, "旗舰"):
+		return "ULTRA"
+	// @i18n-ignore: 匹配上游中文套餐关键字
+	case strings.Contains(u, "ENTERPRISE") || strings.Contains(u, "TEAM") || strings.Contains(u, "BUSINESS") || strings.Contains(u, "POWER") || strings.Contains(u, "企业"):
+		return "ENTERPRISE"
+	// @i18n-ignore: 匹配上游中文套餐关键字
+	case strings.Contains(u, "PRO") || strings.Contains(u, "PLUS") || strings.Contains(u, "专业"):
+		return "PRO"
+	// @i18n-ignore: 匹配上游中文套餐关键字
+	case strings.Contains(u, "TRIAL") || strings.Contains(u, "试用"):
+		return "TRIAL"
+	// @i18n-ignore: 匹配上游中文套餐关键字
+	case strings.Contains(u, "FREE") || strings.Contains(u, "免费"):
+		return "FREE"
+	default:
+		return u
+	}
+}
+
+func matchesTierFilters(tierKey string, tierFilters []string) bool {
+	projTier := strings.ToUpper(strings.TrimSpace(tierKey))
+	projCanon := normalizeTierKey(projTier)
+	for _, tf := range tierFilters {
+		normTf := strings.ToUpper(strings.TrimSpace(tf))
+		if normTf != "" && (normTf == projTier || normTf == projCanon) {
+			return true
+		}
+	}
+	return false
+}
+
+// resolveEffectiveProjection 推算本地重置点已到期的健康账号回满 100%，与前端 filters.ts 口径对齐。
+func resolveEffectiveProjection(proj spi.AccountProjection, nowMs int64) spi.AccountProjection {
+	if proj.Health == "abnormal" || nowMs <= 0 {
+		return proj
+	}
+	if len(proj.QuotaChips) > 0 {
+		anyExpired := false
+		minPct := 100
+		hasNumeric := false
+		var nextReset int64
+		for _, c := range proj.QuotaChips {
+			if c.Percentage < 0 {
+				continue
+			}
+			hasNumeric = true
+			expired := c.ResetAtMs > 0 && nowMs >= c.ResetAtMs && (c.Live == nil || !c.Live.AnchorFromReset)
+			pct := c.Percentage
+			if expired {
+				pct = 100
+				anyExpired = true
+			}
+			if pct < minPct {
+				minPct = pct
+			}
+			if c.ResetAtMs > nowMs && (nextReset == 0 || c.ResetAtMs < nextReset) {
+				nextReset = c.ResetAtMs
+			}
+		}
+		if !anyExpired || !hasNumeric {
+			return proj
+		}
+		if float64(minPct) > proj.Score {
+			proj.Score = float64(minPct)
+		}
+		pctCopy := minPct
+		proj.RemainingPct = &pctCopy
+		proj.ResetAtMs = nextReset
+		return proj
+	}
+	if proj.ResetAtMs > 0 && nowMs >= proj.ResetAtMs {
+		if proj.Score < 100 {
+			proj.Score = 100
+		}
+		full := 100
+		proj.RemainingPct = &full
+		proj.ResetAtMs = 0
+	}
+	return proj
+}
+
 func compareProjectionsBySortKey(a, b spi.AccountProjection, sortKey string) (less bool, decided bool) {
 	switch sortKey {
+	case "quota_desc":
+		return a.Score > b.Score, a.Score != b.Score
 	case "quota_asc":
 		return a.Score < b.Score, a.Score != b.Score
 	case "reset_asc":
@@ -278,11 +375,11 @@ func compareProjectionsBySortKey(a, b spi.AccountProjection, sortKey string) (le
 		ti, tj := strings.ToLower(a.Title), strings.ToLower(b.Title)
 		return ti < tj, ti != tj
 	default:
-		return a.Score > b.Score, a.Score != b.Score
+		return false, false
 	}
 }
 
-func filterAndSortProjections(all []spi.AccountProjection, flt tabFilterState, activeID string, currentFirst bool) []spi.AccountProjection {
+func filterAndSortProjections(all []spi.AccountProjection, flt tabFilterState, activeID string, currentFirst bool, nowMs int64) []spi.AccountProjection {
 	groupFilters := flt.effectiveGroupFilters()
 	partFilter := flt.effectivePartition()
 	tierFilters := flt.effectiveTierFilters()
@@ -290,8 +387,9 @@ func filterAndSortProjections(all []spi.AccountProjection, flt tabFilterState, a
 
 	out := make([]spi.AccountProjection, 0, len(all))
 	for _, a := range all {
-		if matchesProjectionFilter(a, flt, groupFilters, tierFilters, healthFilters, partFilter) {
-			out = append(out, a)
+		eff := resolveEffectiveProjection(a, nowMs)
+		if matchesProjectionFilter(eff, flt, groupFilters, tierFilters, healthFilters, partFilter) {
+			out = append(out, eff)
 		}
 	}
 

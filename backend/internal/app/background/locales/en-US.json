@@ -4,7 +4,8 @@
     "supportedFiles": "Supported Files",
     "exportFiles": "Export Files",
     "readSourceFailed": "Failed to read source file: %w",
-    "encryptedBackupNeedPass": "This backup is encrypted. Please enter the decryption passphrase first."
+    "encryptedBackupNeedPass": "This backup is encrypted. Please enter the decryption passphrase first.",
+    "invalidBackupModule": "Backup module \"%s\" is corrupted; restore aborted: %s"
   },
   "runtime": {
     "readyLog": "MoteHalo local runtime ready (v%s, %s)",
@@ -21,6 +22,14 @@
     "hosts": "Hosts Profiles",
     "freebies": "Freebies Radar",
     "trace": "Portable UI Trace"
+  },
+  "tray": {
+    "actionFailedLog": "Tray action failed action=%s err=%s",
+    "actionFailedTitle": "Tray action failed",
+    "actionFailedMsg": "Action failed: %s",
+    "switchDoneLog": "Tray switch completed action=%s",
+    "switchDoneTitle": "Account switched",
+    "switchDoneMsg": "Switched to the target account"
   },
   "contract": {
     "duplicateMethodCore": "Duplicate RPC method (%s): %s vs core",

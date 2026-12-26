@@ -12,8 +12,11 @@ import (
 
 	"motehalo/backend/internal/ai/spi"
 	"motehalo/backend/internal/core/i18n"
+	"motehalo/backend/internal/core/logging"
 	"motehalo/backend/internal/core/persistence"
 )
+
+const maxImportSkippedSamples = 5
 
 // PreviewImport 解析一个或多个文件 (.zip / .json) 或原始粘贴文本，委托各平台插件认领条目，零硬编码。
 func (s *Service) PreviewImport(ctx context.Context, filePaths []string, rawText, platformHint, passphrase string) (spi.ImportPreviewResult, error) {
@@ -114,7 +117,7 @@ func (s *Service) CommitImport(ctx context.Context, in spi.ImportCommitInput) (s
 	}
 
 	groupCount, memberGroupByPlat, groupIDRemapByPlat := s.commitImportGroupsAndTags(ctx, pv, allowPlat, in.ImportGroups)
-	imported, updated, skipped, touched, importedIDsByPlat, summariesByPlat := s.commitImportAccounts(ctx, pv, allowPlat, in.ImportGroups, memberGroupByPlat, groupIDRemapByPlat)
+	imported, updated, skipped, skippedReasons, touched, importedIDsByPlat, summariesByPlat := s.commitImportAccounts(ctx, pv, allowPlat, in.ImportGroups, memberGroupByPlat, groupIDRemapByPlat)
 	platformSummaries := s.orderImportPlatformSummaries(summariesByPlat)
 	s.commitImportUsageMetadata(ctx, pv, allowPlat)
 
@@ -126,6 +129,7 @@ func (s *Service) CommitImport(ctx context.Context, in spi.ImportCommitInput) (s
 		UpdatedCount:      updated,
 		GroupCount:        groupCount,
 		SkippedCount:      skipped,
+		SkippedReasons:    skippedReasons,
 		Platforms:         touched,
 		DetectedFormat:    pv.DetectedFormat,
 		Encrypted:         pv.Encrypted,
@@ -186,19 +190,31 @@ func (s *Service) commitImportAccounts(
 	importGroups bool,
 	memberGroupByPlat map[string]map[string]string,
 	groupIDRemapByPlat map[string]map[string]string,
-) (imported, updated, skipped int, touched []string, importedIDsByPlat map[string][]string, summariesByPlat map[string]spi.ImportPlatformPreview) {
+) (imported, updated, skipped int, skippedReasons []spi.ImportFailureSample, touched []string, importedIDsByPlat map[string][]string, summariesByPlat map[string]spi.ImportPlatformPreview) {
 	importedIDsByPlat = make(map[string][]string)
 	summariesByPlat = make(map[string]spi.ImportPlatformPreview)
 	for plat, cmds := range pv.Commands {
 		if len(allowPlat) > 0 && !allowPlat[plat] {
 			skipped += len(cmds)
+			if len(skippedReasons) < maxImportSkippedSamples {
+				skippedReasons = append(skippedReasons, spi.ImportFailureSample{
+					Platform: plat,
+					Reason:   i18n.T("ai.transfer.skipPlatformFiltered", i18n.Vars{"platform": plat, "count": len(cmds)}),
+				})
+			}
 			continue
 		}
 		touched = append(touched, plat)
-		pNew, pUpdated, pSkip, ids, samples := s.commitPlatformImportCommands(ctx, cmds, pv.RiskEvents, importGroups, memberGroupByPlat[plat], groupIDRemapByPlat[plat])
+		pNew, pUpdated, pSkip, pReasons, ids, samples := s.commitPlatformImportCommands(ctx, cmds, pv.RiskEvents, importGroups, memberGroupByPlat[plat], groupIDRemapByPlat[plat])
 		imported += pNew
 		updated += pUpdated
 		skipped += pSkip
+		for _, r := range pReasons {
+			if len(skippedReasons) >= maxImportSkippedSamples {
+				break
+			}
+			skippedReasons = append(skippedReasons, r)
+		}
 		if len(ids) > 0 {
 			importedIDsByPlat[plat] = ids
 		}
@@ -213,10 +229,10 @@ func (s *Service) commitImportAccounts(
 		}
 		s.host.NotifyPlatformChanged(plat)
 	}
-	return imported, updated, skipped, touched, importedIDsByPlat, summariesByPlat
+	return imported, updated, skipped, skippedReasons, touched, importedIDsByPlat, summariesByPlat
 }
 
-func (s *Service) commitPlatformImportCommands(ctx context.Context, cmds []spi.UpsertAccountCmd, riskEvents map[string][]spi.PortableRiskEvent, importGroups bool, mMap, groupIDRemap map[string]string) (pNew, pUpdated, pSkip int, ids, samples []string) {
+func (s *Service) commitPlatformImportCommands(ctx context.Context, cmds []spi.UpsertAccountCmd, riskEvents map[string][]spi.PortableRiskEvent, importGroups bool, mMap, groupIDRemap map[string]string) (pNew, pUpdated, pSkip int, skipReasons []spi.ImportFailureSample, ids, samples []string) {
 	seenIDs := make(map[string]bool, len(cmds))
 	samples = make([]string, 0, 3)
 	for _, cmd := range cmds {
@@ -232,6 +248,13 @@ func (s *Service) commitPlatformImportCommands(ctx context.Context, cmds []spi.U
 		saved, isNew, err := s.repo.UpsertAccount(ctx, cmd)
 		if err != nil {
 			pSkip++
+			if len(skipReasons) < maxImportSkippedSamples {
+				skipReasons = append(skipReasons, spi.ImportFailureSample{
+					Platform: cmd.Platform,
+					Label:    spi.NonEmptyOr(cmd.DisplayName, spi.NonEmptyOr(cmd.Identity, cmd.ID)),
+					Reason:   logging.RedactSecrets(err.Error()),
+				})
+			}
 			continue
 		}
 		if evs := riskEvents[saved.Platform+"\x00"+saved.ID]; len(evs) > 0 {
@@ -252,7 +275,7 @@ func (s *Service) commitPlatformImportCommands(ctx context.Context, cmds []spi.U
 			}
 		}
 	}
-	return pNew, pUpdated, pSkip, ids, samples
+	return pNew, pUpdated, pSkip, skipReasons, ids, samples
 }
 
 func (s *Service) orderImportPlatformSummaries(summariesByPlat map[string]spi.ImportPlatformPreview) []spi.ImportPlatformPreview {

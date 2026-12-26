@@ -353,7 +353,21 @@ func (r *Runtime) UpdateConfig(ctx context.Context, in ConfigInput) (StatusSnaps
 			return r.Snapshot(), err
 		}
 	}
+	prev := r.config
+	targetChanged := prev.URL != next.URL || prev.Username != next.Username || prev.RemoteDir != next.RemoteDir
 	r.config = next
+	if targetChanged {
+		r.syncState.LastUploadedFingerprint = ""
+		r.syncState.LastUploadFileName = ""
+		r.syncState.LastAutoSkipAt = 0
+		r.syncState.DismissedRemoteFileName = ""
+		r.syncState.LastRestoreFileName = ""
+		r.remoteNotice = nil
+		if stErr := r.saveSyncStateLocked(ctx); stErr != nil {
+			r.mu.Unlock()
+			return r.Snapshot(), stErr
+		}
+	}
 	err := r.saveConfigLocked(ctx)
 	r.mu.Unlock()
 	if err != nil {

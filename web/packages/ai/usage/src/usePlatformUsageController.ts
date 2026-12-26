@@ -227,10 +227,12 @@ export function usePlatformUsageController(args: UsePlatformUsageControllerArgs)
 
   return {
     cleanPlatform, plugin, platformLabel, query, setQuery,
-    dashboard: data.dashboard, dashLoading: data.dashLoading,
+    dashboard: data.dashboard, dashLoading: data.dashLoading, dashError: data.dashError,
     eventsPage: data.eventsPage, eventsItems: data.eventsItems,
-    eventsLoading: data.eventsLoading, pricing: data.pricing,
-    capabilities, fxRate, resetTargetAccount, loadEvents: data.loadEvents,
+    eventsLoading: data.eventsLoading, eventsError: data.eventsError,
+    pricing: data.pricing, pricingError: data.pricingError,
+    capabilities, fxRate, resetTargetAccount,
+    loadDashboard: data.loadDashboard, loadEvents: data.loadEvents, loadPricing: data.loadPricing,
     ...tabsModel,
     ...mutations,
     ...prefs,

@@ -5,6 +5,7 @@ import { t, useAppLocale } from "@motehalo/core-i18n";
 import {
   getAIPlatformPlugin,
   getAllAIPlatformPlugins,
+  maskEmailsInText,
   type ImportCommitResult,
   type ImportPlatformPreview,
 } from "@motehalo/ai-sdk";
@@ -21,6 +22,7 @@ export interface ImportWizardTokenTabProps {
   readonly platform: string;
   readonly catalogIds?: readonly string[];
   readonly partitionKey: string;
+  readonly privacyMode?: boolean;
   readonly onChangePartitionKey: (key: string) => void;
   readonly onImportTokens: (
     platform: string,
@@ -62,8 +64,17 @@ function buildPlatformSummaries(res: ImportCommitResult): readonly ImportPlatfor
   });
 }
 
-function formatImportToast(res: ImportCommitResult, summaries: readonly ImportPlatformPreview[]): string {
+function formatImportToast(res: ImportCommitResult, summaries: readonly ImportPlatformPreview[], privacyMode: boolean): { readonly message: string; readonly tone?: "warning" | "error" } {
   const total = (res.importedCount ?? 0) + (res.updatedCount ?? 0);
+  const skipped = res.skippedCount ?? 0;
+  const rawReason = skipped > 0 ? res.skippedReasons?.[0]?.reason : undefined;
+  const firstReason = rawReason ? maskEmailsInText(rawReason, privacyMode) : undefined;
+  if (total === 0 && skipped > 0) {
+    const msg = t("aiWorkbench:tokenImport.allSkippedToast", { count: skipped });
+    return { message: firstReason ? `${msg}: ${firstReason}` : msg, tone: "error" };
+  }
+  const skippedSuffix = skipped > 0 ? `${t("aiWorkbench:tokenImport.toastSkippedSuffix", { count: skipped })}${firstReason ? ` (${firstReason})` : ""}` : "";
+  const tone = skipped > 0 ? "warning" : undefined;
   if (summaries.length === 1) {
     const s = summaries[0];
     const name = getAIPlatformPlugin(s.platform)?.displayName ?? s.label ?? s.platform;
@@ -71,15 +82,15 @@ function formatImportToast(res: ImportCommitResult, summaries: readonly ImportPl
     if (s.newCount > 0) parts.push(t("aiWorkbench:tokenImport.toastAdded", { count: s.newCount }));
     if (s.mergeCount > 0) parts.push(t("aiWorkbench:tokenImport.toastUpdated", { count: s.mergeCount }));
     const detail = parts.length > 0 ? parts.join(t("aiWorkbench:common.commaSep")) : t("aiWorkbench:tokenImport.toastSingleCount", { count: s.count || total });
-    return t("aiWorkbench:tokenImport.toastSingle", { name, detail });
+    return { message: `${t("aiWorkbench:tokenImport.toastSingle", { name, detail })}${skippedSuffix}`, tone };
   }
   if (summaries.length > 1) {
     const names = summaries
       .map((s) => `${getAIPlatformPlugin(s.platform)?.displayName ?? s.label ?? s.platform} ${s.count}`)
       .join(t("aiWorkbench:common.listSep"));
-    return t("aiWorkbench:tokenImport.toastMulti", { platforms: summaries.length, total, names });
+    return { message: `${t("aiWorkbench:tokenImport.toastMulti", { platforms: summaries.length, total, names })}${skippedSuffix}`, tone };
   }
-  return t("aiWorkbench:tokenImport.toastFallback", { imported: res.importedCount ?? 0, updated: res.updatedCount ?? 0 });
+  return { message: `${t("aiWorkbench:tokenImport.toastFallback", { imported: res.importedCount ?? 0, updated: res.updatedCount ?? 0 })}${skippedSuffix}`, tone };
 }
 
 export const ImportWizardTokenTab: React.FC<ImportWizardTokenTabProps> = ({
@@ -87,6 +98,7 @@ export const ImportWizardTokenTab: React.FC<ImportWizardTokenTabProps> = ({
   platform,
   catalogIds,
   partitionKey,
+  privacyMode = false,
   onChangePartitionKey,
   onImportTokens,
   onClose,
@@ -177,7 +189,8 @@ export const ImportWizardTokenTab: React.FC<ImportWizardTokenTabProps> = ({
       const summaries = buildPlatformSummaries(res);
       setImportResult(res);
       setShowFallbackPicker(false);
-      showMoteHaloToast(formatImportToast(res, summaries));
+      const toastFeedback = formatImportToast(res, summaries, privacyMode);
+      showMoteHaloToast(toastFeedback.message, toastFeedback.tone ? { tone: toastFeedback.tone } : undefined);
     } catch (err) {
       setErrorText(err instanceof Error ? err.message : t("aiWorkbench:tokenImport.parseFailedErr"));
       if (!needsPassphrase) {
@@ -217,6 +230,7 @@ export const ImportWizardTokenTab: React.FC<ImportWizardTokenTabProps> = ({
           importResult={importResult}
           resultSummaries={resultSummaries}
           resultTotal={resultTotal}
+          privacyMode={privacyMode}
           onResetForNext={handleResetForNext}
           onClose={onClose}
         />

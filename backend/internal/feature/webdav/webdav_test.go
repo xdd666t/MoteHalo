@@ -319,6 +319,81 @@ func TestNutstoreRootFallbackAndPropfindXML(t *testing.T) {
 	}
 }
 
+func TestUpdateConfigTargetChangeResetsFingerprintAndNotice(t *testing.T) {
+	var files sync.Map
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.Method {
+		case "PROPFIND":
+			w.WriteHeader(http.StatusMultiStatus)
+		case "MKCOL":
+			w.WriteHeader(http.StatusCreated)
+		case http.MethodPut:
+			body, _ := io.ReadAll(r.Body)
+			files.Store(r.URL.Path, body)
+			w.WriteHeader(http.StatusCreated)
+		case http.MethodDelete:
+			files.Delete(r.URL.Path)
+			w.WriteHeader(http.StatusNoContent)
+		}
+	}))
+	defer srv.Close()
+
+	port := &stubDataPort{
+		data:  PortableData{Settings: map[string]any{"themeMode": "dark"}},
+		stats: ManifestStats{HasSettings: true},
+	}
+	rt := newTestRuntime(t, srv, port)
+	defer func() { _ = rt.Shutdown(context.Background()) }()
+
+	ctx := context.Background()
+	_, err := rt.UpdateConfig(ctx, ConfigInput{
+		Enabled: true, URL: srv.URL + "/dav", Username: "alice", Password: "pw",
+		SyncPassphrase: "sync", RemoteDir: "DirA", RetentionDays: 30, IntervalHours: 24,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	// override 测试目录变更不得改写已保存配置
+	if _, err = rt.TestConnection(ctx, &ConfigInput{
+		URL: srv.URL + "/dav", Username: "alice", Password: "pw", RemoteDir: "OtherDir",
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if rt.Snapshot().Config.RemoteDir != "DirA" {
+		t.Fatalf("override TestConnection must not mutate saved RemoteDir, got %q", rt.Snapshot().Config.RemoteDir)
+	}
+	up1, err := rt.UploadNow(ctx, false)
+	if err != nil || up1.Skipped {
+		t.Fatalf("first upload failed: %+v err=%v", up1, err)
+	}
+	// 同目标去重跳过
+	skip1, err := rt.UploadNow(ctx, false)
+	if err != nil || !skip1.Skipped {
+		t.Fatalf("expected skip on same target, got %+v err=%v", skip1, err)
+	}
+	// 注入 remoteNotice 与 dismissed 状态，换 RemoteDir 后必须清空且再次非强制上传不再跳过
+	rt.mu.Lock()
+	rt.remoteNotice = &RemoteNotice{FileName: "old.enc.zip", RemoteDir: "DirA"}
+	rt.syncState.DismissedRemoteFileName = "old.enc.zip"
+	rt.syncState.LastRestoreFileName = "old-restore.enc.zip"
+	rt.mu.Unlock()
+
+	if _, err = rt.UpdateConfig(ctx, ConfigInput{
+		Enabled: true, URL: srv.URL + "/dav", Username: "alice", Password: "",
+		RemoteDir: "DirB", RetentionDays: 30, IntervalHours: 24,
+	}); err != nil {
+		t.Fatal(err)
+	}
+	snap := rt.Snapshot()
+	if snap.RemoteNotice != nil || snap.LastUploadFileName != "" || snap.LastRestoreFileName != "" {
+		t.Fatalf("expected fingerprint and notices cleared after RemoteDir change, got %+v", snap)
+	}
+	up2, err := rt.UploadNow(ctx, false)
+	if err != nil || up2.Skipped {
+		t.Fatalf("expected real upload (not skipped) after target change, got %+v err=%v", up2, err)
+	}
+}
+
 func TestDetectNewerRemoteBackup(t *testing.T) {
 	items := []RemoteBackupItem{{
 		FileName:  "motehalo-backup-2026-12-05_19-00-00.enc.zip",

@@ -2,7 +2,6 @@ package runtime
 
 import (
 	"context"
-	"encoding/base64"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -11,6 +10,7 @@ import (
 	"strings"
 
 	"motehalo/backend/internal/ai/spi"
+	"motehalo/backend/internal/ai/transfer"
 	"motehalo/backend/internal/core/contract"
 	"motehalo/backend/internal/core/foundation"
 	"motehalo/backend/internal/core/i18n"
@@ -91,22 +91,8 @@ func (r *Runtime) registerTransferAndBackupRPC(reg contract.RPCRegistrar) {
 	contract.Handle(reg, "ai.exportData", func(ctx context.Context, req spi.ExportRequest) (spi.ExportResult, error) {
 		return r.Transfer.ExportData(ctx, req)
 	})
-	contract.Handle(reg, "ai.previewImport", func(ctx context.Context, p struct {
-		FilePaths       []string `json:"filePaths"`
-		FileName        string   `json:"fileName"`
-		FileBytesBase64 string   `json:"fileBytesBase64"`
-		RawText         string   `json:"rawText"`
-		PlatformHint    string   `json:"platformHint"`
-		Passphrase      string   `json:"passphrase"`
-	}) (spi.ImportPreviewResult, error) {
-		if strings.TrimSpace(p.FileBytesBase64) != "" {
-			decoded, dErr := base64.StdEncoding.DecodeString(strings.TrimSpace(p.FileBytesBase64))
-			if dErr != nil {
-				return spi.ImportPreviewResult{}, fmt.Errorf("%s", i18n.T("ai.runtime.decodeUploadErr", i18n.Vars{"err": dErr}))
-			}
-			return r.Transfer.PreviewImportBytes(ctx, p.FileName, decoded, p.PlatformHint, p.Passphrase)
-		}
-		return r.Transfer.PreviewImport(ctx, p.FilePaths, p.RawText, p.PlatformHint, p.Passphrase)
+	contract.Handle(reg, "ai.previewImport", func(ctx context.Context, p transfer.PreviewImportRequest) (spi.ImportPreviewResult, error) {
+		return r.Transfer.PreviewImportFromRequest(ctx, p)
 	})
 	contract.Handle(reg, "ai.importTokens", r.handleImportTokens)
 	contract.Handle(reg, "ai.commitImport", func(ctx context.Context, in spi.ImportCommitInput) (spi.ImportCommitResult, error) {

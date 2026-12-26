@@ -120,6 +120,45 @@ func TestRecycleBinPurgeEmptyAndPriorityCompaction(t *testing.T) {
 	}
 }
 
+func TestRestoreRecycledRejectsLiveIDConflictAndKeepsEntry(t *testing.T) {
+	ctx := context.Background()
+	repo, err := NewRepository(nil, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer repo.Close()
+
+	if _, _, err := repo.UpsertAccount(ctx, spi.UpsertAccountCmd{
+		ID: "dup_1", Platform: "alpha", Identity: "old@demo.test", Notes: "old-note",
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := repo.DeleteAccountsToRecycle(ctx, "alpha", []string{"dup_1"}, nil); err != nil {
+		t.Fatal(err)
+	}
+	recycled, err := repo.ListRecycled(ctx, "alpha")
+	if err != nil || len(recycled) != 1 {
+		t.Fatalf("expected 1 recycled entry, got %+v err=%v", recycled, err)
+	}
+	// 同 ID 插入鲜活记录模拟冲突
+	if _, _, err := repo.UpsertAccount(ctx, spi.UpsertAccountCmd{
+		ID: "dup_1", Platform: "alpha", Identity: "live@demo.test", Notes: "live-note",
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := repo.RestoreRecycled(ctx, recycled[0].RecycleID); err == nil {
+		t.Fatalf("expected conflict error when live account shares same ID")
+	}
+	live, found, err := repo.GetAccount(ctx, "alpha", "dup_1")
+	if err != nil || !found || live.Identity != "live@demo.test" || live.Notes != "live-note" {
+		t.Fatalf("live account must NOT be overwritten on restore conflict: found=%v err=%v live=%+v", found, err, live)
+	}
+	after, _ := repo.ListRecycled(ctx, "alpha")
+	if len(after) != 1 || after[0].RecycleID != recycled[0].RecycleID {
+		t.Fatalf("recycle entry must be preserved on restore conflict, got %+v", after)
+	}
+}
+
 func TestInstanceStoragePreservesLocalOnlyFields(t *testing.T) {
 	ctx := context.Background()
 	repo, err := NewRepository(nil, nil)

@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { Fingerprint, Globe, Sliders } from "lucide-react";
 import type { AppEnvironment } from "@motehalo/app-desktop-ipc";
 import { MoteHaloButton, MoteHaloDialogFrame, MoteHaloSegmentedTabs } from "@motehalo/core-design-system";
@@ -161,6 +161,7 @@ export const InstanceEditorDialog: React.FC<InstanceEditorDialogProps> = ({
   const [saving, setSaving] = useState(false);
   const [probing, setProbing] = useState(false);
   const [probeResult, setProbeResult] = useState<ProxyProbeResult | null>(null);
+  const probeBusyRef = useRef(false);
 
   useEffect(() => {
     if (!open) return;
@@ -212,12 +213,15 @@ export const InstanceEditorDialog: React.FC<InstanceEditorDialogProps> = ({
   };
 
   const handleProbe = async () => {
+    if (probeBusyRef.current) return;
+    probeBusyRef.current = true;
     setProbing(true);
     setProbeResult(null);
     try {
       const res = await onProbeProxyBinding(platform, draft.bindAccountId, buildProxyPayload());
       if (res) setProbeResult(res);
     } finally {
+      probeBusyRef.current = false;
       setProbing(false);
     }
   };

@@ -255,7 +255,7 @@ func (s *Service) DeleteProfile(ctx context.Context, profileID string) error {
 	if err := s.repo.DeleteProxyProfile(ctx, profileID); err != nil {
 		return err
 	}
-	// 同步解绑引用该代理档案的多开实例
+	// 同步解绑引用该代理档案的多开实例（Fail-Closed 实例保留 profile 模式防静默降级直连）
 	insts, _ := s.repo.ListInstances(ctx, "")
 	for _, inst := range insts {
 		if inst.Proxy.Mode == spi.ProxyModeProfile && inst.Proxy.ProfileID == strings.TrimSpace(profileID) {
@@ -263,7 +263,9 @@ func (s *Service) DeleteProfile(ctx context.Context, profileID string) error {
 			if !inst.Proxy.FailClosed {
 				inst.Proxy.Mode = spi.ProxyModeAccount
 			}
-			_ = s.repo.SaveInstance(ctx, inst)
+			if err := s.repo.SaveInstance(ctx, inst); err != nil {
+				return err
+			}
 		}
 	}
 	s.InvalidatePool()
@@ -337,26 +339,27 @@ func (s *Service) MaterializeBinding(ctx context.Context, cfg spi.ProxyBindingCo
 		base.Label = i18n.T("ai.proxy.forceDirect")
 		return base
 	case spi.ProxyModeProfile:
-		if p, ok, _ := s.repo.GetProxyProfile(ctx, strings.TrimSpace(cfg.ProfileID)); ok {
-			base.Mode = spi.ProxyModeCustom
-			base.ProfileID = p.ID
-			base.Label = p.Name
-			base.Scheme, base.Host, base.Port = p.Scheme, p.Host, p.Port
-			base.Username = p.Username
-			base.Password = s.env.OpenSecret(p.PasswordSealed)
-			if base.ExpectedCountry == "" {
-				base.ExpectedCountry = NormalizeCountryCode(p.ExpectedCountry)
+		trimmedID := strings.TrimSpace(cfg.ProfileID)
+		if trimmedID != "" {
+			if p, ok, _ := s.repo.GetProxyProfile(ctx, trimmedID); ok {
+				base.Mode = spi.ProxyModeCustom
+				base.ProfileID = p.ID
+				base.Label = p.Name
+				base.Scheme, base.Host, base.Port = p.Scheme, p.Host, p.Port
+				base.Username = p.Username
+				base.Password = s.env.OpenSecret(p.PasswordSealed)
+				if base.ExpectedCountry == "" {
+					base.ExpectedCountry = NormalizeCountryCode(p.ExpectedCountry)
+				}
+				if base.BypassList == "" {
+					base.BypassList = strings.TrimSpace(p.BypassList)
+				}
+				return base
 			}
-			if base.BypassList == "" {
-				base.BypassList = strings.TrimSpace(p.BypassList)
-			}
-			return base
 		}
-		if cfg.FailClosed && strings.TrimSpace(cfg.ProfileID) != "" {
-			base.Mode = spi.ProxyModeProfile
-			base.ProfileID = strings.TrimSpace(cfg.ProfileID)
-			base.Label = i18n.T("ai.proxy.missingProfileLabel")
-		}
+		base.Mode = spi.ProxyModeProfile
+		base.ProfileID = trimmedID
+		base.Label = i18n.T("ai.proxy.missingProfileLabel")
 		return base
 	case spi.ProxyModeCustom:
 		s.applyCustomProxySpec(&base, cfg)

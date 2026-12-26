@@ -24,6 +24,7 @@ export interface ProxyProfileListProps {
   readonly proxyProfiles: readonly ProxyProfileView[];
   readonly editingId?: string;
   readonly probingId: string | null;
+  readonly probingAll?: boolean;
   readonly onProbe: (id: string) => void;
   readonly onEdit: (p: ProxyProfileView) => void;
   readonly onDelete: (id: string) => void;
@@ -33,6 +34,7 @@ export const ProxyProfileList: React.FC<ProxyProfileListProps> = ({
   proxyProfiles,
   editingId,
   probingId,
+  probingAll,
   onProbe,
   onEdit,
   onDelete,
@@ -78,7 +80,7 @@ export const ProxyProfileList: React.FC<ProxyProfileListProps> = ({
                 </div>
               </div>
               <div className="flex shrink-0 items-center gap-1">
-                <MoteHaloIconButton size="sm" title={t("aiWorkbench:proxyPool.probeTitle")} aria-label={t("aiWorkbench:proxyPool.probeAria", { name: p.name })} disabled={probing} onClick={() => onProbe(p.id)}>
+                <MoteHaloIconButton size="sm" title={t("aiWorkbench:proxyPool.probeTitle")} aria-label={t("aiWorkbench:proxyPool.probeAria", { name: p.name })} disabled={probingId !== null || Boolean(probingAll)} onClick={() => onProbe(p.id)}>
                   {probing ? <Loader2 size={12} className="animate-spin" /> : <Activity size={12} />}
                 </MoteHaloIconButton>
                 <MoteHaloIconButton size="sm" title={t("aiWorkbench:proxyPool.editTitle")} aria-label={t("aiWorkbench:proxyPool.editAria", { name: p.name })} onClick={() => onEdit(p)}>

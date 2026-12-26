@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"strings"
+	"sync"
 	"time"
 
 	"motehalo/backend/internal/ai/spi"
@@ -14,6 +15,8 @@ import (
 
 const (
 	trayMaxAccounts      = 8
+	traySwitchTimeout    = 60 * time.Second
+	trayRefreshTimeout   = 45 * time.Second
 	ActionSwitchPrefix   = "ai:switch:"
 	ActionRefreshPrefix  = "ai:refresh:"
 	TabFilterTracePfx    = "ai.tab_filter_"
@@ -29,8 +32,10 @@ type ActionHandler interface {
 
 // Service 实现 contract.TrayContributor、contract.TraceAwareTrayContributor 与任务栏额度快照构建。
 type Service struct {
-	repo    *store.Repository
-	handler ActionHandler
+	repo        *store.Repository
+	handler     ActionHandler
+	switchMuMap sync.Mutex
+	switchSems  map[string]chan struct{}
 }
 
 var (
@@ -74,6 +79,26 @@ func (s *Service) TrayContribution() contract.TrayContribution {
 	return BuildTrayContributionWithPlatformOptions(ov, filters, currentFirstByPlatform)
 }
 
+func (s *Service) acquirePlatformSwitch(ctx context.Context, platformID string) (func(), error) {
+	key := strings.ToLower(strings.TrimSpace(platformID))
+	s.switchMuMap.Lock()
+	if s.switchSems == nil {
+		s.switchSems = make(map[string]chan struct{})
+	}
+	sem := s.switchSems[key]
+	if sem == nil {
+		sem = make(chan struct{}, 1)
+		s.switchSems[key] = sem
+	}
+	s.switchMuMap.Unlock()
+	select {
+	case sem <- struct{}{}:
+		return func() { <-sem }, nil
+	case <-ctx.Done():
+		return nil, ctx.Err()
+	}
+}
+
 func (s *Service) HandleTrayAction(ctx context.Context, actionID string) (bool, error) {
 	if s == nil || s.handler == nil {
 		return false, nil
@@ -84,16 +109,22 @@ func (s *Service) HandleTrayAction(ctx context.Context, actionID string) (bool, 
 		if len(parts) != 2 || strings.TrimSpace(parts[0]) == "" || strings.TrimSpace(parts[1]) == "" {
 			return true, fmt.Errorf("%s", i18n.T("ai.tray.invalidSwitchAction", i18n.Vars{"action": actionID}))
 		}
-		switchCtx, cancel := context.WithTimeout(ctx, 20*time.Second)
+		platID, accID := strings.TrimSpace(parts[0]), strings.TrimSpace(parts[1])
+		release, err := s.acquirePlatformSwitch(ctx, platID)
+		if err != nil {
+			return true, err
+		}
+		defer release()
+		switchCtx, cancel := context.WithTimeout(ctx, traySwitchTimeout)
 		defer cancel()
-		return true, s.handler.SwitchAccountFromTray(switchCtx, parts[0], parts[1])
+		return true, s.handler.SwitchAccountFromTray(switchCtx, platID, accID)
 	}
 	if strings.HasPrefix(actionID, ActionRefreshPrefix) {
 		scope := strings.TrimSpace(strings.TrimPrefix(actionID, ActionRefreshPrefix))
 		if scope == "" {
 			scope = "all"
 		}
-		refCtx, cancel := context.WithTimeout(ctx, 45*time.Second)
+		refCtx, cancel := context.WithTimeout(ctx, trayRefreshTimeout)
 		defer cancel()
 		return true, s.handler.RefreshFromTray(refCtx, scope)
 	}
@@ -249,6 +280,10 @@ func BuildTrayContributionWithPlatformOptions(
 	currentFirstByPlatform map[string]bool,
 ) contract.TrayContribution {
 	privacy := ov.GlobalSettings.PrivacyMode
+	nowMs := ov.UpdatedAtMs
+	if nowMs <= 0 {
+		nowMs = time.Now().UnixMilli()
+	}
 	var fragments []string
 	var items []contract.TrayMenuItemSpec
 
@@ -256,83 +291,15 @@ func BuildTrayContributionWithPlatformOptions(
 		if len(card.Accounts) == 0 {
 			continue
 		}
-		d := card.Descriptor
-		short := spi.NonEmptyOr(d.ShortName, d.DisplayName)
+		short := spi.NonEmptyOr(card.Descriptor.ShortName, card.Descriptor.DisplayName)
 		if act := card.Summary.ActiveAccount; act != nil && act.PrimaryMetric != "" {
 			fragments = append(fragments, fmt.Sprintf("%s %s", short, act.PrimaryMetric))
 		}
-
 		currentFirst := true
-		if v, exists := currentFirstByPlatform[d.ID]; exists {
+		if v, exists := currentFirstByPlatform[card.Descriptor.ID]; exists {
 			currentFirst = v
 		}
-		flt := parseTabFilter(tabFilters[d.ID])
-		visible := filterAndSortProjections(card.Accounts, flt, card.ActiveAccountID, currentFirst)
-		scoped := flt.active()
-
-		header := formatHeaderCount(d.DisplayName, len(visible), len(card.Accounts), scoped)
-		if act := card.Summary.ActiveAccount; act != nil {
-			lbl := compactShortName(spi.NonEmptyOr(act.Title, act.Subtitle), privacy)
-			if act.PrimaryMetric != "" {
-				header = fmt.Sprintf("%s · %s (%s)", d.DisplayName, lbl, act.PrimaryMetric)
-			} else {
-				header = fmt.Sprintf("%s · %s", d.DisplayName, lbl)
-			}
-		}
-
-		var sub []contract.TrayMenuItemSpec
-		if rec := pickRecommendedProjection(visible, card.ActiveAccountID); rec != nil {
-			recLbl := compactShortName(spi.NonEmptyOr(rec.Title, rec.Subtitle), privacy)
-			prefix := i18n.T("ai.tray.switchRecommended")
-			if scoped {
-				prefix += i18n.T("ai.tray.scopedSuffix")
-			}
-			reason := strings.TrimSpace(rec.RecommendReason)
-			if reason == "" {
-				reason = strings.TrimSpace(rec.PrimaryMetric)
-			}
-			label := fmt.Sprintf("★ %s: %s", prefix, recLbl)
-			if reason != "" {
-				label = fmt.Sprintf("★ %s: %s (%s)", prefix, recLbl, reason)
-			}
-			sub = append(sub, contract.TrayMenuItemSpec{
-				ID:       "tray_rec_" + d.ID + "_" + rec.ID,
-				Label:    label,
-				ActionID: ActionSwitchPrefix + d.ID + ":" + rec.ID,
-			})
-		}
-		sub = append(sub, contract.TrayMenuItemSpec{
-			ID:       "tray_refresh_" + d.ID,
-			Label:    i18n.T("ai.tray.refreshPlatformQuota", i18n.Vars{"name": d.DisplayName}),
-			ActionID: ActionRefreshPrefix + d.ID,
-		})
-
-		if len(visible) > 0 {
-			sub = append(sub, contract.TrayMenuItemSpec{Separator: true})
-			limit := len(visible)
-			if limit > trayMaxAccounts {
-				limit = trayMaxAccounts
-			}
-			for i := 0; i < limit; i++ {
-				acc := visible[i]
-				lbl := compactShortName(spi.NonEmptyOr(acc.Title, acc.Subtitle), privacy)
-				if acc.PrimaryMetric != "" {
-					lbl = fmt.Sprintf("%s  [%s]", lbl, acc.PrimaryMetric)
-				}
-				sub = append(sub, contract.TrayMenuItemSpec{
-					ID:       "tray_" + d.ID + "_" + acc.ID,
-					Label:    lbl,
-					Checked:  acc.ID == card.ActiveAccountID,
-					ActionID: ActionSwitchPrefix + d.ID + ":" + acc.ID,
-				})
-			}
-		}
-
-		items = append(items, contract.TrayMenuItemSpec{
-			ID:      "tray_group_" + d.ID,
-			Label:   header,
-			Submenu: sub,
-		})
+		items = append(items, buildPlatformTrayMenuItem(card, parseTabFilter(tabFilters[card.Descriptor.ID]), privacy, currentFirst, nowMs))
 	}
 	return contract.TrayContribution{
 		TooltipFragments: fragments,
@@ -340,11 +307,95 @@ func BuildTrayContributionWithPlatformOptions(
 	}
 }
 
-func pickRecommendedProjection(visible []spi.AccountProjection, activeID string) *spi.AccountProjection {
+func buildPlatformTrayMenuItem(
+	card spi.OverviewPlatformCard,
+	flt tabFilterState,
+	privacy, currentFirst bool,
+	nowMs int64,
+) contract.TrayMenuItemSpec {
+	d := card.Descriptor
+	visible := filterAndSortProjections(card.Accounts, flt, card.ActiveAccountID, currentFirst, nowMs)
+	scoped := flt.active()
+	activeProj := findEffectiveActiveProjection(card, nowMs)
+
+	header := formatHeaderCount(d.DisplayName, len(visible), len(card.Accounts), scoped)
+	if act := card.Summary.ActiveAccount; act != nil {
+		lbl := compactShortName(spi.NonEmptyOr(act.Title, act.Subtitle), privacy)
+		countSuffix := ""
+		if scoped {
+			countSuffix = fmt.Sprintf(" (%d/%d)", len(visible), len(card.Accounts))
+		}
+		if act.PrimaryMetric != "" {
+			header = fmt.Sprintf("%s%s · %s (%s)", d.DisplayName, countSuffix, lbl, act.PrimaryMetric)
+		} else {
+			header = fmt.Sprintf("%s%s · %s", d.DisplayName, countSuffix, lbl)
+		}
+	}
+
+	var sub []contract.TrayMenuItemSpec
+	if rec := pickRecommendedProjection(visible, card.ActiveAccountID, activeProj); rec != nil {
+		recLbl := compactShortName(spi.NonEmptyOr(rec.Title, rec.Subtitle), privacy)
+		prefix := i18n.T("ai.tray.switchRecommended")
+		if scoped {
+			prefix += i18n.T("ai.tray.scopedSuffix")
+		}
+		reason := spi.NonEmptyOr(strings.TrimSpace(rec.RecommendReason), strings.TrimSpace(rec.PrimaryMetric))
+		label := fmt.Sprintf("★ %s: %s", prefix, recLbl)
+		if reason != "" {
+			label = fmt.Sprintf("★ %s: %s (%s)", prefix, recLbl, reason)
+		}
+		sub = append(sub, contract.TrayMenuItemSpec{
+			ID:       "tray_rec_" + d.ID + "_" + rec.ID,
+			Label:    label,
+			ActionID: ActionSwitchPrefix + d.ID + ":" + rec.ID,
+		})
+	}
+	sub = append(sub, contract.TrayMenuItemSpec{
+		ID:       "tray_refresh_" + d.ID,
+		Label:    i18n.T("ai.tray.refreshPlatformQuota", i18n.Vars{"name": d.DisplayName}),
+		ActionID: ActionRefreshPrefix + d.ID,
+	})
+	if len(visible) > 0 {
+		sub = append(sub, contract.TrayMenuItemSpec{Separator: true})
+		limit := min(len(visible), trayMaxAccounts)
+		for i := 0; i < limit; i++ {
+			acc := visible[i]
+			lbl := compactShortName(spi.NonEmptyOr(acc.Title, acc.Subtitle), privacy)
+			if acc.PrimaryMetric != "" {
+				lbl = fmt.Sprintf("%s  [%s]", lbl, acc.PrimaryMetric)
+			}
+			sub = append(sub, contract.TrayMenuItemSpec{
+				ID:       "tray_" + d.ID + "_" + acc.ID,
+				Label:    lbl,
+				Checked:  acc.ID == card.ActiveAccountID,
+				ActionID: ActionSwitchPrefix + d.ID + ":" + acc.ID,
+			})
+		}
+	}
+	return contract.TrayMenuItemSpec{ID: "tray_group_" + d.ID, Label: header, Submenu: sub}
+}
+
+func findEffectiveActiveProjection(card spi.OverviewPlatformCard, nowMs int64) *spi.AccountProjection {
+	if card.ActiveAccountID != "" {
+		for i := range card.Accounts {
+			if card.Accounts[i].ID == card.ActiveAccountID {
+				eff := resolveEffectiveProjection(card.Accounts[i], nowMs)
+				return &eff
+			}
+		}
+	}
+	if card.Summary.ActiveAccount != nil {
+		eff := resolveEffectiveProjection(*card.Summary.ActiveAccount, nowMs)
+		return &eff
+	}
+	return nil
+}
+
+func pickRecommendedProjection(visible []spi.AccountProjection, activeID string, activeProj *spi.AccountProjection) *spi.AccountProjection {
 	var best *spi.AccountProjection
 	for i := range visible {
 		a := &visible[i]
-		if a.ID == activeID || !a.CanSwitch {
+		if a.ID == activeID || !a.CanSwitch || !a.EligibleForAuto {
 			continue
 		}
 		if a.Health == "abnormal" {
@@ -353,6 +404,12 @@ func pickRecommendedProjection(visible []spi.AccountProjection, activeID string)
 		if best == nil || isBetterRecommendation(a, best) {
 			best = a
 		}
+	}
+	if best == nil {
+		return nil
+	}
+	if activeProj != nil && activeProj.Health != "abnormal" && best.Score <= activeProj.Score {
+		return nil
 	}
 	return best
 }

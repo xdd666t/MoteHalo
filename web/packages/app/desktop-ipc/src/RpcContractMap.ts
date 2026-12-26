@@ -25,10 +25,10 @@ export interface CoreRpcMethodMap {
   "settings.update": { req: object; resp: Record<string, unknown> };
   "settings.exportBackup": { req: { passphrase?: string }; resp: { backupPath: string; decryptorHtmlPath?: string } };
   "settings.previewBackup": { req: { path: string; passphrase?: string }; resp: { path: string; fileName: string; sizeBytes: number; encrypted: boolean; needsPassword: boolean; format: string; version: string; exportedAt: string; hasSettings: boolean; hasTaskbarConfig?: boolean; accountCount: number; hostsProfileCount?: number; freebiesTaskCount?: number; freebiesKeyCount?: number; traceKeyCount?: number } };
-  "settings.importBackup": { req: { path: string; passphrase?: string; restoreSettings?: boolean; restoreAI?: boolean }; resp: { restoredSettings: boolean; restoredAccounts: number } };
+  "settings.importBackup": { req: { path: string; passphrase?: string; restoreSettings?: boolean; restoreAI?: boolean }; resp: { restoredSettings: boolean; restoredTaskbar: boolean; restoredHosts: number; restoredFreebies: number; restoredTrace: number; restoredAccounts: number } };
   "webdav.snapshot": { req: Record<string, never>; resp: Record<string, unknown> };
   "webdav.updateConfig": { req: object; resp: Record<string, unknown> };
-  "webdav.testConnection": { req: object; resp: { ok: boolean; baseUrl: string; remoteDir: string; targetDirUrl: string; message: string } };
+  "webdav.testConnection": { req: { enabled?: boolean; autoSync?: boolean; url?: string; username?: string; password?: string; syncPassphrase?: string; remoteDir?: string; retentionDays?: number; intervalHours?: number }; resp: { ok: boolean; baseUrl: string; remoteDir: string; targetDirUrl: string; message: string } };
   "webdav.listBackups": { req: Record<string, never>; resp: { items: unknown[] } };
   "webdav.uploadNow": { req: { force?: boolean }; resp: { skipped: boolean; fileName?: string; uploadedAt?: number; sizeBytes?: number; remoteDir?: string; deletedExpiredFiles?: readonly string[]; message: string } };
   "webdav.previewRestore": { req: { fileName: string; passphrase?: string }; resp: { fileName: string; sizeBytes: number; manifest: { format: string; appVersion: string; createdAt: string; createdAtMs: number; deviceName?: string; encrypted: boolean; kdf: string; cipher: string; compression?: string; iterations: number; fingerprint: string; stats: { hasSettings: boolean; hasAISettings: boolean; hasTaskbarConfig?: boolean; aiPlatformCounts?: Readonly<Record<string, number>>; groupCount: number; wakeupTaskCount: number; proxyCount?: number; fingerprintCount?: number; instanceCount?: number; hostsProfileCount: number; freebiesTaskCount?: number; freebiesAccountCount?: number; freebiesKeyCount?: number; traceKeyCount: number } }; unlocked: boolean; autoUnlockedVault: boolean; needsPassword: boolean; decryptError?: string; mergeDiff?: { mode: 'merge' | 'replace'; totalAdded: number; totalUpdated: number; totalKept: number; totalRemoved: number; modules: readonly { label: string; added: number; updated: number; keptLocal: number; removed: number }[] }; replaceDiff?: { mode: 'merge' | 'replace'; totalAdded: number; totalUpdated: number; totalKept: number; totalRemoved: number; modules: readonly { label: string; added: number; updated: number; keptLocal: number; removed: number }[] } } };
@@ -51,6 +51,7 @@ export interface CoreBackendEventTopicMap {
   "host.popoverRoute": { view: string; kind: string; platform?: string };
   "host.popoverVisibility": { visible: boolean };
   "host.navigateRoute": { route: string; subTab?: string };
+  "host.toast": { title?: string; message: string; tone?: 'success' | 'warning' | 'error' | 'info' };
   "trace.updated": { updates: Record<string, string>; replace?: boolean };
   "settings.updated": Record<string, unknown>;
   "webdav.updated": Record<string, unknown>;

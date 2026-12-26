@@ -95,7 +95,7 @@ func coreInfraAndTransferRPCs() []contract.RPCSchemaEntry {
 		{Method: "ai.stopAllInstances", ReqTS: "{ platform?: string; force?: boolean }", RespTS: "{ stopped: number }"},
 		{Method: "ai.focusInstance", ReqTS: "{ id: string }", RespTS: "{ focused: boolean }"},
 		{Method: "ai.exportData", ReqTS: "ExportRequest", RespTS: "ExportResult", ReqType: spi.ExportRequest{}, RespType: spi.ExportResult{}},
-		{Method: "ai.previewImport", ReqTS: "{ filePaths?: readonly string[]; fileName?: string; fileBytesBase64?: string; rawText?: string; platformHint?: string; passphrase?: string }", RespTS: "ImportPreviewResult", RespType: spi.ImportPreviewResult{}},
+		{Method: "ai.previewImport", ReqTS: "{ filePaths?: readonly string[]; fileName?: string; fileBytesBase64?: string; files?: readonly { fileName: string; fileBytesBase64: string }[]; rawText?: string; platformHint?: string; passphrase?: string }", RespTS: "ImportPreviewResult", RespType: spi.ImportPreviewResult{}},
 		{Method: "ai.importTokens", ReqTS: "{ platform?: string; rawText: string; partitionKey?: string; passphrase?: string; forcePlatform?: boolean; refreshAfter?: boolean }", RespTS: "ImportCommitResult", RespType: spi.ImportCommitResult{}},
 		{Method: "ai.commitImport", ReqTS: "{ previewId: string; platforms?: readonly string[]; importGroups?: boolean; refreshAfter?: boolean }", RespTS: "ImportCommitResult", RespType: spi.ImportCommitResult{}},
 		{Method: "ai.listBackups", ReqTS: "Record<string, never>", RespTS: "{ backupDir: string; items: AutoBackupEntry[] }"},

@@ -110,7 +110,7 @@ export const AccountDetailDialog: React.FC<AccountDetailDialogProps> = ({
       showMoteHaloToast(t("aiWorkbench:detail.riskAddedToast"));
       return true;
     } catch (err) {
-      showMoteHaloToast(err instanceof Error ? err.message : t("aiWorkbench:detail.addRecordFailed"));
+      showMoteHaloToast(err instanceof Error ? err.message : t("aiWorkbench:detail.addRecordFailed"), { tone: "error" });
       return false;
     }
   };
@@ -128,7 +128,7 @@ export const AccountDetailDialog: React.FC<AccountDetailDialogProps> = ({
       showMoteHaloToast(t("aiWorkbench:detail.noteUpdatedToast"));
       return true;
     } catch (err) {
-      showMoteHaloToast(err instanceof Error ? err.message : t("aiWorkbench:detail.updateNoteFailed"));
+      showMoteHaloToast(err instanceof Error ? err.message : t("aiWorkbench:detail.updateNoteFailed"), { tone: "error" });
       return false;
     }
   };
@@ -145,7 +145,7 @@ export const AccountDetailDialog: React.FC<AccountDetailDialogProps> = ({
       showMoteHaloToast(t("aiWorkbench:detail.manualDeletedToast"));
       return true;
     } catch (err) {
-      showMoteHaloToast(err instanceof Error ? err.message : t("aiWorkbench:detail.deleteRecordFailed"));
+      showMoteHaloToast(err instanceof Error ? err.message : t("aiWorkbench:detail.deleteRecordFailed"), { tone: "error" });
       return false;
     }
   };
@@ -194,6 +194,9 @@ export const AccountDetailDialog: React.FC<AccountDetailDialogProps> = ({
         {account && activeTab === "risk" && (
           <DetailRiskTimelineTab
             loading={detailQuery.isLoading}
+            isError={detailQuery.isError}
+            errorMessage={detailQuery.error instanceof Error ? detailQuery.error.message : undefined}
+            onRetry={() => void detailQuery.refetch()}
             summary={detail?.riskSummary}
             events={detail?.riskTimeline ?? []}
             nowMs={nowMs}
@@ -220,6 +223,9 @@ export const AccountDetailDialog: React.FC<AccountDetailDialogProps> = ({
         {account && activeTab === "local" && (
           <DetailLocalActivityTab
             loading={detailQuery.isLoading}
+            isError={detailQuery.isError}
+            errorMessage={detailQuery.error instanceof Error ? detailQuery.error.message : undefined}
+            onRetry={() => void detailQuery.refetch()}
             activity={detail?.localActivity}
           />
         )}

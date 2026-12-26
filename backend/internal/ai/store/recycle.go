@@ -185,6 +185,12 @@ func (r *Repository) RestoreRecycled(ctx context.Context, recycleID string) (spi
 	if err = json.Unmarshal([]byte(snapRaw), &acc); err != nil {
 		return spi.StoredAccount{}, err
 	}
+	var existing int
+	if qErr := tx.QueryRowContext(ctx, `SELECT 1 FROM ai_accounts WHERE id = ? LIMIT 1`, acc.ID).Scan(&existing); qErr == nil {
+		return spi.StoredAccount{}, fmt.Errorf("%s", i18n.T("ai.store.restoreConflict", i18n.Vars{"id": acc.ID}))
+	} else if qErr != sql.ErrNoRows {
+		return spi.StoredAccount{}, qErr
+	}
 	var maxPrio int
 	_ = tx.QueryRowContext(ctx, `SELECT COALESCE(MAX(priority), -1) FROM ai_accounts WHERE platform = ?`, acc.Platform).Scan(&maxPrio)
 	acc.Priority = maxPrio + 1

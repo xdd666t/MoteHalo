@@ -375,7 +375,7 @@ function matchesProjection(
   return true;
 }
 
-function resolveEffectiveProjection(
+export function resolveEffectiveProjection(
   proj: AccountProjection,
   nowMs: number,
 ): AccountProjection {
@@ -434,7 +434,9 @@ export function filterAccountProjections(
   for (const p of list) {
     effective.set(p.id, resolveEffectiveProjection(p, nowMs));
   }
-  const out = list.filter((p) => matchesProjection(effective.get(p.id) ?? p, filter));
+  const out = list
+    .map((p) => effective.get(p.id) ?? p)
+    .filter((p) => matchesProjection(p, filter));
   const sortKey = normalizeSortBy(filter.sortBy);
   const sorted = [...out].sort((a, b) => {
     if (opts?.currentFirst && opts.activeAccountId) {
@@ -442,17 +444,19 @@ export function filterAccountProjections(
       const bAct = b.id === opts.activeAccountId ? 1 : 0;
       if (aAct !== bAct) return bAct - aAct;
     }
-    const ea = effective.get(a.id) ?? a;
-    const eb = effective.get(b.id) ?? b;
-    if (sortKey === "quota_desc") return eb.score - ea.score;
-    if (sortKey === "quota_asc") return ea.score - eb.score;
+    if (sortKey === "quota_desc") return b.score - a.score;
+    if (sortKey === "quota_asc") return a.score - b.score;
     if (sortKey === "reset_asc") {
-      const aR = ea.resetAtMs && ea.resetAtMs > 0 ? ea.resetAtMs : Number.MAX_SAFE_INTEGER;
-      const bR = eb.resetAtMs && eb.resetAtMs > 0 ? eb.resetAtMs : Number.MAX_SAFE_INTEGER;
+      const aR = a.resetAtMs && a.resetAtMs > 0 ? a.resetAtMs : Number.MAX_SAFE_INTEGER;
+      const bR = b.resetAtMs && b.resetAtMs > 0 ? b.resetAtMs : Number.MAX_SAFE_INTEGER;
       return aR - bR;
     }
     if (sortKey === "recent") return (b.lastUsedAt || 0) - (a.lastUsedAt || 0);
-    if (sortKey === "alpha") return a.title.localeCompare(b.title);
+    if (sortKey === "alpha") {
+      const ai = a.title.toLowerCase();
+      const bi = b.title.toLowerCase();
+      return ai < bi ? -1 : ai > bi ? 1 : 0;
+    }
     return 0;
   });
   return sorted;
@@ -499,8 +503,11 @@ export function filterAccountEnvelopes<TPayload, TQuota>(
       }
       case "recent":
         return (b.lastUsedAt || 0) - (a.lastUsedAt || 0);
-      case "alpha":
-        return a.projection.title.localeCompare(b.projection.title);
+      case "alpha": {
+        const ai = a.projection.title.toLowerCase();
+        const bi = b.projection.title.toLowerCase();
+        return ai < bi ? -1 : ai > bi ? 1 : 0;
+      }
       default:
         return a.priority - b.priority;
     }

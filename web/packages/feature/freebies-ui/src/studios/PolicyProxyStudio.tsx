@@ -1,11 +1,12 @@
 import "../locales/zh-CN";
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { Activity, Pencil, Plus, Save, Trash2 } from "lucide-react";
 import { t, useAppLocale } from "@motehalo/core-i18n";
 import {
   MoteHaloBadge,
   MoteHaloButton,
   MoteHaloCard,
+  MoteHaloConfirmDialog,
   MoteHaloDialogFrame,
   MoteHaloInput,
   MoteHaloSelect,
@@ -34,6 +35,27 @@ export const PolicyProxyStudio: React.FC = () => {
   const [pUser, setPUser] = useState("");
   const [pPass, setPPass] = useState("");
   const [pEnabled, setPEnabled] = useState(true);
+  const [deleteProxyTarget, setDeleteProxyTarget] = useState<ProxyView | null>(null);
+  const [deletingProxy, setDeletingProxy] = useState(false);
+  const deleteProxyBusyRef = useRef(false);
+
+  const boundKeysCount = deleteProxyTarget
+    ? (snapshot?.vaultKeys ?? []).filter((k) => k.proxyId === deleteProxyTarget.id).length
+    : 0;
+
+  const handleConfirmDeleteProxy = async () => {
+    if (!deleteProxyTarget || deleteProxyBusyRef.current) return;
+    const targetId = deleteProxyTarget.id;
+    deleteProxyBusyRef.current = true;
+    setDeletingProxy(true);
+    try {
+      await deleteProxy(targetId);
+      setDeleteProxyTarget(null);
+    } finally {
+      deleteProxyBusyRef.current = false;
+      setDeletingProxy(false);
+    }
+  };
 
   useEffect(() => {
     if (snapshot?.policy) {
@@ -246,7 +268,7 @@ export const PolicyProxyStudio: React.FC = () => {
                       className="px-2"
                       aria-label={t("freebies:policy.deleteProxyAria", { name: p.name })}
                       style={{ color: "var(--motehalo-danger-text)" }}
-                      onClick={() => void deleteProxy(p.id)}
+                      onClick={() => setDeleteProxyTarget(p)}
                     >
                       <Trash2 size={13} />
                     </MoteHaloButton>
@@ -306,6 +328,29 @@ export const PolicyProxyStudio: React.FC = () => {
           )}
         </div>
       </MoteHaloDialogFrame>
+      <MoteHaloConfirmDialog
+        open={deleteProxyTarget !== null}
+        danger
+        busy={deletingProxy}
+        title={t("freebies:policy.confirmDeleteProxyTitle")}
+        description={
+          deleteProxyTarget
+            ? boundKeysCount > 0
+              ? t("freebies:policy.confirmDeleteProxyBoundDesc", {
+                  name: deleteProxyTarget.name,
+                  count: boundKeysCount,
+                })
+              : t("freebies:policy.confirmDeleteProxyDesc", {
+                  name: deleteProxyTarget.name,
+                })
+            : ""
+        }
+        confirmLabel={t("freebies:policy.confirmDeleteProxyBtn")}
+        onCancel={() => {
+          if (!deleteProxyBusyRef.current) setDeleteProxyTarget(null);
+        }}
+        onConfirm={() => void handleConfirmDeleteProxy()}
+      />
     </div>
   );
 };

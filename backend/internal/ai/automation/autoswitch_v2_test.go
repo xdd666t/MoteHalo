@@ -795,3 +795,46 @@ func TestManualWinsDuringVerificationAndUnreachableCandidatesNeverRestart(t *tes
 		}
 	}
 }
+
+func TestPendingTurnSwitchTimeoutReleasesStateAndAllowsNextWait(t *testing.T) {
+	coord, _, _, _ := newV2TestHarness(t)
+	ctx := context.Background()
+	plat := "demov2"
+	nowMs := time.Now().UnixMilli()
+
+	// 1. 回合持续活跃并触发延迟等待
+	coord.setTurnProgressState(plat, true, false, nowMs)
+	coord.schedulePendingTurnSwitch(ctx, plat, "a2", "Account 2", "low quota", nowMs)
+	if _, _, active := coord.getPendingTurnSwitch(plat); !active {
+		t.Fatalf("expected pending turn switch to be active")
+	}
+
+	// 2. 模拟等待超 5 分钟后轮询触发超时分支
+	coord.turnMu.Lock()
+	if pt := coord.pendingTurns[plat]; pt != nil {
+		if pt.timer != nil {
+			pt.timer.Stop()
+		}
+		pt.deadlineMs = nowMs - 1
+	}
+	coord.turnMu.Unlock()
+
+	coord.pollPendingTurnSwitch(plat)
+	if _, _, active := coord.getPendingTurnSwitch(plat); active {
+		t.Fatalf("expected pending turn switch cleared after timeout")
+	}
+	coord.turnMu.Lock()
+	_, stillExists := coord.pendingTurns[plat]
+	coord.turnMu.Unlock()
+	if stillExists {
+		t.Fatalf("expected pendingTurns map entry deleted after timeout")
+	}
+
+	// 3. 验证状态机释放后可正常进入下一轮等待，不死锁
+	coord.schedulePendingTurnSwitch(ctx, plat, "a3", "Account 3", "retry low quota", time.Now().UnixMilli())
+	target, _, active := coord.getPendingTurnSwitch(plat)
+	if !active || target != "Account 3" {
+		t.Fatalf("expected new pending turn switch active for Account 3, got active=%v target=%q", active, target)
+	}
+	coord.clearPendingTurnSwitch(plat)
+}

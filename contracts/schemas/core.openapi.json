@@ -640,7 +640,7 @@
           }
         },
         "x-req-ts": "{ path: string; passphrase?: string; restoreSettings?: boolean; restoreAI?: boolean }",
-        "x-resp-ts": "{ restoredSettings: boolean; restoredAccounts: number }"
+        "x-resp-ts": "{ restoredSettings: boolean; restoredTaskbar: boolean; restoredHosts: number; restoredFreebies: number; restoredTrace: number; restoredAccounts: number }"
       }
     },
     "/rpc/settings.previewBackup": {
@@ -1132,7 +1132,7 @@
             "description": "JSON-RPC success response"
           }
         },
-        "x-req-ts": "object",
+        "x-req-ts": "{ enabled?: boolean; autoSync?: boolean; url?: string; username?: string; password?: string; syncPassphrase?: string; remoteDir?: string; retentionDays?: number; intervalHours?: number }",
         "x-resp-ts": "{ ok: boolean; baseUrl: string; remoteDir: string; targetDirUrl: string; message: string }"
       }
     },
@@ -1225,6 +1225,12 @@
         "type": "object"
       },
       "x-payload-ts": "{ tab: string }"
+    },
+    "host.toast": {
+      "schema": {
+        "type": "object"
+      },
+      "x-payload-ts": "{ title?: string; message: string; tone?: 'success' | 'warning' | 'error' | 'info' }"
     },
     "host.windowState": {
       "schema": {

@@ -75,6 +75,16 @@ export function formatResetTimeHint(resetAtMs: number | undefined | null, nowMs 
   return `${Math.round(hrs / 24)}d`;
 }
 
+const INLINE_EMAIL_RE = /\b([A-Za-z0-9._%+-])([A-Za-z0-9._%+-]*)(@[A-Za-z0-9.-]+\.[A-Za-z]{2,})\b/g;
+
+export function maskEmailsInText(raw: string, privacyMode: boolean): string {
+  if (!privacyMode || !raw) return raw;
+  return raw.replace(INLINE_EMAIL_RE, (_m, first: string, rest: string, domain: string) => {
+    const prefix = rest.length >= 1 ? `${first}${rest[0]}***` : `${first}*`;
+    return `${prefix}${domain}`;
+  });
+}
+
 export function maskEmailOrIdentity(raw: string, privacyMode: boolean): string {
   if (!privacyMode || !raw) return raw;
   const at = raw.indexOf("@");

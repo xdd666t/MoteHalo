@@ -123,10 +123,13 @@ func TestAICheckinAggregationVaultProxyTrayAndPortableSync(t *testing.T) {
 		t.Fatalf("UpsertProxy failed: %v", err)
 	}
 
-	bundle := rt.ExportPortableBundle(ctx)
+	bundle, err := rt.ExportPortableBundle(ctx)
+	if err != nil {
+		t.Fatalf("ExportPortableBundle failed: %v", err)
+	}
 	rt2 := newTestRuntime(t, nil)
 	added, updated, kept, removed := rt2.DiffPortableBundle(ctx, bundle, "merge")
-	if added != 2 || updated != 0 || kept != 0 || removed != 0 {
+	if added != 2 || updated != 0 || kept != 1 || removed != 0 {
 		t.Fatalf("unexpected diff: added=%d updated=%d kept=%d removed=%d", added, updated, kept, removed)
 	}
 	if err = rt2.ApplyPortableBundle(ctx, bundle, "merge"); err != nil {

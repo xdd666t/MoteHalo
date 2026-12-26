@@ -135,7 +135,7 @@ export const InstanceCardItem: React.FC<InstanceCardItemProps> = ({
           style={{
             backgroundColor: "color-mix(in srgb, var(--motehalo-warning) 10%, transparent)",
             border: "1px solid color-mix(in srgb, var(--motehalo-warning) 35%, transparent)",
-            color: "var(--motehalo-warning)",
+            color: "var(--motehalo-warning-text)",
           }}
         >
           {inst.isolationWarnings!.map((w, idx) => (

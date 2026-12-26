@@ -289,6 +289,7 @@ type LiveQuotaLogRecord struct {
 	ImpliedBudgetUsd        *float64 `json:"impliedBudgetUsd,omitempty"`
 	ReconcileKind           string   `json:"reconcileKind,omitempty"`
 	AntiPollutionSuppressed bool     `json:"antiPollutionSuppressed,omitempty"`
+	InflightCount           int      `json:"inflightCount,omitempty"`
 	Reason                  string   `json:"reason,omitempty"`
 }
 
@@ -429,12 +430,16 @@ func (l *LiveQuotaDebugLogger) LogReconcile(
 	prevProjFrac, nextFrac float64, nextPct int,
 	deltaCost float64, deltaReqs, unpriced int,
 	budgetUsd float64, budgetSrc, kind string, corrPct float64, suppressed bool,
+	inflightCount ...int,
 ) {
 	if l == nil || !enabled {
 		return
 	}
-	realDrop := round2((prevAnchorFrac - nextFrac) * 100.0)
-	estDrop := round2(math.Max(0, prevAnchorFrac-prevProjFrac) * 100.0)
+	inflight := 0
+	if len(inflightCount) > 0 && inflightCount[0] > 0 {
+		inflight = inflightCount[0]
+	}
+	realDrop, estDrop := round2((prevAnchorFrac-nextFrac)*100.0), round2(math.Max(0, prevAnchorFrac-prevProjFrac)*100.0)
 	prevProjPct := ClampQuotaInt(int(math.Round(prevProjFrac * 100.0)))
 	var implied *float64
 	if (prevAnchorFrac-nextFrac) >= 0.01 && deltaCost > 0 {
@@ -442,34 +447,13 @@ func (l *LiveQuotaDebugLogger) LogReconcile(
 		implied = &v
 	}
 	rec := LiveQuotaLogRecord{
-		TsMs:                    nowMs,
-		Event:                   "reconcile",
-		Platform:                platform,
-		AccountID:               accountID,
-		Account:                 account,
-		Tier:                    tier,
-		Bucket:                  bucket,
-		PricingMode:             pricingMode,
-		BudgetMode:              budgetMode,
-		BudgetUsd:               round2(budgetUsd),
-		BudgetSource:            budgetSrc,
-		AnchorPct:               intPtr(prevAnchorPct),
-		AnchorFrac:              float64Ptr(round4(prevAnchorFrac)),
-		AnchorAtMs:              prevAnchorAtMs,
-		ResetAtMs:               nextResetAtMs,
-		DeltaCostUsd:            round4(deltaCost),
-		DeltaReqs:               deltaReqs,
-		UnpricedReqs:            unpriced,
-		EstDropPct:              estDrop,
-		ProjectedPct:            intPtr(prevProjPct),
-		ProjectedFrac:           float64Ptr(round4(prevProjFrac)),
-		RemoteNextPct:           intPtr(nextPct),
-		RemoteNextFrac:          float64Ptr(round4(nextFrac)),
-		RealDropPct:             float64Ptr(realDrop),
-		CorrectionDeltaPct:      float64Ptr(corrPct),
-		ImpliedBudgetUsd:        implied,
-		ReconcileKind:           kind,
-		AntiPollutionSuppressed: suppressed,
+		TsMs: nowMs, Event: "reconcile", Platform: platform, AccountID: accountID, Account: account, Tier: tier,
+		Bucket: bucket, PricingMode: pricingMode, BudgetMode: budgetMode, BudgetUsd: round2(budgetUsd), BudgetSource: budgetSrc,
+		AnchorPct: intPtr(prevAnchorPct), AnchorFrac: float64Ptr(round4(prevAnchorFrac)), AnchorAtMs: prevAnchorAtMs, ResetAtMs: nextResetAtMs,
+		DeltaCostUsd: round4(deltaCost), DeltaReqs: deltaReqs, UnpricedReqs: unpriced, EstDropPct: estDrop,
+		ProjectedPct: intPtr(prevProjPct), ProjectedFrac: float64Ptr(round4(prevProjFrac)), RemoteNextPct: intPtr(nextPct), RemoteNextFrac: float64Ptr(round4(nextFrac)),
+		RealDropPct: float64Ptr(realDrop), CorrectionDeltaPct: float64Ptr(corrPct), ImpliedBudgetUsd: implied,
+		ReconcileKind: kind, AntiPollutionSuppressed: suppressed, InflightCount: inflight,
 	}
 	impliedStr := "-"
 	if implied != nil {

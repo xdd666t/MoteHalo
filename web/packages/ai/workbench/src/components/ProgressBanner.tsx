@@ -1,7 +1,7 @@
-import React from "react";
-import { AlertCircle, Ban, Check, CheckCircle2, Clock, Eye, EyeOff, Loader2, RefreshCw, Square, X } from "lucide-react";
+import React, { useState } from "react";
+import { AlertCircle, Ban, Check, CheckCircle2, ChevronDown, ChevronUp, Clock, Eye, EyeOff, Loader2, RefreshCw, Square, X } from "lucide-react";
 import { t, useAppLocale } from "@motehalo/core-i18n";
-import { maskIdentity, type ProgressEvent, type ProgressTrack } from "@motehalo/ai-sdk";
+import { maskIdentity, type ProgressEvent, type ProgressFailureItem, type ProgressTrack } from "@motehalo/ai-sdk";
 
 const KindLabelKey: Record<string, string> = {
   import_refresh: "aiWorkbench:banner.kindImportRefresh",
@@ -199,6 +199,59 @@ const ProgressTrackRow: React.FC<{
   );
 };
 
+const ProgressFailureList: React.FC<{
+  readonly taskId: string;
+  readonly failedCount: number;
+  readonly failures: readonly ProgressFailureItem[];
+  readonly defaultOpen: boolean;
+  readonly privacyMode: boolean;
+}> = ({ taskId, failedCount, failures, defaultOpen, privacyMode }) => {
+  useAppLocale();
+  // @ephemeral-state: 浮层进度卡片单次任务失败明细展开状态，随任务结束丢弃
+  const [toggled, setToggled] = useState<Readonly<Record<string, boolean>>>({});
+  const expanded = toggled[taskId] ?? defaultOpen;
+  if (failures.length === 0) return null;
+  const shownCount = Math.max(failedCount, failures.length);
+  return (
+    <div className="px-3 pb-2.5" data-testid="aihub-progress-failures">
+      <button
+        type="button"
+        aria-expanded={expanded}
+        data-testid="aihub-progress-failures-toggle"
+        onClick={() => setToggled((prev) => ({ ...prev, [taskId]: !expanded }))}
+        className="flex w-full cursor-pointer items-center justify-between gap-2 rounded-[8px] px-2 py-1 text-[10.5px] font-medium transition-colors"
+        style={{
+          backgroundColor: "var(--motehalo-danger-soft)",
+          color: "var(--motehalo-danger-text)",
+        }}
+      >
+        <span>{t("aiWorkbench:banner.failuresSummary", { count: shownCount })}</span>
+        {expanded ? <ChevronUp size={12} /> : <ChevronDown size={12} />}
+      </button>
+      {expanded && (
+        <ul
+          className="mt-1.5 flex max-h-[112px] flex-col gap-1 overflow-y-auto rounded-[8px] p-2 text-[10.5px]"
+          style={{
+            backgroundColor: "var(--motehalo-surface-subtle)",
+            border: "1px solid var(--motehalo-border)",
+          }}
+        >
+          {failures.map((item, idx) => (
+            <li key={`${item.label}-${idx}`} className="flex flex-col gap-0.5 leading-snug">
+              <span className="truncate font-semibold" style={{ color: "var(--motehalo-text-primary)" }}>
+                {maskIdentity(item.label, privacyMode)}
+              </span>
+              <span className="break-words" style={{ color: "var(--motehalo-text-secondary)" }}>
+                {item.reason}
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+};
+
 export const ProgressBanner: React.FC<{
   readonly progress: ProgressEvent | null;
   readonly privacyMode?: boolean;
@@ -209,7 +262,8 @@ export const ProgressBanner: React.FC<{
   if (!progress || progress.kind.startsWith("install_") || progress.kind === "usage_recovery") return null;
 
   const cancelled = progress.status === "cancelled";
-  const done = progress.status === "completed" || progress.status === "failed" || cancelled;
+  const allFailed = progress.status === "failed";
+  const done = progress.status === "completed" || allFailed || cancelled;
   const cancelLabel = progress.kind === "batch_checkin" ? t("aiWorkbench:banner.cancelCheckin") : t("aiWorkbench:banner.cancelRefresh");
   const cancellable = !done && Boolean(onCancel) && CancellableKinds.has(progress.kind);
   const completed = progress.completed ?? progress.done ?? 0;
@@ -217,20 +271,25 @@ export const ProgressBanner: React.FC<{
   const hasDualTracks = Boolean(progress.tracks && progress.tracks.length > 0);
   const overallColor = cancelled
     ? "var(--motehalo-text-tertiary)"
-    : done
-      ? progress.failed > 0 || progress.status === "failed"
-        ? "var(--motehalo-warning)"
-        : "var(--motehalo-success)"
-      : "var(--motehalo-accent)";
+    : allFailed
+      ? "var(--motehalo-danger)"
+      : done
+        ? progress.failed > 0
+          ? "var(--motehalo-warning)"
+          : "var(--motehalo-success)"
+        : "var(--motehalo-accent)";
   const badgeBg = cancelled
     ? "var(--motehalo-surface-subtle)"
-    : done
-      ? progress.failed > 0 || progress.status === "failed"
-        ? "var(--motehalo-warning-soft)"
-        : "var(--motehalo-success-soft)"
-      : "var(--motehalo-accent-soft)";
+    : allFailed
+      ? "var(--motehalo-danger-soft)"
+      : done
+        ? progress.failed > 0
+          ? "var(--motehalo-warning-soft)"
+          : "var(--motehalo-success-soft)"
+        : "var(--motehalo-accent-soft)";
   const rawCurrent = progress.currentLabel ?? progress.label ?? progress.message ?? "";
   const maskedCurrent = rawCurrent ? maskIdentity(rawCurrent, privacyMode) : "";
+  const failures = progress.failures ?? [];
 
   return (
     <div
@@ -304,8 +363,8 @@ export const ProgressBanner: React.FC<{
 
         <div className="flex shrink-0 items-center gap-1.5 font-mono text-[10.5px] tabular-nums">
           {cancelled && <span style={{ color: "var(--motehalo-text-tertiary)" }}>{t("aiWorkbench:banner.cancelledBadge")}</span>}
-          {(progress.succeeded > 0 || (done && !cancelled && !progress.already)) && (
-            <span style={{ color: "var(--motehalo-success)" }}>
+          {(progress.succeeded > 0 || (done && !cancelled && !allFailed && !(progress.failed > 0 && progress.succeeded === 0) && !progress.already)) && (
+            <span style={{ color: "var(--motehalo-success-text)" }}>
               {progress.succeeded}
               {progress.kind === "batch_checkin" ? t("aiWorkbench:banner.suffixNewCheckin") : t("aiWorkbench:banner.suffixSuccess")}
             </span>
@@ -313,7 +372,7 @@ export const ProgressBanner: React.FC<{
           {(progress.already ?? 0) > 0 && (
             <span style={{ color: "var(--motehalo-accent-text)" }}>{progress.already}{t("aiWorkbench:banner.suffixAlready")}</span>
           )}
-          {progress.failed > 0 && <span style={{ color: "var(--motehalo-danger)" }}>{progress.failed}{t("aiWorkbench:banner.suffixFailed")}</span>}
+          {progress.failed > 0 && <span style={{ color: "var(--motehalo-danger-text)" }}>{progress.failed}{t("aiWorkbench:banner.suffixFailed")}</span>}
           <button
             type="button"
             aria-label={t("aiWorkbench:banner.closeProgressAria")}
@@ -368,6 +427,16 @@ export const ProgressBanner: React.FC<{
             />
           </div>
         </div>
+      )}
+
+      {failures.length > 0 && (
+        <ProgressFailureList
+          taskId={progress.taskId}
+          failedCount={progress.failed}
+          failures={failures}
+          defaultOpen={allFailed}
+          privacyMode={privacyMode}
+        />
       )}
     </div>
   );

@@ -10,15 +10,12 @@ import (
 	"strings"
 	"time"
 
-	"motehalo/backend/internal/ai/spi"
 	"motehalo/backend/internal/core/contract"
 	"motehalo/backend/internal/core/foundation"
 	"motehalo/backend/internal/core/i18n"
 	"motehalo/backend/internal/core/persistence"
 	"motehalo/backend/internal/core/platform"
-	"motehalo/backend/internal/feature/freebies"
 	"motehalo/backend/internal/feature/settings"
-	"motehalo/backend/internal/feature/systools"
 )
 
 func (g *RuntimeGraph) resolveDialogDefaultDir(explicitDir, traceKey string) string {
@@ -373,153 +370,6 @@ func (g *RuntimeGraph) registerSettingsAndBackupRPC() {
 		return prev, err
 	})
 	reg("settings.importBackup", g.handleImportBackupRPC)
-}
-
-func (g *RuntimeGraph) handleExportBackupRPC(ctx context.Context, raw json.RawMessage) (any, error) {
-	p, err := contract.DecodeParams[struct {
-		Passphrase string `json:"passphrase"`
-	}](raw)
-	if err != nil {
-		return nil, err
-	}
-	extra := map[string]any{
-		"aiBundle": g.AIRuntime.Transfer.ExportSyncBundle(ctx),
-	}
-	if g.SysToolsRuntime != nil {
-		extra["taskbarConfig"] = g.SysToolsRuntime.ExportTaskbarConfig()
-		extra["hostsProfiles"] = g.SysToolsRuntime.ExportHostsProfiles()
-	}
-	if g.FreebiesRuntime != nil {
-		extra["freebies"] = g.FreebiesRuntime.ExportPortableBundle(ctx)
-	}
-	if g.Store != nil {
-		extra["trace"] = g.Store.PortableTraceSnapshot()
-	}
-	backupPath, htmlPath, expErr := g.SettingsRuntime.ExportBackup(p.Passphrase, extra)
-	if expErr != nil {
-		return nil, expErr
-	}
-	return map[string]any{"backupPath": backupPath, "decryptorHtmlPath": htmlPath}, nil
-}
-
-func (g *RuntimeGraph) handleImportBackupRPC(ctx context.Context, raw json.RawMessage) (any, error) {
-	p, err := contract.DecodeParams[struct {
-		Path            string `json:"path"`
-		Passphrase      string `json:"passphrase"`
-		RestoreSettings bool   `json:"restoreSettings"`
-		RestoreAI       bool   `json:"restoreAI"`
-	}](raw)
-	if err != nil {
-		return nil, err
-	}
-	prev, bundle, err := settings.PreviewBackup(p.Path, p.Passphrase)
-	if err != nil {
-		return nil, err
-	}
-	if prev.NeedsPassword || bundle == nil {
-		return nil, fmt.Errorf("%s", i18n.T("background.rpc.encryptedBackupNeedPass"))
-	}
-	restoredSettings, err := g.restoreBackupSettingsDomain(ctx, p.RestoreSettings, bundle)
-	if err != nil {
-		return nil, err
-	}
-	if err = g.restoreBackupTrace(ctx, p.RestoreSettings, p.RestoreAI, bundle.Trace); err != nil {
-		return nil, err
-	}
-	accCnt := 0
-	if p.RestoreAI && len(bundle.AIBundle) > 0 {
-		var aiBundle spi.PortableBundleV2
-		if err = json.Unmarshal(bundle.AIBundle, &aiBundle); err != nil {
-			return nil, err
-		}
-		if err = g.AIRuntime.Transfer.ApplySyncBundle(ctx, aiBundle, "merge"); err != nil {
-			return nil, err
-		}
-		accCnt = len(aiBundle.Accounts)
-	}
-	return map[string]any{"restoredSettings": restoredSettings, "restoredAccounts": accCnt}, nil
-}
-
-func (g *RuntimeGraph) restoreBackupSettingsDomain(ctx context.Context, restoreSettings bool, bundle *settings.DecodedBackupBundle) (bool, error) {
-	if !restoreSettings {
-		return false, nil
-	}
-	restored := false
-	if bundle.Settings != nil {
-		if _, err := g.SettingsRuntime.UpdateFromBackup(ctx, *bundle.Settings); err != nil {
-			return false, err
-		}
-		restored = true
-	}
-	if g.SysToolsRuntime != nil {
-		if len(bundle.TaskbarConfig) > 0 && string(bundle.TaskbarConfig) != "null" {
-			var tbCfg contract.TaskbarMonitorConfig
-			if json.Unmarshal(bundle.TaskbarConfig, &tbCfg) == nil {
-				if err := g.SysToolsRuntime.ApplyTaskbarConfig(ctx, tbCfg, "merge"); err != nil {
-					return false, err
-				}
-			}
-		}
-		if len(bundle.HostsProfiles) > 0 && string(bundle.HostsProfiles) != "null" {
-			var hosts []systools.HostsProfile
-			if json.Unmarshal(bundle.HostsProfiles, &hosts) == nil {
-				if _, _, _, _, err := g.SysToolsRuntime.ApplyHostsProfiles(ctx, hosts, "merge"); err != nil {
-					return false, err
-				}
-			}
-		}
-	}
-	if g.FreebiesRuntime != nil && len(bundle.Freebies) > 0 && string(bundle.Freebies) != "null" {
-		var fb freebies.PortableBundle
-		if json.Unmarshal(bundle.Freebies, &fb) == nil {
-			if err := g.FreebiesRuntime.ApplyPortableBundle(ctx, fb, "merge"); err != nil {
-				return false, err
-			}
-		}
-	}
-	return restored, nil
-}
-
-func (g *RuntimeGraph) restoreBackupTrace(ctx context.Context, restoreSettings, restoreAI bool, trace map[string]string) error {
-	if (!restoreSettings && !restoreAI) || g.Store == nil || len(trace) == 0 {
-		return nil
-	}
-	cleanTrace := make(map[string]string, len(trace))
-	for k, v := range trace {
-		cleanKey := strings.TrimSpace(k)
-		if cleanKey == "" || g.Store.IsNonPortableTraceKey(cleanKey) {
-			continue
-		}
-		isAIKey := isAITraceNamespaceKey(cleanKey)
-		if (isAIKey && !restoreAI) || (!isAIKey && !restoreSettings) {
-			continue
-		}
-		cleanTrace[cleanKey] = v
-	}
-	if len(cleanTrace) == 0 {
-		return nil
-	}
-	if _, err := g.Store.WriteTraceBatch(ctx, cleanTrace, time.Now().UnixMilli()); err != nil {
-		return err
-	}
-	g.applyTraceSideEffects(cleanTrace)
-	if g.RPCServer != nil {
-		g.RPCServer.Broadcast("trace.updated", map[string]any{"updates": cleanTrace})
-	}
-	return nil
-}
-
-func isAITraceNamespaceKey(key string) bool {
-	if strings.HasPrefix(key, "ai.") {
-		return true
-	}
-	for _, plug := range defaultAIPlugins() {
-		id := strings.ToLower(strings.TrimSpace(plug.Descriptor().ID))
-		if id != "" && strings.HasPrefix(key, id+".") {
-			return true
-		}
-	}
-	return false
 }
 
 type hostAutomationInfo struct {

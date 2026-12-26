@@ -60,6 +60,7 @@ type phasedRefreshState struct {
 	succeeded int
 	failed    int
 	touched   map[string]bool
+	failures  []spi.ProgressFailureItem
 }
 
 func newPhasedRefreshState(runner *RefreshRunner, host HostPort, taskID, kind string, visCount, hidCount int) *phasedRefreshState {
@@ -96,8 +97,10 @@ func (s *phasedRefreshState) emitLocked(status, activeTrack, currentKey, current
 		CurrentKey:   currentKey,
 		CurrentLabel: currentLabel,
 		Label:        currentLabel,
+		Message:      currentLabel,
 		ActiveTrack:  activeTrack,
 		Tracks:       []spi.ProgressTrack{s.visibleTrack, s.hiddenTrack},
+		Failures:     append([]spi.ProgressFailureItem(nil), s.failures...),
 	})
 }
 
@@ -186,6 +189,7 @@ func (s *phasedRefreshState) recordPhaseResult(track *spi.ProgressTrack, list []
 	if err != nil {
 		s.failed++
 		track.Failed++
+		s.failures = appendProgressFailure(s.failures, tk, err)
 	} else {
 		s.succeeded++
 		track.Succeeded++
@@ -239,6 +243,7 @@ func (r *RefreshRunner) runPhasedOrderedRefreshSync(
 		}
 	}
 	state.mu.Lock()
-	state.emitLocked("completed", "", "", i18n.T("ai.automation.rfCompletedMsg", i18n.Vars{"total": total}))
+	status, msg := resolveRefreshFinishOutcome(total, state.succeeded, state.failed)
+	state.emitLocked(status, "", "", msg)
 	state.mu.Unlock()
 }

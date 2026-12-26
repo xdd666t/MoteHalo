@@ -13,12 +13,10 @@ import {
   type GlobalAISettings,
   type PlatformDescriptor,
   type PlatformSnapshot,
-  type ProxyBindingConfig,
   type ProxyProfileView,
 } from "@motehalo/ai-sdk";
-import type { FingerprintProfileInput } from "./infra/FingerprintVaultDialog";
 import type { ManagedInstanceForm } from "./infra/InstanceEditorDialog";
-import type { ProxyProfileInput } from "./infra/ProxyPoolDialog";
+import { computeInfraBindingCounts, useInfraVaultHandlers } from "./infra/useInfraVaultHandlers";
 import {
   AIHubSettingsDialog,
   FingerprintVaultDialog,
@@ -81,6 +79,18 @@ export const AIInfraDialogsBridge: React.FC<InfraDialogBridgeProps> = ({
   const updatePlatformQuotaStrategy = useAIStore((s) => s.updatePlatformQuotaStrategy);
   const recomputeLiveQuota = useAIStore((s) => s.recomputeLiveQuota);
   const performCheckinAll = useAIStore((s) => s.performCheckinAll);
+  const {
+    proxyInstanceCounts,
+    proxyAccountCounts,
+    fingerprintInstanceCounts,
+    fingerprintAccountCounts,
+  } = computeInfraBindingCounts(snapshot, platforms);
+  const { proxyHandlers, fingerprintHandlers } = useInfraVaultHandlers({
+    env,
+    onReloadProxies: onRefreshProxies,
+    onReloadFingerprints: onRefreshFingerprints,
+    onReloadPlatformDefault: () => loadOverview(),
+  });
 
   switch (activeDialog.kind) {
     case "settings":
@@ -155,35 +165,10 @@ export const AIInfraDialogsBridge: React.FC<InfraDialogBridgeProps> = ({
           platform={targetPlat}
           proxyProfiles={proxyProfiles}
           platformDefaultProxy={platforms[targetPlat]?.platformProxy}
+          proxyInstanceCounts={proxyInstanceCounts}
+          proxyAccountCounts={proxyAccountCounts}
           onClose={closeDialog}
-          onUpsertProxy={async (input: ProxyProfileInput) => {
-            const res = await env.backend.call("ai.upsertProxyProfile", input);
-            await onRefreshProxies();
-            return res;
-          }}
-          onDeleteProxy={async (id) => {
-            await env.backend.call("ai.deleteProxyProfile", { id });
-            await onRefreshProxies();
-            return true;
-          }}
-          onProbeProxy={async (id) => {
-            const res = await env.backend.call("ai.probeProxyProfile", { id });
-            await onRefreshProxies();
-            return res;
-          }}
-          onCancelProbeAll={() => {
-            void env.backend.call("ai.cancelTask", { taskId: "probe_all_proxies" }).catch(() => {});
-          }}
-          onProbeAllProxies={async () => {
-            const res = await env.backend.call("ai.probeAllProxies", {});
-            await onRefreshProxies();
-            return res;
-          }}
-          onSetPlatformDefaultProxy={async (plat, proxy: ProxyBindingConfig) => {
-            await env.backend.call("ai.setPlatformProxy", { platform: plat, binding: proxy });
-            await loadOverview();
-            return true;
-          }}
+          {...proxyHandlers}
         />
       );
     }
@@ -194,27 +179,10 @@ export const AIInfraDialogsBridge: React.FC<InfraDialogBridgeProps> = ({
           open={open}
           platform={defaultPlat}
           profiles={fpProfiles}
+          fingerprintInstanceCounts={fingerprintInstanceCounts}
+          fingerprintAccountCounts={fingerprintAccountCounts}
           onClose={closeDialog}
-          onGenerate={async (name, platformHint) => {
-            const res = await env.backend.call("ai.generateFingerprint", { name, platformHint });
-            await onRefreshFingerprints();
-            return res;
-          }}
-          onCaptureHost={async (plat, name) => {
-            const res = await env.backend.call("ai.captureHostFingerprint", { platform: plat, name });
-            await onRefreshFingerprints();
-            return res;
-          }}
-          onUpsert={async (input: FingerprintProfileInput) => {
-            const res = await env.backend.call("ai.upsertFingerprint", input);
-            await onRefreshFingerprints();
-            return res;
-          }}
-          onDelete={async (id) => {
-            await env.backend.call("ai.deleteFingerprint", { id });
-            await onRefreshFingerprints();
-            return true;
-          }}
+          {...fingerprintHandlers}
           onCopyText={(t, lbl) => copyText(t, lbl)}
         />
       );

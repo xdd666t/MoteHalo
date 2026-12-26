@@ -253,6 +253,10 @@ func (c *QuotaCalibrator) load() {
 		c.officialShifts = d.OfficialShifts
 	}
 	c.compactSamplesLocked(0)
+	if d.Version < 5 {
+		c.sanitizeCalibrationV5Locked()
+		c.saveLocked()
+	}
 }
 
 const calibratorFlushDelay = 150 * time.Millisecond
@@ -289,7 +293,7 @@ func (c *QuotaCalibrator) saveLocked() {
 		c.flushTimer = nil
 	}
 	b, err := json.Marshal(calibratorDisk{
-		Version: 4, LocalDeviceID: c.localDeviceID, Samples: c.samples, Memories: c.memories,
+		Version: 5, LocalDeviceID: c.localDeviceID, Samples: c.samples, Memories: c.memories,
 		TierMemories: c.tierMemories, CreditRates: c.creditRates, PairRatios: c.pairRatios,
 		CycleLedger: c.cycleLedger, DeviceLedgers: c.deviceLedgers, OfficialShifts: c.officialShifts,
 	})

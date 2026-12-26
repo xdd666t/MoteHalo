@@ -23,11 +23,11 @@ func TestFilterTagsAndHealthUseAnyOfSemantics(t *testing.T) {
 		{ID: "b", Health: "abnormal", Tags: []string{"trial"}},
 		{ID: "c", Health: "healthy", Tags: []string{"other"}},
 	}
-	got := filterAndSortProjections(accs, parseTabFilter(`{"tagFilters":["vip","trial"]}`), "", false)
+	got := filterAndSortProjections(accs, parseTabFilter(`{"tagFilters":["vip","trial"]}`), "", false, 0)
 	if len(got) != 2 || got[0].ID != "a" || got[1].ID != "b" {
 		t.Fatalf("tag any-of filter returned %+v", got)
 	}
-	got = filterAndSortProjections(accs, parseTabFilter(`{"healthFilters":["abnormal"]}`), "", false)
+	got = filterAndSortProjections(accs, parseTabFilter(`{"healthFilters":["abnormal"]}`), "", false, 0)
 	if len(got) != 1 || got[0].ID != "b" {
 		t.Fatalf("health filter returned %+v", got)
 	}
@@ -43,12 +43,12 @@ func TestFilterExcludeTagSemantics(t *testing.T) {
 	if !fltOnlyExclude.active() {
 		t.Fatal("expected excludeTagFilters to make filter active")
 	}
-	got := filterAndSortProjections(accs, fltOnlyExclude, "", false)
+	got := filterAndSortProjections(accs, fltOnlyExclude, "", false, 0)
 	if len(got) != 2 || got[0].ID != "b" || got[1].ID != "c" {
 		t.Fatalf("exclude filter returned %+v", got)
 	}
 	fltCombined := parseTabFilter(`{"tagFilters":["主力"],"excludeTagFilters":["降智"]}`)
-	got = filterAndSortProjections(accs, fltCombined, "", false)
+	got = filterAndSortProjections(accs, fltCombined, "", false, 0)
 	if len(got) != 1 || got[0].ID != "b" {
 		t.Fatalf("combined include+exclude filter returned %+v", got)
 	}

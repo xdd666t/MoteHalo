@@ -113,6 +113,7 @@ func (c *Coordinator) pollPendingTurnSwitch(plat string) {
 		return
 	}
 	if nowMs >= pt.deadlineMs {
+		delete(c.pendingTurns, plat)
 		pt.timer = nil
 		targetTitle := pt.targetTitle
 		c.turnMu.Unlock()

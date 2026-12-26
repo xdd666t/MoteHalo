@@ -7,13 +7,15 @@ export { createStore, useStore, useShallow };
 export type { StateCreator, StoreApi };
 
 export interface DisposableStoreApi<T> extends StoreApi<T> {
+  readonly activate?: () => (() => void) | void;
   readonly dispose?: () => void;
 }
 
 /**
  * 挂载与组件生命周期绑定的 Zustand Vanilla Store 实例：
  * - 单测与多窗口（主窗 / 悬浮卡 / 任务栏弹窗）天然隔离，绝不共享全局可变单例
- * - 卸载时自动调用可选 dispose() 释放事件订阅与定时器
+ * - 若 store 提供 activate()，仅在 commit 后 useEffect 中激活并在 cleanup 释放，
+ *   彻底避免 Suspense 重试/丢弃渲染或 StrictMode 双重渲染导致的订阅与 RPC 泄漏
  */
 export function useScopedStore<TStore extends object>(
   factory: () => TStore,
@@ -23,7 +25,17 @@ export function useScopedStore<TStore extends object>(
     ref.current = factory();
   }
   useEffect(() => {
-    const store = ref.current as ({ readonly dispose?: () => void } & TStore) | null;
+    const store = ref.current as
+      | ({ readonly activate?: () => (() => void) | void; readonly dispose?: () => void } & TStore)
+      | null;
+    if (typeof store?.activate === "function") {
+      const deactivate = store.activate();
+      return () => {
+        if (typeof deactivate === "function") {
+          deactivate();
+        }
+      };
+    }
     return () => {
       store?.dispose?.();
     };

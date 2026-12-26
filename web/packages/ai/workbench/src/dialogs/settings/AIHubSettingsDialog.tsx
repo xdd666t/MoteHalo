@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { CalendarCheck2, Link2, Settings2 } from "lucide-react";
 import type { AppEnvironment } from "@motehalo/app-desktop-ipc";
-import { MoteHaloButton, MoteHaloDialogFrame, MoteHaloSegmentedTabs } from "@motehalo/core-design-system";
+import { MoteHaloButton, MoteHaloDialogFrame, MoteHaloSegmentedTabs, showMoteHaloToast } from "@motehalo/core-design-system";
 import { t, useAppLocale } from "@motehalo/core-i18n";
 import "../../locales/zh-CN";
 import {
@@ -123,6 +123,7 @@ export const AIHubSettingsDialog: React.FC<AIHubSettingsDialogProps> = ({
   const [checkinDrafts, setCheckinDrafts] = useState<Record<string, AutoCheckinDraft>>({});
   const [checkinLogs, setCheckinLogs] = useState<readonly CheckinLogRecord[]>([]);
   const [saving, setSaving] = useState(false);
+  const saveBusyRef = useRef(false);
 
   const reloadLogs = async (plat: string = checkinPlatform) => {
     if (!plat) {
@@ -217,6 +218,8 @@ export const AIHubSettingsDialog: React.FC<AIHubSettingsDialogProps> = ({
   };
 
   const handleSave = async () => {
+    if (saveBusyRef.current) return;
+    saveBusyRef.current = true;
     setSaving(true);
     try {
       await onSaveGlobal({ ...settings, privacyMode, customClientPaths: paths });
@@ -233,9 +236,20 @@ export const AIHubSettingsDialog: React.FC<AIHubSettingsDialogProps> = ({
           };
         }
         await onSavePlatformSettings(pid, next);
+        setDirtyPlatforms((prev) => {
+          const updated = { ...prev };
+          delete updated[pid];
+          return updated;
+        });
       }
       onClose();
+    } catch (err) {
+      showMoteHaloToast(
+        err instanceof Error ? err.message : t("aiWorkbench:aiHubSettings.saveFailedToast"),
+        { tone: "error" },
+      );
     } finally {
+      saveBusyRef.current = false;
       setSaving(false);
     }
   };

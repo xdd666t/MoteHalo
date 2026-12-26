@@ -228,7 +228,7 @@ const FreebiesWorkbenchInner: React.FC = () => {
 
 export const FreebiesPage: React.FC = () => {
   const env = useAppEnvironment();
-  const store = useScopedStore(() => createFreebiesStore(env));
+  const store = useScopedStore(() => createFreebiesStore(env, { deferEffects: true }));
   return (
     <FreebiesStoreContext.Provider store={store}>
       <FreebiesWorkbenchInner />

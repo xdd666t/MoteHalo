@@ -21,7 +21,7 @@ import {
   type MainRouteId,
 } from "@motehalo/core-navigation";
 import { normalizeSettingsSnapshot } from "@motehalo/domain";
-import { MoteHaloErrorBoundary, useMoteHaloTheme, WindowControls } from "@motehalo/core-design-system";
+import { MoteHaloErrorBoundary, showMoteHaloToast, useMoteHaloTheme, WindowControls } from "@motehalo/core-design-system";
 import { CommandPaletteDialog } from "./CommandPaletteDialog";
 import { GlobalDropOverlay } from "./GlobalDropOverlay";
 import { LegacyHostBanner } from "./LegacyHostBanner";
@@ -33,6 +33,68 @@ import { SidebarHeader } from "./sidebar/SidebarHeader";
 import { SidebarResizeHandle } from "./sidebar/SidebarResizeHandle";
 import { SideNav } from "./sidebar/SideNav";
 import { ToolboxPage } from "./ToolboxPage";
+
+function useShellGlobalDragHandlers(
+  store: ReturnType<typeof ShellStoreContext.useStoreApi>,
+  dragDepthRef: React.MutableRefObject<number>,
+) {
+  useEffect(() => {
+    const resetDragOverlay = () => {
+      dragDepthRef.current = 0;
+      store.getState().setDragActive(false);
+    };
+    const onVisibility = () => {
+      if (document.visibilityState === "hidden") resetDragOverlay();
+    };
+    window.addEventListener("dragend", resetDragOverlay);
+    window.addEventListener("drop", resetDragOverlay);
+    window.addEventListener("blur", resetDragOverlay);
+    document.addEventListener("visibilitychange", onVisibility);
+    return () => {
+      window.removeEventListener("dragend", resetDragOverlay);
+      window.removeEventListener("drop", resetDragOverlay);
+      window.removeEventListener("blur", resetDragOverlay);
+      document.removeEventListener("visibilitychange", onVisibility);
+    };
+  }, [dragDepthRef, store]);
+  return {
+    onDragEnter: (e: React.DragEvent<HTMLDivElement>) => {
+      if (e.defaultPrevented || !e.dataTransfer?.types?.includes("Files")) return;
+      if ((e.target as HTMLElement | null)?.closest?.('[data-motehalo-local-drop-zone="true"]')) return;
+      e.preventDefault();
+      dragDepthRef.current += 1;
+      store.getState().setDragActive(true);
+    },
+    onDragOver: (e: React.DragEvent<HTMLDivElement>) => {
+      if (e.defaultPrevented || !e.dataTransfer?.types?.includes("Files")) return;
+      if ((e.target as HTMLElement | null)?.closest?.('[data-motehalo-local-drop-zone="true"]')) return;
+      e.preventDefault();
+    },
+    onDragLeave: (e: React.DragEvent<HTMLDivElement>) => {
+      if (e.defaultPrevented || !e.dataTransfer?.types?.includes("Files")) return;
+      if ((e.target as HTMLElement | null)?.closest?.('[data-motehalo-local-drop-zone="true"]')) return;
+      e.preventDefault();
+      if (e.relatedTarget === null) {
+        dragDepthRef.current = 0;
+        store.getState().setDragActive(false);
+        return;
+      }
+      dragDepthRef.current = Math.max(0, dragDepthRef.current - 1);
+      if (dragDepthRef.current === 0) store.getState().setDragActive(false);
+    },
+    onDrop: (e: React.DragEvent<HTMLDivElement>) => {
+      if (e.defaultPrevented || !e.dataTransfer?.files?.length) return;
+      if ((e.target as HTMLElement | null)?.closest?.('[data-motehalo-local-drop-zone="true"]')) {
+        dragDepthRef.current = 0;
+        store.getState().setDragActive(false);
+        return;
+      }
+      e.preventDefault();
+      dragDepthRef.current = 0;
+      void store.getState().stageBrowserFiles(e.dataTransfer.files, true);
+    },
+  };
+}
 
 export type RouteRendererMap = Partial<Record<MainRouteId, () => React.ReactNode>>;
 
@@ -207,10 +269,10 @@ const ShellPageContent: React.FC<{
     [activeRoute, highlightEngineId, pendingRelay, store],
   );
 
+  const dragHandlers = useShellGlobalDragHandlers(store, dragDepthRef);
+
   const toggleQuickTheme = () => {
     const nextMode = theme.resolvedDark ? "light" : "dark";
-    theme.applyAppearance({ themeMode: nextMode });
-    env.traceManager.set("settings.theme_mode", nextMode);
     void env.backend
       .call("settings.snapshot", {})
       .then((raw) => {
@@ -220,7 +282,16 @@ const ShellPageContent: React.FC<{
           appearance: { ...norm.settings.appearance, themeMode: nextMode },
         });
       })
-      .catch(() => {});
+      .then(() => {
+        theme.applyAppearance({ themeMode: nextMode });
+        env.traceManager.set("settings.theme_mode", nextMode);
+      })
+      .catch((err) => {
+        showMoteHaloToast(
+          err instanceof Error ? err.message : t("shell:topbar.themeSaveFailed"),
+          { tone: "error" },
+        );
+      });
   };
 
   const renderRouteBody = (routeId: MainRouteId): React.ReactNode => {
@@ -236,39 +307,7 @@ const ShellPageContent: React.FC<{
       <div
         className="flex h-screen w-screen flex-row overflow-hidden select-none"
         style={{ backgroundColor: "var(--motehalo-app-bg)", color: "var(--motehalo-text-primary)" }}
-        onDragEnter={(e) => {
-          if (e.defaultPrevented || !e.dataTransfer?.types?.includes("Files")) return;
-          if ((e.target as HTMLElement | null)?.closest?.('[data-motehalo-local-drop-zone="true"]'))
-            return;
-          e.preventDefault();
-          dragDepthRef.current += 1;
-          store.getState().setDragActive(true);
-        }}
-        onDragOver={(e) => {
-          if (e.defaultPrevented || !e.dataTransfer?.types?.includes("Files")) return;
-          if ((e.target as HTMLElement | null)?.closest?.('[data-motehalo-local-drop-zone="true"]'))
-            return;
-          e.preventDefault();
-        }}
-        onDragLeave={(e) => {
-          if (e.defaultPrevented || !e.dataTransfer?.types?.includes("Files")) return;
-          if ((e.target as HTMLElement | null)?.closest?.('[data-motehalo-local-drop-zone="true"]'))
-            return;
-          e.preventDefault();
-          dragDepthRef.current = Math.max(0, dragDepthRef.current - 1);
-          if (dragDepthRef.current === 0) store.getState().setDragActive(false);
-        }}
-        onDrop={(e) => {
-          if (e.defaultPrevented || !e.dataTransfer?.files?.length) return;
-          if ((e.target as HTMLElement | null)?.closest?.('[data-motehalo-local-drop-zone="true"]')) {
-            dragDepthRef.current = 0;
-            store.getState().setDragActive(false);
-            return;
-          }
-          e.preventDefault();
-          dragDepthRef.current = 0;
-          void store.getState().stageBrowserFiles(e.dataTransfer.files, true);
-        }}
+        {...dragHandlers}
       >
         {/* 左侧 100vh 全高侧边栏（支持图文展开 / 60px 单图标轨 / 完全隐藏三态） */}
         {!isHiddenSidebar && (
@@ -506,7 +545,7 @@ export const ShellPage: React.FC<{
   readonly routeRenderers: RouteRendererMap;
 }> = ({ routeRenderers }) => {
   const env = useAppEnvironment();
-  const store = useScopedStore(() => createShellStore(env));
+  const store = useScopedStore(() => createShellStore(env, { deferEffects: true }));
 
   return (
     <ShellStoreContext.Provider store={store}>

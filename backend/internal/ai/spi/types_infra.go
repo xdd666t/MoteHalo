@@ -172,47 +172,20 @@ func (b PortableBundleV2) PlatformAccountCounts() map[string]int {
 	return counts
 }
 
-type ImportPlatformPreview struct {
-	Platform   string   `json:"platform"`
-	Label      string   `json:"label"`
-	Count      int      `json:"count"`
-	NewCount   int      `json:"newCount"`
-	MergeCount int      `json:"mergeCount"`
-	Samples    []string `json:"samples,omitempty"`
-}
-
-type ImportSkippedPlatform struct {
-	Platform string `json:"platform"`
-	Count    int    `json:"count"`
-	Reason   string `json:"reason"`
-}
-
-type ImportPreviewResult struct {
-	PreviewID        string                  `json:"previewId"`
-	DetectedFormat   string                  `json:"detectedFormat"`
-	SourceLabel      string                  `json:"sourceLabel"`
-	ExportedAt       string                  `json:"exportedAt,omitempty"`
-	Encrypted        bool                    `json:"encrypted"`
-	NeedsPassphrase  bool                    `json:"needsPassphrase"`
-	TotalAccounts    int                     `json:"totalAccounts"`
-	GroupCount       int                     `json:"groupCount"`
-	Platforms        []ImportPlatformPreview `json:"platforms"`
-	SkippedPlatforms []ImportSkippedPlatform `json:"skippedPlatforms,omitempty"`
-	Warnings         []string                `json:"warnings,omitempty"`
-}
-
-type ImportCommitInput struct {
-	PreviewID    string   `json:"previewId"`
-	Platforms    []string `json:"platforms,omitempty"`
-	ImportGroups bool     `json:"importGroups"`
-	RefreshAfter bool     `json:"refreshAfter"`
-}
+type (
+	ImportPlatformPreview = spiinfra.ImportPlatformPreview
+	ImportSkippedPlatform = spiinfra.ImportSkippedPlatform
+	ImportFailureSample   = spiinfra.ImportFailureSample
+	ImportPreviewResult   = spiinfra.ImportPreviewResult
+	ImportCommitInput     = spiinfra.ImportCommitInput
+)
 
 type ImportCommitResult struct {
 	ImportedCount     int                     `json:"importedCount"`
 	UpdatedCount      int                     `json:"updatedCount"`
 	GroupCount        int                     `json:"groupCount"`
 	SkippedCount      int                     `json:"skippedCount"`
+	SkippedReasons    []ImportFailureSample   `json:"skippedReasons,omitempty"`
 	Platforms         []string                `json:"platforms"`
 	DetectedFormat    string                  `json:"detectedFormat,omitempty"`
 	Encrypted         bool                    `json:"encrypted,omitempty"`

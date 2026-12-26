@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useRef, useState } from "react";
 import {
   Copy,
   Download,
@@ -9,7 +9,7 @@ import {
   Sparkles,
   Trash2,
 } from "lucide-react";
-import { MoteHaloBadge, MoteHaloButton, MoteHaloDialogFrame, MoteHaloIconButton, MoteHaloInput } from "@motehalo/core-design-system";
+import { MoteHaloBadge, MoteHaloButton, MoteHaloConfirmDialog, MoteHaloDialogFrame, MoteHaloIconButton, MoteHaloInput } from "@motehalo/core-design-system";
 import { t, useAppLocale } from "@motehalo/core-i18n";
 import { getAIPlatformPlugin, type DeviceFingerprintProfile } from "@motehalo/ai-sdk";
 
@@ -30,6 +30,8 @@ export interface FingerprintVaultDialogProps {
   readonly open: boolean;
   readonly platform: string;
   readonly profiles: readonly DeviceFingerprintProfile[];
+  readonly fingerprintInstanceCounts?: Readonly<Record<string, number>>;
+  readonly fingerprintAccountCounts?: Readonly<Record<string, number>>;
   readonly onClose: () => void;
   readonly onGenerate: (name: string, platformHint?: string) => Promise<DeviceFingerprintProfile | null>;
   readonly onCaptureHost: (platform: string, name?: string) => Promise<DeviceFingerprintProfile | null>;
@@ -48,6 +50,8 @@ export const FingerprintVaultDialog: React.FC<FingerprintVaultDialogProps> = ({
   open,
   platform,
   profiles,
+  fingerprintInstanceCounts,
+  fingerprintAccountCounts,
   onClose,
   onGenerate,
   onCaptureHost,
@@ -66,6 +70,21 @@ export const FingerprintVaultDialog: React.FC<FingerprintVaultDialogProps> = ({
   const [serviceMachineId, setServiceMachineId] = useState("");
   const [cliMachineId, setCliMachineId] = useState("");
   const [busyAction, setBusyAction] = useState<null | "capture" | "generate" | "save">(null);
+  const [deleteTarget, setDeleteTarget] = useState<DeviceFingerprintProfile | null>(null);
+  const [deleting, setDeleting] = useState(false);
+  const deleteBusyRef = useRef(false);
+  const actionBusyRef = useRef(false);
+  const handleConfirmDelete = async () => {
+    if (!deleteTarget || deleteBusyRef.current) return;
+    deleteBusyRef.current = true;
+    setDeleting(true);
+    try {
+      if (await onDelete(deleteTarget.id)) setDeleteTarget(null);
+    } finally {
+      deleteBusyRef.current = false;
+      setDeleting(false);
+    }
+  };
 
   const label = getAIPlatformPlugin(platform)?.displayName ?? platform;
 
@@ -93,28 +112,33 @@ export const FingerprintVaultDialog: React.FC<FingerprintVaultDialogProps> = ({
     setCliMachineId(fp.cliMachineId ?? "");
   };
 
-  const handleQuickGenerate = async () => {
-    setBusyAction("generate");
+  const runAction = async (kind: "capture" | "generate" | "save", fn: () => Promise<void>) => {
+    if (actionBusyRef.current) return;
+    actionBusyRef.current = true;
+    setBusyAction(kind);
     try {
-      await onGenerate(t("aiWorkbench:fingerprintVault.defaultIsolatedName", { label, index: profiles.length + 1 }), platform);
+      await fn();
     } finally {
-      setBusyAction((cur) => (cur === "generate" ? null : cur));
+      actionBusyRef.current = false;
+      setBusyAction(null);
     }
   };
 
+  const handleQuickGenerate = async () => {
+    await runAction("generate", async () => {
+      await onGenerate(t("aiWorkbench:fingerprintVault.defaultIsolatedName", { label, index: profiles.length + 1 }), platform);
+    });
+  };
+
   const handleCaptureHost = async () => {
-    setBusyAction("capture");
-    try {
+    await runAction("capture", async () => {
       await onCaptureHost(platform, t("aiWorkbench:fingerprintVault.defaultHostName", { label }));
-    } finally {
-      setBusyAction((cur) => (cur === "capture" ? null : cur));
-    }
+    });
   };
 
   const handleSave = async () => {
     if (!name.trim()) return;
-    setBusyAction("save");
-    try {
+    await runAction("save", async () => {
       const saved = await onUpsert({
         id: editingId,
         name: name.trim(),
@@ -128,9 +152,7 @@ export const FingerprintVaultDialog: React.FC<FingerprintVaultDialogProps> = ({
         notes: notes.trim(),
       });
       if (saved) resetForm();
-    } finally {
-      setBusyAction((cur) => (cur === "save" ? null : cur));
-    }
+    });
   };
 
   const sourceLabel = (src?: string) => {
@@ -151,7 +173,7 @@ export const FingerprintVaultDialog: React.FC<FingerprintVaultDialogProps> = ({
           <MoteHaloButton
             size="sm"
             variant="secondary"
-            disabled={busyAction === "capture"}
+            disabled={busyAction !== null}
             icon={busyAction === "capture" ? <Loader2 size={12} className="animate-spin" /> : <Download size={12} />}
             onClick={() => void handleCaptureHost()}
           >
@@ -160,7 +182,7 @@ export const FingerprintVaultDialog: React.FC<FingerprintVaultDialogProps> = ({
           <MoteHaloButton
             size="sm"
             variant="secondary"
-            disabled={busyAction === "generate"}
+            disabled={busyAction !== null}
             icon={busyAction === "generate" ? <Loader2 size={12} className="animate-spin" /> : <Sparkles size={12} />}
             data-testid="fingerprint-generate-btn"
             onClick={() => void handleQuickGenerate()}
@@ -253,7 +275,7 @@ export const FingerprintVaultDialog: React.FC<FingerprintVaultDialogProps> = ({
                         variant="danger"
                         title={t("aiWorkbench:fingerprintVault.deleteTitle")}
                         aria-label={t("aiWorkbench:fingerprintVault.deleteAria", { name: fp.name })}
-                        onClick={() => void onDelete(fp.id)}
+                        onClick={() => setDeleteTarget(fp)}
                       >
                         <Trash2 size={12} />
                       </MoteHaloIconButton>
@@ -331,7 +353,7 @@ export const FingerprintVaultDialog: React.FC<FingerprintVaultDialogProps> = ({
             <MoteHaloButton
               size="sm"
               variant="primary"
-              disabled={busyAction === "save" || !name.trim()}
+              disabled={busyAction !== null || !name.trim()}
               onClick={() => void handleSave()}
             >
               {editingId ? t("aiWorkbench:fingerprintVault.saveChanges") : t("aiWorkbench:fingerprintVault.saveProfile")}
@@ -339,6 +361,24 @@ export const FingerprintVaultDialog: React.FC<FingerprintVaultDialogProps> = ({
           </div>
         </div>
       </div>
+      <MoteHaloConfirmDialog
+        open={deleteTarget !== null}
+        danger
+        busy={deleting}
+        title={t("aiWorkbench:fingerprintVault.deleteConfirmTitle")}
+        description={
+          deleteTarget
+            ? t("aiWorkbench:fingerprintVault.deleteConfirmDesc", {
+                name: deleteTarget.name,
+                count: fingerprintInstanceCounts?.[deleteTarget.id] ?? 0,
+                accountCount: fingerprintAccountCounts?.[deleteTarget.id] ?? 0,
+              })
+            : ""
+        }
+        confirmLabel={t("aiWorkbench:fingerprintVault.deleteConfirmBtn")}
+        onCancel={() => { if (!deleteBusyRef.current) setDeleteTarget(null); }}
+        onConfirm={() => void handleConfirmDelete()}
+      />
     </MoteHaloDialogFrame>
   );
 };

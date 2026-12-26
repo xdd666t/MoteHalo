@@ -3,10 +3,14 @@ package safety
 import (
 	"context"
 	"errors"
+	"os"
+	"path/filepath"
 	"testing"
 
 	"motehalo/backend/internal/ai/hostenv"
 	"motehalo/backend/internal/ai/spi"
+	"motehalo/backend/internal/ai/store"
+	"motehalo/backend/internal/core/foundation"
 )
 
 func TestSwitchProgressTimelineTransitionsAndFailure(t *testing.T) {
@@ -77,5 +81,108 @@ func TestSwitchProgressTimelineTransitionsAndFailure(t *testing.T) {
 	finalCustom := events[len(events)-1]
 	if finalCustom.Status != "completed" || len(finalCustom.Steps) != 4 || finalCustom.Steps[1].Key != "start_proxy" {
 		t.Fatalf("unexpected custom switch final event: %+v", finalCustom)
+	}
+}
+
+func TestListHistoryVerifiesDiskManifestAndPendingState(t *testing.T) {
+	dir := t.TempDir()
+	repo, err := store.NewRepository(nil, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer repo.Close()
+
+	env := &hostenv.Env{
+		AppPaths: foundation.AppPaths{DataDir: dir},
+		Home:     dir,
+		Isolated: true,
+	}
+	ss := NewSwitchSafety(repo, env)
+	ctx := context.Background()
+
+	// 1. 有效快照（磁盘存在 manifest.json）
+	validDir := filepath.Join(ss.SnapshotsDir(), "snap_valid")
+	if err := os.MkdirAll(validDir, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(validDir, "manifest.json"), []byte(`{"id":"snap_valid"}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	ss.RecordHistory(ctx, spi.SwitchHistoryEntry{
+		ID: "h_valid", Platform: "alpha", AccountID: "a1", AccountLabel: "Valid", Trigger: "manual", SnapshotID: "snap_valid", CreatedAt: 300,
+	})
+
+	// 2. 已删除/淘汰快照（manifest.json 不存在）
+	ss.RecordHistory(ctx, spi.SwitchHistoryEntry{
+		ID: "h_missing", Platform: "alpha", AccountID: "a2", AccountLabel: "Missing", Trigger: "manual", SnapshotID: "snap_missing", CreatedAt: 200,
+	})
+
+	// 3. 异步封存尚未落盘的快照（仍在 pending 表中）
+	ss.pendingMu.Lock()
+	ss.pending["snap_pending"] = make(chan struct{})
+	ss.pendingMu.Unlock()
+	ss.RecordHistory(ctx, spi.SwitchHistoryEntry{
+		ID: "h_pending", Platform: "alpha", AccountID: "a3", AccountLabel: "Pending", Trigger: "manual", SnapshotID: "snap_pending", CreatedAt: 100,
+	})
+
+	hist, err := ss.ListHistory(ctx, "alpha")
+	if err != nil || len(hist) != 3 {
+		t.Fatalf("ListHistory unexpected: len=%d err=%v", len(hist), err)
+	}
+	byID := make(map[string]spi.SwitchHistoryEntry, len(hist))
+	for _, h := range hist {
+		byID[h.ID] = h
+	}
+	if !byID["h_valid"].CanRollback {
+		t.Fatalf("expected valid snapshot canRollback=true, got %+v", byID["h_valid"])
+	}
+	if byID["h_missing"].CanRollback || byID["h_missing"].SnapshotID != "snap_missing" {
+		t.Fatalf("expected missing snapshot canRollback=false with preserved snapshotId, got %+v", byID["h_missing"])
+	}
+	if !byID["h_pending"].CanRollback {
+		t.Fatalf("expected pending snapshot canRollback=true, got %+v", byID["h_pending"])
+	}
+
+	// 删除 manifest.json 后应立刻降级为不可回滚
+	if err := os.Remove(filepath.Join(validDir, "manifest.json")); err != nil {
+		t.Fatal(err)
+	}
+	hist2, err := ss.ListHistory(ctx, "alpha")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, h := range hist2 {
+		if h.ID == "h_valid" && h.CanRollback {
+			t.Fatalf("expected removed manifest to flip canRollback=false")
+		}
+	}
+}
+
+func TestSnapshotPathTraversalBlockedBeforeBase(t *testing.T) {
+	dir := t.TempDir()
+	env := &hostenv.Env{
+		AppPaths: foundation.AppPaths{DataDir: dir},
+		Home:     dir,
+		Isolated: true,
+	}
+	ss := NewSwitchSafety(nil, env)
+	realDir := filepath.Join(ss.SnapshotsDir(), "sw_real_123")
+	if err := os.MkdirAll(realDir, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(realDir, "manifest.json"), []byte(`{"id":"sw_real_123"}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	if !ss.snapshotAvailable("sw_real_123") || !ss.snapshotAvailable("disk:sw_real_123") {
+		t.Fatalf("expected valid snapshot ID (and disk: prefix) to be available")
+	}
+	for _, bad := range []string{"../../evil/sw_real_123", "../sw_real_123", "a/b", `a\b`, "..", ".", "", "C:sw_real_123", "sw_real_123\x00"} {
+		if ss.snapshotAvailable(bad) {
+			t.Fatalf("expected traversal/invalid snapshot ID %q rejected by snapshotAvailable", bad)
+		}
+		if _, err := ss.RollbackSnapshot(context.Background(), bad); err == nil {
+			t.Fatalf("expected RollbackSnapshot to reject invalid snapshot ID %q", bad)
+		}
 	}
 }

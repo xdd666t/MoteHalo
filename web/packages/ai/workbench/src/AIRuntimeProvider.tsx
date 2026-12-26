@@ -1,5 +1,5 @@
-import React, { useEffect, useMemo, useState } from "react";
-import { useAppEnvironment, useRpcQuery } from "@motehalo/app-desktop-ipc";
+import React, { useEffect, useMemo, useRef, useState } from "react";
+import { useAppEnvironment, useRpcQuery, type BackendClient } from "@motehalo/app-desktop-ipc";
 import { showMoteHaloToast, useRetainedPresence } from "@motehalo/core-design-system";
 import { t, useAppLocale } from "@motehalo/core-i18n";
 import {
@@ -13,6 +13,7 @@ import {
   useAIStore,
   useOptionalAIStoreApi,
   type AIDialogRequest,
+  type AIStoreApi,
   type ClientStatus,
 } from "@motehalo/ai-sdk";
 import { AIProgressBannerHost } from "./AIProgressBannerHost";
@@ -269,9 +270,17 @@ const AIWorkbenchDialogsHostInner: React.FC<{
  */
 export const AIRuntimeProvider: React.FC<{ readonly children: React.ReactNode }> = ({ children }) => {
   const env = useAppEnvironment();
-  const store = useMemo(() => createAIStore(env.backend), [env.backend]);
+  const storeRef = useRef<{ readonly backend: BackendClient; readonly store: AIStoreApi } | null>(null);
+  if (!storeRef.current || storeRef.current.backend !== env.backend) {
+    storeRef.current = {
+      backend: env.backend,
+      store: createAIStore(env.backend, { deferEffects: true }),
+    };
+  }
+  const store = storeRef.current.store;
 
   useEffect(() => {
+    const deactivateStore = store.activate?.();
     hydrateAITraceState(store, env.traceManager);
     const unsubLocalTrace =
       typeof env.traceManager.subscribePrefix === "function"
@@ -312,7 +321,7 @@ export const AIRuntimeProvider: React.FC<{ readonly children: React.ReactNode }>
       unsubLocalTrace();
       unsubRemoteTrace();
       unsubExternalDrift();
-      store.dispose?.();
+      deactivateStore?.();
     };
   }, [env.backend, env.traceManager, store]);
 

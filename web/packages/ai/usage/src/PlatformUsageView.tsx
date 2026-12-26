@@ -225,6 +225,7 @@ export const PlatformUsageView: React.FC<PlatformUsageViewProps> = ({
                 <UsageOverviewTab
                   dashboard={dashboard}
                   loading={dashLoading}
+                  error={ctrl.dashError}
                   preset={preset}
                   accountEmail={accountKey}
                   modelFilter={modelFilter}
@@ -241,6 +242,7 @@ export const PlatformUsageView: React.FC<PlatformUsageViewProps> = ({
                   onToggleModelFilter={(mid) => setModelFilter((prev) => (prev === mid ? "" : mid))}
                   onTriggerRecoveryScan={() => void handleTriggerRecoveryScan()}
                   onCancelRecoveryScan={handleCancelRecoveryScan}
+                  onRetry={() => void ctrl.loadDashboard(false)}
                   onDrillDown={({ tab: nextTab, modelGroup }) => {
                     if (nextTab === "errors" && !capabilities.hasErrorEvents) return;
                     drillDownToModelGroup(nextTab, modelGroup);
@@ -254,6 +256,7 @@ export const PlatformUsageView: React.FC<PlatformUsageViewProps> = ({
                   page={eventsPage}
                   items={eventsItems}
                   loading={eventsLoading}
+                  error={ctrl.eventsError}
                   query={query}
                   accountEmail={accountKey}
                   model={eventModel}
@@ -267,6 +270,7 @@ export const PlatformUsageView: React.FC<PlatformUsageViewProps> = ({
                   onClearModelGroup={() => setEventModelGroup("")}
                   onChangeStatus={setEventStatus}
                   onLoadMore={() => void loadEvents({ errorsOnly: tab === "errors", offset: eventsItems.length, append: true })}
+                  onRetry={() => void loadEvents({ errorsOnly: tab === "errors", offset: 0, append: false })}
                   onResetFilters={() => { setQuery(""); resetEventFilters(); }}
                 />
               )}
@@ -290,6 +294,7 @@ export const PlatformUsageView: React.FC<PlatformUsageViewProps> = ({
                   buckets={dashboard?.bucketEstimates ?? []}
                   smartRefresh={capabilities.hasSmartRefresh ? (dashboard?.smartRefresh ?? null) : null}
                   pricing={pricing}
+                  pricingError={ctrl.pricingError}
                   refreshingPricing={refreshingPricing}
                   currency={currency}
                   fxRate={fxRate}
@@ -308,6 +313,7 @@ export const PlatformUsageView: React.FC<PlatformUsageViewProps> = ({
                   resettingCalibration={resettingCalibration}
                   onResetCalibration={() => void handleResetCalibration()}
                   onRefreshPricing={() => void handleRefreshPricing()}
+                  onRetryPricing={() => void ctrl.loadPricing()}
                   onChangePricingMode={(m) => void handleChangePricingMode(m)}
                   onOpenSettings={onOpenSettings}
                 />

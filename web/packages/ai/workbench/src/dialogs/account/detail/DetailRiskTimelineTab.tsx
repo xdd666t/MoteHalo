@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { Plus, ShieldCheck } from "lucide-react";
+import { AlertTriangle, Plus, RotateCcw, ShieldCheck } from "lucide-react";
 import { MoteHaloButton } from "@motehalo/core-design-system";
 import { t, useAppLocale } from "@motehalo/core-i18n";
 import type { AccountRiskEvent, AccountRiskEventKind, AccountRiskSummary } from "@motehalo/ai-sdk";
@@ -13,6 +13,9 @@ import { RiskTimelineNode } from "./RiskTimelineNode";
 
 export interface DetailRiskTimelineTabProps {
   readonly loading: boolean;
+  readonly isError?: boolean;
+  readonly errorMessage?: string;
+  readonly onRetry?: () => void;
   readonly summary?: AccountRiskSummary;
   readonly events: readonly AccountRiskEvent[];
   readonly nowMs: number;
@@ -37,6 +40,9 @@ const MANUAL_KIND_OPTIONS: ReadonlyArray<{ readonly value: AccountRiskEventKind;
 
 export const DetailRiskTimelineTab: React.FC<DetailRiskTimelineTabProps> = ({
   loading,
+  isError = false,
+  errorMessage,
+  onRetry,
   summary,
   events,
   nowMs,
@@ -207,7 +213,31 @@ export const DetailRiskTimelineTab: React.FC<DetailRiskTimelineTabProps> = ({
         </form>
       )}
 
-      {loading && events.length === 0 ? (
+      {isError && events.length === 0 ? (
+        <div
+          data-testid="risk-timeline-error"
+          className="flex flex-col items-center justify-center gap-2 rounded-[12px] py-12 text-center"
+          style={{
+            backgroundColor: "var(--motehalo-danger-soft)",
+            border: "1px solid var(--motehalo-danger)",
+          }}
+        >
+          <AlertTriangle size={24} style={{ color: "var(--motehalo-danger-text)" }} />
+          <div className="text-xs font-semibold" style={{ color: "var(--motehalo-danger-text)" }}>
+            {t("aiWorkbench:risk.loadErrorTitle")}
+          </div>
+          {errorMessage && (
+            <div className="max-w-[360px] text-[11px] leading-5" style={{ color: "var(--motehalo-text-secondary)" }}>
+              {errorMessage}
+            </div>
+          )}
+          {onRetry && (
+            <MoteHaloButton size="sm" variant="secondary" icon={<RotateCcw size={12} />} onClick={onRetry}>
+              {t("aiWorkbench:detail.retryBtn")}
+            </MoteHaloButton>
+          )}
+        </div>
+      ) : loading && events.length === 0 ? (
         <div
           className="flex flex-col gap-2.5 rounded-[11px] p-4"
           style={{ backgroundColor: "var(--motehalo-surface-subtle)" }}
@@ -234,6 +264,24 @@ export const DetailRiskTimelineTab: React.FC<DetailRiskTimelineTabProps> = ({
         </div>
       ) : (
         <div className="relative flex flex-col gap-3 pl-5" data-testid="risk-timeline-list">
+          {isError && (
+            <div
+              data-testid="risk-timeline-error-banner"
+              className="flex items-center justify-between gap-2 rounded-[9px] px-3 py-2 text-[11px]"
+              style={{
+                backgroundColor: "var(--motehalo-warning-soft)",
+                border: "1px solid var(--motehalo-warning)",
+                color: "var(--motehalo-warning-text)",
+              }}
+            >
+              <span className="truncate">{errorMessage || t("aiWorkbench:risk.loadErrorTitle")}</span>
+              {onRetry && (
+                <MoteHaloButton size="sm" variant="secondary" icon={<RotateCcw size={11} />} onClick={onRetry}>
+                  {t("aiWorkbench:detail.retryBtn")}
+                </MoteHaloButton>
+              )}
+            </div>
+          )}
           <span
             aria-hidden
             className="absolute top-2 bottom-2 left-[7px] w-[2px] rounded-full"

@@ -24,30 +24,37 @@ type SwitchProgressStep struct {
 	ElapsedMs int64  `json:"elapsedMs,omitempty"` // 本阶段耗时（毫秒）
 }
 
+// ProgressFailureItem 描述批量任务中的单条脱敏失败摘要（最多保留前若干条）。
+type ProgressFailureItem struct {
+	Label  string `json:"label"`
+	Reason string `json:"reason"`
+}
+
 // ProgressEvent 描述长耗时批量刷新、安全切号、导入与批量签到进度。
 type ProgressEvent struct {
-	TaskID       string               `json:"taskId"`
-	Kind         string               `json:"kind"` // refresh_all | batch_refresh | switch_account | import | import_refresh | batch_checkin
-	Platform     string               `json:"platform,omitempty"`
-	AccountID    string               `json:"accountId,omitempty"`
-	Trigger      string               `json:"trigger,omitempty"` // manual | auto | tray | floating | cli
-	Phase        string               `json:"phase,omitempty"`
-	Detail       string               `json:"detail,omitempty"`
-	CooldownMs   int64                `json:"cooldownMs,omitempty"`
-	Done         int                  `json:"done"`
-	Completed    int                  `json:"completed"`
-	Total        int                  `json:"total"`
-	Succeeded    int                  `json:"succeeded"`
-	Already      int                  `json:"already,omitempty"` // 批量签到：今日已签且未重复请求的账号数（不计入 Succeeded / Failed）
-	Failed       int                  `json:"failed"`
-	CurrentKey   string               `json:"currentKey,omitempty"`
-	CurrentLabel string               `json:"currentLabel,omitempty"`
-	ActiveTrack  string               `json:"activeTrack,omitempty"`
-	Label        string               `json:"label,omitempty"`
-	Message      string               `json:"message,omitempty"`
-	Status       string               `json:"status"` // running | completed | failed
-	Tracks       []ProgressTrack      `json:"tracks,omitempty"`
-	Steps        []SwitchProgressStep `json:"steps,omitempty"`
+	TaskID       string                `json:"taskId"`
+	Kind         string                `json:"kind"` // refresh_all | batch_refresh | switch_account | import | import_refresh | batch_checkin
+	Platform     string                `json:"platform,omitempty"`
+	AccountID    string                `json:"accountId,omitempty"`
+	Trigger      string                `json:"trigger,omitempty"` // manual | auto | tray | floating | cli
+	Phase        string                `json:"phase,omitempty"`
+	Detail       string                `json:"detail,omitempty"`
+	CooldownMs   int64                 `json:"cooldownMs,omitempty"`
+	Done         int                   `json:"done"`
+	Completed    int                   `json:"completed"`
+	Total        int                   `json:"total"`
+	Succeeded    int                   `json:"succeeded"`
+	Already      int                   `json:"already,omitempty"` // 批量签到：今日已签且未重复请求的账号数（不计入 Succeeded / Failed）
+	Failed       int                   `json:"failed"`
+	CurrentKey   string                `json:"currentKey,omitempty"`
+	CurrentLabel string                `json:"currentLabel,omitempty"`
+	ActiveTrack  string                `json:"activeTrack,omitempty"`
+	Label        string                `json:"label,omitempty"`
+	Message      string                `json:"message,omitempty"`
+	Status       string                `json:"status"` // running | completed | failed
+	Tracks       []ProgressTrack       `json:"tracks,omitempty"`
+	Steps        []SwitchProgressStep  `json:"steps,omitempty"`
+	Failures     []ProgressFailureItem `json:"failures,omitempty"`
 }
 
 // ExternalDriftEvent 描述后台对账检测到本机客户端凭据被外部进程改写/回弹的实时告警事件。

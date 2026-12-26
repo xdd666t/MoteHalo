@@ -78,6 +78,8 @@ export interface AccountProjection {
   readonly partitionLabel?: string;
   readonly health: AccountHealth;
   readonly score: number;
+  readonly secondaryScore?: number;
+  readonly priority?: number;
   readonly remainingPct?: number;
   readonly primaryMetric: string;
   readonly secondaryMetric?: string;
@@ -409,6 +411,11 @@ export interface SwitchSessionState {
   readonly customRetry?: () => Promise<void> | void;
 }
 
+export interface ProgressFailureItem {
+  readonly label: string;
+  readonly reason: string;
+}
+
 export interface ProgressEvent {
   readonly taskId: string;
   readonly kind: string;
@@ -432,6 +439,7 @@ export interface ProgressEvent {
   readonly status: "running" | "completed" | "failed" | "cancelled";
   readonly tracks?: readonly ProgressTrack[];
   readonly steps?: readonly SwitchProgressStep[];
+  readonly failures?: readonly ProgressFailureItem[];
 }
 
 export interface CompactQuotaChip {

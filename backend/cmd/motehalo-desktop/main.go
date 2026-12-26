@@ -179,7 +179,7 @@ func handleDesktopAppReady(
 	})
 	trayCallbacks := desktophost.TrayCallbacks{
 		OnShowWindow:    func() { _ = graph.ReattachWebWindow() },
-		OnFeatureAction: func(actionID string) { _ = graph.HandleTrayAction(context.Background(), actionID) },
+		OnFeatureAction: func(actionID string) { graph.DispatchTrayAction(context.Background(), actionID) },
 		OnCheckUpdate: func() {
 			_ = graph.ReattachWebWindow()
 			_, _ = graph.UpdaterRuntime.CheckAndPrepareUpdate(context.Background(), true)
@@ -248,6 +248,22 @@ func buildRuntimeGraph(
 		UsageWindowHost:       hosts.usage,
 		OAuthWebViewHost:      hosts.oauth,
 		DesktopUpdateProvider: desktopUpdateProvider,
+		OnDesktopNotify: func(title, body string, isError bool) {
+			if !mygo.NotificationsSupported() {
+				return
+			}
+			n := mygo.NewNotification(mygo.NotificationOptions{
+				ID:     "motehalo_tray_action",
+				Title:  title,
+				Body:   body,
+				Silent: !isError,
+			})
+			if nErr := n.Show(); nErr != nil {
+				if g := graphRef.Load(); g != nil && g.Logger != nil {
+					g.Logger.Warn("tray", "desktop notification failed: %v", nErr)
+				}
+			}
+		},
 		OnTrayUpdated: func(contrib contract.TrayContribution) {
 			if tc := trayCtrl.Load(); tc != nil {
 				tc.ScheduleUpdate(contrib)

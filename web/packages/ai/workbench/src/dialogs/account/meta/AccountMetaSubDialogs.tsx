@@ -9,7 +9,6 @@ import {
   type AccountTag,
   type DeviceFingerprintProfile,
   type PlatformSnapshot,
-  type ProxyBindingConfig,
   type ProxyProfileView,
   type PublicAccountEnvelope,
 } from "@motehalo/ai-sdk";
@@ -19,8 +18,7 @@ import {
   GroupTagManagerDialog,
   ProxyPoolDialog,
 } from "../../../lazyDialogs";
-import type { FingerprintProfileInput } from "../../infra/FingerprintVaultDialog";
-import type { ProxyProfileInput } from "../../infra/ProxyPoolDialog";
+import { computeInfraBindingCounts, useInfraVaultHandlers } from "../../infra/useInfraVaultHandlers";
 
 // @ephemeral-state: 弹窗内临时打开的二级管理浮层，仅在当前编辑会话内有效
 type NestedMetaDialogKind = "groups" | "tags" | "proxies" | "fingerprints" | null;
@@ -92,6 +90,19 @@ export const AccountMetaWithSubDialogs: React.FC<AccountMetaWithSubDialogsProps>
     if (effectivePlatform) await loadPlatform(effectivePlatform);
     onRefreshFingerprints?.();
   };
+
+  const {
+    proxyInstanceCounts,
+    proxyAccountCounts,
+    fingerprintInstanceCounts,
+    fingerprintAccountCounts,
+  } = computeInfraBindingCounts(snapshot);
+  const { proxyHandlers, fingerprintHandlers } = useInfraVaultHandlers({
+    env,
+    onReloadProxies: refreshProxiesAndPlatform,
+    onReloadFingerprints: refreshFingerprintsAndPlatform,
+    onReloadPlatformDefault: refreshProxiesAndPlatform,
+  });
 
   return (
     <>
@@ -265,35 +276,10 @@ export const AccountMetaWithSubDialogs: React.FC<AccountMetaWithSubDialogsProps>
             platform={effectivePlatform}
             proxyProfiles={effectiveProxies}
             platformDefaultProxy={snapshot?.platformProxy}
+            proxyInstanceCounts={proxyInstanceCounts}
+            proxyAccountCounts={proxyAccountCounts}
             onClose={() => setNestedKind(null)}
-            onUpsertProxy={async (input: ProxyProfileInput) => {
-              const res = await env.backend.call("ai.upsertProxyProfile", input);
-              await refreshProxiesAndPlatform();
-              return res;
-            }}
-            onDeleteProxy={async (id) => {
-              await env.backend.call("ai.deleteProxyProfile", { id });
-              await refreshProxiesAndPlatform();
-              return true;
-            }}
-            onProbeProxy={async (id) => {
-              const res = await env.backend.call("ai.probeProxyProfile", { id });
-              await refreshProxiesAndPlatform();
-              return res;
-            }}
-            onCancelProbeAll={() => {
-              void env.backend.call("ai.cancelTask", { taskId: "probe_all_proxies" }).catch(() => {});
-            }}
-            onProbeAllProxies={async () => {
-              const res = await env.backend.call("ai.probeAllProxies", {});
-              await refreshProxiesAndPlatform();
-              return res;
-            }}
-            onSetPlatformDefaultProxy={async (plat, proxy: ProxyBindingConfig) => {
-              await env.backend.call("ai.setPlatformProxy", { platform: plat, binding: proxy });
-              await refreshProxiesAndPlatform();
-              return true;
-            }}
+            {...proxyHandlers}
           />
         )}
 
@@ -302,27 +288,10 @@ export const AccountMetaWithSubDialogs: React.FC<AccountMetaWithSubDialogsProps>
             open={nestedPresence.open}
             platform={effectivePlatform}
             profiles={effectiveFingerprints}
+            fingerprintInstanceCounts={fingerprintInstanceCounts}
+            fingerprintAccountCounts={fingerprintAccountCounts}
             onClose={() => setNestedKind(null)}
-            onGenerate={async (name, platformHint) => {
-              const res = await env.backend.call("ai.generateFingerprint", { name, platformHint });
-              await refreshFingerprintsAndPlatform();
-              return res;
-            }}
-            onCaptureHost={async (plat, name) => {
-              const res = await env.backend.call("ai.captureHostFingerprint", { platform: plat, name });
-              await refreshFingerprintsAndPlatform();
-              return res;
-            }}
-            onUpsert={async (input: FingerprintProfileInput) => {
-              const res = await env.backend.call("ai.upsertFingerprint", input);
-              await refreshFingerprintsAndPlatform();
-              return res;
-            }}
-            onDelete={async (id) => {
-              await env.backend.call("ai.deleteFingerprint", { id });
-              await refreshFingerprintsAndPlatform();
-              return true;
-            }}
+            {...fingerprintHandlers}
             onCopyText={(t, lbl) => copyText(t, lbl)}
           />
         )}

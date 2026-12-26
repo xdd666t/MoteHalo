@@ -33,7 +33,13 @@ type HostsSnapshot struct {
 	Profiles      []HostsProfile `json:"profiles"`
 }
 
+var systemHostsPathFunc = defaultSystemHostsPath
+
 func SystemHostsPath() string {
+	return systemHostsPathFunc()
+}
+
+func defaultSystemHostsPath() string {
 	if runtime.GOOS == "windows" {
 		sysRoot := os.Getenv("SystemRoot")
 		if sysRoot == "" {
@@ -59,7 +65,9 @@ func (r *Runtime) ApplyHostsContent(ctx context.Context, content string) (string
 	backupDir := filepath.Join(r.paths.BackupsDir, "hosts")
 	if existing, err := os.ReadFile(hostsPath); err == nil {
 		bakPath := filepath.Join(backupDir, fmt.Sprintf("hosts-%s.bak", time.Now().Format("20060102-150405")))
-		_ = persistence.AtomicWriteFile(bakPath, existing, 0o600)
+		if bErr := persistence.AtomicWriteFile(bakPath, existing, 0o600); bErr != nil {
+			return "", fmt.Errorf("%s: %w", i18n.T("systools.hostsBackupFailed"), bErr)
+		}
 	}
 
 	if err := os.WriteFile(hostsPath, []byte(content), 0o644); err == nil {

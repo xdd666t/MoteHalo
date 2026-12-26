@@ -4,10 +4,12 @@ import { t } from "@motehalo/core-i18n";
 import {
   filterAccountProjections,
   hasActiveAccountFilter,
+  resolveEffectiveProjection,
   type AccountTabFilterState,
 } from "./filters";
 import { maskIdentity } from "./formatters";
 import type {
+  AccountProjection,
   GlobalAISettings,
   OverviewPlatformCard,
   PlatformDescriptor,
@@ -149,6 +151,7 @@ export interface PlatformQuickViewOptions {
   readonly tabFilter?: AccountTabFilterState;
   readonly currentFirst?: boolean;
   readonly privacyMode: boolean;
+  readonly nowMs?: number;
 }
 
 export interface PlatformQuickViewModel {
@@ -162,6 +165,26 @@ export interface PlatformQuickViewModel {
   readonly accountRows: readonly QuickSwitcherAccountRow[];
 }
 
+function genericTierRank(tierKey: string, planLabel: string): number {
+  const raw = `${tierKey} ${planLabel}`.toLowerCase().trim();
+  if (raw.includes("ultra") || raw.includes("max") || raw.includes("enterprise") || raw.includes("flagship")) return 5;
+  if (raw.includes("team") || raw.includes("business") || raw.includes("pro_plus") || raw.includes("pro+")) return 4;
+  if (raw.includes("pro") || raw.includes("plus")) return 3;
+  if (raw.includes("api")) return 2;
+  if (raw.includes("free")) return 1;
+  return 0;
+}
+
+function compareRecommendationCandidates(a: AccountProjection, b: AccountProjection): number {
+  if (a.score !== b.score) return b.score - a.score;
+  const secA = a.secondaryScore ?? 0;
+  const secB = b.secondaryScore ?? 0;
+  if (secA !== secB) return secB - secA;
+  const tierDiff = genericTierRank(b.tierKey, b.planLabel) - genericTierRank(a.tierKey, a.planLabel);
+  if (tierDiff !== 0) return tierDiff;
+  return (a.priority ?? 0) - (b.priority ?? 0);
+}
+
 function resolveEmptyHint(filterScoped: boolean, totalCount: number): string {
   if (filterScoped) return t("aiSdk:quickView.emptyFilterScoped");
   if (totalCount <= 1) return t("aiSdk:quickView.emptyFewAccounts");
@@ -172,24 +195,27 @@ export function resolvePlatformQuickView(
   card: OverviewPlatformCard,
   opts: PlatformQuickViewOptions,
 ): PlatformQuickViewModel {
-  const { tabFilter, currentFirst = false, privacyMode } = opts;
+  const { tabFilter, currentFirst = true, privacyMode } = opts;
+  const nowMs = opts.nowMs ?? Date.now();
   const filterScoped = Boolean(tabFilter && hasActiveAccountFilter(tabFilter));
   const scoped = tabFilter
     ? filterAccountProjections(card.accounts, tabFilter, {
         activeAccountId: card.activeAccountId,
         currentFirst,
+        nowMs,
       })
-    : [...card.accounts];
+    : card.accounts.map((a) => resolveEffectiveProjection(a, nowMs));
 
   const activeId = card.activeAccountId ?? "";
-  const activeProj = card.accounts.find((a) => a.id === activeId);
+  const activeRaw = card.accounts.find((a) => a.id === activeId) ?? card.summary.activeAccount;
+  const activeProj = activeRaw ? resolveEffectiveProjection(activeRaw, nowMs) : undefined;
   const activeScore = activeProj?.score ?? -1;
 
-  // 在筛选范围内挑选最优推荐备号（优先高于当前号得分、允许自动切号且健康的账号）
-  const isEligibleCandidate = (a: (typeof card.accounts)[number]) =>
-    a.id !== activeId && a.canSwitch && a.eligibleForAuto !== false && a.health !== "abnormal";
+  // 在筛选范围内挑选最优推荐备号（与后端 tray.pickRecommendedProjection 严格同口径）
+  const isEligibleCandidate = (a: AccountProjection) =>
+    a.id !== activeId && a.canSwitch && Boolean(a.eligibleForAuto) && a.health !== "abnormal";
   const candidates = scoped.filter(isEligibleCandidate);
-  const sortedCandidates = [...candidates].sort((a, b) => b.score - a.score);
+  const sortedCandidates = [...candidates].sort(compareRecommendationCandidates);
   const best = sortedCandidates[0];
   let recommended: UnifiedRecommendedAccount | null = null;
   if (best && (best.score > activeScore || !activeProj || activeProj.health === "abnormal")) {
@@ -199,18 +225,16 @@ export function resolvePlatformQuickView(
       tier: best.planLabel,
       reason: best.recommendReason || best.primaryMetric || t("aiSdk:quickView.defaultReason"),
     };
-  } else if (
-    !filterScoped &&
-    card.summary.recommended &&
-    isEligibleCandidate(card.summary.recommended)
-  ) {
-    const rec = card.summary.recommended;
-    recommended = {
-      id: rec.id,
-      label: maskIdentity(rec.title, privacyMode),
-      tier: rec.planLabel,
-      reason: rec.recommendReason || rec.primaryMetric || t("aiSdk:quickView.defaultReason"),
-    };
+  } else if (!filterScoped && card.summary.recommended) {
+    const rec = resolveEffectiveProjection(card.summary.recommended, nowMs);
+    if (isEligibleCandidate(rec) && (rec.score > activeScore || !activeProj || activeProj.health === "abnormal")) {
+      recommended = {
+        id: rec.id,
+        label: maskIdentity(rec.title, privacyMode),
+        tier: rec.planLabel,
+        reason: rec.recommendReason || rec.primaryMetric || t("aiSdk:quickView.defaultReason"),
+      };
+    }
   }
 
   const accountRows: QuickSwitcherAccountRow[] = scoped.map((a) => ({

@@ -14,6 +14,7 @@
   "deleteUserEnvFailed": "删除用户环境变量 %s 失败",
   "hostsWrittenDirect": "已直接写入系统 Hosts（已自动留存备份）",
   "hostsWriteFailed": "写入系统 Hosts 失败",
+  "hostsBackupFailed": "备份现有系统 Hosts 失败，已中止写入以防无法回滚",
   "hostsNeedRoot": "写入 %s 需要 root 权限，请使用 sudo 授权",
   "hostsUACFailed": "UAC 提权写入 Hosts 未完成或被用户取消 (%s)",
   "hostsWrittenUAC": "已通过按需 UAC 提权写入系统 Hosts（已留存备份）",

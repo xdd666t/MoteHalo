@@ -1,7 +1,7 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { RotateCcw, Trash2 } from "lucide-react";
 import { useAppEnvironment, useRpcQuery } from "@motehalo/app-desktop-ipc";
-import { MoteHaloBadge, MoteHaloButton, MoteHaloDialogFrame, MoteHaloIconButton, showMoteHaloToast } from "@motehalo/core-design-system";
+import { MoteHaloBadge, MoteHaloButton, MoteHaloDialogFrame, MoteHaloIconButton, showMoteHaloToast, useMoteHaloEscapeLayer } from "@motehalo/core-design-system";
 import { t, useAppLocale } from "@motehalo/core-i18n";
 import {
   AITraceKeys,
@@ -43,7 +43,14 @@ export const RecycleBinDialog: React.FC<RecycleBinDialogProps> = ({
     setFilterState(next);
     env.traceManager?.set(AITraceKeys.aiRecycleBinPlatform, next);
   };
+  // @ephemeral-state: 弹窗内一次性确认与操作防连点状态，关闭或切换筛选即重置
   const [confirmEmpty, setConfirmEmpty] = useState(false);
+  // @ephemeral-state: 单条永删行内二次确认，关闭或切换筛选即重置
+  const [confirmPurgeId, setConfirmPurgeId] = useState<string | null>(null);
+  // @ephemeral-state: 当前正在执行中的恢复/永删/清空操作锁，防并发连点
+  const [busyAction, setBusyAction] = useState<string | null>(null);
+  const busyRef = useRef(false);
+  const isBusy = busyAction !== null;
 
   const recycleQuery = useRpcQuery(
     "ai.listRecycled",
@@ -52,6 +59,8 @@ export const RecycleBinDialog: React.FC<RecycleBinDialogProps> = ({
   );
   const entries = Array.isArray(recycleQuery.data) ? recycleQuery.data : [];
   const loading = recycleQuery.isFetching;
+  const loadError = recycleQuery.isError;
+  const loadErrMsg = recycleQuery.error instanceof Error ? recycleQuery.error.message : t("aiWorkbench:recycle.loadFailed");
 
   const reload = async () => {
     await recycleQuery.refetch();
@@ -60,7 +69,67 @@ export const RecycleBinDialog: React.FC<RecycleBinDialogProps> = ({
   useEffect(() => {
     if (!open) return;
     setConfirmEmpty(false);
+    setConfirmPurgeId(null);
   }, [open, filter]);
+
+  useMoteHaloEscapeLayer(open && (confirmPurgeId !== null || confirmEmpty), () => {
+    setConfirmPurgeId(null);
+    setConfirmEmpty(false);
+  });
+
+  const handleEmpty = async () => {
+    if (busyRef.current) return;
+    busyRef.current = true;
+    setBusyAction("empty");
+    try {
+      await env.backend.call("ai.emptyRecycleBin", {
+        platform: filter === "all" ? undefined : filter,
+      });
+      setConfirmEmpty(false);
+      setConfirmPurgeId(null);
+      await Promise.all([reload(), loadOverview()]);
+      showMoteHaloToast(t("aiWorkbench:recycle.emptiedToast"));
+    } catch (err) {
+      showMoteHaloToast(err instanceof Error ? err.message : t("aiWorkbench:recycle.emptyFailedToast"), { tone: "error" });
+    } finally {
+      busyRef.current = false;
+      setBusyAction(null);
+    }
+  };
+
+  const handleRestore = async (recycleId: string, platform: string) => {
+    if (busyRef.current) return;
+    busyRef.current = true;
+    setBusyAction(`restore:${recycleId}`);
+    try {
+      await env.backend.call("ai.restoreRecycled", { recycleId });
+      setConfirmPurgeId(null);
+      await Promise.all([reload(), loadOverview(), loadPlatform(platform)]);
+      showMoteHaloToast(t("aiWorkbench:recycle.restoredToast"));
+    } catch (err) {
+      showMoteHaloToast(err instanceof Error ? err.message : t("aiWorkbench:recycle.restoreFailedToast"), { tone: "error" });
+    } finally {
+      busyRef.current = false;
+      setBusyAction(null);
+    }
+  };
+
+  const handlePurge = async (recycleId: string) => {
+    if (busyRef.current) return;
+    busyRef.current = true;
+    setBusyAction(`purge:${recycleId}`);
+    try {
+      await env.backend.call("ai.purgeRecycled", { recycleIds: [recycleId] });
+      setConfirmPurgeId(null);
+      await Promise.all([reload(), loadOverview()]);
+      showMoteHaloToast(t("aiWorkbench:recycle.purgedToast"));
+    } catch (err) {
+      showMoteHaloToast(err instanceof Error ? err.message : t("aiWorkbench:recycle.purgeFailedToast"), { tone: "error" });
+    } finally {
+      busyRef.current = false;
+      setBusyAction(null);
+    }
+  };
 
   return (
     <MoteHaloDialogFrame
@@ -70,25 +139,19 @@ export const RecycleBinDialog: React.FC<RecycleBinDialogProps> = ({
       maxWidth="min(540px, 94vw)"
       fixedHeight="430px"
       footer={
-        entries.length > 0 ? (
+        entries.length > 0 && !loadError ? (
           <div className="flex w-full items-center justify-end gap-2">
             {confirmEmpty ? (
-              <MoteHaloButton
-                size="sm"
-                variant="danger"
-                onClick={async () => {
-                  await env.backend.call("ai.emptyRecycleBin", {
-                    platform: filter === "all" ? undefined : filter,
-                  });
-                  setConfirmEmpty(false);
-                  await Promise.all([reload(), loadOverview()]);
-                  showMoteHaloToast(t("aiWorkbench:recycle.emptiedToast"));
-                }}
-              >
-                {t("aiWorkbench:recycle.confirmEmptyBtn", { count: entries.length })}
-              </MoteHaloButton>
+              <>
+                <MoteHaloButton size="sm" variant="ghost" disabled={isBusy} onClick={() => setConfirmEmpty(false)}>
+                  {t("aiWorkbench:recycle.cancel")}
+                </MoteHaloButton>
+                <MoteHaloButton size="sm" variant="danger" disabled={isBusy} onClick={() => void handleEmpty()}>
+                  {t("aiWorkbench:recycle.confirmEmptyBtn", { count: entries.length })}
+                </MoteHaloButton>
+              </>
             ) : (
-              <MoteHaloButton size="sm" variant="ghost" onClick={() => setConfirmEmpty(true)}>
+              <MoteHaloButton size="sm" variant="ghost" disabled={isBusy} onClick={() => setConfirmEmpty(true)}>
                 {t("aiWorkbench:recycle.emptyBtn")}
               </MoteHaloButton>
             )}
@@ -114,9 +177,24 @@ export const RecycleBinDialog: React.FC<RecycleBinDialogProps> = ({
           ))}
         </div>
 
-        {loading ? (
+        {loading && entries.length === 0 ? (
           <div className="flex flex-1 items-center justify-center py-8 text-xs" style={{ color: "var(--motehalo-text-tertiary)" }}>
             {t("aiWorkbench:recycle.loading")}
+          </div>
+        ) : loadError ? (
+          <div
+            data-testid="recycle-bin-error"
+            className="flex flex-1 flex-col items-center justify-center gap-2.5 rounded-[11px] px-4 py-8 text-center text-xs"
+            style={{
+              backgroundColor: "var(--motehalo-danger-soft)",
+              border: "1px solid var(--motehalo-danger)",
+              color: "var(--motehalo-danger-text)",
+            }}
+          >
+            <span>{loadErrMsg}</span>
+            <MoteHaloButton size="sm" variant="secondary" disabled={loading} onClick={() => void reload()}>
+              {t("aiWorkbench:recycle.retry")}
+            </MoteHaloButton>
           </div>
         ) : entries.length === 0 ? (
           <div
@@ -136,6 +214,7 @@ export const RecycleBinDialog: React.FC<RecycleBinDialogProps> = ({
               const plugin = getAIPlatformPlugin(item.platform);
               const softBg = plugin?.brandSoftBg ?? "var(--motehalo-accent-soft)";
               const accent = plugin?.brandColorLight ?? "var(--motehalo-accent)";
+              const confirmingPurge = confirmPurgeId === item.recycleId;
               return (
                 <div
                   key={item.recycleId}
@@ -163,31 +242,52 @@ export const RecycleBinDialog: React.FC<RecycleBinDialogProps> = ({
                     </div>
                   </div>
                   <div className="flex shrink-0 items-center gap-1">
-                    <MoteHaloButton
-                      size="sm"
-                      variant="secondary"
-                      icon={<RotateCcw size={11} />}
-                      onClick={async () => {
-                        await env.backend.call("ai.restoreRecycled", { recycleId: item.recycleId });
-                        await Promise.all([reload(), loadOverview(), loadPlatform(item.platform)]);
-                        showMoteHaloToast(t("aiWorkbench:recycle.restoredToast"));
-                      }}
-                    >
-                      {t("aiWorkbench:recycle.restoreBtn")}
-                    </MoteHaloButton>
-                    <MoteHaloIconButton
-                      size="sm"
-                      variant="danger"
-                      title={t("aiWorkbench:recycle.purgeTitle")}
-                      aria-label={t("aiWorkbench:recycle.purgeTitle")}
-                      onClick={async () => {
-                        await env.backend.call("ai.purgeRecycled", { recycleIds: [item.recycleId] });
-                        await Promise.all([reload(), loadOverview()]);
-                        showMoteHaloToast(t("aiWorkbench:recycle.purgedToast"));
-                      }}
-                    >
-                      <Trash2 size={12} />
-                    </MoteHaloIconButton>
+                    {confirmingPurge ? (
+                      <>
+                        <MoteHaloButton
+                          size="sm"
+                          variant="danger"
+                          data-testid={`recycle-confirm-purge-${item.accountId}`}
+                          disabled={isBusy}
+                          onClick={() => void handlePurge(item.recycleId)}
+                        >
+                          {t("aiWorkbench:recycle.confirmPurgeBtn")}
+                        </MoteHaloButton>
+                        <MoteHaloButton
+                          size="sm"
+                          variant="ghost"
+                          disabled={isBusy}
+                          onClick={() => setConfirmPurgeId(null)}
+                        >
+                          {t("aiWorkbench:recycle.cancel")}
+                        </MoteHaloButton>
+                      </>
+                    ) : (
+                      <>
+                        <MoteHaloButton
+                          size="sm"
+                          variant="secondary"
+                          disabled={isBusy}
+                          icon={<RotateCcw size={11} />}
+                          onClick={() => void handleRestore(item.recycleId, item.platform)}
+                        >
+                          {t("aiWorkbench:recycle.restoreBtn")}
+                        </MoteHaloButton>
+                        <MoteHaloIconButton
+                          size="sm"
+                          variant="danger"
+                          disabled={isBusy}
+                          title={t("aiWorkbench:recycle.purgeTitle")}
+                          aria-label={t("aiWorkbench:recycle.purgeTitle")}
+                          onClick={() => {
+                            setConfirmEmpty(false);
+                            setConfirmPurgeId(item.recycleId);
+                          }}
+                        >
+                          <Trash2 size={12} />
+                        </MoteHaloIconButton>
+                      </>
+                    )}
                   </div>
                 </div>
               );

@@ -5,6 +5,8 @@ import { t, useAppLocale } from "@motehalo/core-i18n";
 import {
   PlatformBrandIcon,
   getAIPlatformPlugin,
+  maskEmailsInText,
+  maskIdentity,
   type AIPlatformClientPlugin,
   type ClientStatus,
   type ImportPreviewResult,
@@ -21,12 +23,13 @@ export interface ImportWizardFileTabProps {
   readonly parsing: boolean;
   readonly committing: boolean;
   readonly chosenCount: number;
+  readonly privacyMode?: boolean;
   readonly onChangePassphrase: (v: string) => void;
   readonly onTogglePlatform: (pid: string, checked: boolean) => void;
   readonly onChangeImportGroups: (v: boolean) => void;
   readonly onChangeRefreshAfter: (v: boolean) => void;
   readonly onPickFiles: (fallbackClick: () => void) => void;
-  readonly onBrowserFile: (file: File | undefined) => void;
+  readonly onBrowserFiles: (files: readonly File[]) => void;
   readonly onDecryptPreview: () => void;
   readonly onCommit: () => void;
 }
@@ -42,12 +45,13 @@ export const ImportWizardFileTab: React.FC<ImportWizardFileTabProps> = ({
   parsing,
   committing,
   chosenCount,
+  privacyMode = false,
   onChangePassphrase,
   onTogglePlatform,
   onChangeImportGroups,
   onChangeRefreshAfter,
   onPickFiles,
-  onBrowserFile,
+  onBrowserFiles,
   onDecryptPreview,
   onCommit,
 }) => {
@@ -67,7 +71,8 @@ export const ImportWizardFileTab: React.FC<ImportWizardFileTabProps> = ({
         onDrop={(e) => {
           e.preventDefault();
           setDragActive(false);
-          onBrowserFile(e.dataTransfer.files[0]);
+          const dropped = Array.from(e.dataTransfer.files ?? []);
+          if (dropped.length > 0) onBrowserFiles(dropped);
         }}
         className={`flex flex-col items-center justify-center gap-2 rounded-[12px] px-4 text-center transition-all duration-200 ${
           preview ? "py-4" : "py-9"
@@ -98,12 +103,13 @@ export const ImportWizardFileTab: React.FC<ImportWizardFileTabProps> = ({
             ref={fileInputRef}
             data-testid="import-file-input"
             type="file"
+            multiple
             accept=".zip,.json,.txt,.motehalo"
             className="hidden"
             onChange={(e) => {
-              const f = e.target.files?.[0];
+              const selected = Array.from(e.target.files ?? []);
               e.target.value = "";
-              onBrowserFile(f);
+              if (selected.length > 0) onBrowserFiles(selected);
             }}
           />
         </div>
@@ -169,7 +175,11 @@ export const ImportWizardFileTab: React.FC<ImportWizardFileTabProps> = ({
               return (
                 <label
                   key={p.platform}
-                  title={p.samples && p.samples.length > 0 ? p.samples.join(", ") : undefined}
+                  title={
+                    p.samples && p.samples.length > 0
+                      ? p.samples.map((s) => maskIdentity(s, privacyMode)).join(", ")
+                      : undefined
+                  }
                   className="flex cursor-pointer flex-col gap-1 rounded-[10px] p-2.5 text-xs"
                   style={{
                     backgroundColor: "var(--motehalo-surface)",
@@ -205,8 +215,11 @@ export const ImportWizardFileTab: React.FC<ImportWizardFileTabProps> = ({
           )}
 
           {preview.warnings && preview.warnings.length > 0 && (
-            <div className="rounded-[8px] px-2.5 py-1.5 text-[11px]" style={{ backgroundColor: "var(--motehalo-warning-soft)", color: "var(--motehalo-warning)" }}>
-              {preview.warnings.join(t("aiWorkbench:common.semiSep"))}
+            <div
+              className="rounded-[8px] px-2.5 py-1.5 text-[11px]"
+              style={{ backgroundColor: "var(--motehalo-warning-soft)", color: "var(--motehalo-warning-text)" }}
+            >
+              {maskEmailsInText(preview.warnings.join(t("aiWorkbench:common.semiSep")), privacyMode)}
             </div>
           )}
 
@@ -236,7 +249,7 @@ export const ImportWizardFileTab: React.FC<ImportWizardFileTabProps> = ({
             <MoteHaloButton
               variant="primary"
               data-testid="import-commit-btn"
-              disabled={committing || chosenCount === 0}
+              disabled={committing || chosenCount === 0 || !preview.previewId}
               icon={committing ? <Loader2 size={13} className="animate-spin" /> : <CheckCircle2 size={13} />}
               onClick={onCommit}
             >
@@ -246,7 +259,7 @@ export const ImportWizardFileTab: React.FC<ImportWizardFileTabProps> = ({
         </div>
       )}
 
-      <MoteHaloInlineFeedback message={previewError} tone="danger" testId="import-preview-error" />
+      <MoteHaloInlineFeedback message={maskEmailsInText(previewError, privacyMode)} tone="danger" testId="import-preview-error" />
     </div>
   );
 };

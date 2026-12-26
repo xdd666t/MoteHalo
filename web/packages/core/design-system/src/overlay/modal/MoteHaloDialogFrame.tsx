@@ -198,7 +198,7 @@ export const MoteHaloConfirmDialog: React.FC<MoteHaloConfirmDialogProps> = ({
         </>
       }
     >
-      <p className="text-[13px] leading-6" style={{ color: "var(--motehalo-text-secondary)" }}>
+      <p className="break-words text-[13px] leading-6 [overflow-wrap:anywhere]" style={{ color: "var(--motehalo-text-secondary)" }}>
         {retainedDesc}
       </p>
     </MoteHaloDialogFrame>

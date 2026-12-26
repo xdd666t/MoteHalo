@@ -18,12 +18,14 @@ import {
   type SmartRefreshStatus,
 } from "@motehalo/ai-sdk";
 import { UsageModelPricingCard } from "../sections/UsageModelPricingCard";
+import { UsageErrorNotice } from "../components/UsageErrorNotice";
 import { BucketCreditsInlineBar, UsageCreditsLedgerCard } from "../sections/UsageCreditsLedgerCard";
 
 export interface UsageQuotaPricingTabProps {
   readonly buckets: readonly BucketEstimate[];
   readonly smartRefresh: SmartRefreshStatus | null;
   readonly pricing: PricingState | null;
+  readonly pricingError?: string;
   readonly refreshingPricing: boolean;
   readonly currency: string;
   readonly fxRate: number;
@@ -39,6 +41,7 @@ export interface UsageQuotaPricingTabProps {
   readonly sectionTitle?: string;
   readonly smartRefreshNote?: string;
   readonly onRefreshPricing: () => void;
+  readonly onRetryPricing?: () => void;
   readonly onChangePricingMode: (mode: "standard" | "promo") => void;
   readonly onOpenSettings?: () => void;
   readonly canResetCalibration?: boolean;
@@ -53,10 +56,130 @@ const ProfileLabelKeys: Readonly<Record<string, string>> = {
   custom: "aiUsage:quota.profileCustom",
 };
 
+const SmartRefreshTelemetrySection: React.FC<{
+  readonly smartRefresh: SmartRefreshStatus;
+  readonly currency: string;
+  readonly fxRate: number;
+  readonly privacyMode: boolean;
+  readonly smartRefreshNote: string;
+  readonly onOpenSettings?: () => void;
+}> = ({ smartRefresh, currency, fxRate, privacyMode, smartRefreshNote, onOpenSettings }) => {
+  const drop5hRatio =
+    smartRefresh.threshold5hPct > 0
+      ? Math.min(100, Math.round((smartRefresh.estDrop5hPct / smartRefresh.threshold5hPct) * 100))
+      : 0;
+  const dropWeeklyRatio =
+    smartRefresh.thresholdWeeklyPct > 0
+      ? Math.min(100, Math.round((smartRefresh.estDropWeeklyPct / smartRefresh.thresholdWeeklyPct) * 100))
+      : 0;
+  return (
+    <div
+      data-testid="usage-smart-refresh-telemetry"
+      className="flex flex-col gap-3 rounded-[14px] p-4"
+      style={{
+        backgroundColor: "var(--usage-card-bg, var(--motehalo-surface))",
+        border: "1px solid var(--usage-card-border, var(--motehalo-border))",
+      }}
+    >
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex items-center gap-2">
+          <Gauge size={14} style={{ color: "var(--usage-primary, var(--motehalo-accent))" }} />
+          <span className="text-[14px] font-medium" style={{ color: "var(--motehalo-text-primary)" }}>
+            {t("aiUsage:quota.smartRefreshTitle")}
+          </span>
+          <MoteHaloBadge tone={smartRefresh.enabled ? "success" : "neutral"}>
+            {smartRefresh.enabled
+              ? t("aiUsage:quota.smartRefreshEnabled", {
+                  profile: ProfileLabelKeys[smartRefresh.profile] ? t(ProfileLabelKeys[smartRefresh.profile]!) : smartRefresh.profile,
+                })
+              : t("aiUsage:quota.smartRefreshDisabled")}
+          </MoteHaloBadge>
+          {smartRefresh.tier && <MoteHaloBadge tone="accent">{smartRefresh.tier}</MoteHaloBadge>}
+        </div>
+        {onOpenSettings && (
+          <MoteHaloButton size="sm" variant="secondary" icon={<Settings2 size={12} />} onClick={onOpenSettings}>
+            {t("aiUsage:quota.adjustStrategy")}
+          </MoteHaloButton>
+        )}
+      </div>
+
+      <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+        <div
+          className="flex h-full flex-col justify-between gap-1.5 rounded-[12px] p-3"
+          style={{
+            backgroundColor: "var(--motehalo-surface-subtle)",
+            border: "1px solid var(--usage-card-border, var(--motehalo-border))",
+          }}
+        >
+          <div className="flex items-center justify-between text-[12px]">
+            <span style={{ color: "var(--motehalo-text-secondary)" }}>{t("aiUsage:quota.drop5hLabel")}</span>
+            <span className="font-medium tabular-nums" style={{ color: "var(--motehalo-text-primary)" }}>
+              {smartRefresh.estDrop5hPct.toFixed(2)}% / {smartRefresh.threshold5hPct.toFixed(1)}%
+            </span>
+          </div>
+          <MoteHaloProgressBar percent={drop5hRatio} tone="accent" height={5} />
+          <div className="flex items-center justify-between text-[11px] tabular-nums" style={{ color: "var(--motehalo-text-tertiary)" }}>
+            <span>
+              {t("aiUsage:quota.deltaSinceRefresh", {
+                cost: formatUsageMoney(smartRefresh.deltaCostUsd, currency, fxRate),
+                reqs: smartRefresh.deltaRequests,
+              })}
+            </span>
+            <span>{t("aiUsage:quota.baseline", { val: formatUsageMoney(smartRefresh.budget5hUsd, currency, fxRate, true) })}</span>
+          </div>
+        </div>
+
+        <div
+          className="flex h-full flex-col justify-between gap-1.5 rounded-[12px] p-3"
+          style={{
+            backgroundColor: "var(--motehalo-surface-subtle)",
+            border: "1px solid var(--usage-card-border, var(--motehalo-border))",
+          }}
+        >
+          <div className="flex items-center justify-between text-[12px]">
+            <span style={{ color: "var(--motehalo-text-secondary)" }}>{t("aiUsage:quota.dropWeeklyLabel")}</span>
+            <span className="font-medium tabular-nums" style={{ color: "var(--motehalo-text-primary)" }}>
+              {smartRefresh.estDropWeeklyPct.toFixed(2)}% / {smartRefresh.thresholdWeeklyPct.toFixed(1)}%
+            </span>
+          </div>
+          <MoteHaloProgressBar percent={dropWeeklyRatio} tone="accent" height={5} />
+          <div className="flex items-center justify-between text-[11px] tabular-nums" style={{ color: "var(--motehalo-text-tertiary)" }}>
+            <span>
+              {t("aiUsage:quota.activeMonitoring", {
+                account: smartRefresh.activeEmail
+                  ? maskIdentity(smartRefresh.activeEmail, privacyMode)
+                  : t("aiUsage:quota.noActiveAccount"),
+              })}
+            </span>
+            <span>{t("aiUsage:quota.baseline", { val: formatUsageMoney(smartRefresh.budgetWeeklyUsd, currency, fxRate, true) })}</span>
+          </div>
+        </div>
+      </div>
+
+      <div
+        className="flex flex-wrap items-center justify-between gap-2 rounded-[10px] px-3 py-2 text-[11.5px]"
+        style={{ backgroundColor: "var(--motehalo-surface-subtle)", color: "var(--motehalo-text-secondary)" }}
+      >
+        <span className="inline-flex items-center gap-1.5">
+          <ShieldCheck size={13} style={{ color: "var(--usage-success-fill, var(--motehalo-success))" }} />
+          <span>{smartRefreshNote}</span>
+        </span>
+        <span className="tabular-nums">
+          {t("aiUsage:quota.hourlyQuota", { used: smartRefresh.hourlyRefreshesUsed, max: smartRefresh.hourlyRefreshesMax })}
+          {smartRefresh.cooldownRemainingSec > 0 ? t("aiUsage:quota.cooldownRemaining", { sec: smartRefresh.cooldownRemainingSec }) : ""}
+          {smartRefresh.driftMultiplier > 1 ? t("aiUsage:quota.driftMultiplier", { mult: smartRefresh.driftMultiplier.toFixed(1) }) : ""}
+          {smartRefresh.lastSkipReason ? ` · ${smartSkipReasonLabel(smartRefresh.lastSkipReason)}` : ""}
+        </span>
+      </div>
+    </div>
+  );
+};
+
 export const UsageQuotaPricingTab: React.FC<UsageQuotaPricingTabProps> = ({
   buckets,
   smartRefresh,
   pricing,
+  pricingError,
   refreshingPricing,
   currency,
   fxRate,
@@ -72,6 +195,7 @@ export const UsageQuotaPricingTab: React.FC<UsageQuotaPricingTabProps> = ({
   sectionTitle = t("aiUsage:quota.defaultSectionTitle"),
   smartRefreshNote = t("aiUsage:quota.defaultSmartRefreshNote"),
   onRefreshPricing,
+  onRetryPricing,
   onChangePricingMode,
   onOpenSettings,
   canResetCalibration = false,
@@ -81,14 +205,6 @@ export const UsageQuotaPricingTab: React.FC<UsageQuotaPricingTabProps> = ({
   useAppLocale();
   // @ephemeral-state: 二次点击防误触确认态，关闭弹窗即复位
   const [confirmReset, setConfirmReset] = useState(false);
-  const drop5hRatio =
-    smartRefresh && smartRefresh.threshold5hPct > 0
-      ? Math.min(100, Math.round((smartRefresh.estDrop5hPct / smartRefresh.threshold5hPct) * 100))
-      : 0;
-  const dropWeeklyRatio =
-    smartRefresh && smartRefresh.thresholdWeeklyPct > 0
-      ? Math.min(100, Math.round((smartRefresh.estDropWeeklyPct / smartRefresh.thresholdWeeklyPct) * 100))
-      : 0;
 
   return (
     <div className="flex flex-col gap-4">
@@ -330,118 +446,20 @@ export const UsageQuotaPricingTab: React.FC<UsageQuotaPricingTabProps> = ({
 
       {/* 2. 消费驱动智能刷新引擎实时遥测 */}
       {smartRefresh && (
-        <div
-          data-testid="usage-smart-refresh-telemetry"
-          className="flex flex-col gap-3 rounded-[14px] p-4"
-          style={{
-            backgroundColor: "var(--usage-card-bg, var(--motehalo-surface))",
-            border: "1px solid var(--usage-card-border, var(--motehalo-border))",
-          }}
-        >
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex items-center gap-2">
-              <Gauge size={14} style={{ color: "var(--usage-primary, var(--motehalo-accent))" }} />
-              <span className="text-[14px] font-medium" style={{ color: "var(--motehalo-text-primary)" }}>
-                {t("aiUsage:quota.smartRefreshTitle")}
-              </span>
-              <MoteHaloBadge tone={smartRefresh.enabled ? "success" : "neutral"}>
-                {smartRefresh.enabled
-                  ? t("aiUsage:quota.smartRefreshEnabled", {
-                      profile: ProfileLabelKeys[smartRefresh.profile] ? t(ProfileLabelKeys[smartRefresh.profile]!) : smartRefresh.profile,
-                    })
-                  : t("aiUsage:quota.smartRefreshDisabled")}
-              </MoteHaloBadge>
-              {smartRefresh.tier && <MoteHaloBadge tone="accent">{smartRefresh.tier}</MoteHaloBadge>}
-            </div>
-            {onOpenSettings && (
-              <MoteHaloButton size="sm" variant="secondary" icon={<Settings2 size={12} />} onClick={onOpenSettings}>
-                {t("aiUsage:quota.adjustStrategy")}
-              </MoteHaloButton>
-            )}
-          </div>
-
-          <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
-            <div
-              className="flex h-full flex-col justify-between gap-1.5 rounded-[12px] p-3"
-              style={{
-                backgroundColor: "var(--motehalo-surface-subtle)",
-                border: "1px solid var(--usage-card-border, var(--motehalo-border))",
-              }}
-            >
-              <div className="flex items-center justify-between text-[12px]">
-                <span style={{ color: "var(--motehalo-text-secondary)" }}>{t("aiUsage:quota.drop5hLabel")}</span>
-                <span className="font-medium tabular-nums" style={{ color: "var(--motehalo-text-primary)" }}>
-                  {smartRefresh.estDrop5hPct.toFixed(2)}% / {smartRefresh.threshold5hPct.toFixed(1)}%
-                </span>
-              </div>
-              <MoteHaloProgressBar percent={drop5hRatio} tone="accent" height={5} />
-              <div
-                className="flex items-center justify-between text-[11px] tabular-nums"
-                style={{ color: "var(--motehalo-text-tertiary)" }}
-              >
-                <span>
-                  {t("aiUsage:quota.deltaSinceRefresh", {
-                    cost: formatUsageMoney(smartRefresh.deltaCostUsd, currency, fxRate),
-                    reqs: smartRefresh.deltaRequests,
-                  })}
-                </span>
-                <span>{t("aiUsage:quota.baseline", { val: formatUsageMoney(smartRefresh.budget5hUsd, currency, fxRate, true) })}</span>
-              </div>
-            </div>
-
-            <div
-              className="flex h-full flex-col justify-between gap-1.5 rounded-[12px] p-3"
-              style={{
-                backgroundColor: "var(--motehalo-surface-subtle)",
-                border: "1px solid var(--usage-card-border, var(--motehalo-border))",
-              }}
-            >
-              <div className="flex items-center justify-between text-[12px]">
-                <span style={{ color: "var(--motehalo-text-secondary)" }}>{t("aiUsage:quota.dropWeeklyLabel")}</span>
-                <span className="font-medium tabular-nums" style={{ color: "var(--motehalo-text-primary)" }}>
-                  {smartRefresh.estDropWeeklyPct.toFixed(2)}% / {smartRefresh.thresholdWeeklyPct.toFixed(1)}%
-                </span>
-              </div>
-              <MoteHaloProgressBar percent={dropWeeklyRatio} tone="accent" height={5} />
-              <div
-                className="flex items-center justify-between text-[11px] tabular-nums"
-                style={{ color: "var(--motehalo-text-tertiary)" }}
-              >
-                <span>
-                  {t("aiUsage:quota.activeMonitoring", {
-                    account: smartRefresh.activeEmail
-                      ? maskIdentity(smartRefresh.activeEmail, privacyMode)
-                      : t("aiUsage:quota.noActiveAccount"),
-                  })}
-                </span>
-                <span>{t("aiUsage:quota.baseline", { val: formatUsageMoney(smartRefresh.budgetWeeklyUsd, currency, fxRate, true) })}</span>
-              </div>
-            </div>
-          </div>
-
-          <div
-            className="flex flex-wrap items-center justify-between gap-2 rounded-[10px] px-3 py-2 text-[11.5px]"
-            style={{ backgroundColor: "var(--motehalo-surface-subtle)", color: "var(--motehalo-text-secondary)" }}
-          >
-            <span className="inline-flex items-center gap-1.5">
-              <ShieldCheck size={13} style={{ color: "var(--usage-success-fill, var(--motehalo-success))" }} />
-              <span>{smartRefreshNote}</span>
-            </span>
-            <span className="tabular-nums">
-              {t("aiUsage:quota.hourlyQuota", { used: smartRefresh.hourlyRefreshesUsed, max: smartRefresh.hourlyRefreshesMax })}
-              {smartRefresh.cooldownRemainingSec > 0
-                ? t("aiUsage:quota.cooldownRemaining", { sec: smartRefresh.cooldownRemainingSec })
-                : ""}
-              {smartRefresh.driftMultiplier > 1
-                ? t("aiUsage:quota.driftMultiplier", { mult: smartRefresh.driftMultiplier.toFixed(1) })
-                : ""}
-              {smartRefresh.lastSkipReason ? ` · ${smartSkipReasonLabel(smartRefresh.lastSkipReason)}` : ""}
-            </span>
-          </div>
-        </div>
+        <SmartRefreshTelemetrySection
+          smartRefresh={smartRefresh}
+          currency={currency}
+          fxRate={fxRate}
+          privacyMode={privacyMode}
+          smartRefreshNote={smartRefreshNote}
+          onOpenSettings={onOpenSettings}
+        />
       )}
 
       {/* 3. 模型参考单价表 */}
+      {pricingError && (
+        <UsageErrorNotice stale={Boolean(pricing)} message={pricingError} testId="usage-pricing-error" onRetry={onRetryPricing} />
+      )}
       <UsageModelPricingCard
         pricing={pricing}
         refreshingPricing={refreshingPricing}

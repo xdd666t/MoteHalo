@@ -27,6 +27,7 @@ export const shellZhCN = {
     themeToggleAria: "切换明暗主题",
     switchToLight: "切换浅色外观",
     switchToDark: "切换冷夜深色",
+    themeSaveFailed: "保存主题设置失败",
   },
   errorBoundary: {
     title: "「{{label}}」页面渲染异常",
@@ -42,6 +43,7 @@ export const shellZhCN = {
     switchToEnDesc: "Switch UI, tray, taskbar menu, and CLI output to English",
     switchToZhLabel: "切换界面语言为简体中文",
     switchToZhDesc: "将界面、托盘、任务栏菜单与 CLI 输出切换为简体中文",
+    localeSaveFailed: "保存语言设置失败",
   },
   dropOverlay: {
     stagingAria: "正在安全暂存到本地文件总线",

@@ -43,8 +43,12 @@ func (r *Runtime) RegisterRPC(reg contract.RPCRegistrar, deps RPCDeps) {
 	}
 	reg.AllowCORSHeaders(CoreContract().CORSHeaders...)
 
+	var checkSnapshots func([]spi.SwitchHistoryEntry)
+	if r.Automation != nil && r.Automation.Safety != nil {
+		checkSnapshots = r.Automation.Safety.ApplySnapshotAvailability
+	}
 	r.registerSnapshotAndAccountRPC(reg)
-	accountdetail.RegisterRPC(reg, r.Repo, r.Usage, r.Plugin)
+	accountdetail.RegisterRPC(reg, r.Repo, r.Usage, r.Plugin, checkSnapshots)
 	r.registerRefreshAndBatchRPC(reg)
 	r.registerClientAndOAuthRPC(reg)
 	r.registerCheckinAndTaxonomyRPC(reg)

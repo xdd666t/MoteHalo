@@ -394,11 +394,15 @@ function buildFreebiesVaultActions(ctx: FreebiesActionContext) {
   };
 }
 
-export function createFreebiesStore(env: AppEnvironment): FreebiesStore {
+export function createFreebiesStore(
+  env: AppEnvironment,
+  opts?: { readonly deferEffects?: boolean },
+): FreebiesStore {
   let disposed = false;
+  let active = false;
   let seq = 0;
   const cancelRequested = new Set<FreebiesTaskId>();
-  const unsubs: Array<() => void> = [];
+  let unsubs: Array<() => void> = [];
 
   const store = createStore<FreebiesStoreState>()((set, get) => {
     const loadSnapshot = async (silent = false) => {
@@ -439,20 +443,36 @@ export function createFreebiesStore(env: AppEnvironment): FreebiesStore {
     };
   });
 
-  unsubs.push(
-    env.backend.subscribe("freebies.updated", () => {
-      if (!disposed) void store.getState().loadSnapshot(true);
-    }),
-  );
+  const deactivate = (): void => {
+    if (!active && disposed) return;
+    active = false;
+    disposed = true;
+    seq += 1;
+    const toClear = unsubs;
+    unsubs = [];
+    for (const fn of toClear) fn();
+  };
 
-  void store.getState().loadSnapshot(false);
+  const activate = (): (() => void) => {
+    if (active) return deactivate;
+    active = true;
+    disposed = false;
+    unsubs = [
+      env.backend.subscribe("freebies.updated", () => {
+        if (!disposed) void store.getState().loadSnapshot(true);
+      }),
+    ];
+    void store.getState().loadSnapshot(false);
+    return deactivate;
+  };
+
+  if (!opts?.deferEffects) {
+    activate();
+  }
 
   return Object.assign(store, {
-    dispose: () => {
-      if (disposed) return;
-      disposed = true;
-      for (const fn of unsubs) fn();
-    },
+    activate,
+    dispose: deactivate,
   });
 }
 

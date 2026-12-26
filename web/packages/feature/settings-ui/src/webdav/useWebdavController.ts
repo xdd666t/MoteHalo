@@ -141,12 +141,18 @@ function useWebdavDraftConfig(env: ReturnType<typeof useAppEnvironment>) {
     return () => unsub();
   }, [env, loadSnapshot, syncDraftFromSnapshot]);
 
-  const persistConfig = useCallback(
-    async (overrides?: WebdavConfigOverrides): Promise<WebdavStatusSnapshot> => {
-      const nextPayload = buildWebdavConfigPayload(
+  const buildDraftPayload = useCallback(
+    (overrides?: WebdavConfigOverrides) =>
+      buildWebdavConfigPayload(
         { enabled, autoSync, url, username, passwordDraft, syncPassDraft, remoteDir, retentionDays },
         overrides,
-      );
+      ),
+    [autoSync, enabled, passwordDraft, remoteDir, retentionDays, syncPassDraft, url, username],
+  );
+
+  const persistConfig = useCallback(
+    async (overrides?: WebdavConfigOverrides): Promise<WebdavStatusSnapshot> => {
+      const nextPayload = buildDraftPayload(overrides);
       const raw = await env.backend.call("webdav.updateConfig", nextPayload);
       const norm = normalizeWebdavSnapshot(raw);
       dirtyTextRef.current = false;
@@ -155,7 +161,7 @@ function useWebdavDraftConfig(env: ReturnType<typeof useAppEnvironment>) {
       if (nextPayload.syncPassphrase) setSyncPassDraft("");
       return norm;
     },
-    [autoSync, enabled, env, passwordDraft, remoteDir, retentionDays, syncDraftFromSnapshot, syncPassDraft, url, username],
+    [buildDraftPayload, env, syncDraftFromSnapshot],
   );
 
   return {
@@ -183,6 +189,7 @@ function useWebdavDraftConfig(env: ReturnType<typeof useAppEnvironment>) {
     },
     syncDraftFromSnapshot,
     loadSnapshot,
+    buildDraftPayload,
     persistConfig,
   };
 }
@@ -195,7 +202,7 @@ function useWebdavRestoreAndBackupActions(args: {
   readonly loadSnapshot: () => Promise<void>;
   readonly onRestored?: () => Promise<void> | void;
 }) {
-  const { env, queryClient, snapshotOperation, persistConfig, loadSnapshot, onRestored } = args;
+  const { env, queryClient, snapshotOperation, loadSnapshot, onRestored } = args;
   const [previewLatestLoading, setPreviewLatestLoading] = useState(false);
   const [confirmDeleteFile, setConfirmDeleteFile] = useState<string | null>(null);
   const [restorePreview, setRestorePreview] = useState<WebdavRestorePreviewResult | null>(null);
@@ -235,7 +242,6 @@ function useWebdavRestoreAndBackupActions(args: {
     if (busy) return;
     setPreviewLatestLoading(true);
     try {
-      await persistConfig({ enabled: true });
       const res = await queryClient.fetchQuery({
         queryKey: WEBDAV_LIST_BACKUPS_KEY,
         queryFn: () => env.backend.call("webdav.listBackups", {}),
@@ -374,9 +380,9 @@ function buildWebdavSyncActions(args: {
   const handleSaveAndTest = async () => {
     if (busy) return;
     try {
-      await draft.persistConfig({ enabled: true });
-      const res = await env.backend.call("webdav.testConnection", {});
-      await draft.loadSnapshot();
+      const candidate = draft.buildDraftPayload({ enabled: true });
+      const res = await env.backend.call("webdav.testConnection", candidate);
+      await draft.persistConfig({ enabled: true, remoteDir: res.remoteDir || candidate.remoteDir });
       showMoteHaloToast(res.message || t("settings:webdav.toastTestOk"));
       if (showBackups) void handleRefreshList();
     } catch (err) {
@@ -391,7 +397,9 @@ function buildWebdavSyncActions(args: {
       return;
     }
     try {
-      const saved = await draft.persistConfig({ enabled: true });
+      const candidate = draft.buildDraftPayload({ enabled: true });
+      const testRes = await env.backend.call("webdav.testConnection", candidate);
+      const saved = await draft.persistConfig({ enabled: true, remoteDir: testRes.remoteDir || candidate.remoteDir });
       if (!saved.config.hasSyncPassphrase) {
         showMoteHaloToast(t("settings:webdav.toastUploadNeedPass"));
         return;

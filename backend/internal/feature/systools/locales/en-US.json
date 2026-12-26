@@ -14,6 +14,7 @@
   "deleteUserEnvFailed": "Failed to delete user environment variable %s",
   "hostsWrittenDirect": "System Hosts updated directly (backup saved)",
   "hostsWriteFailed": "Failed to write system Hosts file",
+  "hostsBackupFailed": "Failed to back up the existing system Hosts file; aborted write to preserve rollback",
   "hostsNeedRoot": "Writing %s requires root privileges; authorize with sudo",
   "hostsUACFailed": "Elevated Hosts write did not complete or was canceled (%s)",
   "hostsWrittenUAC": "System Hosts updated via one-time UAC elevation (backup saved)",

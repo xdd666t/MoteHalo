@@ -8210,6 +8210,27 @@
                     "skippedCount": {
                       "type": "integer"
                     },
+                    "skippedReasons": {
+                      "items": {
+                        "additionalProperties": false,
+                        "properties": {
+                          "label": {
+                            "type": "string"
+                          },
+                          "platform": {
+                            "type": "string"
+                          },
+                          "reason": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "reason"
+                        ],
+                        "type": "object"
+                      },
+                      "type": "array"
+                    },
                     "updatedCount": {
                       "type": "integer"
                     }
@@ -29362,6 +29383,27 @@
                     "skippedCount": {
                       "type": "integer"
                     },
+                    "skippedReasons": {
+                      "items": {
+                        "additionalProperties": false,
+                        "properties": {
+                          "label": {
+                            "type": "string"
+                          },
+                          "platform": {
+                            "type": "string"
+                          },
+                          "reason": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "reason"
+                        ],
+                        "type": "object"
+                      },
+                      "type": "array"
+                    },
                     "updatedCount": {
                       "type": "integer"
                     }
@@ -33026,7 +33068,7 @@
             "description": "JSON-RPC success response"
           }
         },
-        "x-req-ts": "{ filePaths?: readonly string[]; fileName?: string; fileBytesBase64?: string; rawText?: string; platformHint?: string; passphrase?: string }",
+        "x-req-ts": "{ filePaths?: readonly string[]; fileName?: string; fileBytesBase64?: string; files?: readonly { fileName: string; fileBytesBase64: string }[]; rawText?: string; platformHint?: string; passphrase?: string }",
         "x-resp-ts": "ImportPreviewResult"
       }
     },
@@ -74810,6 +74852,25 @@
           },
           "failed": {
             "type": "integer"
+          },
+          "failures": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "label": {
+                  "type": "string"
+                },
+                "reason": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "label",
+                "reason"
+              ],
+              "type": "object"
+            },
+            "type": "array"
           },
           "kind": {
             "type": "string"

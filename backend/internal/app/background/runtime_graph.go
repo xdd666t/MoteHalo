@@ -51,6 +51,7 @@ type Config struct {
 	OAuthWebViewHost      contract.OAuthWebViewHost
 	DesktopUpdateProvider contract.DesktopUpdateProvider
 	OnTrayUpdated         func(contract.TrayContribution)
+	OnDesktopNotify       func(title, body string, isError bool)
 	OnRequestQuit         func()
 }
 
@@ -76,6 +77,7 @@ type RuntimeGraph struct {
 	UsageWindowHost    contract.PlatformUsageWindowHost
 	trayContributors   []contract.TrayContributor
 	onTrayUpdated      func(contract.TrayContribution)
+	onDesktopNotify    func(title, body string, isError bool)
 	unsubLocale        func()
 
 	uiSyncMu       sync.Mutex
@@ -115,6 +117,7 @@ func NewRuntimeGraph(cfg Config) (*RuntimeGraph, error) {
 		ServiceWindowHost:  cfg.ServiceWindowHost,
 		UsageWindowHost:    cfg.UsageWindowHost,
 		onTrayUpdated:      cfg.OnTrayUpdated,
+		onDesktopNotify:    cfg.OnDesktopNotify,
 	}
 	if err = g.initRPCServerAndContracts(cfg); err != nil {
 		_ = store.Close()
@@ -253,7 +256,7 @@ func (g *RuntimeGraph) wireTaskbarMonitorCallbacks() {
 		return g.AIRuntime.TrayContribution()
 	})
 	g.TaskbarMonitorHost.SetTrayActionHandler(func(actionID string) {
-		_ = g.HandleTrayAction(context.Background(), actionID)
+		g.DispatchTrayAction(context.Background(), actionID)
 	})
 	g.TaskbarMonitorHost.SetOpenPopoverCallback(func(anchor contract.TaskbarAnchorRect, target contract.TaskbarPopoverTarget) {
 		norm := contract.NormalizeTaskbarPopoverTarget(target)
@@ -321,59 +324,6 @@ func (g *RuntimeGraph) applyTraceSideEffects(updates map[string]string) {
 	if rawLocale, touched := updates["settings.locale"]; touched && g.SettingsRuntime != nil {
 		g.SettingsRuntime.SyncLocaleFromTrace(context.Background(), rawLocale)
 	}
-}
-
-func (g *RuntimeGraph) TrayContribution() contract.TrayContribution {
-	var merged contract.TrayContribution
-	for _, c := range g.trayContributors {
-		if c == nil {
-			continue
-		}
-		part := c.TrayContribution()
-		merged.TooltipFragments = append(merged.TooltipFragments, part.TooltipFragments...)
-		merged.Items = append(merged.Items, part.Items...)
-	}
-	return merged
-}
-
-func (g *RuntimeGraph) refreshTrayIfTraceAffected(updates map[string]string) {
-	if len(updates) == 0 {
-		return
-	}
-	var prefixes []string
-	for _, c := range g.trayContributors {
-		if aware, ok := c.(contract.TraceAwareTrayContributor); ok {
-			prefixes = append(prefixes, aware.TrayRefreshTracePrefixes()...)
-		}
-	}
-	if len(prefixes) == 0 {
-		return
-	}
-	for k := range updates {
-		for _, prefix := range prefixes {
-			if prefix != "" && strings.HasPrefix(k, prefix) {
-				if g.onTrayUpdated != nil {
-					g.onTrayUpdated(g.TrayContribution())
-				}
-				if g.SysToolsRuntime != nil && g.AIRuntime != nil {
-					g.SysToolsRuntime.NotifyAIQuotaUpdated(g.AIRuntime.BuildTaskbarQuotaSnapshot())
-				}
-				return
-			}
-		}
-	}
-}
-
-func (g *RuntimeGraph) HandleTrayAction(ctx context.Context, actionID string) error {
-	for _, c := range g.trayContributors {
-		if c == nil {
-			continue
-		}
-		if handled, err := c.HandleTrayAction(ctx, actionID); handled {
-			return err
-		}
-	}
-	return nil
 }
 
 func (g *RuntimeGraph) WindowStatus() map[string]any {
