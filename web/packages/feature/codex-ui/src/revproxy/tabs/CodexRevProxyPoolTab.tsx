@@ -5,6 +5,7 @@ import { useTraceString } from "@motehalo/app-desktop-ipc";
 import { maskIdentity, quotaTone, useAIStore } from "@motehalo/ai-sdk";
 import { MoteHaloBadge, MoteHaloButton, MoteHaloIconButton, MoteHaloInput, MoteHaloPopover, MoteHaloProgressBar, MoteHaloSelect, MoteHaloSwitch, showMoteHaloToast } from "@motehalo/core-design-system";
 import { getAppLocale, t, useAppLocale } from "@motehalo/core-i18n";
+import { CODEX_DEGRADE_TAG, hasCodexDegradeTag } from "../../degrade/engine/degradeTagHelper";
 import { CODEXTraceKeys as K } from "../../generated/traceKeys";
 import { formatCompactTokens, formatUsd, type CodexRevProxyPoolAccount, type CodexRevProxySnapshot, type PoolPolicy } from "../types";
 import type { RevProxyConfigPatch } from "../useCodexRevProxy";
@@ -97,6 +98,148 @@ const WeightPopover: React.FC<{
   );
 };
 
+function matchesPoolFilter(acc: CodexRevProxyPoolAccount, filter: string): boolean {
+  if (filter === "all") return true;
+  if (filter === "selected") return acc.whitelisted;
+  if (filter === "degraded") return hasCodexDegradeTag(acc.tags);
+  return acc.whitelisted && acc.health === filter;
+}
+
+const PoolAccountRow: React.FC<{
+  readonly acc: CodexRevProxyPoolAccount;
+  readonly snapshot: CodexRevProxySnapshot;
+  readonly privacyMode: boolean;
+  readonly busy: boolean;
+  readonly isAuto: boolean;
+  readonly probingId: string | null;
+  readonly refreshingId: string | null;
+  readonly onToggle: (acc: CodexRevProxyPoolAccount) => void;
+  readonly onSaveWeight: (accountId: string, weight: number, priority: number) => void;
+  readonly onProbe: (accountId: string) => void;
+  readonly onRefreshOne: (accountId: string) => void;
+}> = ({ acc, snapshot, privacyMode, busy, isAuto, probingId, refreshingId, onToggle, onSaveWeight, onProbe, onRefreshOne }) => {
+  const checked = acc.whitelisted;
+  const degraded = hasCodexDegradeTag(acc.tags);
+  const hTone = quotaTone(acc.hourlyPct);
+  const wTone = quotaTone(acc.weeklyPct);
+  const probe = acc.lastProbe;
+  return (
+    <div
+      data-testid={`codex-revproxy-pool-item-${acc.accountId}`}
+      className="flex min-w-0 w-full items-center justify-between gap-3 rounded-[11px] px-3 py-2.5 transition-colors"
+      style={{
+        backgroundColor: checked ? "var(--motehalo-accent-soft)" : "var(--motehalo-surface)",
+        border: checked
+          ? "1px solid color-mix(in srgb, var(--motehalo-accent) 38%, var(--motehalo-border))"
+          : "1px solid var(--motehalo-border)",
+      }}
+    >
+      <button
+        type="button"
+        disabled={busy || (!isAuto && !acc.eligible && !checked)}
+        onClick={() => onToggle(acc)}
+        className="flex min-w-0 flex-1 items-center gap-2.5 text-left disabled:opacity-55"
+      >
+        <span style={{ color: checked ? "var(--motehalo-accent-text)" : "var(--motehalo-text-tertiary)" }}>
+          {checked ? <CheckSquare size={15} /> : <Square size={15} />}
+        </span>
+        <div className="min-w-0 flex-1">
+          <div className="flex min-w-0 flex-wrap items-center gap-1.5">
+            <span className="truncate text-xs font-semibold" style={{ color: "var(--motehalo-text-primary)" }}>
+              {maskIdentity(acc.email, privacyMode)}
+            </span>
+            {acc.planType && <MoteHaloBadge tone="neutral">{acc.planType}</MoteHaloBadge>}
+            {degraded && <MoteHaloBadge tone="danger">#{CODEX_DEGRADE_TAG}</MoteHaloBadge>}
+            {checked && acc.effectiveWeight !== undefined && (
+              <span
+                className="rounded-[5px] px-1.5 py-0.5 font-mono text-[10px]"
+                style={{ backgroundColor: "var(--motehalo-surface)", color: "var(--motehalo-text-secondary)", border: "1px solid var(--motehalo-border)" }}
+                title={t("codex:revproxy.tabs.pool.weightTip")}
+              >
+                W:{acc.effectiveWeight} · P:{acc.effectivePriority ?? 0}
+              </span>
+            )}
+            {acc.lowQuota && <MoteHaloBadge tone="warning">{acc.hardProtected ? t("codex:revproxy.tabs.pool.hardProtected") : t("codex:revproxy.tabs.pool.lowQuotaDown")}</MoteHaloBadge>}
+            {probe && (
+              <span title={probe.detail}>
+                <MoteHaloBadge tone={probe.ok ? "success" : "danger"}>
+                  {probe.ok ? `${probe.latencyMs}ms` : `HTTP ${probe.statusCode || "ERR"}`}
+                </MoteHaloBadge>
+              </span>
+            )}
+          </div>
+          {acc.health !== "healthy" && (
+            <div
+              className="mt-0.5 truncate text-[11px] font-medium"
+              style={{ color: acc.health === "cooldown" || acc.health === "protected" ? "var(--motehalo-warning-text)" : "var(--motehalo-danger-text)" }}
+            >
+              {!acc.eligible ? acc.ineligibleReason || t("codex:revproxy.tabs.pool.ineligible") : poolStatus(acc.health, acc.statusDetail, acc.cooldownUntil)}
+            </div>
+          )}
+          <div className="mt-0.5 truncate text-[10.5px]" style={{ color: "var(--motehalo-text-tertiary)" }}>
+            {[
+              acc.workspaceName,
+              acc.requests > 0
+                ? t("codex:revproxy.tabs.pool.itemStats", {
+                    req: acc.requests,
+                    tokens: formatCompactTokens(acc.totalTokens),
+                    err: acc.errors,
+                    cost: formatUsd(acc.estimatedCostUsd),
+                  })
+                : t("codex:revproxy.tabs.pool.noRequestsYet"),
+            ]
+              .filter(Boolean)
+              .join(" · ")}
+          </div>
+        </div>
+      </button>
+
+      <div className="flex shrink-0 items-center gap-2.5">
+        <div className="grid w-[148px] grid-cols-2 gap-2 font-mono text-[10.5px] tabular-nums">
+          <div className="flex flex-col gap-1">
+            <div className="flex justify-between">
+              <span style={{ color: "var(--motehalo-text-tertiary)" }}>5h</span>
+              <span>{acc.hasHourly ? `${acc.hourlyPct}%` : "--"}</span>
+            </div>
+            <MoteHaloProgressBar percent={acc.hasHourly ? acc.hourlyPct : 0} tone={hTone} height={3} />
+          </div>
+          <div className="flex flex-col gap-1">
+            <div className="flex justify-between">
+              <span style={{ color: "var(--motehalo-text-tertiary)" }}>7d</span>
+              <span>{acc.hasWeekly ? `${acc.weeklyPct}%` : "--"}</span>
+            </div>
+            <MoteHaloProgressBar percent={acc.hasWeekly ? acc.weeklyPct : 0} tone={wTone} height={3} />
+          </div>
+        </div>
+
+        <div className="flex items-center gap-0.5">
+          <WeightPopover acc={acc} snapshot={snapshot} busy={busy} onSave={(w, p) => onSaveWeight(acc.accountId, w, p)} />
+          <MoteHaloIconButton
+            size="sm"
+            variant="ghost"
+            title={t("codex:revproxy.tabs.pool.probeOneTitle")}
+            aria-label={t("codex:revproxy.tabs.pool.probeOneAria", { email: acc.email })}
+            disabled={busy || probingId !== null || !acc.eligible}
+            onClick={() => onProbe(acc.accountId)}
+          >
+            {probingId === acc.accountId ? <Loader2 size={12} className="animate-spin" /> : <Activity size={12} />}
+          </MoteHaloIconButton>
+          <MoteHaloIconButton
+            size="sm"
+            variant="ghost"
+            title={t("codex:revproxy.tabs.pool.refreshOneTitle")}
+            aria-label={t("codex:revproxy.tabs.pool.refreshOneAria", { email: acc.email })}
+            disabled={refreshingId !== null}
+            onClick={() => onRefreshOne(acc.accountId)}
+          >
+            <RefreshCw size={12} className={refreshingId === acc.accountId ? "animate-spin" : undefined} />
+          </MoteHaloIconButton>
+        </div>
+      </div>
+    </div>
+  );
+};
+
 export const CodexRevProxyPoolTab: React.FC<CodexRevProxyPoolTabProps> = ({
   snapshot,
   privacyMode,
@@ -123,21 +266,38 @@ export const CodexRevProxyPoolTab: React.FC<CodexRevProxyPoolTabProps> = ({
   const plans = useMemo(() => Array.from(new Set(poolAccounts.map((a) => a.planType).filter(Boolean))) as string[], [poolAccounts]);
   const whitelistSet = useMemo(() => new Set(snapshot.config.whitelistAccountIds), [snapshot.config.whitelistAccountIds]);
 
+  const selectedDegradedIds = useMemo(
+    () => poolAccounts.filter((a) => a.whitelisted && hasCodexDegradeTag(a.tags)).map((a) => a.accountId),
+    [poolAccounts],
+  );
+
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
     return poolAccounts.filter(
       (a) =>
         (!group || !poolAccounts.some((row) => row.groupId === group) || a.groupId === group) &&
-        (filter === "all" || (filter === "selected" ? a.whitelisted : a.whitelisted && a.health === filter)) &&
-        [a.email, a.workspaceName, a.planType].some((v) => v?.toLowerCase().includes(q)),
+        matchesPoolFilter(a, filter) &&
+        [a.email, a.workspaceName, a.planType, ...(a.tags ?? [])].some((v) => v?.toLowerCase().includes(q)),
     );
   }, [query, poolAccounts, group, filter]);
 
-  const eligibleIds = filtered.filter((a) => a.eligible && a.health === "healthy").map((a) => a.accountId);
+  const eligibleIds = filtered
+    .filter((a) => a.eligible && a.health === "healthy" && !hasCodexDegradeTag(a.tags))
+    .map((a) => a.accountId);
   const removeIds = new Set(filtered.map((a) => a.accountId));
 
   const patchPolicy = (next: Partial<PoolPolicy>) => {
     void onUpdateConfig({ poolPolicy: { ...pol, ...next } });
+  };
+
+  const deselectDegraded = () => {
+    if (selectedDegradedIds.length === 0) return;
+    const degradedSet = new Set(selectedDegradedIds);
+    if (isAuto) {
+      patchPolicy({ excludeAccountIds: Array.from(new Set([...(pol.excludeAccountIds ?? []), ...selectedDegradedIds])) });
+      return;
+    }
+    void onUpdateWhitelist([...whitelistSet].filter((id) => !degradedSet.has(id)));
   };
 
   const toggleOne = (acc: CodexRevProxyPoolAccount) => {
@@ -298,26 +458,42 @@ export const CodexRevProxyPoolTab: React.FC<CodexRevProxyPoolTabProps> = ({
             {t("codex:revproxy.tabs.pool.summary", { total: pq.totalCount, healthy: pq.healthyCount, cooldown: pq.cooldownCount })}
             {pq.protectedCount > 0 && t("codex:revproxy.tabs.pool.summaryProtected", { count: pq.protectedCount })}
             {pq.abnormalCount > 0 && t("codex:revproxy.tabs.pool.summaryAbnormal", { count: pq.abnormalCount })}
+            {selectedDegradedIds.length > 0 && t("codex:revproxy.tabs.pool.summaryDegraded", { count: selectedDegradedIds.length })}
           </MoteHaloBadge>
           {!isAuto && (
-            <>
-              <MoteHaloButton
-                size="sm"
-                variant="secondary"
-                disabled={busy || eligibleIds.length === 0}
-                onClick={() => void onUpdateWhitelist([...new Set([...whitelistSet, ...eligibleIds])])}
-              >
-                {t("codex:revproxy.tabs.pool.selectHealthy")}
-              </MoteHaloButton>
-              <MoteHaloButton
-                size="sm"
-                variant="secondary"
-                disabled={busy || !filtered.some((a) => whitelistSet.has(a.accountId))}
-                onClick={() => void onUpdateWhitelist([...whitelistSet].filter((id) => !removeIds.has(id)))}
-              >
-                {t("codex:revproxy.tabs.pool.removeShown")}
-              </MoteHaloButton>
-            </>
+            <MoteHaloButton
+              size="sm"
+              variant="secondary"
+              title={t("codex:revproxy.tabs.pool.selectHealthyTitle", { tag: CODEX_DEGRADE_TAG })}
+              disabled={busy || eligibleIds.length === 0}
+              onClick={() => void onUpdateWhitelist([...new Set([...whitelistSet, ...eligibleIds])])}
+            >
+              {t("codex:revproxy.tabs.pool.selectHealthy")}
+            </MoteHaloButton>
+          )}
+          {(!isAuto || selectedDegradedIds.length > 0) && (
+            <MoteHaloButton
+              size="sm"
+              variant={selectedDegradedIds.length > 0 ? "danger" : "secondary"}
+              data-testid="codex-revproxy-deselect-degraded"
+              title={t("codex:revproxy.tabs.pool.deselectDegradedTitle", { tag: CODEX_DEGRADE_TAG })}
+              disabled={busy || selectedDegradedIds.length === 0}
+              onClick={deselectDegraded}
+            >
+              {selectedDegradedIds.length > 0
+                ? t("codex:revproxy.tabs.pool.deselectDegradedCount", { count: selectedDegradedIds.length })
+                : t("codex:revproxy.tabs.pool.deselectDegraded")}
+            </MoteHaloButton>
+          )}
+          {!isAuto && (
+            <MoteHaloButton
+              size="sm"
+              variant="secondary"
+              disabled={busy || !filtered.some((a) => whitelistSet.has(a.accountId))}
+              onClick={() => void onUpdateWhitelist([...whitelistSet].filter((id) => !removeIds.has(id)))}
+            >
+              {t("codex:revproxy.tabs.pool.removeShown")}
+            </MoteHaloButton>
           )}
         </div>
       </div>
@@ -330,6 +506,7 @@ export const CodexRevProxyPoolTab: React.FC<CodexRevProxyPoolTabProps> = ({
           ["cooldown", t("codex:revproxy.tabs.pool.fCooldown")],
           ["protected", t("codex:revproxy.tabs.pool.fProtected")],
           ["abnormal", t("codex:revproxy.tabs.pool.fAbnormal")],
+          ["degraded", t("codex:revproxy.tabs.pool.fDegraded")],
         ].map(([id, name]) => (
           <button key={id} type="button" aria-pressed={filter === id} className="rp-pill" onClick={() => setFilter(id!)}>
             {name}
@@ -360,127 +537,22 @@ export const CodexRevProxyPoolTab: React.FC<CodexRevProxyPoolTabProps> = ({
             {t("codex:revproxy.tabs.pool.empty")}
           </div>
         ) : (
-          filtered.map((acc) => {
-            const checked = acc.whitelisted;
-            const hTone = quotaTone(acc.hourlyPct);
-            const wTone = quotaTone(acc.weeklyPct);
-            const probe = acc.lastProbe;
-            return (
-              <div
-                key={acc.accountId}
-                data-testid={`codex-revproxy-pool-item-${acc.accountId}`}
-                className="flex min-w-0 w-full items-center justify-between gap-3 rounded-[11px] px-3 py-2.5 transition-colors"
-                style={{
-                  backgroundColor: checked ? "var(--motehalo-accent-soft)" : "var(--motehalo-surface)",
-                  border: checked
-                    ? "1px solid color-mix(in srgb, var(--motehalo-accent) 38%, var(--motehalo-border))"
-                    : "1px solid var(--motehalo-border)",
-                }}
-              >
-                <button
-                  type="button"
-                  disabled={busy || (!isAuto && !acc.eligible && !checked)}
-                  onClick={() => toggleOne(acc)}
-                  className="flex min-w-0 flex-1 items-center gap-2.5 text-left disabled:opacity-55"
-                >
-                  <span style={{ color: checked ? "var(--motehalo-accent-text)" : "var(--motehalo-text-tertiary)" }}>
-                    {checked ? <CheckSquare size={15} /> : <Square size={15} />}
-                  </span>
-                  <div className="min-w-0 flex-1">
-                    <div className="flex min-w-0 flex-wrap items-center gap-1.5">
-                      <span className="truncate text-xs font-semibold" style={{ color: "var(--motehalo-text-primary)" }}>
-                        {maskIdentity(acc.email, privacyMode)}
-                      </span>
-                      {acc.planType && <MoteHaloBadge tone="neutral">{acc.planType}</MoteHaloBadge>}
-                      {checked && acc.effectiveWeight !== undefined && (
-                        <span
-                          className="rounded-[5px] px-1.5 py-0.5 font-mono text-[10px]"
-                          style={{ backgroundColor: "var(--motehalo-surface)", color: "var(--motehalo-text-secondary)", border: "1px solid var(--motehalo-border)" }}
-                          title={t("codex:revproxy.tabs.pool.weightTip")}
-                        >
-                          W:{acc.effectiveWeight} · P:{acc.effectivePriority ?? 0}
-                        </span>
-                      )}
-                      {acc.lowQuota && <MoteHaloBadge tone="warning">{acc.hardProtected ? t("codex:revproxy.tabs.pool.hardProtected") : t("codex:revproxy.tabs.pool.lowQuotaDown")}</MoteHaloBadge>}
-                      {probe && (
-                        <span title={probe.detail}>
-                          <MoteHaloBadge tone={probe.ok ? "success" : "danger"}>
-                            {probe.ok ? `${probe.latencyMs}ms` : `HTTP ${probe.statusCode || "ERR"}`}
-                          </MoteHaloBadge>
-                        </span>
-                      )}
-                    </div>
-                    {acc.health !== "healthy" && (
-                      <div
-                        className="mt-0.5 truncate text-[11px] font-medium"
-                        style={{ color: acc.health === "cooldown" || acc.health === "protected" ? "var(--motehalo-warning-text)" : "var(--motehalo-danger-text)" }}
-                      >
-                        {!acc.eligible ? acc.ineligibleReason || t("codex:revproxy.tabs.pool.ineligible") : poolStatus(acc.health, acc.statusDetail, acc.cooldownUntil)}
-                      </div>
-                    )}
-                    <div className="mt-0.5 truncate text-[10.5px]" style={{ color: "var(--motehalo-text-tertiary)" }}>
-                      {[
-                        acc.workspaceName,
-                        acc.requests > 0
-                          ? t("codex:revproxy.tabs.pool.itemStats", {
-                              req: acc.requests,
-                              tokens: formatCompactTokens(acc.totalTokens),
-                              err: acc.errors,
-                              cost: formatUsd(acc.estimatedCostUsd),
-                            })
-                          : t("codex:revproxy.tabs.pool.noRequestsYet"),
-                      ]
-                        .filter(Boolean)
-                        .join(" · ")}
-                    </div>
-                  </div>
-                </button>
-
-                <div className="flex shrink-0 items-center gap-2.5">
-                  <div className="grid w-[148px] grid-cols-2 gap-2 font-mono text-[10.5px] tabular-nums">
-                    <div className="flex flex-col gap-1">
-                      <div className="flex justify-between">
-                        <span style={{ color: "var(--motehalo-text-tertiary)" }}>5h</span>
-                        <span>{acc.hasHourly ? `${acc.hourlyPct}%` : "--"}</span>
-                      </div>
-                      <MoteHaloProgressBar percent={acc.hasHourly ? acc.hourlyPct : 0} tone={hTone} height={3} />
-                    </div>
-                    <div className="flex flex-col gap-1">
-                      <div className="flex justify-between">
-                        <span style={{ color: "var(--motehalo-text-tertiary)" }}>7d</span>
-                        <span>{acc.hasWeekly ? `${acc.weeklyPct}%` : "--"}</span>
-                      </div>
-                      <MoteHaloProgressBar percent={acc.hasWeekly ? acc.weeklyPct : 0} tone={wTone} height={3} />
-                    </div>
-                  </div>
-
-                  <div className="flex items-center gap-0.5">
-                    <WeightPopover acc={acc} snapshot={snapshot} busy={busy} onSave={(w, p) => saveWeight(acc.accountId, w, p)} />
-                    <MoteHaloIconButton
-                      size="sm"
-                      variant="ghost"
-                      title={t("codex:revproxy.tabs.pool.probeOneTitle")}
-                      aria-label={t("codex:revproxy.tabs.pool.probeOneAria", { email: acc.email })}
-                      disabled={busy || probingId !== null || !acc.eligible}
-                      onClick={() => void handleProbe(acc.accountId)}
-                    >
-                      {probingId === acc.accountId ? <Loader2 size={12} className="animate-spin" /> : <Activity size={12} />}
-                    </MoteHaloIconButton>
-                    <MoteHaloIconButton
-                      size="sm"
-                      variant="ghost"
-                      title={t("codex:revproxy.tabs.pool.refreshOneTitle")}
-                      aria-label={t("codex:revproxy.tabs.pool.refreshOneAria", { email: acc.email })}
-                      disabled={refreshingId !== null}
-                      onClick={() => void handleRefreshOne(acc.accountId)}
-                    >
-                      <RefreshCw size={12} className={refreshingId === acc.accountId ? "animate-spin" : undefined} />
-                    </MoteHaloIconButton>
-                  </div>
-                </div>
-              </div>
-            );
-          })
+          filtered.map((acc) => (
+            <PoolAccountRow
+              key={acc.accountId}
+              acc={acc}
+              snapshot={snapshot}
+              privacyMode={privacyMode}
+              busy={busy}
+              isAuto={isAuto}
+              probingId={probingId}
+              refreshingId={refreshingId}
+              onToggle={toggleOne}
+              onSaveWeight={saveWeight}
+              onProbe={(id) => void handleProbe(id)}
+              onRefreshOne={(id) => void handleRefreshOne(id)}
+            />
+          ))
         )}
       </div>
     </div>

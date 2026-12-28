@@ -1273,4 +1273,195 @@ describe("CodexRevProxy UI", () => {
     expect(screen.getByText("成功").parentElement?.style.color).toBe("var(--motehalo-success-text)");
     expect(screen.getByText("50%").style.color).toBe("var(--motehalo-success-text)");
   });
+
+  it("shows degrade tags in pool tab, filters degraded accounts, skips them on selectHealthy, and deselects them in one click", async () => {
+    const basePool = [
+      {
+        accountId: "acc-clean",
+        email: "clean@example.com",
+        planType: "TEAM",
+        whitelisted: true,
+        eligible: true,
+        health: "healthy",
+        hasHourly: true,
+        hourlyPct: 95,
+        hasWeekly: true,
+        weeklyPct: 90,
+        requests: 0,
+        errors: 0,
+        totalTokens: 0,
+        inputTokens: 0,
+        outputTokens: 0,
+        cachedTokens: 0,
+        estimatedCostUsd: 0,
+      },
+      {
+        accountId: "acc-deg-1",
+        email: "deg1@example.com",
+        planType: "TEAM",
+        tags: ["降智"],
+        whitelisted: true,
+        eligible: true,
+        health: "healthy",
+        hasHourly: true,
+        hourlyPct: 100,
+        hasWeekly: true,
+        weeklyPct: 99,
+        requests: 0,
+        errors: 0,
+        totalTokens: 0,
+        inputTokens: 0,
+        outputTokens: 0,
+        cachedTokens: 0,
+        estimatedCostUsd: 0,
+      },
+      {
+        accountId: "acc-deg-2",
+        email: "deg2@example.com",
+        planType: "PLUS",
+        tags: ["主力", "降智"],
+        whitelisted: false,
+        eligible: true,
+        health: "healthy",
+        hasHourly: true,
+        hourlyPct: 100,
+        hasWeekly: true,
+        weeklyPct: 100,
+        requests: 0,
+        errors: 0,
+        totalTokens: 0,
+        inputTokens: 0,
+        outputTokens: 0,
+        cachedTokens: 0,
+        estimatedCostUsd: 0,
+      },
+    ];
+    let snap = makeMockRevProxySnapshot({
+      config: {
+        ...makeMockRevProxySnapshot().config,
+        whitelistAccountIds: ["acc-clean", "acc-deg-1"],
+      },
+      poolQuota: {
+        ...makeMockRevProxySnapshot().poolQuota,
+        totalCount: 2,
+        healthyCount: 2,
+      },
+      poolAccounts: basePool,
+    });
+    const { env, callSpy } = makeEnv(snap);
+    const origImpl = callSpy.getMockImplementation()!;
+    callSpy.mockImplementation(async (method: string, params?: Record<string, unknown>) => {
+      if (method === "codex.revproxyStatus") return snap;
+      if (method === "codex.revproxyUpdateWhitelist") {
+        const ids = (params?.accountIds as string[]) ?? [];
+        const idSet = new Set(ids);
+        snap = {
+          ...snap,
+          updatedAtMs: Date.now() + 10,
+          config: { ...snap.config, whitelistAccountIds: ids },
+          poolAccounts: snap.poolAccounts.map((a) => ({ ...a, whitelisted: idSet.has(a.accountId) })),
+        };
+        return snap;
+      }
+      if (method === "codex.revproxyUpdateConfig") {
+        const poolPolicy = params?.poolPolicy as CodexRevProxySnapshot["config"]["poolPolicy"];
+        snap = {
+          ...snap,
+          updatedAtMs: Date.now() + 20,
+          config: { ...snap.config, poolPolicy },
+        };
+        return snap;
+      }
+      return origImpl(method);
+    });
+
+    render(
+      <AppEnvironmentProvider value={env}>
+        <AIStoreBoundary>
+          <CodexRevProxyHost standalone />
+        </AIStoreBoundary>
+      </AppEnvironmentProvider>,
+    );
+
+    fireEvent.click(await screen.findByTestId("codex-revproxy-nav-pool"));
+    const poolTab = await screen.findByTestId("codex-revproxy-tab-pool");
+
+    expect(poolTab.textContent).toContain("降智 1");
+    expect(screen.getByTestId("codex-revproxy-pool-item-acc-deg-1").textContent).toContain("#降智");
+    expect(screen.getByTestId("codex-revproxy-pool-item-acc-deg-2").textContent).toContain("#降智");
+    expect(screen.getByTestId("codex-revproxy-pool-item-acc-clean").textContent).not.toContain("#降智");
+
+    // 点击「全选健康号」不应把未入池的 #降智 账号拉进白名单
+    fireEvent.click(screen.getByRole("button", { name: "全选健康号" }));
+    await waitFor(() => {
+      expect(callSpy).toHaveBeenCalledWith("codex.revproxyUpdateWhitelist", { accountIds: ["acc-clean", "acc-deg-1"] });
+    });
+
+    // 一键取消降智号：仅移除已入池的 #降智 账号，保留正常账号
+    const deselectBtn = screen.getByTestId("codex-revproxy-deselect-degraded");
+    expect(deselectBtn.textContent).toContain("取消降智号 (1)");
+    fireEvent.click(deselectBtn);
+    await waitFor(() => {
+      expect(callSpy).toHaveBeenCalledWith("codex.revproxyUpdateWhitelist", { accountIds: ["acc-clean"] });
+    });
+    await waitFor(() => {
+      expect((screen.getByTestId("codex-revproxy-deselect-degraded") as HTMLButtonElement).disabled).toBe(true);
+    });
+
+    // 「降智」筛选包含已移出的降智账号，便于复核
+    fireEvent.click(screen.getByRole("button", { name: "降智" }));
+    expect(screen.queryByTestId("codex-revproxy-pool-item-acc-clean")).toBeNull();
+    expect(screen.getByTestId("codex-revproxy-pool-item-acc-deg-1")).toBeTruthy();
+    expect(screen.getByTestId("codex-revproxy-pool-item-acc-deg-2")).toBeTruthy();
+
+    // 搜索关键词「降智」同样命中
+    fireEvent.click(screen.getByRole("button", { name: "全部" }));
+    fireEvent.change(screen.getByPlaceholderText("搜索账号邮箱、工作区或套餐..."), { target: { value: "降智" } });
+    expect(screen.queryByTestId("codex-revproxy-pool-item-acc-clean")).toBeNull();
+    expect(screen.getByTestId("codex-revproxy-pool-item-acc-deg-1")).toBeTruthy();
+
+    // 自动号池模式下也支持一键将入池的 #降智 账号加入排除列表
+    snap = {
+      ...snap,
+      updatedAtMs: Date.now() + 30,
+      config: { ...snap.config, poolPolicy: { mode: "auto", autoIsolateAbnormal: true, excludeAccountIds: ["acc-old"] } },
+      poolAccounts: basePool.map((a) => ({ ...a, whitelisted: a.accountId !== "acc-deg-2" })),
+    };
+    cleanup();
+
+    const autoEnv = makeEnv(snap);
+    const autoOrig = autoEnv.callSpy.getMockImplementation()!;
+    autoEnv.callSpy.mockImplementation(async (method: string, params?: Record<string, unknown>) => {
+      if (method === "codex.revproxyStatus") return snap;
+      if (method === "codex.revproxyUpdateConfig") {
+        const poolPolicy = params?.poolPolicy as CodexRevProxySnapshot["config"]["poolPolicy"];
+        snap = {
+          ...snap,
+          updatedAtMs: Date.now() + 40,
+          config: { ...snap.config, poolPolicy },
+        };
+        return snap;
+      }
+      return autoOrig(method);
+    });
+    render(
+      <AppEnvironmentProvider value={autoEnv.env}>
+        <AIStoreBoundary>
+          <CodexRevProxyHost standalone />
+        </AIStoreBoundary>
+      </AppEnvironmentProvider>,
+    );
+    fireEvent.click(await screen.findByTestId("codex-revproxy-nav-pool"));
+    await screen.findByTestId("codex-revproxy-tab-pool");
+    fireEvent.click(await screen.findByTestId("codex-revproxy-deselect-degraded"));
+    await waitFor(() => {
+      expect(autoEnv.callSpy).toHaveBeenCalledWith("codex.revproxyUpdateConfig", {
+        poolPolicy: {
+          mode: "auto",
+          autoIsolateAbnormal: true,
+          excludeAccountIds: ["acc-old", "acc-deg-1"],
+        },
+      });
+    });
+  });
 });

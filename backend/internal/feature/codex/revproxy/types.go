@@ -58,6 +58,7 @@ type PoolAccountItem struct {
 	WorkspaceName     string                    `json:"workspaceName,omitempty"`
 	PlanType          string                    `json:"planType,omitempty"`
 	GroupID           string                    `json:"groupId,omitempty"`
+	Tags              []string                  `json:"tags,omitempty"`
 	Whitelisted       bool                      `json:"whitelisted"`
 	AutoIncluded      bool                      `json:"autoIncluded,omitempty"`
 	Eligible          bool                      `json:"eligible"`

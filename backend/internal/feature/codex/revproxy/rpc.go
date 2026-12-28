@@ -154,6 +154,7 @@ func (m *Manager) buildSinglePoolAccountItem(
 		WorkspaceName:     pl.AccountName,
 		PlanType:          strings.ToUpper(strings.TrimSpace(pl.PlanType)),
 		GroupID:           acc.GroupID,
+		Tags:              append([]string(nil), acc.Tags...),
 		Whitelisted:       dec.InPool,
 		AutoIncluded:      dec.AutoIncluded,
 		Eligible:          eligible,

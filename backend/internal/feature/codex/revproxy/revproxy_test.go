@@ -1263,3 +1263,38 @@ func TestRevproxySecretsSelfHealOnVaultMismatchAndTooLongMgmtKey(t *testing.T) {
 		t.Fatal("expected writeCLIProxyConfigYAML to reject >72-byte mgmtKey")
 	}
 }
+
+func TestPoolAccountsCarryDegradeTags(t *testing.T) {
+	acc1 := makeCodexAccount("a1", "degraded@example.com", "oauth", "at-1", "rt-1", 95, 90)
+	acc1.Tags = []string{"降智", "主力"}
+	acc2 := makeCodexAccount("a2", "clean@example.com", "oauth", "at-2", "rt-2", 80, 85)
+	mgr := NewManager(Deps{
+		Svc: spi.RuntimeServices{
+			Host:  &fakeHost{dataDir: t.TempDir()},
+			Store: newFakePlatformStore(acc1, acc2),
+		},
+		OpenCredentials: openTestCreds,
+	})
+	defer mgr.store.log.Close()
+
+	snap := mgr.StatusSnapshot(context.Background())
+	raw, err := json.Marshal(snap.PoolAccounts)
+	if err != nil {
+		t.Fatalf("marshal PoolAccounts failed: %v", err)
+	}
+	var items []map[string]any
+	if err := json.Unmarshal(raw, &items); err != nil {
+		t.Fatalf("unmarshal PoolAccounts failed: %v", err)
+	}
+	byID := make(map[string]map[string]any, len(items))
+	for _, item := range items {
+		byID[item["accountId"].(string)] = item
+	}
+	tags, ok := byID["a1"]["tags"].([]any)
+	if !ok || len(tags) != 2 || tags[0] != "降智" || tags[1] != "主力" {
+		t.Fatalf("expected a1 tags [降智 主力], got %#v", byID["a1"]["tags"])
+	}
+	if _, hasTags := byID["a2"]["tags"]; hasTags {
+		t.Fatalf("expected empty tags omitted for a2, got %#v", byID["a2"]["tags"])
+	}
+}
