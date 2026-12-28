@@ -70,7 +70,7 @@ export const CodexDegradeAccountPicker: React.FC<{
             disabled={starting}
             data-testid="codex-degrade-select-non-degraded"
             onClick={() => onChangeSelectedIds(nonDegradedIds)}
-            className="h-6 cursor-pointer rounded-full px-2 text-[10.5px] font-medium transition-colors hover:bg-[var(--motehalo-surface)] disabled:opacity-50"
+            className="h-6 cursor-pointer rounded-full px-2 text-[10.5px] font-medium transition-[background-color,border-color,color,transform] duration-150 hover:bg-[var(--motehalo-surface)] active:scale-[0.96] disabled:opacity-50"
             style={{
               backgroundColor: nonDegradedActive ? "var(--motehalo-accent-soft)" : undefined,
               color: "var(--motehalo-accent-text)",
@@ -86,7 +86,7 @@ export const CodexDegradeAccountPicker: React.FC<{
             aria-pressed={fullQuotaActive}
             disabled={starting}
             onClick={() => onChangeSelectedIds(fullQuotaIds)}
-            className="h-6 cursor-pointer rounded-full px-2 text-[10.5px] font-medium transition-colors hover:bg-[var(--motehalo-surface)] disabled:opacity-50"
+            className="h-6 cursor-pointer rounded-full px-2 text-[10.5px] font-medium transition-[background-color,border-color,color,transform] duration-150 hover:bg-[var(--motehalo-surface)] active:scale-[0.96] disabled:opacity-50"
             style={{
               backgroundColor: fullQuotaActive ? "var(--motehalo-success-soft)" : undefined,
               color: "var(--motehalo-success-text)",
@@ -101,7 +101,7 @@ export const CodexDegradeAccountPicker: React.FC<{
             type="button"
             disabled={starting}
             onClick={() => onChangeSelectedIds([])}
-            className="h-6 cursor-pointer rounded-full px-2 text-[10.5px] font-medium transition-colors hover:bg-[var(--motehalo-surface)]"
+            className="h-6 cursor-pointer rounded-full px-2 text-[10.5px] font-medium transition-[background-color,border-color,color,transform] duration-150 hover:bg-[var(--motehalo-surface)] active:scale-[0.96]"
             style={{ color: "var(--motehalo-text-tertiary)", border: "1px solid var(--motehalo-border)" }}
           >
             {t("codex:degrade.picker.clearSelection")}
@@ -144,7 +144,7 @@ export const CodexDegradeAccountPicker: React.FC<{
           type="button"
           aria-label={t("codex:degrade.picker.clearSearchAria")}
           onClick={() => onSearchChange("")}
-          className="ml-1 inline-flex h-4 w-4 shrink-0 cursor-pointer items-center justify-center rounded-full hover:bg-[var(--motehalo-surface-subtle)]"
+          className="motehalo-animate-icon-pop ml-1 inline-flex h-4 w-4 shrink-0 cursor-pointer items-center justify-center rounded-full transition-colors hover:bg-[var(--motehalo-surface-subtle)]"
           style={{ color: "var(--motehalo-text-tertiary)" }}
         >
           <X size={10} />
@@ -154,7 +154,7 @@ export const CodexDegradeAccountPicker: React.FC<{
 
     <div className="flex max-h-[260px] flex-col gap-1.5 overflow-y-auto pr-0.5 lg:min-h-0 lg:max-h-none lg:flex-1">
       {filteredAccounts.length === 0 ? (
-        <div className="flex flex-1 items-center justify-center py-10 text-center text-[11px]" style={{ color: "var(--motehalo-text-tertiary)" }}>
+        <div className="motehalo-animate-fade flex flex-1 items-center justify-center py-10 text-center text-[11px]" style={{ color: "var(--motehalo-text-tertiary)" }}>
           {eligibleAccounts.length === 0 ? t("codex:degrade.picker.empty") : t("codex:degrade.picker.noMatches")}
         </div>
       ) : (
@@ -193,7 +193,7 @@ export const CodexDegradeAccountPicker: React.FC<{
                 />
                 <span
                   aria-hidden="true"
-                  className="inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-[5px] transition-colors"
+                  className="inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-[5px] transition-[background-color,border-color,transform] duration-150"
                   style={
                     checked
                       ? { backgroundColor: "var(--motehalo-accent)", color: "var(--motehalo-on-accent)" }
@@ -203,7 +203,7 @@ export const CodexDegradeAccountPicker: React.FC<{
                         }
                   }
                 >
-                  {checked && <Check size={10} strokeWidth={3} />}
+                  {checked && <Check size={10} strokeWidth={3} className="motehalo-animate-icon-pop" />}
                 </span>
                 <div className="min-w-0">
                   <div className="flex items-center gap-1 truncate text-[11.5px] font-medium" style={{ color: "var(--motehalo-text-primary)" }}>

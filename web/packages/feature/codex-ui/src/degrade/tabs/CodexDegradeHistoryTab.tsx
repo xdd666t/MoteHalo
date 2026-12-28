@@ -210,7 +210,7 @@ export const CodexDegradeHistoryTab: React.FC<CodexDegradeHistoryTabProps> = ({
               type="button"
               aria-label={t("codex:degrade.history.clearSearchAria")}
               onClick={() => setSearchQuery("")}
-              className="ml-1 inline-flex h-4 w-4 shrink-0 cursor-pointer items-center justify-center rounded-full hover:bg-[var(--motehalo-surface-subtle)]"
+              className="motehalo-animate-icon-pop ml-1 inline-flex h-4 w-4 shrink-0 cursor-pointer items-center justify-center rounded-full transition-colors hover:bg-[var(--motehalo-surface-subtle)]"
               style={{ color: "var(--motehalo-text-tertiary)" }}
             >
               <X size={10} />
@@ -287,13 +287,13 @@ export const CodexDegradeHistoryTab: React.FC<CodexDegradeHistoryTabProps> = ({
 
       <div className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto pr-0.5">
         {loading && items.length === 0 ? (
-          <div className="flex flex-1 items-center justify-center py-12 text-[11px]" style={{ color: "var(--motehalo-text-tertiary)" }}>
+          <div className="motehalo-animate-stage-fast flex flex-1 items-center justify-center py-12 text-[11px]" style={{ color: "var(--motehalo-text-tertiary)" }}>
             <Loader2 size={14} className="mr-1.5 animate-spin" />
             {t("codex:degrade.history.loading")}
           </div>
         ) : filteredItems.length === 0 ? (
           <div
-            className="flex flex-1 flex-col items-center justify-center gap-2 rounded-[12px] py-12 text-center text-[11.5px]"
+            className="motehalo-animate-stage-fast flex flex-1 flex-col items-center justify-center gap-2 rounded-[12px] py-12 text-center text-[11.5px]"
             style={{ backgroundColor: "var(--motehalo-surface-subtle)", color: "var(--motehalo-text-tertiary)" }}
           >
             <span>{items.length === 0 ? t("codex:degrade.history.empty") : t("codex:degrade.history.noMatches")}</span>
@@ -316,7 +316,7 @@ export const CodexDegradeHistoryTab: React.FC<CodexDegradeHistoryTabProps> = ({
                 key={sum.id}
                 data-testid={`codex-degrade-history-${sum.id}`}
                 onClick={() => { if (!busy) void handleOpenBatch(sum.id); }}
-                className="flex cursor-pointer flex-wrap items-center justify-between gap-2 rounded-[11px] px-3.5 py-2.5 transition-all hover:border-[var(--motehalo-border-strong)] hover:shadow-[var(--motehalo-shadow-pill)]"
+                className="motehalo-animate-card-in flex cursor-pointer flex-wrap items-center justify-between gap-2 rounded-[11px] px-3.5 py-2.5 transition-[border-color,box-shadow,background-color,transform] duration-150 hover:-translate-y-[1px] hover:border-[var(--motehalo-border-strong)] hover:shadow-[var(--motehalo-shadow-pill)]"
                 style={{
                   backgroundColor: "var(--motehalo-surface)",
                   border: "1px solid var(--motehalo-border)",
@@ -336,7 +336,7 @@ export const CodexDegradeHistoryTab: React.FC<CodexDegradeHistoryTabProps> = ({
                     <span className="inline-flex items-center gap-1.5">
                       <span className="h-1.5 w-16 overflow-hidden rounded-full" style={{ backgroundColor: "var(--motehalo-surface-hover)" }}>
                         <span
-                          className="block h-full rounded-full"
+                          className="block h-full rounded-full transition-[width,background-color] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]"
                           style={{
                             width: `${pct}%`,
                             backgroundColor: sum.failed > 0 ? "var(--motehalo-warning)" : running ? "var(--motehalo-accent)" : "var(--motehalo-success)",

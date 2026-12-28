@@ -158,33 +158,35 @@ const CodexDegradeParamsCard: React.FC<{
             </button>
           </div>
         </div>
-        {customModelMode ? (
-          <MoteHaloInput
-            data-testid="codex-degrade-model-input"
-            value={modelRaw}
-            disabled={starting}
-            onChange={(e) => onChangeModel(e.target.value)}
-            placeholder={model || t("codex:degrade.setup.modelPlaceholder")}
-          />
-        ) : (
-          <MoteHaloSelect
-            compact
-            aria-label={t("codex:degrade.setup.modelLabel")}
-            data-testid="codex-degrade-model-select"
-            value={model}
-            disabled={starting}
-            style={{ backgroundColor: "var(--motehalo-surface)" }}
-            onValueChange={(nextModel) => {
-              const next = resolveDegradeSelection(models, nextModel, effortRaw, defaultModel);
-              onChangeModel(next.model);
-              if (next.effort !== effortRaw) onChangeEffort(next.effort);
-            }}
-            options={[
-              ...models.map((p) => ({ value: p.id, label: p.displayName || p.id })),
-              ...(!models.some((p) => p.id === model) ? [{ value: model, label: model }] : []),
-            ]}
-          />
-        )}
+        <div key={customModelMode ? "custom" : "select"} className="motehalo-animate-fade">
+          {customModelMode ? (
+            <MoteHaloInput
+              data-testid="codex-degrade-model-input"
+              value={modelRaw}
+              disabled={starting}
+              onChange={(e) => onChangeModel(e.target.value)}
+              placeholder={model || t("codex:degrade.setup.modelPlaceholder")}
+            />
+          ) : (
+            <MoteHaloSelect
+              compact
+              aria-label={t("codex:degrade.setup.modelLabel")}
+              data-testid="codex-degrade-model-select"
+              value={model}
+              disabled={starting}
+              style={{ backgroundColor: "var(--motehalo-surface)" }}
+              onValueChange={(nextModel) => {
+                const next = resolveDegradeSelection(models, nextModel, effortRaw, defaultModel);
+                onChangeModel(next.model);
+                if (next.effort !== effortRaw) onChangeEffort(next.effort);
+              }}
+              options={[
+                ...models.map((p) => ({ value: p.id, label: p.displayName || p.id })),
+                ...(!models.some((p) => p.id === model) ? [{ value: model, label: model }] : []),
+              ]}
+            />
+          )}
+        </div>
       </div>
 
       <div className="flex min-w-0 flex-col gap-1">
@@ -232,7 +234,7 @@ const CodexDegradeParamsCard: React.FC<{
       </div>
       {concurrency > 1 && (
         <span
-          className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10.5px] font-medium"
+          className="motehalo-animate-icon-pop inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10.5px] font-medium"
           style={{ backgroundColor: "var(--motehalo-warning-soft)", color: "var(--motehalo-warning-text)" }}
         >
           <AlertTriangle size={11} />
@@ -347,18 +349,20 @@ export const CodexDegradeSetupTab: React.FC<CodexDegradeSetupTabProps> = ({
   return (
     <div className="flex h-full min-h-0 flex-col gap-2.5 text-xs">
       {showCliBanner && (
-        <CodexCliBanner
-          testIdPrefix="codex-degrade"
-          checkingCli={checkingCli}
-          checkingUpdate={checkingUpdate}
-          cliStatus={cliStatus}
-          readyTitle={t("codex:degrade.setup.cliReadyTitle")}
-          readyHint={t("codex:degrade.setup.cliReadyHint")}
-          onProbeCli={onProbeCli}
-          onInstallCli={onInstallCli}
-          onCancelInstallCli={onCancelInstallCli}
-          onCheckUpdate={onCheckCliUpdate}
-        />
+        <div className="motehalo-animate-stage-fast shrink-0">
+          <CodexCliBanner
+            testIdPrefix="codex-degrade"
+            checkingCli={checkingCli}
+            checkingUpdate={checkingUpdate}
+            cliStatus={cliStatus}
+            readyTitle={t("codex:degrade.setup.cliReadyTitle")}
+            readyHint={t("codex:degrade.setup.cliReadyHint")}
+            onProbeCli={onProbeCli}
+            onInstallCli={onInstallCli}
+            onCancelInstallCli={onCancelInstallCli}
+            onCheckUpdate={onCheckCliUpdate}
+          />
+        </div>
       )}
 
       <div className="grid min-h-0 flex-1 grid-cols-1 gap-2 overflow-y-auto pr-0.5 lg:grid-cols-[minmax(0,1.22fr)_minmax(0,0.78fr)] lg:gap-3 lg:overflow-hidden lg:pr-0">
@@ -388,7 +392,7 @@ export const CodexDegradeSetupTab: React.FC<CodexDegradeSetupTabProps> = ({
                     aria-pressed={active}
                     disabled={starting}
                     onClick={() => setCategoryFilter(cat.id)}
-                    className="h-6 shrink-0 cursor-pointer rounded-full px-2.5 text-[11px] font-medium whitespace-nowrap transition-all disabled:opacity-50"
+                    className="h-6 shrink-0 cursor-pointer rounded-full px-2.5 text-[11px] font-medium whitespace-nowrap transition-[background-color,color,box-shadow,transform] duration-150 active:scale-[0.97] disabled:opacity-50"
                     style={{
                       backgroundColor: active ? "var(--motehalo-surface)" : "transparent",
                       color: active ? "var(--motehalo-accent-text)" : "var(--motehalo-text-secondary)",
@@ -403,7 +407,8 @@ export const CodexDegradeSetupTab: React.FC<CodexDegradeSetupTabProps> = ({
           </div>
 
           <div
-            className="grid max-h-[96px] grid-cols-1 gap-1 overflow-y-auto rounded-[12px] p-1.5 sm:grid-cols-2 lg:min-h-[140px] lg:max-h-none lg:flex-1 lg:gap-2 lg:p-2"
+            key={categoryFilter}
+            className="motehalo-animate-stage-fast grid max-h-[96px] grid-cols-1 gap-1 overflow-y-auto rounded-[12px] p-1.5 sm:grid-cols-2 lg:min-h-[140px] lg:max-h-none lg:flex-1 lg:gap-2 lg:p-2"
             style={{
               backgroundColor: "var(--motehalo-surface-subtle)",
               border: "1px solid var(--motehalo-border)",
@@ -436,7 +441,7 @@ export const CodexDegradeSetupTab: React.FC<CodexDegradeSetupTabProps> = ({
                     <div className="flex min-w-0 items-center gap-1.5">
                       {selected && (
                         <span
-                          className="inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-full"
+                          className="motehalo-animate-icon-pop inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-full"
                           style={{ backgroundColor: "var(--motehalo-accent)", color: "var(--motehalo-on-accent)" }}
                         >
                           <Check size={10} strokeWidth={3} />
@@ -483,7 +488,7 @@ export const CodexDegradeSetupTab: React.FC<CodexDegradeSetupTabProps> = ({
                     disabled={starting}
                     data-testid="codex-degrade-reset-prompt"
                     onClick={() => onChangeAnimationPrompt("")}
-                    className="cursor-pointer text-[10px] font-medium hover:underline disabled:opacity-50"
+                    className="motehalo-animate-icon-pop cursor-pointer text-[10px] font-medium hover:underline disabled:opacity-50"
                     style={{ color: "var(--motehalo-accent-text)" }}
                   >
                     {t("codex:degrade.setup.resetPrompt")}
@@ -510,64 +515,79 @@ export const CodexDegradeSetupTab: React.FC<CodexDegradeSetupTabProps> = ({
                 )}
               </div>
             </div>
-            {activeBenchmark.id === "modeltrace" ? (
-              <div
-                data-testid="codex-degrade-prompt-input"
-                className="flex items-center gap-2 rounded-[10px] px-3 py-2.5 text-[11px] leading-relaxed"
-                style={{
-                  backgroundColor: "var(--motehalo-purple-soft)",
-                  color: "var(--motehalo-text-secondary)",
-                  border: "1px solid var(--motehalo-border)",
-                }}
-              >
-                <Sparkles size={14} className="shrink-0" style={{ color: "var(--motehalo-purple)" }} />
-                <span>{t("codex:degrade.setup.modeltraceHint")}</span>
-              </div>
-            ) : (
-              <textarea
-                data-testid="codex-degrade-prompt-input"
-                rows={3}
-                readOnly={!activeBenchmark.editablePrompt}
-                disabled={starting}
-                value={displayedPrompt}
-                title={activeBenchmark.editablePrompt ? t("codex:degrade.setup.promptShortcutHint") : undefined}
-                onKeyDown={(e) => {
-                  if ((e.ctrlKey || e.metaKey) && e.key === "Enter" && !starting && selectedIds.length > 0) {
-                    e.preventDefault();
-                    onStart();
-                  }
-                }}
-                onChange={(e) => {
-                  if (activeBenchmark.id === "animation") onChangeAnimationPrompt(e.target.value);
-                  else onChangeCustomPrompt(e.target.value);
-                }}
-                placeholder={t("codex:degrade.setup.promptPlaceholder")}
-                className="h-[44px] w-full resize-none rounded-[10px] px-3 py-1.5 font-mono text-[11px] leading-relaxed outline-none transition-colors focus:border-[var(--motehalo-accent)] lg:h-[74px] lg:py-2"
-                style={{
-                  backgroundColor: activeBenchmark.editablePrompt ? "var(--motehalo-surface)" : "var(--motehalo-surface-subtle)",
-                  color: "var(--motehalo-text-primary)",
-                  border: "1px solid var(--motehalo-border)",
-                }}
-              />
-            )}
-            {refOpen && hasRefInfo && (
-              <div
-                className="flex max-h-[96px] flex-col gap-1 overflow-y-auto rounded-[10px] px-3 py-2 text-[10.5px] leading-relaxed"
-                style={{
-                  backgroundColor: "var(--motehalo-surface-subtle)",
-                  border: "1px solid var(--motehalo-border)",
-                  color: "var(--motehalo-text-secondary)",
-                }}
-              >
-                {activeBenchmark.reference && <div>{t("codex:degrade.setup.refAnswer", { text: activeBenchmark.reference })}</div>}
-                {activeBenchmark.guidance && <div>{t("codex:degrade.setup.refGuidance", { text: activeBenchmark.guidance })}</div>}
-                {activeBenchmark.licenseNote && (
-                  <div style={{ color: "var(--motehalo-text-tertiary)" }}>
-                    {t("codex:degrade.setup.refLicense", { text: activeBenchmark.licenseNote })}
+            <div className="flex flex-col">
+              {activeBenchmark.id === "modeltrace" ? (
+                <div
+                  key="modeltrace"
+                  data-testid="codex-degrade-prompt-input"
+                  className="motehalo-animate-fade flex items-center gap-2 rounded-[10px] px-3 py-2.5 text-[11px] leading-relaxed"
+                  style={{
+                    backgroundColor: "var(--motehalo-purple-soft)",
+                    color: "var(--motehalo-text-secondary)",
+                    border: "1px solid var(--motehalo-border)",
+                  }}
+                >
+                  <Sparkles size={14} className="shrink-0" style={{ color: "var(--motehalo-purple)" }} />
+                  <span>{t("codex:degrade.setup.modeltraceHint")}</span>
+                </div>
+              ) : (
+                <textarea
+                  key={activeBenchmark.id}
+                  data-testid="codex-degrade-prompt-input"
+                  rows={3}
+                  readOnly={!activeBenchmark.editablePrompt}
+                  disabled={starting}
+                  value={displayedPrompt}
+                  title={activeBenchmark.editablePrompt ? t("codex:degrade.setup.promptShortcutHint") : undefined}
+                  onKeyDown={(e) => {
+                    if ((e.ctrlKey || e.metaKey) && e.key === "Enter" && !starting && selectedIds.length > 0) {
+                      e.preventDefault();
+                      onStart();
+                    }
+                  }}
+                  onChange={(e) => {
+                    if (activeBenchmark.id === "animation") onChangeAnimationPrompt(e.target.value);
+                    else onChangeCustomPrompt(e.target.value);
+                  }}
+                  placeholder={t("codex:degrade.setup.promptPlaceholder")}
+                  className="motehalo-animate-fade h-[44px] w-full resize-none rounded-[10px] px-3 py-1.5 font-mono text-[11px] leading-relaxed outline-none transition-colors focus:border-[var(--motehalo-accent)] lg:h-[74px] lg:py-2"
+                  style={{
+                    backgroundColor: activeBenchmark.editablePrompt ? "var(--motehalo-surface)" : "var(--motehalo-surface-subtle)",
+                    color: "var(--motehalo-text-primary)",
+                    border: "1px solid var(--motehalo-border)",
+                  }}
+                />
+              )}
+              {hasRefInfo && (
+                <div
+                  data-testid="codex-degrade-ref-panel"
+                  data-open={refOpen ? "true" : "false"}
+                  aria-hidden={!refOpen}
+                  className={`motehalo-collapse ${refOpen ? "" : "pointer-events-none"}`}
+                >
+                  <div className="motehalo-collapse-inner">
+                    <div className="pt-1.5">
+                      <div
+                        className="flex max-h-[96px] flex-col gap-1 overflow-y-auto rounded-[10px] px-3 py-2 text-[10.5px] leading-relaxed"
+                        style={{
+                          backgroundColor: "var(--motehalo-surface-subtle)",
+                          border: "1px solid var(--motehalo-border)",
+                          color: "var(--motehalo-text-secondary)",
+                        }}
+                      >
+                        {activeBenchmark.reference && <div>{t("codex:degrade.setup.refAnswer", { text: activeBenchmark.reference })}</div>}
+                        {activeBenchmark.guidance && <div>{t("codex:degrade.setup.refGuidance", { text: activeBenchmark.guidance })}</div>}
+                        {activeBenchmark.licenseNote && (
+                          <div style={{ color: "var(--motehalo-text-tertiary)" }}>
+                            {t("codex:degrade.setup.refLicense", { text: activeBenchmark.licenseNote })}
+                          </div>
+                        )}
+                      </div>
+                    </div>
                   </div>
-                )}
-              </div>
-            )}
+                </div>
+              )}
+            </div>
           </div>
 
           <CodexDegradeParamsCard

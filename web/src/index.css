@@ -456,6 +456,65 @@ input[type="range"] {
   animation: motehaloSlideRight 240ms cubic-bezier(0.16, 1, 0.3, 1);
 }
 
+/* 通用视图切换、图标交替、卡片入场、弹窗平滑缩放与折叠动画 */
+@keyframes motehaloStageIn {
+  from { opacity: 0; transform: translate3d(0, 6px, 0); }
+  to { opacity: 1; transform: translate3d(0, 0, 0); }
+}
+@keyframes motehaloStageInFast {
+  from { opacity: 0; transform: translate3d(0, 4px, 0); }
+  to { opacity: 1; transform: translate3d(0, 0, 0); }
+}
+@keyframes motehaloIconPop {
+  from { opacity: 0; transform: scale(0.76) rotate(-8deg); }
+  to { opacity: 1; transform: scale(1) rotate(0deg); }
+}
+@keyframes motehaloCardIn {
+  from { opacity: 0; transform: translate3d(0, 8px, 0) scale(0.985); }
+  to { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+}
+.motehalo-animate-stage {
+  animation: motehaloStageIn 220ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.motehalo-animate-stage-fast {
+  animation: motehaloStageInFast 170ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.motehalo-animate-icon-pop {
+  animation: motehaloIconPop 180ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+.motehalo-animate-card-in {
+  animation: motehaloCardIn 200ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.motehalo-dialog-resizable {
+  transition:
+    max-width 280ms cubic-bezier(0.22, 1, 0.36, 1),
+    height 280ms cubic-bezier(0.22, 1, 0.36, 1),
+    max-height 280ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+.motehalo-collapse {
+  display: grid;
+  grid-template-rows: 0fr;
+  opacity: 0;
+  transition:
+    grid-template-rows 220ms cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 180ms cubic-bezier(0.22, 1, 0.36, 1),
+    visibility 220ms step-end;
+  visibility: hidden;
+}
+.motehalo-collapse[data-open="true"] {
+  grid-template-rows: 1fr;
+  opacity: 1;
+  visibility: visible;
+  transition:
+    grid-template-rows 220ms cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 180ms cubic-bezier(0.22, 1, 0.36, 1),
+    visibility 0s step-start;
+}
+.motehalo-collapse > .motehalo-collapse-inner {
+  min-height: 0;
+  overflow: hidden;
+}
+
 /* 精致斜向柔光骨架屏（双主题自适配） */
 @keyframes motehaloShimmerSweep {
   0% { background-position: 100% 0; }
@@ -752,6 +811,10 @@ input[type="range"] {
   .motehalo-animate-fade,
   .motehalo-animate-panel,
   .motehalo-animate-drawer,
+  .motehalo-animate-stage,
+  .motehalo-animate-stage-fast,
+  .motehalo-animate-icon-pop,
+  .motehalo-animate-card-in,
   .motehalo-popover-stage,
   .motehalo-tooltip-enter[data-placement="top"],
   .motehalo-tooltip-enter[data-placement="bottom"],
@@ -759,5 +822,10 @@ input[type="range"] {
   .motehalo-shimmer-accent {
     animation-duration: 1ms !important;
     animation-iteration-count: 1 !important;
+  }
+  .motehalo-dialog-resizable,
+  .motehalo-collapse,
+  .motehalo-collapse[data-open="true"] {
+    transition-duration: 1ms !important;
   }
 }

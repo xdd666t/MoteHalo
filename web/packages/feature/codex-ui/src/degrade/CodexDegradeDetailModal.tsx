@@ -201,7 +201,11 @@ export const CodexDegradeDetailModal: React.FC<CodexDegradeDetailModalProps> = (
       <div className="flex min-w-0 shrink-0 items-center justify-end gap-2">
         {(hasDegradeTag || score) && (
           <div className="flex min-w-0 items-center gap-1.5">
-            {hasDegradeTag && <MoteHaloBadge tone="danger">#{CODEX_DEGRADE_TAG}</MoteHaloBadge>}
+            {hasDegradeTag && (
+              <span className="motehalo-animate-icon-pop inline-flex">
+                <MoteHaloBadge tone="danger">#{CODEX_DEGRADE_TAG}</MoteHaloBadge>
+              </span>
+            )}
             {score && (
               <MoteHaloBadge tone={score.status === "passed" ? "success" : score.status === "partial" ? "warning" : "danger"}>
                 {t("codex:degrade.detail.scoreBadge", { passed: score.passed, total: score.total })}
@@ -213,7 +217,7 @@ export const CodexDegradeDetailModal: React.FC<CodexDegradeDetailModalProps> = (
           type="button"
           aria-label={t("codex:degrade.detail.close")}
           onClick={onClose}
-          className="motehalo-focus-ring inline-flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-[8px] transition-colors hover:bg-[var(--motehalo-surface-subtle)]"
+          className="motehalo-focus-ring inline-flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-[8px] transition-[background-color,color,transform] duration-150 hover:bg-[var(--motehalo-surface-subtle)] active:scale-90"
           style={{ color: "var(--motehalo-text-secondary)" }}
         >
           <X size={16} />
@@ -258,7 +262,11 @@ export const CodexDegradeDetailModal: React.FC<CodexDegradeDetailModalProps> = (
               size="sm"
               variant="secondary"
               className="min-w-[92px]"
-              icon={copied ? <Check size={12} /> : <Copy size={12} />}
+              icon={
+                <span key={copied ? "copied" : "copy"} className="motehalo-animate-icon-pop inline-flex">
+                  {copied ? <Check size={12} /> : <Copy size={12} />}
+                </span>
+              }
               disabled={!copySource}
               onClick={handleCopy}
             >
@@ -304,7 +312,7 @@ export const CodexDegradeDetailModal: React.FC<CodexDegradeDetailModalProps> = (
                   aria-label={t("codex:degrade.detail.prevAria")}
                   disabled={!onStepPrev}
                   onClick={onStepPrev}
-                  className="motehalo-focus-ring inline-flex h-[26px] w-[26px] cursor-pointer items-center justify-center rounded-[7px] transition-colors hover:bg-[var(--motehalo-surface)] disabled:cursor-not-allowed disabled:opacity-35"
+                  className="motehalo-focus-ring inline-flex h-[26px] w-[26px] cursor-pointer items-center justify-center rounded-[7px] transition-[background-color,color,transform] duration-150 hover:bg-[var(--motehalo-surface)] active:scale-90 disabled:cursor-not-allowed disabled:opacity-35"
                   style={{ color: "var(--motehalo-text-secondary)" }}
                 >
                   <ChevronLeft size={13} />
@@ -318,7 +326,7 @@ export const CodexDegradeDetailModal: React.FC<CodexDegradeDetailModalProps> = (
                   aria-label={t("codex:degrade.detail.nextAria")}
                   disabled={!onStepNext}
                   onClick={onStepNext}
-                  className="motehalo-focus-ring inline-flex h-[26px] w-[26px] cursor-pointer items-center justify-center rounded-[7px] transition-colors hover:bg-[var(--motehalo-surface)] disabled:cursor-not-allowed disabled:opacity-35"
+                  className="motehalo-focus-ring inline-flex h-[26px] w-[26px] cursor-pointer items-center justify-center rounded-[7px] transition-[background-color,color,transform] duration-150 hover:bg-[var(--motehalo-surface)] active:scale-90 disabled:cursor-not-allowed disabled:opacity-35"
                   style={{ color: "var(--motehalo-text-secondary)" }}
                 >
                   <ChevronRight size={13} />
@@ -330,15 +338,23 @@ export const CodexDegradeDetailModal: React.FC<CodexDegradeDetailModalProps> = (
       }
     >
       {effectiveTab === "preview" && artifact?.html ? (
-        <iframe
-          aria-label={t("codex:degrade.detail.iframeTitle")}
-          sandbox="allow-scripts"
-          srcDoc={buildDegradeSandboxDocument(artifact.html, { fitToViewport: true })}
-          className="min-h-0 w-full flex-1 rounded-[10px] bg-white"
-          style={{ border: "1px solid var(--motehalo-border)" }}
-        />
+        <div
+          key={`preview-${item?.id ?? ""}`}
+          className="motehalo-animate-stage-fast flex min-h-0 flex-1 flex-col"
+        >
+          <iframe
+            aria-label={t("codex:degrade.detail.iframeTitle")}
+            sandbox="allow-scripts"
+            srcDoc={buildDegradeSandboxDocument(artifact.html, { fitToViewport: true })}
+            className="min-h-0 w-full flex-1 rounded-[10px] bg-white"
+            style={{ border: "1px solid var(--motehalo-border)" }}
+          />
+        </div>
       ) : effectiveTab === "trace" && traceReport ? (
-        <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto p-1 text-xs">
+        <div
+          key={`trace-${item?.id ?? ""}`}
+          className="motehalo-animate-stage-fast flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto p-1 text-xs"
+        >
           <div
             className="flex flex-wrap items-center justify-between gap-2 rounded-[10px] px-3 py-2.5"
             style={{ backgroundColor: "var(--motehalo-surface-subtle)", border: "1px solid var(--motehalo-border)" }}
@@ -369,7 +385,7 @@ export const CodexDegradeDetailModal: React.FC<CodexDegradeDetailModalProps> = (
                   </span>
                   <div className="h-2 flex-1 overflow-hidden rounded-full" style={{ backgroundColor: "var(--motehalo-surface-subtle)" }}>
                     <div
-                      className="h-full rounded-full"
+                      className="h-full rounded-full transition-[width] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]"
                       style={{ width: `${pct}%`, backgroundColor: "var(--motehalo-accent)" }}
                     />
                   </div>
@@ -383,7 +399,8 @@ export const CodexDegradeDetailModal: React.FC<CodexDegradeDetailModalProps> = (
         </div>
       ) : (
         <pre
-          className="min-h-0 flex-1 overflow-auto rounded-[10px] p-3.5 font-mono text-[11.5px] leading-relaxed whitespace-pre-wrap break-words select-text"
+          key={`${effectiveTab}-${item?.id ?? ""}`}
+          className="motehalo-animate-stage-fast min-h-0 flex-1 overflow-auto rounded-[10px] p-3.5 font-mono text-[11.5px] leading-relaxed whitespace-pre-wrap break-words select-text"
           style={{
             backgroundColor: "var(--motehalo-surface-subtle)",
             color: "var(--motehalo-text-primary)",

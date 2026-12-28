@@ -73,14 +73,14 @@ const DegradeItemFooter: React.FC<{
   onToggleDegradeTag,
   onOpenDetail,
 }) => (
-  <div className="mt-auto flex items-center justify-between gap-1.5 pt-0.5">
+  <div className="motehalo-animate-fade mt-auto flex items-center justify-between gap-1.5 pt-0.5">
     {canToggleTag ? (
       <button
         type="button"
         disabled={tagBusy}
         data-testid={`codex-degrade-tag-btn-${item.accountId}`}
         onClick={() => onToggleDegradeTag(item.accountId, accountLabel, isTaggedDegraded)}
-        className={`motehalo-focus-ring inline-flex cursor-pointer items-center gap-1 rounded-[7px] font-medium transition-colors disabled:opacity-50 ${
+        className={`motehalo-focus-ring inline-flex cursor-pointer items-center gap-1 rounded-[7px] font-medium transition-[height,padding,background-color,border-color,color,transform] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-[0.97] disabled:opacity-50 ${
           isCompact ? "h-6 px-2 text-[10.5px]" : "h-7 px-2 text-[11px]"
         }`}
         style={
@@ -253,7 +253,7 @@ export const CodexDegradeItemCard: React.FC<CodexDegradeItemCardProps> = ({
   return (
     <article
       data-testid={`codex-degrade-card-${item.accountId}`}
-      className={`flex h-full flex-col gap-1.5 transition-shadow hover:shadow-[var(--motehalo-shadow-card)] ${
+      className={`motehalo-animate-card-in flex h-full flex-col gap-1.5 transition-[padding,border-radius,border-color,box-shadow,background-color] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] hover:shadow-[var(--motehalo-shadow-card)] ${
         isCompact ? "rounded-[10px] p-2" : "rounded-[12px] p-2.5"
       }`}
       style={{
@@ -273,7 +273,11 @@ export const CodexDegradeItemCard: React.FC<CodexDegradeItemCardProps> = ({
           )}
         </div>
         <div className="flex shrink-0 items-center gap-1">
-          {isTaggedDegraded && <MoteHaloBadge tone="danger">#{CODEX_DEGRADE_TAG}</MoteHaloBadge>}
+          {isTaggedDegraded && (
+            <span className="motehalo-animate-icon-pop inline-flex">
+              <MoteHaloBadge tone="danger">#{CODEX_DEGRADE_TAG}</MoteHaloBadge>
+            </span>
+          )}
           {!isCompact && item.planType && (
             <MoteHaloBadge tone={planBadgeTone(item.planType.toUpperCase())}>
               {item.planType.toUpperCase()}
@@ -327,7 +331,7 @@ export const CodexDegradeItemCard: React.FC<CodexDegradeItemCardProps> = ({
 
       {item.status === "queued" || item.status === "running" ? (
         <div
-          className={`flex ${previewHeightCls} shrink-0 flex-col items-center justify-center gap-1.5 overflow-hidden rounded-[9px] p-2.5 text-[11px]`}
+          className={`flex ${previewHeightCls} shrink-0 flex-col items-center justify-center gap-1.5 overflow-hidden rounded-[9px] p-2.5 text-[11px] transition-[height,background-color] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)]`}
           style={{
             backgroundColor: "var(--motehalo-surface-subtle)",
             color: "var(--motehalo-text-secondary)",
@@ -355,7 +359,7 @@ export const CodexDegradeItemCard: React.FC<CodexDegradeItemCardProps> = ({
         </div>
       ) : item.status !== "completed" ? (
         <div
-          className={`flex ${previewHeightCls} shrink-0 flex-col justify-between gap-2 rounded-[9px] p-2.5 text-[11px]`}
+          className={`motehalo-animate-fade flex ${previewHeightCls} shrink-0 flex-col justify-between gap-2 rounded-[9px] p-2.5 text-[11px] transition-[height,background-color] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)]`}
           style={{
             backgroundColor: isCancelledLike ? "var(--motehalo-warning-soft)" : "var(--motehalo-danger-soft)",
             color: isCancelledLike ? "var(--motehalo-warning-text)" : "var(--motehalo-danger-text)",
@@ -387,7 +391,7 @@ export const CodexDegradeItemCard: React.FC<CodexDegradeItemCardProps> = ({
         <button
           type="button"
           onClick={() => onOpenDetail(item)}
-          className={`motehalo-focus-ring group relative ${previewHeightCls} w-full shrink-0 cursor-pointer overflow-hidden rounded-[9px] bg-white text-left`}
+          className={`motehalo-focus-ring motehalo-animate-fade group relative ${previewHeightCls} w-full shrink-0 cursor-pointer overflow-hidden rounded-[9px] bg-white text-left transition-[height,border-color,box-shadow] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)]`}
           style={{ border: "1px solid var(--motehalo-border)" }}
         >
           <iframe
@@ -405,7 +409,7 @@ export const CodexDegradeItemCard: React.FC<CodexDegradeItemCardProps> = ({
         <button
           type="button"
           onClick={() => onOpenDetail(item)}
-          className={`motehalo-focus-ring flex ${previewHeightCls} w-full shrink-0 cursor-pointer flex-col justify-between rounded-[9px] p-2.5 text-left text-[11px] transition-colors hover:brightness-[0.98]`}
+          className={`motehalo-focus-ring motehalo-animate-fade flex ${previewHeightCls} w-full shrink-0 cursor-pointer flex-col justify-between rounded-[9px] p-2.5 text-left text-[11px] transition-[height,border-color,filter] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] hover:brightness-[0.98]`}
           style={{ backgroundColor: "var(--motehalo-surface-subtle)", border: "1px solid var(--motehalo-border)" }}
         >
           {traceErr ? (
@@ -428,7 +432,7 @@ export const CodexDegradeItemCard: React.FC<CodexDegradeItemCardProps> = ({
                     </span>
                     <div className="h-1.5 flex-1 overflow-hidden rounded-full" style={{ backgroundColor: "var(--motehalo-border)" }}>
                       <div
-                        className="h-full rounded-full"
+                        className="h-full rounded-full transition-[width] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]"
                         style={{
                           width: `${Math.round(r.probability * 100)}%`,
                           backgroundColor: "var(--motehalo-accent)",
@@ -453,7 +457,7 @@ export const CodexDegradeItemCard: React.FC<CodexDegradeItemCardProps> = ({
         <button
           type="button"
           onClick={() => onOpenDetail(item)}
-          className={`motehalo-focus-ring flex ${previewHeightCls} w-full shrink-0 cursor-pointer flex-col gap-1.5 overflow-hidden rounded-[9px] p-2.5 text-left text-[11px] transition-colors hover:border-[var(--motehalo-border-strong)]`}
+          className={`motehalo-focus-ring motehalo-animate-fade flex ${previewHeightCls} w-full shrink-0 cursor-pointer flex-col gap-1.5 overflow-hidden rounded-[9px] p-2.5 text-left text-[11px] transition-[height,border-color] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] hover:border-[var(--motehalo-border-strong)]`}
           style={{ backgroundColor: "var(--motehalo-surface-subtle)", border: "1px solid var(--motehalo-border)" }}
         >
           {score && (

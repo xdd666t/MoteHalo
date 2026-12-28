@@ -1284,6 +1284,9 @@ describe("Codex 降智检测与浮窗交互", () => {
 
       const dialog = await waitFor(() => screen.getByTestId("codex-degrade-dialog"));
       const expandBtn = screen.getByTestId("codex-degrade-expand-btn");
+      expect(dialog.classList.contains("motehalo-dialog-resizable")).toBe(true);
+      expect(dialog.querySelector(".motehalo-animate-stage")).toBeTruthy();
+      expect(expandBtn.querySelector(".motehalo-animate-icon-pop")).toBeTruthy();
       expect(expandBtn.getAttribute("aria-pressed")).toBe("false");
       expect(expandBtn.getAttribute("aria-label")).toBe("放大降智检测弹窗");
       expect(dialog.style.maxWidth).toBe("min(1040px, 90vw)");
@@ -1328,6 +1331,15 @@ describe("Codex 降智检测与浮窗交互", () => {
       });
       expect(reopenedDialog.style.maxWidth).toBe("min(1040px, 90vw)");
       expect(traceManager.get("codex.degrade_dialog_expanded")).toBe("false");
+
+      // 参考面板折叠应使用平滑 collapse 容器而非生硬卸载，且切换状态更新 data-open/aria-hidden
+      const refPanel = screen.getByTestId("codex-degrade-ref-panel");
+      expect(refPanel.classList.contains("motehalo-collapse")).toBe(true);
+      expect(refPanel.getAttribute("data-open")).toBe("false");
+      expect(refPanel.getAttribute("aria-hidden")).toBe("true");
+      fireEvent.click(screen.getByRole("button", { name: "Reference" }));
+      expect(refPanel.getAttribute("data-open")).toBe("true");
+      expect(refPanel.getAttribute("aria-hidden")).toBe("false");
     } finally {
       await setAppLocale("zh-CN");
     }

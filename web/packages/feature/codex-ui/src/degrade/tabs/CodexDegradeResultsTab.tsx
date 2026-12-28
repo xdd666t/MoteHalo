@@ -162,7 +162,7 @@ const CodexDegradeResultsSummary: React.FC<{
                     type="button"
                     aria-pressed={active}
                     onClick={() => onChangeFilter(pill.id)}
-                    className="inline-flex h-[22px] cursor-pointer items-center rounded-full px-2 text-[10.5px] font-medium whitespace-nowrap tabular-nums transition-colors"
+                    className="inline-flex h-[22px] cursor-pointer items-center rounded-full px-2 text-[10.5px] font-medium whitespace-nowrap tabular-nums transition-[background-color,color,transform] duration-150 active:scale-[0.97]"
                     style={{
                       backgroundColor: active ? "var(--motehalo-accent-soft)" : "transparent",
                       color: active ? "var(--motehalo-accent-text)" : "var(--motehalo-text-secondary)",
@@ -191,7 +191,7 @@ const CodexDegradeResultsSummary: React.FC<{
               aria-pressed={density === "standard"}
               title={t("codex:degrade.results.densityStandardTitle")}
               onClick={() => onChangeDensity("standard")}
-              className="inline-flex h-[22px] cursor-pointer items-center gap-1 rounded-full px-2 text-[10.5px] font-medium whitespace-nowrap transition-colors"
+              className="inline-flex h-[22px] cursor-pointer items-center gap-1 rounded-full px-2 text-[10.5px] font-medium whitespace-nowrap transition-[background-color,color,transform] duration-150 active:scale-[0.97]"
               style={{
                 backgroundColor: density === "standard" ? "var(--motehalo-accent-soft)" : "transparent",
                 color: density === "standard" ? "var(--motehalo-accent-text)" : "var(--motehalo-text-secondary)",
@@ -206,7 +206,7 @@ const CodexDegradeResultsSummary: React.FC<{
               aria-pressed={density === "compact"}
               title={t("codex:degrade.results.densityCompactTitle")}
               onClick={() => onChangeDensity("compact")}
-              className="inline-flex h-[22px] cursor-pointer items-center gap-1 rounded-full px-2 text-[10.5px] font-medium whitespace-nowrap transition-colors"
+              className="inline-flex h-[22px] cursor-pointer items-center gap-1 rounded-full px-2 text-[10.5px] font-medium whitespace-nowrap transition-[background-color,color,transform] duration-150 active:scale-[0.97]"
               style={{
                 backgroundColor: density === "compact" ? "var(--motehalo-accent-soft)" : "transparent",
                 color: density === "compact" ? "var(--motehalo-accent-text)" : "var(--motehalo-text-secondary)",
@@ -225,7 +225,7 @@ const CodexDegradeResultsSummary: React.FC<{
             <MoteHaloButton
               size="sm"
               variant="danger"
-              className="h-7 rounded-[7px] px-2 text-[11px] whitespace-nowrap"
+              className="motehalo-animate-fade h-7 rounded-[7px] px-2 text-[11px] whitespace-nowrap"
               disabled={batchTagBusy}
               data-testid="codex-degrade-tag-suspicious-btn"
               icon={<ShieldAlert size={11} />}
@@ -238,7 +238,7 @@ const CodexDegradeResultsSummary: React.FC<{
             <MoteHaloButton
               size="sm"
               variant="secondary"
-              className="h-7 rounded-[7px] px-2 text-[11px] whitespace-nowrap"
+              className="motehalo-animate-fade h-7 rounded-[7px] px-2 text-[11px] whitespace-nowrap"
               disabled={batchTagBusy}
               data-testid="codex-degrade-tag-all-btn"
               icon={<Tag size={11} />}
@@ -251,7 +251,7 @@ const CodexDegradeResultsSummary: React.FC<{
             <MoteHaloButton
               size="sm"
               variant="secondary"
-              className="h-7 rounded-[7px] px-2 text-[11px] whitespace-nowrap"
+              className="motehalo-animate-fade h-7 rounded-[7px] px-2 text-[11px] whitespace-nowrap"
               disabled={batchTagBusy}
               data-testid="codex-degrade-clear-tags-btn"
               icon={<X size={11} />}
@@ -507,7 +507,7 @@ export const CodexDegradeResultsTab: React.FC<CodexDegradeResultsTabProps> = ({
 
       {displayedItems.length === 0 ? (
         <div
-          className="flex min-h-0 flex-1 flex-col items-center justify-center gap-2 rounded-[12px] text-[11.5px]"
+          className="motehalo-animate-stage-fast flex min-h-0 flex-1 flex-col items-center justify-center gap-2 rounded-[12px] text-[11.5px]"
           style={{ backgroundColor: "var(--motehalo-surface-subtle)", color: "var(--motehalo-text-tertiary)" }}
         >
           <span>{t("codex:degrade.results.noFilteredItems")}</span>
@@ -525,6 +525,7 @@ export const CodexDegradeResultsTab: React.FC<CodexDegradeResultsTabProps> = ({
           style={{
             gridTemplateColumns: isCompact ? "repeat(auto-fill, minmax(225px, 1fr))" : "repeat(auto-fill, minmax(300px, 1fr))",
             gap: isCompact ? "8px" : "10px",
+            transition: "gap 220ms cubic-bezier(0.22, 1, 0.36, 1)",
             alignContent: "start",
           }}
         >

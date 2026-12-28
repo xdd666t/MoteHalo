@@ -86,8 +86,8 @@ export const CodexDegradeFloatingPill: React.FC = () => {
       <div
         data-testid="codex-degrade-floating-container"
         aria-hidden={modalOpen || undefined}
-        className={`pointer-events-none absolute bottom-3 left-3 z-20 transition-opacity duration-150 ${
-          modalOpen ? "opacity-0" : "opacity-100"
+        className={`pointer-events-none absolute bottom-3 left-3 z-20 transition-[opacity,transform] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+          modalOpen ? "translate-y-2 scale-[0.97] opacity-0" : "translate-y-0 scale-100 opacity-100"
         }`}
       >
         <div
@@ -124,11 +124,11 @@ export const CodexDegradeFloatingPill: React.FC = () => {
               {running ? (
                 <Loader2 size={13} className="animate-spin" />
               ) : failedCount > 0 ? (
-                <AlertTriangle size={12} />
+                <AlertTriangle size={12} className="motehalo-animate-icon-pop" />
               ) : active.status === "completed" ? (
-                <CheckCircle2 size={12} />
+                <CheckCircle2 size={12} className="motehalo-animate-icon-pop" />
               ) : (
-                <ShieldCheck size={12} />
+                <ShieldCheck size={12} className="motehalo-animate-icon-pop" />
               )}
             </span>
 

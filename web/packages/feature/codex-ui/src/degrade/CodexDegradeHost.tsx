@@ -99,7 +99,7 @@ const CodexDegradeHostHeader: React.FC<{
               type="button"
               data-testid="codex-degrade-cli-ready"
               onClick={onInstallCli}
-              className="inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-medium transition-opacity hover:opacity-85"
+              className="motehalo-animate-fade inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-medium transition-opacity hover:opacity-85"
               style={{
                 backgroundColor: "var(--motehalo-accent-soft)",
                 color: "var(--motehalo-accent-text)",
@@ -116,7 +116,7 @@ const CodexDegradeHostHeader: React.FC<{
               disabled={checkingUpdate}
               onClick={onCheckUpdate}
               title={t("codex:degrade.host.cliCheckUpdateTitle")}
-              className="group inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-medium transition-colors hover:brightness-95 disabled:opacity-60"
+              className="motehalo-animate-fade group inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-medium transition-colors hover:brightness-95 disabled:opacity-60"
               style={{
                 backgroundColor: "var(--motehalo-success-soft)",
                 color: "var(--motehalo-success-text)",
@@ -169,7 +169,7 @@ const CodexDegradeHostHeader: React.FC<{
           aria-label={t("codex:degrade.host.minimizeAria")}
           title={t("codex:degrade.host.minimizeAria")}
           onClick={onMinimize}
-          className="motehalo-focus-ring inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-[8px] transition-colors hover:bg-[var(--motehalo-surface-subtle)]"
+          className="motehalo-focus-ring motehalo-animate-icon-pop inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-[8px] transition-[background-color,color,transform] duration-150 hover:bg-[var(--motehalo-surface-subtle)] active:scale-90"
           style={{ color: "var(--motehalo-text-secondary)" }}
         >
           <Minus size={15} />
@@ -182,10 +182,12 @@ const CodexDegradeHostHeader: React.FC<{
         title={expanded ? t("codex:degrade.host.restoreAria") : t("codex:degrade.host.expandAria")}
         aria-pressed={expanded}
         onClick={onToggleExpand}
-        className="motehalo-focus-ring inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-[8px] transition-colors hover:bg-[var(--motehalo-surface-subtle)]"
+        className="motehalo-focus-ring inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-[8px] transition-[background-color,color,transform] duration-150 hover:bg-[var(--motehalo-surface-subtle)] active:scale-90"
         style={{ color: "var(--motehalo-text-secondary)" }}
       >
-        {expanded ? <Minimize2 size={14} /> : <Maximize2 size={14} />}
+        <span key={expanded ? "restore" : "expand"} className="motehalo-animate-icon-pop inline-flex">
+          {expanded ? <Minimize2 size={14} /> : <Maximize2 size={14} />}
+        </span>
       </button>
       <button
         type="button"
@@ -193,7 +195,7 @@ const CodexDegradeHostHeader: React.FC<{
         aria-label={t("codex:degrade.host.closeAria")}
         title={hasActive ? t("codex:degrade.host.closeKeepPill") : t("codex:degrade.host.closePlain")}
         onClick={onMinimize}
-        className="motehalo-focus-ring inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-[8px] transition-colors hover:bg-[var(--motehalo-surface-subtle)]"
+        className="motehalo-focus-ring inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-[8px] transition-[background-color,color,transform] duration-150 hover:bg-[var(--motehalo-surface-subtle)] active:scale-90"
         style={{ color: "var(--motehalo-text-secondary)" }}
       >
         <X size={16} />
@@ -416,7 +418,7 @@ export const CodexDegradeHost: React.FC = () => {
 
   const footerNode =
     view === "setup" ? (
-      <div className="flex w-full items-center justify-between gap-2">
+      <div key="setup-footer" className="motehalo-animate-fade flex w-full items-center justify-between gap-2">
         <span className="truncate text-[11px] tabular-nums" style={{ color: "var(--motehalo-text-tertiary)" }}>
           {selectedIds.length > 0
             ? t("codex:degrade.host.footerSummary", {
@@ -452,6 +454,7 @@ export const CodexDegradeHost: React.FC = () => {
         tier="modal"
         maxWidth={dialogExpanded ? "calc(100vw - 32px)" : "min(1040px, 90vw)"}
         fixedHeight={dialogExpanded ? "calc(100vh - 32px)" : "min(680px, 86vh)"}
+        surfaceClassName="motehalo-dialog-resizable"
         surfaceStyle={{ maxHeight: dialogExpanded ? "calc(100vh - 32px)" : "86vh" }}
         scrollable={false}
         bodyClassName="flex min-h-0 flex-1 flex-col overflow-hidden px-4 py-3"
@@ -459,58 +462,67 @@ export const CodexDegradeHost: React.FC = () => {
         footer={footerNode}
       >
         {view === "setup" && (
-          <CodexDegradeSetupTab
-            accounts={accounts}
-            visibleAccounts={accounts}
-            privacyMode={privacyMode}
-            selectedIds={selectedIds}
-            customPrompt={customPrompt}
-            animationPrompt={animationPrompt}
-            starting={setupDisabled}
-            checkingCli={checkingCli}
-            checkingUpdate={checkingUpdate}
-            cliStatus={cliStatus}
-            models={catalog.models}
-            defaultModel={catalog.defaultModel}
-            loadingModels={catalog.loading}
-            onRefreshModels={() => void catalog.refresh()}
-            onChangeSelectedIds={setDegradeSelectedAccounts}
-            onChangeCustomPrompt={setDegradeCustomPrompt}
-            onChangeAnimationPrompt={setDegradeAnimationPrompt}
-            onStart={() => void handleStart()}
-            onProbeCli={() => void probeCliStatus()}
-            onInstallCli={() => void handleInstallCli()}
-            onCancelInstallCli={() => void handleCancelInstallCli()}
-            onCheckCliUpdate={() => void handleCheckUpdate()}
-          />
+          <div key="setup" className="motehalo-animate-stage flex h-full min-h-0 flex-1 flex-col">
+            <CodexDegradeSetupTab
+              accounts={accounts}
+              visibleAccounts={accounts}
+              privacyMode={privacyMode}
+              selectedIds={selectedIds}
+              customPrompt={customPrompt}
+              animationPrompt={animationPrompt}
+              starting={setupDisabled}
+              checkingCli={checkingCli}
+              checkingUpdate={checkingUpdate}
+              cliStatus={cliStatus}
+              models={catalog.models}
+              defaultModel={catalog.defaultModel}
+              loadingModels={catalog.loading}
+              onRefreshModels={() => void catalog.refresh()}
+              onChangeSelectedIds={setDegradeSelectedAccounts}
+              onChangeCustomPrompt={setDegradeCustomPrompt}
+              onChangeAnimationPrompt={setDegradeAnimationPrompt}
+              onStart={() => void handleStart()}
+              onProbeCli={() => void probeCliStatus()}
+              onInstallCli={() => void handleInstallCli()}
+              onCancelInstallCli={() => void handleCancelInstallCli()}
+              onCheckCliUpdate={() => void handleCheckUpdate()}
+            />
+          </div>
         )}
 
         {view === "results" && displayBatch && (
-          <CodexDegradeResultsTab
-            batch={displayBatch}
-            isHistoryView={isHistoryView}
-            privacyMode={privacyMode}
-            onCancel={() => {
-              void cancelDegradeBatch(env.backend, displayBatch.id).catch((err) => {
-                showMoteHaloToast(err instanceof Error ? err.message : t("codex:degrade.host.cancelFailed"));
-              });
-            }}
-            onBackToHistory={() => setDegradeView("history")}
-          />
+          <div
+            key={isHistoryView ? `history-${displayBatch.id}` : "results"}
+            className="motehalo-animate-stage flex h-full min-h-0 flex-1 flex-col"
+          >
+            <CodexDegradeResultsTab
+              batch={displayBatch}
+              isHistoryView={isHistoryView}
+              privacyMode={privacyMode}
+              onCancel={() => {
+                void cancelDegradeBatch(env.backend, displayBatch.id).catch((err) => {
+                  showMoteHaloToast(err instanceof Error ? err.message : t("codex:degrade.host.cancelFailed"));
+                });
+              }}
+              onBackToHistory={() => setDegradeView("history")}
+            />
+          </div>
         )}
 
         {view === "history" && (
-          <CodexDegradeHistoryTab
-            activeRunning={activeRunning}
-            onPatchReusePrefs={(b: CodexDegradeBatch) => {
-              setBenchmarkIdRaw(b.benchmarkId);
-              setModelRaw(b.model);
-              setEffortRaw(b.effort);
-              setConcurrencyRaw(String(b.concurrency));
-              setRefreshAfter(Boolean(b.refreshAfter));
-              receiveDegradeBatch(b);
-            }}
-          />
+          <div key="history" className="motehalo-animate-stage flex h-full min-h-0 flex-1 flex-col">
+            <CodexDegradeHistoryTab
+              activeRunning={activeRunning}
+              onPatchReusePrefs={(b: CodexDegradeBatch) => {
+                setBenchmarkIdRaw(b.benchmarkId);
+                setModelRaw(b.model);
+                setEffortRaw(b.effort);
+                setConcurrencyRaw(String(b.concurrency));
+                setRefreshAfter(Boolean(b.refreshAfter));
+                receiveDegradeBatch(b);
+              }}
+            />
+          </div>
         )}
       </MoteHaloDialogFrame>
 
