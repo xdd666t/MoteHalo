@@ -1,6 +1,6 @@
 import "../locales/zh-CN";
 import React, { useCallback, useEffect, useMemo, useState } from "react";
-import { ArrowUpCircle, CheckCircle2, Loader2, Minus, RefreshCw, ShieldCheck, X } from "lucide-react";
+import { ArrowUpCircle, CheckCircle2, Loader2, Maximize2, Minimize2, Minus, RefreshCw, ShieldCheck, X } from "lucide-react";
 import { useAppEnvironment, useTraceBool, useTraceString } from "@motehalo/app-desktop-ipc";
 import {
   MoteHaloBadge,
@@ -55,9 +55,11 @@ const CodexDegradeHostHeader: React.FC<{
   readonly view: HostTab;
   readonly setupDisabled: boolean;
   readonly hasActive: boolean;
+  readonly expanded: boolean;
   readonly onInstallCli: () => void;
   readonly onCheckUpdate: () => void;
   readonly onTabChange: (next: HostTab) => void;
+  readonly onToggleExpand: () => void;
   readonly onMinimize: () => void;
 }> = ({
   cliReady,
@@ -67,9 +69,11 @@ const CodexDegradeHostHeader: React.FC<{
   view,
   setupDisabled,
   hasActive,
+  expanded,
   onInstallCli,
   onCheckUpdate,
   onTabChange,
+  onToggleExpand,
   onMinimize,
 }) => (
   <div
@@ -173,6 +177,18 @@ const CodexDegradeHostHeader: React.FC<{
       )}
       <button
         type="button"
+        data-testid="codex-degrade-expand-btn"
+        aria-label={expanded ? t("codex:degrade.host.restoreAria") : t("codex:degrade.host.expandAria")}
+        title={expanded ? t("codex:degrade.host.restoreAria") : t("codex:degrade.host.expandAria")}
+        aria-pressed={expanded}
+        onClick={onToggleExpand}
+        className="motehalo-focus-ring inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-[8px] transition-colors hover:bg-[var(--motehalo-surface-subtle)]"
+        style={{ color: "var(--motehalo-text-secondary)" }}
+      >
+        {expanded ? <Minimize2 size={14} /> : <Maximize2 size={14} />}
+      </button>
+      <button
+        type="button"
         data-testid="codex-degrade-close-btn"
         aria-label={t("codex:degrade.host.closeAria")}
         title={hasActive ? t("codex:degrade.host.closeKeepPill") : t("codex:degrade.host.closePlain")}
@@ -206,6 +222,7 @@ export const CodexDegradeHost: React.FC = () => {
   const [effortRaw, setEffortRaw] = useTraceString(CODEXTraceKeys.codexDegradeReasoningEffort);
   const [concurrencyRaw, setConcurrencyRaw] = useTraceString(CODEXTraceKeys.codexDegradeConcurrency);
   const [refreshAfter, setRefreshAfter] = useTraceBool(CODEXTraceKeys.codexDegradeRefreshAfter);
+  const [dialogExpanded, setDialogExpanded] = useTraceBool(CODEXTraceKeys.codexDegradeDialogExpanded);
 
   const [cliStatus, setCliStatus] = useState<CodexCLIStatus | null>(null);
   const [checkingCli, setCheckingCli] = useState(false);
@@ -388,9 +405,11 @@ export const CodexDegradeHost: React.FC = () => {
       view={activeTabValue}
       setupDisabled={setupDisabled}
       hasActive={Boolean(active)}
+      expanded={dialogExpanded}
       onInstallCli={() => void handleInstallCli()}
       onCheckUpdate={() => void handleCheckUpdate()}
       onTabChange={setDegradeView}
+      onToggleExpand={() => setDialogExpanded(!dialogExpanded)}
       onMinimize={minimizeDegradeDialog}
     />
   );
@@ -431,9 +450,9 @@ export const CodexDegradeHost: React.FC = () => {
         customHeaderHasRadixTitle
         size="xl"
         tier="modal"
-        maxWidth="min(1040px, 90vw)"
-        fixedHeight="min(680px, 86vh)"
-        surfaceStyle={{ maxHeight: "86vh" }}
+        maxWidth={dialogExpanded ? "calc(100vw - 32px)" : "min(1040px, 90vw)"}
+        fixedHeight={dialogExpanded ? "calc(100vh - 32px)" : "min(680px, 86vh)"}
+        surfaceStyle={{ maxHeight: dialogExpanded ? "calc(100vh - 32px)" : "86vh" }}
         scrollable={false}
         bodyClassName="flex min-h-0 flex-1 flex-col overflow-hidden px-4 py-3"
         testId="codex-degrade-dialog"

@@ -125,6 +125,8 @@ export const codexDegradeZhCN = {
     tabHistory: "检测记录",
     setupDisabledToast: "当前检测运行中，请等待完成或终止后再新建检测",
     minimizeAria: "最小化到左下角浮窗",
+    expandAria: "放大降智检测弹窗",
+    restoreAria: "还原降智检测弹窗",
     closeAria: "关闭降智检测弹窗",
     closeKeepPill: "关闭弹窗并保留左下角浮窗",
     closePlain: "关闭弹窗",

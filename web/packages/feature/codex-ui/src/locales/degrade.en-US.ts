@@ -125,6 +125,8 @@ export const codexDegradeEnUS = {
     tabHistory: "History",
     setupDisabledToast: "A check is running; wait for completion or stop it before starting a new one",
     minimizeAria: "Minimize to floating pill",
+    expandAria: "Expand quality check dialog",
+    restoreAria: "Restore quality check dialog",
     closeAria: "Close quality check dialog",
     closeKeepPill: "Close dialog and keep floating pill",
     closePlain: "Close dialog",

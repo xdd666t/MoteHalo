@@ -1267,4 +1267,69 @@ describe("Codex 降智检测与浮窗交互", () => {
       await setAppLocale("zh-CN");
     }
   });
+
+  it("persists expand/restore toggle state via OperationTrace across remounts and locales", async () => {
+    const { backend, traceManager } = createTestEnv();
+
+    try {
+      await setAppLocale("zh-CN");
+      openDegradeFromToolbar();
+      const firstMount = render(
+        <AppEnvironmentProvider value={{ backend, traceManager }}>
+          <AIStoreBoundary>
+            <CodexDegradeHost />
+          </AIStoreBoundary>
+        </AppEnvironmentProvider>,
+      );
+
+      const dialog = await waitFor(() => screen.getByTestId("codex-degrade-dialog"));
+      const expandBtn = screen.getByTestId("codex-degrade-expand-btn");
+      expect(expandBtn.getAttribute("aria-pressed")).toBe("false");
+      expect(expandBtn.getAttribute("aria-label")).toBe("放大降智检测弹窗");
+      expect(dialog.style.maxWidth).toBe("min(1040px, 90vw)");
+      expect(dialog.style.height).toBe("min(680px, 86vh)");
+      expect(dialog.style.maxHeight).toBe("86vh");
+
+      // 点击放大并确认写入持久化 trace 键
+      fireEvent.click(expandBtn);
+      await waitFor(() => {
+        expect(expandBtn.getAttribute("aria-pressed")).toBe("true");
+        expect(expandBtn.getAttribute("aria-label")).toBe("还原降智检测弹窗");
+      });
+      expect(dialog.style.maxWidth).toBe("calc(100vw - 32px)");
+      expect(dialog.style.height).toBe("calc(100vh - 32px)");
+      expect(dialog.style.maxHeight).toBe("calc(100vh - 32px)");
+      expect(traceManager.get("codex.degrade_dialog_expanded")).toBe("true");
+
+      // 模拟重开/重启：卸载后使用同一 traceManager 重新挂载，应直接恢复放大态
+      firstMount.unmount();
+      openDegradeFromToolbar();
+      render(
+        <AppEnvironmentProvider value={{ backend, traceManager }}>
+          <AIStoreBoundary>
+            <CodexDegradeHost />
+          </AIStoreBoundary>
+        </AppEnvironmentProvider>,
+      );
+
+      const reopenedDialog = await waitFor(() => screen.getByTestId("codex-degrade-dialog"));
+      const reopenedBtn = screen.getByTestId("codex-degrade-expand-btn");
+      expect(reopenedBtn.getAttribute("aria-pressed")).toBe("true");
+      expect(reopenedDialog.style.maxWidth).toBe("calc(100vw - 32px)");
+      expect(reopenedDialog.style.height).toBe("calc(100vh - 32px)");
+
+      // 切换英文文案并还原
+      await setAppLocale("en-US");
+      await waitFor(() => expect(reopenedBtn.getAttribute("aria-label")).toBe("Restore quality check dialog"));
+      fireEvent.click(reopenedBtn);
+      await waitFor(() => {
+        expect(reopenedBtn.getAttribute("aria-pressed")).toBe("false");
+        expect(reopenedBtn.getAttribute("aria-label")).toBe("Expand quality check dialog");
+      });
+      expect(reopenedDialog.style.maxWidth).toBe("min(1040px, 90vw)");
+      expect(traceManager.get("codex.degrade_dialog_expanded")).toBe("false");
+    } finally {
+      await setAppLocale("zh-CN");
+    }
+  });
 });

@@ -5,6 +5,7 @@ import { registerTraceNamespace } from "@motehalo/core-persistence";
 export const CODEXTraceDefaults = {
   "codex.degrade_benchmark_id": "animation",
   "codex.degrade_concurrency": "1",
+  "codex.degrade_dialog_expanded": "false",
   "codex.degrade_model": "gpt-6.3-astra",
   "codex.degrade_reasoning_effort": "high",
   "codex.degrade_refresh_after": "false",
@@ -33,6 +34,7 @@ export type CODEXTraceKey = keyof typeof CODEXTraceDefaults;
 export const CODEXTraceKeys = {
   codexDegradeBenchmarkId: "codex.degrade_benchmark_id",
   codexDegradeConcurrency: "codex.degrade_concurrency",
+  codexDegradeDialogExpanded: "codex.degrade_dialog_expanded",
   codexDegradeModel: "codex.degrade_model",
   codexDegradeReasoningEffort: "codex.degrade_reasoning_effort",
   codexDegradeRefreshAfter: "codex.degrade_refresh_after",
@@ -60,6 +62,7 @@ declare module "@motehalo/core-persistence" {
   interface OperationTraceKeyMap {
     "codex.degrade_benchmark_id": string;
     "codex.degrade_concurrency": string;
+    "codex.degrade_dialog_expanded": string;
     "codex.degrade_model": string;
     "codex.degrade_reasoning_effort": string;
     "codex.degrade_refresh_after": string;
