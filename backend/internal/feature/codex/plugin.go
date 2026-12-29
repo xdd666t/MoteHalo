@@ -319,7 +319,6 @@ func (p *Plugin) Contract() contract.FeatureContract {
 		{Method: "codex.listModels", ReqTS: "{ accountId?: string; forceRefresh?: boolean }", RespTS: modelCatalogTS},
 		{Method: "codex.wakeupAccounts", ReqTS: "{ accountIds: string[]; prompt?: string; model?: string; reasoningEffort?: string; refreshAfter?: boolean }", RespTS: "{ total: number; successCount: number; failureCount: number; cancelled?: boolean; engine: string; model: string; prompt: string; durationMs: number; records: Array<{ accountId: string; email: string; workspaceName?: string; engine: string; success: boolean; model: string; reasoningEffort: string; reply?: string; error?: string; quotaRefreshError?: string; durationMs: number }> }"},
 		{Method: "codex.cancelWakeup", ReqTS: "Record<string, never>", RespTS: "{ cancelled: boolean }"},
-		{Method: "codex.repairSessionProviders", ReqTS: "{ targetProvider?: string; dryRun?: boolean; closeClient?: boolean }", RespTS: "{ targetProvider: string; dryRun: boolean; scannedDbs: number; updatedDbs: number; mismatchedThreads: number; mismatchedCatalog: number; mismatchedRollouts: number; updatedThreads: number; updatedCatalog: number; updatedRollouts: number; providerCounts: Array<{ provider: string; count: number }>; backupDir?: string; encryptedContentCount?: number; encryptedContentWarning?: string; skippedCompressedRollouts?: number; skippedLockedDbs?: number; skippedUnusableDbs?: number; clientRunning: boolean; clientRestarted?: boolean; warning?: string }"},
 	}, degrade.RPCSchemas()...)
 	schemas = append(schemas, revproxy.RPCSchemas()...)
 
@@ -403,13 +402,6 @@ func (p *Plugin) RegisterRPC(reg contract.RPCRegistrar) {
 	})
 	reg.Register("codex.cancelWakeup", func(_ context.Context, _ json.RawMessage) (any, error) {
 		return map[string]any{"cancelled": p.CancelWakeup()}, nil
-	})
-	reg.Register("codex.repairSessionProviders", func(ctx context.Context, raw json.RawMessage) (any, error) {
-		in, err := contract.DecodeParams[RepairSessionProvidersInput](raw)
-		if err != nil {
-			return nil, err
-		}
-		return p.RepairSessionProviders(ctx, in)
 	})
 	p.Engine.RegisterRPC(reg)
 	p.RevProxy().RegisterRPC(reg)

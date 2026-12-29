@@ -327,8 +327,10 @@ describe("CodexRevProxy UI", () => {
     });
     expect(traceManager.get("codex.revproxy_card_hidden")).toBe("true");
 
-    // 在右上角 ⋯ 菜单重新开启
+    // 在右上角 ⋯ 菜单重新开启，且已移除控制台与修复历史对话菜单项
     const toggleMenuItem = screen.getByTestId("codex-menu-toggle-revproxy-card");
+    expect(screen.queryByTestId("codex-menu-open-revproxy-console")).toBeNull();
+    expect(screen.queryByTestId("codex-menu-repair-sessions")).toBeNull();
     expect(toggleMenuItem.textContent).toContain("开启反代卡片");
     fireEvent.click(toggleMenuItem);
     await waitFor(() => {

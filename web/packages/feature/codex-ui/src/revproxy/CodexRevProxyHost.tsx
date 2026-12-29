@@ -5,10 +5,9 @@ import { useAppEnvironment, useTraceBool } from "@motehalo/app-desktop-ipc";
 import { AIStoreBoundary } from "@motehalo/ai-workbench";
 import { normalizeModalTab } from "./types";
 import React, { useEffect, useMemo, useState } from "react";
-import { Eye, EyeOff, Loader2, Network, Play, Square, Wrench } from "lucide-react";
+import { Eye, EyeOff, Loader2, Network, Play, Square } from "lucide-react";
 import { MoteHaloBadge, MoteHaloButton, showMoteHaloToast } from "@motehalo/core-design-system";
 import { useAIStore, type PlatformMoreMenuRenderContext, type PlatformPopoverLeadingContext } from "@motehalo/ai-sdk";
-import { dispatchOpenCodexSessionRepair } from "../components/CodexSessionRepairModal";
 import {
   CodexOAuthBindingPicker,
   buildCodexOAuthCandidates,
@@ -19,7 +18,6 @@ import { CodexRevProxyConsoleModal } from "./CodexRevProxyConsoleModal";
 import { CodexRevProxyInstallModal } from "./CodexRevProxyInstallModal";
 import { CodexRevProxyRiskModal } from "./CodexRevProxyRiskModal";
 import {
-  dispatchOpenCodexRevProxyConsole,
   dispatchOpenCodexRevProxyOAuthBind,
   subscribeOpenCodexRevProxyConsole,
   subscribeOpenCodexRevProxyOAuthBind,
@@ -289,47 +287,6 @@ export const CodexRevProxyMoreMenuItem: React.FC<{
           style={{ backgroundColor: "var(--motehalo-surface-subtle)", color: "var(--motehalo-text-tertiary)" }}
         >
           {rev.cardHidden ? t("codex:revproxy.host.menuHidden") : t("codex:revproxy.host.menuFirst")}
-        </span>
-      </button>
-      <button
-        type="button"
-        role="menuitem"
-        data-testid="codex-menu-open-revproxy-console"
-        onClick={() => {
-          ctx.closeMenu();
-          dispatchOpenCodexRevProxyConsole();
-        }}
-        className="flex w-full cursor-pointer items-center justify-between gap-2 rounded-[8px] px-2.5 py-2 text-left text-xs transition-colors hover:bg-[var(--motehalo-surface-subtle)]"
-        style={{ color: "var(--motehalo-text-primary)" }}
-      >
-        <span className="flex min-w-0 items-center gap-2">
-          <span className="shrink-0 text-accent-ink">
-            <Network size={13} />
-          </span>
-          <span className="truncate">{t("codex:revproxy.host.menuConsole")}</span>
-        </span>
-        {rev.snapshot?.running && (
-          <MoteHaloBadge tone="success" dot>
-            {t("codex:revproxy.host.menuRunning")}
-          </MoteHaloBadge>
-        )}
-      </button>
-      <button
-        type="button"
-        role="menuitem"
-        data-testid="codex-menu-repair-sessions"
-        onClick={() => {
-          ctx.closeMenu();
-          dispatchOpenCodexSessionRepair();
-        }}
-        className="flex w-full cursor-pointer items-center justify-between gap-2 rounded-[8px] px-2.5 py-2 text-left text-xs transition-colors hover:bg-[var(--motehalo-surface-subtle)]"
-        style={{ color: "var(--motehalo-text-primary)" }}
-      >
-        <span className="flex min-w-0 items-center gap-2">
-          <span className="shrink-0 text-accent-ink">
-            <Wrench size={13} />
-          </span>
-          <span className="truncate">{t("codex:revproxy.host.menuRepair")}</span>
         </span>
       </button>
     </>
