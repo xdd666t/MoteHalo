@@ -19,6 +19,7 @@ import type { ManagedInstanceForm } from "./infra/InstanceEditorDialog";
 import { computeInfraBindingCounts, useInfraVaultHandlers } from "./infra/useInfraVaultHandlers";
 import {
   AIHubSettingsDialog,
+  CLIManagerDialog,
   FingerprintVaultDialog,
   InstanceEditorDialog,
   LocalUsageScanDialog,
@@ -43,6 +44,7 @@ export interface InfraDialogBridgeProps {
   readonly onRefreshProxies: () => Promise<unknown>;
   readonly onRefreshFingerprints: () => Promise<unknown>;
   readonly copyText: (text: string, label?: string) => void;
+  readonly openExternal: (url: string) => void;
   readonly openPath: (p: string) => void;
   readonly pickClientExe: (label: string) => Promise<string | null>;
   readonly pickDirectory: (title: string) => Promise<string | null>;
@@ -65,6 +67,7 @@ export const AIInfraDialogsBridge: React.FC<InfraDialogBridgeProps> = ({
   onRefreshProxies,
   onRefreshFingerprints,
   copyText,
+  openExternal,
   openPath,
   pickClientExe,
   pickDirectory,
@@ -77,6 +80,7 @@ export const AIInfraDialogsBridge: React.FC<InfraDialogBridgeProps> = ({
   const updateGlobalSettings = useAIStore((s) => s.updateGlobalSettings);
   const updatePlatformSettings = useAIStore((s) => s.updatePlatformSettings);
   const updatePlatformQuotaStrategy = useAIStore((s) => s.updatePlatformQuotaStrategy);
+  const setCliUpdateCount = useAIStore((s) => s.setCliUpdateCount);
   const recomputeLiveQuota = useAIStore((s) => s.recomputeLiveQuota);
   const performCheckinAll = useAIStore((s) => s.performCheckinAll);
   const {
@@ -187,6 +191,17 @@ export const AIInfraDialogsBridge: React.FC<InfraDialogBridgeProps> = ({
         />
       );
     }
+    case "cli_manager":
+      return (
+        <CLIManagerDialog
+          open={open}
+          onClose={closeDialog}
+          onUpdateCountChange={setCliUpdateCount}
+          onCopyText={copyText}
+          onOpenExternal={openExternal}
+          onPickClientExe={pickClientExe}
+        />
+      );
     case "usage_recovery":
       return (
         <LocalUsageScanDialog

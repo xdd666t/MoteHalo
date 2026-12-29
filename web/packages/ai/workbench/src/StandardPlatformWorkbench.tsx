@@ -43,6 +43,7 @@ export const StandardPlatformWorkbench: React.FC<StandardPlatformWorkbenchProps>
   aboveGrid,
 }) => {
   useAppLocale();
+  const cliUpdateCount = useAIStore((s) => s.cliUpdateCount);
   const ctrl = useWorkbenchController(platform, initialSubTab);
   const {
     cleanPlatform,
@@ -241,6 +242,8 @@ export const StandardPlatformWorkbench: React.FC<StandardPlatformWorkbenchProps>
               : undefined
           }
           onOpenRefreshStrategy={() => openDialog({ kind: "refresh_strategy", scope: cleanPlatform })}
+          cliUpdateBadge={cliUpdateCount > 0 ? String(cliUpdateCount) : undefined}
+          onOpenCliManager={() => openDialog({ kind: "cli_manager" })}
           onOpenSettings={() => openDialog({ kind: "settings", platform: cleanPlatform })}
         />
 

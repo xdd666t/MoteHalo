@@ -277,6 +277,14 @@ type CustomRPCCapable interface {
 	RegisterRPC(reg contract.RPCRegistrar)
 }
 
+// CLIManageCapable 允许平台插件向统一的「CLI 版本管理」中心暴露探测、查新、升级与自定义路径能力。
+type CLIManageCapable interface {
+	ListCLIStatuses(ctx context.Context, checkRemote bool, forceRemote bool) []CLIStatusItem
+	StartCLIUpgrade(ctx context.Context, cliID string, opts CLIUpgradeOptions) (CLIStatusItem, error)
+	CancelCLIUpgrade(ctx context.Context, cliID string) (CLIStatusItem, error)
+	OnCLICustomPathChanged(ctx context.Context, cliID string)
+}
+
 // WakeupCapable 是支持激活窗口唤醒请求的平台可选扩展。
 type WakeupCapable interface {
 	WakeupAccount(ctx context.Context, acc StoredAccount, modelName string) error

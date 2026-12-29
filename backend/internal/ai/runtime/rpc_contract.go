@@ -2,13 +2,14 @@ package runtime
 
 import (
 	"motehalo/backend/internal/ai/runtime/accountdetail"
+	"motehalo/backend/internal/ai/runtime/climanage"
 	"motehalo/backend/internal/ai/spi"
 	"motehalo/backend/internal/core/contract"
 )
 
 func coreTSImports() []string {
 	return []string{
-		`import type { AccountDetailView, AccountUsagePref, AutoBackupEntry, AutoSwitchDryRunResult, CheckinLogRecord, CheckinState, DeviceFingerprintProfile, ExportRequest, ExportResult, ExternalDriftEvent, GlobalAISettings, ImportCommitResult, ImportPreviewResult, InstancePreflightReport, ManagedInstance, OAuthSessionView, OverviewSnapshot, PlatformQuotaStrategyEntry, PlatformSnapshot, PricingState, ProgressEvent, ProxyBindingConfig, ProxyProbeResult, ProxyProfileView, RecycledAccountView, SwitchHistoryEntry, SwitchOptions, SwitchResult, UsageDashboardResult, UsageEventsPage, UsageRecoveryRunResult, UsageRecoveryStatus, UsageSummariesResponse, WakeupHistoryEntry, WakeupTask, WeeklyBudgetHistoryResult } from "../types";`,
+		`import type { AccountDetailView, AccountUsagePref, AutoBackupEntry, AutoSwitchDryRunResult, CheckinLogRecord, CheckinState, CLIStatusItem, DeviceFingerprintProfile, ExportRequest, ExportResult, ExternalDriftEvent, GlobalAISettings, ImportCommitResult, ImportPreviewResult, InstancePreflightReport, ManagedInstance, OAuthSessionView, OverviewSnapshot, PlatformQuotaStrategyEntry, PlatformSnapshot, PricingState, ProgressEvent, ProxyBindingConfig, ProxyProbeResult, ProxyProfileView, RecycledAccountView, SwitchHistoryEntry, SwitchOptions, SwitchResult, UsageDashboardResult, UsageEventsPage, UsageRecoveryRunResult, UsageRecoveryStatus, UsageSummariesResponse, WakeupHistoryEntry, WakeupTask, WeeklyBudgetHistoryResult } from "../types";`,
 	}
 }
 
@@ -163,6 +164,7 @@ func coreTraceNamespace() *contract.TraceNamespace {
 			"ai.recycle_bin_platform":       "all",
 			"ai.group_tag_manager_tab":      "groups",
 			"ai.group_tag_manager_platform": "",
+			"ai.cli_manager_expanded_ids":   "[]",
 		},
 		DynamicPrefixes: []string{
 			"ai.tab_filter_",
@@ -188,6 +190,7 @@ func CoreContract() contract.FeatureContract {
 	rpcs := make([]contract.RPCSchemaEntry, 0, 114)
 	rpcs = append(rpcs, coreAccountAndClientRPCs()...)
 	rpcs = append(rpcs, accountdetail.RPCContracts()...)
+	rpcs = append(rpcs, climanage.RPCContracts()...)
 	rpcs = append(rpcs, coreInfraAndTransferRPCs()...)
 	rpcs = append(rpcs, coreUsageAndWindowRPCs()...)
 	return contract.FeatureContract{

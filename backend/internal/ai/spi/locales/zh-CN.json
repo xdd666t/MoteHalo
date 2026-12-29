@@ -495,6 +495,10 @@
     "runtimeNotInit": "AI 运行时未初始化",
     "platformNotFound": "未找到目标平台: {platform}",
     "platformCheckinDisabled": "平台 {name} 未启用签到能力",
-    "detailNotReady": "运行时尚未就绪"
+    "detailNotReady": "运行时尚未就绪",
+    "cliNotFound": "未找到指定的 CLI 工具: {id}",
+    "cliCustomPathUnsupported": "该 CLI 暂不支持自定义路径",
+    "cliCustomPathInvalid": "指定的 CLI 可执行文件不存在或无效: {path}",
+    "cliDirInvalid": "目录不存在或无效: {path}"
   }
 }

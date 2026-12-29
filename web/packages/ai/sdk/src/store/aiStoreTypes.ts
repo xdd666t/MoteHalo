@@ -56,6 +56,7 @@ export type AIDialogRequest =
   | { readonly kind: "usage_recovery"; readonly scope?: string }
   | { readonly kind: "proxies"; readonly platform?: string }
   | { readonly kind: "fingerprints" }
+  | { readonly kind: "cli_manager" }
   | { readonly kind: "instance_editor"; readonly platform: string; readonly instanceId?: string };
 
 export interface AIStoreState {
@@ -85,6 +86,7 @@ export interface AIStoreState {
   readonly tabFilters: Readonly<Record<string, AccountTabFilterState>>;
   readonly selectedIds: Readonly<Record<string, readonly string[]>>;
   readonly activeDialog: AIDialogRequest | null;
+  readonly cliUpdateCount: number;
   readonly lastError: string | null;
 
   // Queries & refreshes
@@ -192,6 +194,7 @@ export interface AIStoreState {
   readonly clearSelection: (platform: string) => void;
   readonly openDialog: (dialog: AIDialogRequest) => void;
   readonly closeDialog: () => void;
+  readonly setCliUpdateCount: (count: number) => void;
   readonly clearProgress: () => void;
   readonly clearCheckinProgress: () => void;
   readonly minimizeSwitchSession: () => void;

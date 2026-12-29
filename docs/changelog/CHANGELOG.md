@@ -9,9 +9,12 @@
 - **发版联动**：`go -C backend run ./cmd/motehalo-cli release ship --bump`（或双击 `docs/installer/a_publish_cloud_release.bat`）会自动封版推进 `version.properties` / `mygo.config.ts` / `web/package.json`、推送分支与 `v*` 标签并触发 GitHub Actions 全平台构建发布，完整读取待发章节累积的全部条目作为 GitHub Release 与热更新弹窗说明；若走 GitHub Actions 手动发版（`workflow_dispatch`），提交前先执行 `go -C backend run ./cmd/motehalo-cli changelog bump` 完成封版。
 - **面向用户的写作规范**：更新日志直接展示给软件用户，必须用中文按功能点拆分为简洁短句（推荐 `新增：...` / `优化：...` / `修复：...`，每条 1 句话），严禁堆砌源码文件路径、内部符号名或长篇技术细节；禁止修改已有的历史版本标题。
 
-## v0.2.78 (2026-12-28)
+## v0.2.78 (2026-12-29)
 - 优化：Codex 降智检测弹窗放大/还原改为平滑尺寸过渡动画。
 - 优化：补齐降智检测页签切换、题库筛选、提示词、参考折叠、结果密度、卡片状态、详情灯箱与左下角浮窗的过渡动画。
+- 新增：顶栏右侧「···」菜单新增「CLI 版本管理」统一弹窗，集中查看本机 Codex CLI 与 Antigravity CLI（agy）当前版本、来源与最新版本。
+- 新增：打开弹窗自动检测本机版本与远端更新，有新版本时在「···」菜单项显示数量徽标；支持全部检测、全部升级、复制路径/命令、打开目录与手动指定或重置可执行文件路径。
+- 优化：Codex CLI 升级优先原地更新系统全局副本（如 npm、pnpm、Homebrew、Scoop），无全局副本或失败时支持回退托管免依赖直装；Antigravity CLI（agy）支持从官方清单直接升级至最新版。
 
 ## v0.2.77 (2026-12-28)
 - 新增：Codex 降智检测弹窗右上角增加放大/还原切换按钮，并支持持久化记忆弹窗大小状态。

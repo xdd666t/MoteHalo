@@ -5,6 +5,7 @@ import { registerTraceNamespace } from "@motehalo/core-persistence";
 export const AITraceDefaults = {
   "ai.backup_dialog_active_tab": "export",
   "ai.backup_export_mode": "encrypted",
+  "ai.cli_manager_expanded_ids": "[]",
   "ai.group_tag_manager_platform": "",
   "ai.group_tag_manager_tab": "groups",
   "ai.import_dialog_active_tab": "file",
@@ -23,6 +24,7 @@ export type AITraceKey = keyof typeof AITraceDefaults;
 export const AITraceKeys = {
   aiBackupDialogActiveTab: "ai.backup_dialog_active_tab",
   aiBackupExportMode: "ai.backup_export_mode",
+  aiCliManagerExpandedIds: "ai.cli_manager_expanded_ids",
   aiGroupTagManagerPlatform: "ai.group_tag_manager_platform",
   aiGroupTagManagerTab: "ai.group_tag_manager_tab",
   aiImportDialogActiveTab: "ai.import_dialog_active_tab",
@@ -40,6 +42,7 @@ declare module "@motehalo/core-persistence" {
   interface OperationTraceKeyMap {
     "ai.backup_dialog_active_tab": string;
     "ai.backup_export_mode": string;
+    "ai.cli_manager_expanded_ids": string;
     "ai.group_tag_manager_platform": string;
     "ai.group_tag_manager_tab": string;
     "ai.import_dialog_active_tab": string;

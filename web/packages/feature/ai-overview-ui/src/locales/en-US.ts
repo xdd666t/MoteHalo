@@ -54,6 +54,7 @@ export const aiOverviewEnUS = {
     menuBackup: "Backups & secure export",
     menuRecycle: "Encrypted recycle bin",
     menuHistory: "Switch audit & snapshots",
+    menuCliManager: "CLI version manager",
     menuSettings: "AI Center settings",
   },
   restartConfirm: {

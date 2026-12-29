@@ -18,6 +18,7 @@ import {
   ScanSearch,
   Settings2,
   SlidersHorizontal,
+  TerminalSquare,
   Trash2,
 } from "lucide-react";
 import { getAIPlatformPlugin, type AIViewMode } from "@motehalo/ai-sdk";
@@ -72,7 +73,9 @@ export interface PlatformToolbarProps {
   readonly onOpenPlatformUsage?: () => void;
   readonly onOpenUsageRecovery?: () => void;
   readonly refreshStrategyBadge?: string;
+  readonly cliUpdateBadge?: string;
   readonly onOpenRefreshStrategy?: () => void;
+  readonly onOpenCliManager?: () => void;
   readonly onOpenSettings: () => void;
 }
 
@@ -107,7 +110,9 @@ export const PlatformToolbar: React.FC<PlatformToolbarProps> = ({
   onOpenPlatformUsage,
   onOpenUsageRecovery,
   refreshStrategyBadge,
+  cliUpdateBadge,
   onOpenRefreshStrategy,
+  onOpenCliManager,
   onOpenSettings,
 }) => {
   useAppLocale();
@@ -366,6 +371,18 @@ export const PlatformToolbar: React.FC<PlatformToolbarProps> = ({
               />
               {moreMenuExtra ? moreMenuExtra(() => setMenuOpen(false)) : null}
               <div className="my-0.5" style={{ borderTop: "1px solid var(--motehalo-border)" }} />
+              {onOpenCliManager && (
+                <ToolbarMenuItem
+                  icon={<TerminalSquare size={13} />}
+                  label={t("aiWorkbench:toolbar.cliManager")}
+                  badge={cliUpdateBadge}
+                  testId="ai-open-cli-manager"
+                  onClick={() => {
+                    setMenuOpen(false);
+                    onOpenCliManager();
+                  }}
+                />
+              )}
               <ToolbarMenuItem
                 icon={<Settings2 size={13} />}
                 label={t("aiWorkbench:toolbar.aiSettings")}

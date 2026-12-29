@@ -5,6 +5,7 @@ export const AccountLaunchDialog = React.lazy(() => import("./dialogs/account/Ac
 export const AccountMetaDialog = React.lazy(() => import("./dialogs/account/AccountMetaDialog").then((m) => ({ default: m.AccountMetaDialog })));
 export const AIHubSettingsDialog = React.lazy(() => import("./dialogs/settings/AIHubSettingsDialog").then((m) => ({ default: m.AIHubSettingsDialog })));
 export const BackupExportDialog = React.lazy(() => import("./dialogs/import-export/BackupExportDialog").then((m) => ({ default: m.BackupExportDialog })));
+export const CLIManagerDialog = React.lazy(() => import("./dialogs/cli/CLIManagerDialog").then((m) => ({ default: m.CLIManagerDialog })));
 export const FingerprintVaultDialog = React.lazy(() => import("./dialogs/infra/FingerprintVaultDialog").then((m) => ({ default: m.FingerprintVaultDialog })));
 export const GroupTagManagerDialog = React.lazy(() => import("./dialogs/account/GroupTagManagerDialog").then((m) => ({ default: m.GroupTagManagerDialog })));
 export const ImportWizardDialog = React.lazy(() => import("./dialogs/import-export/ImportWizardDialog").then((m) => ({ default: m.ImportWizardDialog })));

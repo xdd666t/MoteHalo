@@ -5653,6 +5653,148 @@
         "x-resp-ts": "PlatformSnapshot"
       }
     },
+    "/rpc/ai.cancelCLIUpgrade": {
+      "post": {
+        "operationId": "ai.cancelCLIUpgrade",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "available": {
+                      "type": "boolean"
+                    },
+                    "binaryPath": {
+                      "type": "string"
+                    },
+                    "canFallbackManaged": {
+                      "type": "boolean"
+                    },
+                    "canUpgrade": {
+                      "type": "boolean"
+                    },
+                    "checkedAtMs": {
+                      "type": "integer"
+                    },
+                    "compatReason": {
+                      "type": "string"
+                    },
+                    "compatible": {
+                      "type": "boolean"
+                    },
+                    "configuredPath": {
+                      "type": "string"
+                    },
+                    "customPathKey": {
+                      "type": "string"
+                    },
+                    "description": {
+                      "type": "string"
+                    },
+                    "displayName": {
+                      "type": "string"
+                    },
+                    "id": {
+                      "type": "string"
+                    },
+                    "installCommand": {
+                      "type": "string"
+                    },
+                    "installDir": {
+                      "type": "string"
+                    },
+                    "installError": {
+                      "type": "string"
+                    },
+                    "installMethod": {
+                      "type": "string"
+                    },
+                    "installPhase": {
+                      "type": "string"
+                    },
+                    "installing": {
+                      "type": "boolean"
+                    },
+                    "latestVersion": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "minimumVersion": {
+                      "type": "string"
+                    },
+                    "packageName": {
+                      "type": "string"
+                    },
+                    "platform": {
+                      "type": "string"
+                    },
+                    "receivedBytes": {
+                      "type": "integer"
+                    },
+                    "releaseUrl": {
+                      "type": "string"
+                    },
+                    "source": {
+                      "type": "string"
+                    },
+                    "state": {
+                      "type": "string"
+                    },
+                    "targetVersion": {
+                      "type": "string"
+                    },
+                    "totalBytes": {
+                      "type": "integer"
+                    },
+                    "updateAvailable": {
+                      "type": "boolean"
+                    },
+                    "upgradeCommand": {
+                      "type": "string"
+                    },
+                    "upgradeStrategy": {
+                      "type": "string"
+                    },
+                    "usesConfiguredPath": {
+                      "type": "boolean"
+                    },
+                    "version": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "platform",
+                    "displayName",
+                    "available",
+                    "compatible",
+                    "state"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "JSON-RPC success response"
+          }
+        },
+        "x-req-ts": "{ id: string }",
+        "x-resp-ts": "CLIStatusItem"
+      }
+    },
     "/rpc/ai.cancelOAuth": {
       "post": {
         "operationId": "ai.cancelOAuth",
@@ -32290,6 +32432,35 @@
         "x-resp-ts": "ManagedInstance[]"
       }
     },
+    "/rpc/ai.listManagedCLIs": {
+      "post": {
+        "operationId": "ai.listManagedCLIs",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            },
+            "description": "JSON-RPC success response"
+          }
+        },
+        "x-req-ts": "{ checkRemote?: boolean; forceRemote?: boolean }",
+        "x-resp-ts": "{ items: CLIStatusItem[] }"
+      }
+    },
     "/rpc/ai.listProxyProfiles": {
       "post": {
         "operationId": "ai.listProxyProfiles",
@@ -32723,6 +32894,35 @@
         },
         "x-req-ts": "Record\u003cstring, never\u003e",
         "x-resp-ts": "{ dir: string; ok: boolean }"
+      }
+    },
+    "/rpc/ai.openCLIDirectory": {
+      "post": {
+        "operationId": "ai.openCLIDirectory",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            },
+            "description": "JSON-RPC success response"
+          }
+        },
+        "x-req-ts": "{ path: string }",
+        "x-resp-ts": "{ ok: boolean; dir: string }"
       }
     },
     "/rpc/ai.openUsageWindow": {
@@ -52813,6 +53013,148 @@
         "x-resp-ts": "AccountUsagePref"
       }
     },
+    "/rpc/ai.setCLICustomPath": {
+      "post": {
+        "operationId": "ai.setCLICustomPath",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "available": {
+                      "type": "boolean"
+                    },
+                    "binaryPath": {
+                      "type": "string"
+                    },
+                    "canFallbackManaged": {
+                      "type": "boolean"
+                    },
+                    "canUpgrade": {
+                      "type": "boolean"
+                    },
+                    "checkedAtMs": {
+                      "type": "integer"
+                    },
+                    "compatReason": {
+                      "type": "string"
+                    },
+                    "compatible": {
+                      "type": "boolean"
+                    },
+                    "configuredPath": {
+                      "type": "string"
+                    },
+                    "customPathKey": {
+                      "type": "string"
+                    },
+                    "description": {
+                      "type": "string"
+                    },
+                    "displayName": {
+                      "type": "string"
+                    },
+                    "id": {
+                      "type": "string"
+                    },
+                    "installCommand": {
+                      "type": "string"
+                    },
+                    "installDir": {
+                      "type": "string"
+                    },
+                    "installError": {
+                      "type": "string"
+                    },
+                    "installMethod": {
+                      "type": "string"
+                    },
+                    "installPhase": {
+                      "type": "string"
+                    },
+                    "installing": {
+                      "type": "boolean"
+                    },
+                    "latestVersion": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "minimumVersion": {
+                      "type": "string"
+                    },
+                    "packageName": {
+                      "type": "string"
+                    },
+                    "platform": {
+                      "type": "string"
+                    },
+                    "receivedBytes": {
+                      "type": "integer"
+                    },
+                    "releaseUrl": {
+                      "type": "string"
+                    },
+                    "source": {
+                      "type": "string"
+                    },
+                    "state": {
+                      "type": "string"
+                    },
+                    "targetVersion": {
+                      "type": "string"
+                    },
+                    "totalBytes": {
+                      "type": "integer"
+                    },
+                    "updateAvailable": {
+                      "type": "boolean"
+                    },
+                    "upgradeCommand": {
+                      "type": "string"
+                    },
+                    "upgradeStrategy": {
+                      "type": "string"
+                    },
+                    "usesConfiguredPath": {
+                      "type": "boolean"
+                    },
+                    "version": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "platform",
+                    "displayName",
+                    "available",
+                    "compatible",
+                    "state"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "JSON-RPC success response"
+          }
+        },
+        "x-req-ts": "{ id: string; path: string }",
+        "x-resp-ts": "CLIStatusItem"
+      }
+    },
     "/rpc/ai.setPlatformProxy": {
       "post": {
         "operationId": "ai.setPlatformProxy",
@@ -55245,6 +55587,148 @@
         },
         "x-req-ts": "{ platform: string }",
         "x-resp-ts": "{ ok: boolean }"
+      }
+    },
+    "/rpc/ai.startCLIUpgrade": {
+      "post": {
+        "operationId": "ai.startCLIUpgrade",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "available": {
+                      "type": "boolean"
+                    },
+                    "binaryPath": {
+                      "type": "string"
+                    },
+                    "canFallbackManaged": {
+                      "type": "boolean"
+                    },
+                    "canUpgrade": {
+                      "type": "boolean"
+                    },
+                    "checkedAtMs": {
+                      "type": "integer"
+                    },
+                    "compatReason": {
+                      "type": "string"
+                    },
+                    "compatible": {
+                      "type": "boolean"
+                    },
+                    "configuredPath": {
+                      "type": "string"
+                    },
+                    "customPathKey": {
+                      "type": "string"
+                    },
+                    "description": {
+                      "type": "string"
+                    },
+                    "displayName": {
+                      "type": "string"
+                    },
+                    "id": {
+                      "type": "string"
+                    },
+                    "installCommand": {
+                      "type": "string"
+                    },
+                    "installDir": {
+                      "type": "string"
+                    },
+                    "installError": {
+                      "type": "string"
+                    },
+                    "installMethod": {
+                      "type": "string"
+                    },
+                    "installPhase": {
+                      "type": "string"
+                    },
+                    "installing": {
+                      "type": "boolean"
+                    },
+                    "latestVersion": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "minimumVersion": {
+                      "type": "string"
+                    },
+                    "packageName": {
+                      "type": "string"
+                    },
+                    "platform": {
+                      "type": "string"
+                    },
+                    "receivedBytes": {
+                      "type": "integer"
+                    },
+                    "releaseUrl": {
+                      "type": "string"
+                    },
+                    "source": {
+                      "type": "string"
+                    },
+                    "state": {
+                      "type": "string"
+                    },
+                    "targetVersion": {
+                      "type": "string"
+                    },
+                    "totalBytes": {
+                      "type": "integer"
+                    },
+                    "updateAvailable": {
+                      "type": "boolean"
+                    },
+                    "upgradeCommand": {
+                      "type": "string"
+                    },
+                    "upgradeStrategy": {
+                      "type": "string"
+                    },
+                    "usesConfiguredPath": {
+                      "type": "boolean"
+                    },
+                    "version": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "platform",
+                    "displayName",
+                    "available",
+                    "compatible",
+                    "state"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "JSON-RPC success response"
+          }
+        },
+        "x-req-ts": "{ id: string; preferManaged?: boolean }",
+        "x-resp-ts": "CLIStatusItem"
       }
     },
     "/rpc/ai.startInstance": {

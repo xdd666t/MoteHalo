@@ -120,6 +120,7 @@ export function createAIStore(
     tabFilters: {},
     selectedIds: {},
     activeDialog: null,
+    cliUpdateCount: 0,
     lastError: null,
     ...createAccountActionsSlice(backend, set, get),
     ...createSettingsAndUiSlice(backend, set, get),

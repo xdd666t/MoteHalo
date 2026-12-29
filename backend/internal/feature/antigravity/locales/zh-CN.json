@@ -115,5 +115,7 @@
   "pathCLI": "Antigravity CLI (agy) 路径",
   "statusDisabled": "账号已被停用",
   "statusNeedsReauth": "需要重新授权或验证",
-  "remainingPct": "剩余 %d%%"
+  "remainingPct": "剩余 %d%%",
+  "cliReady": "官方 agy CLI 已就绪",
+  "cliManagerDesc": "Google Antigravity 官方 CLI，驱动配额查询与隔离会话"
 }

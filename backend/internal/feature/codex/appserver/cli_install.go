@@ -19,6 +19,7 @@ import (
 	"motehalo/backend/internal/ai/spi"
 	netutil "motehalo/backend/internal/core/http"
 	"motehalo/backend/internal/core/i18n"
+	"motehalo/backend/internal/feature/codex/appserver/pkgupgrade"
 	"motehalo/backend/internal/feature/codex/proto"
 )
 
@@ -64,45 +65,9 @@ func (m *Manager) managedCodexCLIPath() string {
 	return filepath.Join(m.deps.Svc.Host.Paths().DataDir, "tools", "codex", name)
 }
 
-func NpmPlatformSuffix() string { return codexNpmPlatformSuffix() }
-
-func codexNpmPlatformSuffix() string {
-	switch runtime.GOOS + "/" + runtime.GOARCH {
-	case "windows/amd64":
-		return "win32-x64"
-	case "windows/arm64":
-		return "win32-arm64"
-	case "darwin/arm64":
-		return "darwin-arm64"
-	case "darwin/amd64":
-		return "darwin-x64"
-	case "linux/amd64":
-		return "linux-x64"
-	case "linux/arm64":
-		return "linux-arm64"
-	default:
-		return ""
-	}
-}
-
-func codexGitHubAssetName() string {
-	switch runtime.GOOS + "/" + runtime.GOARCH {
-	case "windows/amd64":
-		return "codex-x86_64-pc-windows-msvc.exe.tar.gz"
-	case "windows/arm64":
-		return "codex-aarch64-pc-windows-msvc.exe.tar.gz"
-	case "darwin/arm64":
-		return "codex-aarch64-apple-darwin.tar.gz"
-	case "darwin/amd64":
-		return "codex-x86_64-apple-darwin.tar.gz"
-	case "linux/amd64":
-		return "codex-x86_64-unknown-linux-musl.tar.gz"
-	case "linux/arm64":
-		return "codex-aarch64-unknown-linux-musl.tar.gz"
-	default:
-		return ""
-	}
-}
+func NpmPlatformSuffix() string   { return pkgupgrade.NpmPlatformSuffix() }
+func codexNpmPlatformSuffix() string { return pkgupgrade.NpmPlatformSuffix() }
+func codexGitHubAssetName() string   { return pkgupgrade.GitHubAssetName() }
 
 // GetCLIStatus 返回当前官方 Codex CLI 可用状态、协议兼容性及后台安装/升级进度快照。
 func (m *Manager) GetCLIStatus(ctx context.Context) proto.CodexCLIStatus {
@@ -166,7 +131,7 @@ func (m *Manager) StartCLIInstall() (proto.CodexCLIStatus, error) {
 		InstallDir: filepath.Dir(targetPath), Installing: true,
 		InstallPhase: "checking", Message: i18n.T("codex.cliCheckingLatest"),
 	}
-	job := &cliInstallJob{status: initial, cancel: cancel}
+	job := &cliInstallJob{status: initial, cancel: cancel, installMethod: "managed_direct"}
 	m.cliInstallJob = job
 	m.cliInstallMu.Unlock()
 

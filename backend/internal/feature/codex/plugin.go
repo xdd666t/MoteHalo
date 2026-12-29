@@ -15,6 +15,7 @@ import (
 	"motehalo/backend/internal/core/contract"
 	"motehalo/backend/internal/core/i18n"
 	"motehalo/backend/internal/feature/codex/appserver"
+	"motehalo/backend/internal/feature/codex/appserver/pkgupgrade"
 	"motehalo/backend/internal/feature/codex/degrade"
 	_ "motehalo/backend/internal/feature/codex/locales"
 	"motehalo/backend/internal/feature/codex/proto"
@@ -67,6 +68,7 @@ var (
 	_ spi.TransferCapable           = (*Plugin)(nil)
 	_ spi.SettingsCapable           = (*Plugin)(nil)
 	_ spi.CustomRPCCapable          = (*Plugin)(nil)
+	_ spi.CLIManageCapable          = (*Plugin)(nil)
 	_ spi.TokenKeepaliveCapable     = (*Plugin)(nil)
 	_ spi.WakeupCapable             = (*Plugin)(nil)
 	_ spi.PluginLifecycleCapable    = (*Plugin)(nil)
@@ -376,8 +378,8 @@ func (p *Plugin) RegisterRPC(reg contract.RPCRegistrar) {
 	reg.Register("codex.checkCliUpdate", func(ctx context.Context, _ json.RawMessage) (any, error) {
 		return p.AppServer.CheckCLIUpdate(ctx)
 	})
-	reg.Register("codex.installCli", func(_ context.Context, _ json.RawMessage) (any, error) {
-		return p.AppServer.StartCLIInstall()
+	reg.Register("codex.installCli", func(ctx context.Context, _ json.RawMessage) (any, error) {
+		return p.AppServer.StartCLIInstallWithOptions(ctx, spi.CLIUpgradeOptions{})
 	})
 	reg.Register("codex.cancelCliInstall", func(ctx context.Context, _ json.RawMessage) (any, error) {
 		return p.AppServer.CancelCLIInstall(ctx), nil
@@ -415,6 +417,21 @@ func (p *Plugin) RegisterRPC(reg contract.RPCRegistrar) {
 
 func (p *Plugin) UpsertAPIKey(ctx context.Context, in APIKeyInput) (spi.StoredAccount, error) {
 	return proto.UpsertAPIKey(ctx, p.svc.Store, p.svc.Host, in)
+}
+
+func (p *Plugin) ListCLIStatuses(ctx context.Context, checkRemote, forceRemote bool) []spi.CLIStatusItem {
+	return pkgupgrade.ListStatuses(ctx, p.AppServer, appserver.MinAppServerSemver, appserver.CompareSemver, checkRemote, forceRemote)
+}
+func (p *Plugin) StartCLIUpgrade(ctx context.Context, id string, opts spi.CLIUpgradeOptions) (spi.CLIStatusItem, error) {
+	return pkgupgrade.StartUpgrade(ctx, p.AppServer, id, opts, appserver.MinAppServerSemver, appserver.CompareSemver)
+}
+func (p *Plugin) CancelCLIUpgrade(ctx context.Context, id string) (spi.CLIStatusItem, error) {
+	return pkgupgrade.CancelUpgrade(ctx, p.AppServer, id, appserver.MinAppServerSemver, appserver.CompareSemver)
+}
+func (p *Plugin) OnCLICustomPathChanged(_ context.Context, id string) {
+	if strings.EqualFold(strings.TrimSpace(id), pkgupgrade.ItemID) {
+		p.AppServer.ClearCLICache()
+	}
 }
 
 func (p *Plugin) ResolveExecutable(customPaths map[string]string) spi.ExecutableTarget {

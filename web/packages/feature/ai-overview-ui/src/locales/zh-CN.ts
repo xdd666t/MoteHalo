@@ -56,6 +56,7 @@ export const aiOverviewZhCN = {
     menuBackup: "备份管理与安全导出",
     menuRecycle: "加密回收站",
     menuHistory: "切号审计与快照回滚",
+    menuCliManager: "CLI 版本管理",
     menuSettings: "AI 中心设置",
   },
   restartConfirm: {

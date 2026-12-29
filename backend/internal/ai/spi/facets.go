@@ -57,6 +57,7 @@ type CheckinFacet struct {
 type MetaFacet struct {
 	Settings      SettingsCapable
 	CustomRPC     CustomRPCCapable
+	CLIManage     CLIManageCapable
 	RefreshFilter RefreshFilterCapable
 	RefreshPacing RefreshPacingCapable
 	TaskbarQuota  TaskbarQuotaCapable
@@ -118,6 +119,7 @@ func ResolveCapabilities(p PlatformPlugin) PlatformCapabilities {
 	caps.Checkin.Checkin, _ = p.(CheckinCapable)
 	caps.Meta.Settings, _ = p.(SettingsCapable)
 	caps.Meta.CustomRPC, _ = p.(CustomRPCCapable)
+	caps.Meta.CLIManage, _ = p.(CLIManageCapable)
 	caps.Meta.RefreshFilter, _ = p.(RefreshFilterCapable)
 	caps.Meta.RefreshPacing, _ = p.(RefreshPacingCapable)
 	caps.Meta.TaskbarQuota, _ = p.(TaskbarQuotaCapable)

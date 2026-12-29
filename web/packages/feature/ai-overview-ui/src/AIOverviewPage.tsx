@@ -60,6 +60,7 @@ const AIOverviewPageContent: React.FC = () => {
   const performCheckin = useAIStore((s) => s.performCheckin);
   const performCheckinAll = useAIStore((s) => s.performCheckinAll);
   const openDialog = useAIStore((s) => s.openDialog);
+  const cliUpdateCount = useAIStore((s) => s.cliUpdateCount);
 
   const [searchQuery, setSearchQuery] = useTraceString(AITraceKeys.aiOverviewSearchQuery);
   const [nowMs, setNowMs] = useState(() => Date.now());
@@ -226,6 +227,8 @@ const AIOverviewPageContent: React.FC = () => {
           }
           onOpenUsageRecovery={() => openDialog({ kind: "usage_recovery", scope: "all" })}
           onOpenRefreshStrategy={() => openDialog({ kind: "refresh_strategy", scope: "all" })}
+          cliUpdateBadge={cliUpdateCount > 0 ? String(cliUpdateCount) : undefined}
+          onOpenCliManager={() => openDialog({ kind: "cli_manager" })}
           onOpenSettings={() => openDialog({ kind: "settings" })}
           onCheckinAllPlatform={(p) => void handleCheckinAll(p)}
         />

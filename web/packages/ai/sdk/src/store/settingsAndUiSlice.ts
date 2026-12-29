@@ -32,6 +32,7 @@ type SettingsAndUiKeys =
   | "clearSelection"
   | "openDialog"
   | "closeDialog"
+  | "setCliUpdateCount"
   | "clearProgress"
   | "clearCheckinProgress"
   | "minimizeSwitchSession"
@@ -210,6 +211,11 @@ function createWorkbenchUiActions(set: AISetState, get: AIGetState) {
     closeDialog: (() => {
       set({ activeDialog: null });
     }) satisfies AIStoreState["closeDialog"],
+
+    setCliUpdateCount: ((count) => {
+      const normalized = Number.isFinite(count) && count > 0 ? Math.floor(count) : 0;
+      set({ cliUpdateCount: normalized });
+    }) satisfies AIStoreState["setCliUpdateCount"],
 
     clearProgress: (() => {
       set({ progress: null });

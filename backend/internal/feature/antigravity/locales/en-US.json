@@ -115,5 +115,7 @@
   "pathCLI": "Antigravity CLI (agy) path",
   "statusDisabled": "Account disabled",
   "statusNeedsReauth": "Re-authorization or verification required",
-  "remainingPct": "%d%% left"
+  "remainingPct": "%d%% left",
+  "cliReady": "Official agy CLI is ready",
+  "cliManagerDesc": "Official Google Antigravity CLI powering quota checks and isolated sessions"
 }

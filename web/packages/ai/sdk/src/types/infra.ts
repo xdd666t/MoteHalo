@@ -179,6 +179,43 @@ export interface GlobalAISettings {
   readonly scheduledPollingResetV1?: boolean;
 }
 
+export interface CLIStatusItem {
+  readonly id: string;
+  readonly platform: string;
+  readonly displayName: string;
+  readonly packageName?: string;
+  readonly description?: string;
+  readonly available: boolean;
+  readonly compatible: boolean;
+  readonly compatReason?: string;
+  readonly state: string;
+  readonly version?: string;
+  readonly latestVersion?: string;
+  readonly updateAvailable?: boolean;
+  readonly minimumVersion?: string;
+  readonly binaryPath?: string;
+  readonly configuredPath?: string;
+  readonly usesConfiguredPath?: boolean;
+  readonly customPathKey?: string;
+  readonly source?: string;
+  readonly upgradeStrategy?: string;
+  readonly upgradeCommand?: string;
+  readonly installCommand?: string;
+  readonly releaseUrl?: string;
+  readonly installDir?: string;
+  readonly canUpgrade?: boolean;
+  readonly canFallbackManaged?: boolean;
+  readonly installing?: boolean;
+  readonly installPhase?: string;
+  readonly installMethod?: string;
+  readonly targetVersion?: string;
+  readonly receivedBytes?: number;
+  readonly totalBytes?: number;
+  readonly installError?: string;
+  readonly message?: string;
+  readonly checkedAtMs?: number;
+}
+
 export interface ProxyProbeResult {
   readonly reachable: boolean;
   readonly latencyMs: number;

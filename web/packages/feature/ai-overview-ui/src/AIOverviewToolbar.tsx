@@ -14,6 +14,7 @@ import {
   ScanSearch,
   Settings2,
   SlidersHorizontal,
+  TerminalSquare,
   Trash2,
 } from "lucide-react";
 import {
@@ -32,6 +33,7 @@ export interface AIOverviewToolbarProps {
   readonly batchBusy: boolean;
   readonly searchQuery: string;
   readonly refreshStrategyBadge?: string;
+  readonly cliUpdateBadge?: string;
   readonly onSearchChange: (q: string) => void;
   readonly onTogglePrivacy: () => void;
   readonly onRefreshAll: () => void;
@@ -43,6 +45,7 @@ export interface AIOverviewToolbarProps {
   readonly onOpenGroupTagManager: () => void;
   readonly onOpenUsageRecovery: () => void;
   readonly onOpenRefreshStrategy: () => void;
+  readonly onOpenCliManager: () => void;
   readonly onOpenSettings: () => void;
   readonly onCheckinAllPlatform: (platform: string) => void;
 }
@@ -55,6 +58,7 @@ export const AIOverviewToolbar: React.FC<AIOverviewToolbarProps> = ({
   batchBusy,
   searchQuery,
   refreshStrategyBadge,
+  cliUpdateBadge,
   onSearchChange,
   onTogglePrivacy,
   onRefreshAll,
@@ -66,6 +70,7 @@ export const AIOverviewToolbar: React.FC<AIOverviewToolbarProps> = ({
   onOpenGroupTagManager,
   onOpenUsageRecovery,
   onOpenRefreshStrategy,
+  onOpenCliManager,
   onOpenSettings,
   onCheckinAllPlatform,
 }) => {
@@ -352,6 +357,16 @@ export const AIOverviewToolbar: React.FC<AIOverviewToolbarProps> = ({
               }}
             />
             <div className="my-0.5" style={{ borderTop: "1px solid var(--motehalo-border)" }} />
+            <ToolbarMenuItem
+              icon={<TerminalSquare size={13} />}
+              label={t("aiOverview:toolbar.menuCliManager")}
+              badge={cliUpdateBadge}
+              testId="ai-open-cli-manager"
+              onClick={() => {
+                setMenuOpen(false);
+                onOpenCliManager();
+              }}
+            />
             <ToolbarMenuItem
               icon={<Settings2 size={13} />}
               label={t("aiOverview:toolbar.menuSettings")}

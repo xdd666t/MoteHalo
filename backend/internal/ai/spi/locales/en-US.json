@@ -495,6 +495,10 @@
     "runtimeNotInit": "AI runtime is not initialized",
     "platformNotFound": "Target platform not found: {platform}",
     "platformCheckinDisabled": "Platform {name} does not have check-in enabled",
-    "detailNotReady": "Runtime is not ready yet"
+    "detailNotReady": "Runtime is not ready yet",
+    "cliNotFound": "CLI tool not found: {id}",
+    "cliCustomPathUnsupported": "This CLI does not support custom executable paths",
+    "cliCustomPathInvalid": "The specified CLI executable does not exist or is invalid: {path}",
+    "cliDirInvalid": "Directory does not exist or is invalid: {path}"
   }
 }

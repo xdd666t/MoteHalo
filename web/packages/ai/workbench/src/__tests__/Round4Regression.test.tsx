@@ -306,6 +306,7 @@ describe("Round 4 regression checks", () => {
               onRefreshProxies={vi.fn(async () => {})}
               onRefreshFingerprints={vi.fn(async () => {})}
               copyText={vi.fn()}
+              openExternal={vi.fn()}
               openPath={vi.fn()}
               pickClientExe={vi.fn(async () => null)}
               pickDirectory={vi.fn(async () => null)}

@@ -129,11 +129,23 @@ func (m *Manager) CancelCLIInstall(ctx context.Context) proto.AgyCLIInstallStatu
 }
 
 func (m *Manager) StartCLIInstall() (proto.AgyCLIInstallStatus, error) {
+	return m.startInstallJob(false)
+}
+
+func (m *Manager) startInstallJob(upgradeToLatest bool) (proto.AgyCLIInstallStatus, error) {
 	slug := platformManifestSlug()
 	if slug == "" {
 		return proto.AgyCLIInstallStatus{}, errors.New("ANTIGRAVITY_CLI_UNSUPPORTED_PLATFORM")
 	}
 	targetPath := m.DefaultInstallPath()
+	addToPath := true
+	if upgradeToLatest {
+		cur := m.InspectLocal(context.Background(), false)
+		if cur.UsesConfiguredPath && cur.ConfiguredPath != "" {
+			targetPath = cur.ConfiguredPath
+			addToPath = false
+		}
+	}
 	if targetPath == "" {
 		return proto.AgyCLIInstallStatus{}, errors.New("ANTIGRAVITY_CLI_INSTALL_DIR_UNAVAILABLE")
 	}
@@ -157,7 +169,7 @@ func (m *Manager) StartCLIInstall() (proto.AgyCLIInstallStatus, error) {
 	go func() {
 		defer m.deps.Svc.Events.BackgroundWG().Done()
 		defer cancel()
-		m.runCLIInstallJob(jobCtx, jobID, slug, targetPath)
+		m.runCLIInstallJobWithMode(jobCtx, jobID, slug, targetPath, upgradeToLatest, addToPath)
 	}()
 	return initial, nil
 }
@@ -217,11 +229,12 @@ func (m *Manager) emitInstallProgress(s proto.AgyCLIInstallStatus) {
 	})
 }
 
-func (m *Manager) runCLIInstallJob(ctx context.Context, jobID, slug, targetPath string) {
-	ver, installedPath, errCode, errDetail := m.executeInstallPipeline(ctx, jobID, slug, targetPath)
+func (m *Manager) runCLIInstallJobWithMode(ctx context.Context, jobID, slug, targetPath string, upgradeToLatest, addToPath bool) {
+	ver, installedPath, errCode, errDetail := m.executeInstallPipelineWithMode(ctx, jobID, slug, targetPath, upgradeToLatest, addToPath)
 	if errCode == "" {
 		m.InvalidateProbeCache()
 		m.deps.Svc.Events.InvalidateReconcileCache()
+		m.recordLatestVersion(ver)
 		local := m.InspectLocal(context.Background(), true)
 		m.updateInstallJob(jobID, func(s *proto.AgyCLIInstallStatus) {
 			s.Ready, s.State, s.Phase = true, "ready", "installed"
@@ -270,12 +283,12 @@ func (m *Manager) clearStaleCLIBlockedErrors(ctx context.Context) {
 	}
 }
 
-func (m *Manager) executeInstallPipeline(ctx context.Context, jobID, slug, targetPath string) (version, installedPath, errCode, errDetail string) {
+func (m *Manager) executeInstallPipelineWithMode(ctx context.Context, jobID, slug, targetPath string, upgradeToLatest, addToPath bool) (version, installedPath, errCode, errDetail string) {
 	cur := m.InspectLocal(ctx, true)
-	if cur.Ready {
+	if !upgradeToLatest && cur.Ready {
 		return spi.NonEmptyOr(cur.InstalledVersion, minimumVersionString()), spi.NonEmptyOr(cur.ResolvedPath, targetPath), "", ""
 	}
-	if hostenv.FileExistsRegular(targetPath) {
+	if !upgradeToLatest && hostenv.FileExistsRegular(targetPath) {
 		if v, parsed, ok := m.probeBinaryVersion(ctx, targetPath, agyColdProbeTimeout); ok && IsVersionCompatible(parsed) {
 			m.InvalidateProbeCache()
 			return v, targetPath, "", ""
@@ -285,6 +298,10 @@ func (m *Manager) executeInstallPipeline(ctx context.Context, jobID, slug, targe
 	manifest, mCode, mDetail := m.fetchReleaseManifest(ctx, dlClient, slug)
 	if mCode != "" {
 		return "", "", mCode, mDetail
+	}
+	m.recordLatestVersion(manifest.Version)
+	if upgradeToLatest && cur.Ready && cur.InstalledVersion != "" && !IsVersionNewer(cur.InstalledVersion, manifest.Version) {
+		return cur.InstalledVersion, spi.NonEmptyOr(cur.ResolvedPath, targetPath), "", ""
 	}
 	m.updateInstallJob(jobID, func(s *proto.AgyCLIInstallStatus) { s.TargetVersion, s.Phase = manifest.Version, "downloading" })
 
@@ -304,7 +321,7 @@ func (m *Manager) executeInstallPipeline(ctx context.Context, jobID, slug, targe
 		return "", "", "ANTIGRAVITY_CLI_CHECKSUM_MISMATCH", err.Error()
 	}
 	m.updateInstallJob(jobID, func(s *proto.AgyCLIInstallStatus) { s.Phase = "installing" })
-	return m.stageAndPublishBinary(ctx, payloadPath, lowerPath, targetPath)
+	return m.stageAndPublishBinary(ctx, payloadPath, lowerPath, targetPath, addToPath)
 }
 
 func agyPayloadFileName(lowerURL string) string {
@@ -320,7 +337,7 @@ func agyPayloadFileName(lowerURL string) string {
 	}
 }
 
-func (m *Manager) stageAndPublishBinary(ctx context.Context, payloadPath, lowerURL, targetPath string) (string, string, string, string) {
+func (m *Manager) stageAndPublishBinary(ctx context.Context, payloadPath, lowerURL, targetPath string, addToPath bool) (string, string, string, string) {
 	targetDir := filepath.Dir(targetPath)
 	if err := os.MkdirAll(targetDir, 0o755); err != nil {
 		return "", "", "ANTIGRAVITY_CLI_PERMISSION_DENIED", i18n.T("antigravity.createTargetDirFailedPrefix") + err.Error()
@@ -363,7 +380,9 @@ func (m *Manager) stageAndPublishBinary(ctx context.Context, payloadPath, lowerU
 	cleanupStaged = false
 	if m.deps.Svc.Host != nil && !m.deps.Svc.Host.IsolatedHost() {
 		m.runAgyPostInstallHandoff(targetPath)
-		_ = ensureUserPathContains(targetDir)
+		if addToPath {
+			_ = ensureUserPathContains(targetDir)
+		}
 	}
 	m.InvalidateProbeCache()
 	return verifiedVer, targetPath, "", ""

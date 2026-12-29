@@ -10,6 +10,7 @@ import (
 	"motehalo/backend/internal/ai/spi"
 	"motehalo/backend/internal/core/i18n"
 	"motehalo/backend/internal/core/process"
+	"motehalo/backend/internal/feature/codex/appserver/pkgupgrade"
 	_ "motehalo/backend/internal/feature/codex/locales"
 	"motehalo/backend/internal/feature/codex/proto"
 )
@@ -177,8 +178,10 @@ type Deps struct {
 }
 
 type cliInstallJob struct {
-	status proto.CodexCLIStatus
-	cancel context.CancelFunc
+	status             proto.CodexCLIStatus
+	cancel             context.CancelFunc
+	installMethod      string
+	canFallbackManaged bool
 }
 
 type cachedCompat struct {
@@ -235,3 +238,87 @@ var (
 	ErrCLIUnavailable  = proto.LocalizedErr("codex.cliUnavailable")
 	ErrCLIIncompatible = proto.LocalizedErr("codex.cliIncompatible")
 )
+
+func (m *Manager) ClearCLICache() { m.clearCompatCache() }
+func (m *Manager) ConfiguredCLIPath(ctx context.Context) string {
+	if m.deps.Svc.Store == nil {
+		return ""
+	}
+	return strings.TrimSpace(m.deps.Svc.Store.GetGlobalSettings(ctx).CustomClientPaths[pkgupgrade.CodexCLICustomPathKey])
+}
+func (m *Manager) LatestCheckInfo() (string, int64) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if m.latestCheckedAt.IsZero() {
+		return m.latestVerCache, 0
+	}
+	return m.latestVerCache, m.latestCheckedAt.UnixMilli()
+}
+func (m *Manager) InstallMeta() pkgupgrade.JobMeta {
+	m.cliInstallMu.Lock()
+	defer m.cliInstallMu.Unlock()
+	if m.cliInstallJob == nil {
+		return pkgupgrade.JobMeta{}
+	}
+	return pkgupgrade.JobMeta{Method: m.cliInstallJob.installMethod, CanFallbackManaged: m.cliInstallJob.canFallbackManaged}
+}
+func (m *Manager) CheckCLIUpdateCached(ctx context.Context, force bool) (proto.CodexCLIStatus, error) {
+	m.mu.Lock()
+	fresh := pkgupgrade.WaitFresh(m.latestVerCache, m.latestCheckedAt, force)
+	m.mu.Unlock()
+	if fresh {
+		return m.GetCLIStatus(ctx), nil
+	}
+	return m.CheckCLIUpdate(ctx)
+}
+func (m *Manager) ResolveSystemUpgradePlan(ctx context.Context) *pkgupgrade.Plan {
+	if m.deps.Svc.Host != nil && m.deps.Svc.Host.IsolatedHost() && m.CommandRunner == nil {
+		return nil
+	}
+	var srcs []string
+	for _, c := range m.collectCLICandidates() {
+		srcs = append(srcs, c.source)
+	}
+	return pkgupgrade.ResolveBestPlan(ctx, srcs, pkgupgrade.Runner(m.commandRunner()), m.CommandRunner != nil)
+}
+func (m *Manager) StartCLIInstallWithOptions(ctx context.Context, opts spi.CLIUpgradeOptions) (proto.CodexCLIStatus, error) {
+	if !opts.PreferManaged {
+		if plan := m.ResolveSystemUpgradePlan(ctx); plan != nil {
+			return m.startPkgUpgrade(plan)
+		}
+	}
+	return m.StartCLIInstall()
+}
+func (m *Manager) startPkgUpgrade(plan *pkgupgrade.Plan) (proto.CodexCLIStatus, error) {
+	m.cliInstallMu.Lock()
+	if m.cliInstallJob != nil && isCodexInstallBusyPhase(m.cliInstallJob.status.InstallPhase) {
+		cp := m.cliInstallJob.status
+		m.cliInstallMu.Unlock()
+		return cp, nil
+	}
+	m.cliInstallMu.Unlock()
+	var job *cliInstallJob
+	var bgCtx context.Context
+	var onStart, onDone, onChanged func()
+	if ev := m.deps.Svc.Events; ev != nil {
+		bgCtx = ev.BackgroundContext()
+		if wg := ev.BackgroundWG(); wg != nil {
+			onStart = func() { wg.Add(1) }
+			onDone = wg.Done
+		}
+		onChanged = func() { ev.NotifyPlatformChanged(proto.PlatformID) }
+	}
+	initSt, _ := pkgupgrade.LaunchJob(pkgupgrade.JobHooks{
+		Plan: *plan, BGContext: bgCtx, OnBGStart: onStart, OnBGDone: onDone, Runner: pkgupgrade.Runner(m.CommandRunner), Detect: m.DetectCLI,
+		Drain: func() { m.DrainActiveSessions(4 * time.Second) }, ClearCache: m.clearCompatCache, OnChanged: onChanged,
+		SetLatest: func(v string) { m.mu.Lock(); m.latestVerCache, m.latestCheckedAt = v, time.Now(); m.mu.Unlock() },
+		OnFinishMut: func(s proto.CodexCLIStatus, c context.CancelFunc) {
+			m.cliInstallMu.Lock()
+			job = &cliInstallJob{status: s, cancel: c, installMethod: "package_manager", canFallbackManaged: true}
+			m.cliInstallJob = job
+			m.cliInstallMu.Unlock()
+		},
+		Update: func(mut func(s *proto.CodexCLIStatus)) { m.updateCLIInstallJob(job, mut) },
+	})
+	return initSt, nil
+}

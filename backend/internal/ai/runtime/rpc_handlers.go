@@ -10,6 +10,7 @@ import (
 	"motehalo/backend/internal/ai/automation"
 	"motehalo/backend/internal/ai/automation/tasks"
 	"motehalo/backend/internal/ai/runtime/accountdetail"
+	"motehalo/backend/internal/ai/runtime/climanage"
 	"motehalo/backend/internal/ai/spi"
 	"motehalo/backend/internal/core/contract"
 	"motehalo/backend/internal/core/i18n"
@@ -53,6 +54,7 @@ func (r *Runtime) RegisterRPC(reg contract.RPCRegistrar, deps RPCDeps) {
 	r.registerClientAndOAuthRPC(reg)
 	r.registerCheckinAndTaxonomyRPC(reg)
 	r.registerInfraRPC(reg)
+	climanage.RegisterRPC(reg, r.Repo, r.AllPlugins)
 	r.registerOpsRPC(reg, deps)
 
 	for _, plug := range r.AllPlugins() {

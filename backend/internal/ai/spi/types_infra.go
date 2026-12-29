@@ -38,6 +38,8 @@ type (
 	InstancePreflightCheck   = spiinfra.InstancePreflightCheck
 	InstancePreflightReport  = spiinfra.InstancePreflightReport
 	InstanceLaunchSpec       = spiinfra.InstanceLaunchSpec
+	CLIStatusItem            = spiinfra.CLIStatusItem
+	CLIUpgradeOptions        = spiinfra.CLIUpgradeOptions
 )
 
 var (

@@ -37,6 +37,7 @@ const INFRA_DIALOG_KINDS = new Set([
   "refresh_strategy",
   "proxies",
   "fingerprints",
+  "cli_manager",
   "usage_recovery",
   "instance_editor",
 ]);
@@ -231,6 +232,7 @@ const AIWorkbenchDialogsHostInner: React.FC<{
         onRefreshProxies={() => proxyQuery.refetch()}
         onRefreshFingerprints={() => fpQuery.refetch()}
         copyText={copyText}
+        openExternal={openExternal}
         openPath={openPath}
         pickClientExe={pickClientExe}
         pickDirectory={pickDirectory}

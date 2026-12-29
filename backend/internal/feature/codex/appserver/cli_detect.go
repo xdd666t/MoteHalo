@@ -7,7 +7,6 @@ import (
 	"path/filepath"
 	"regexp"
 	"runtime"
-	"strconv"
 	"strings"
 	"time"
 
@@ -15,6 +14,7 @@ import (
 	"motehalo/backend/internal/ai/spi"
 	"motehalo/backend/internal/core/i18n"
 	"motehalo/backend/internal/core/process"
+	"motehalo/backend/internal/feature/codex/appserver/pkgupgrade"
 	"motehalo/backend/internal/feature/codex/proto"
 )
 
@@ -288,6 +288,8 @@ func (m *Manager) collectCLICandidates() []cliCandidate {
 		} else {
 			add(ov, "override")
 		}
+	} else if cfg := m.ConfiguredCLIPath(context.Background()); cfg != "" {
+		add(cfg, "override")
 	}
 	if mp := m.managedCodexCLIPath(); mp != "" {
 		add(mp, "motehalo_managed")
@@ -373,65 +375,7 @@ func addPATHCLICandidates(add func(raw, source string)) {
 }
 
 // CompareSemver 比较两个语义化版本号（返回 1 / 0 / -1；正式版高于同号预发布版）。
-func CompareSemver(a, b string) int {
-	pa, preA, okA := parseSemverParts(a)
-	pb, preB, okB := parseSemverParts(b)
-	if !okA && !okB {
-		return 0
-	}
-	if !okA {
-		return -1
-	}
-	if !okB {
-		return 1
-	}
-	for i := 0; i < 3; i++ {
-		if pa[i] != pb[i] {
-			if pa[i] > pb[i] {
-				return 1
-			}
-			return -1
-		}
-	}
-	if preA == preB {
-		return 0
-	}
-	if preA == "" {
-		return 1
-	}
-	if preB == "" {
-		return -1
-	}
-	return strings.Compare(preA, preB)
-}
-
-func parseSemverParts(raw string) ([3]int, string, bool) {
-	s := strings.TrimPrefix(strings.TrimSpace(raw), "v")
-	if s == "" {
-		return [3]int{}, "", false
-	}
-	if idx := strings.IndexByte(s, '+'); idx >= 0 {
-		s = s[:idx]
-	}
-	pre := ""
-	if idx := strings.IndexByte(s, '-'); idx >= 0 {
-		pre = s[idx+1:]
-		s = s[:idx]
-	}
-	parts := strings.Split(s, ".")
-	if len(parts) < 2 {
-		return [3]int{}, "", false
-	}
-	var out [3]int
-	for i := 0; i < min(3, len(parts)); i++ {
-		n, err := strconv.Atoi(parts[i])
-		if err != nil {
-			return [3]int{}, "", false
-		}
-		out[i] = n
-	}
-	return out, pre, true
-}
+var CompareSemver = pkgupgrade.CompareSemver
 
 // CheckCLIUpdate 手动查询官方最新 Codex CLI 版本（不打扰默认状态探针，仅用户显式点击检查更新或准备升级时调用）。
 func (m *Manager) CheckCLIUpdate(ctx context.Context) (proto.CodexCLIStatus, error) {

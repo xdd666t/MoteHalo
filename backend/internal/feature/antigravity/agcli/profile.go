@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"strings"
 	"sync"
+	"time"
 
 	"motehalo/backend/internal/ai/spi"
 	"motehalo/backend/internal/core/process"
@@ -41,6 +42,10 @@ type Manager struct {
 
 	installMu  sync.Mutex
 	installJob *installJob
+
+	latestMu        sync.Mutex
+	latestVerCache  string
+	latestCheckedAt time.Time
 
 	profileMu    sync.Mutex
 	profileLocks map[string]*sync.Mutex
