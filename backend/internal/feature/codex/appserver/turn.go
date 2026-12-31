@@ -13,10 +13,24 @@ import (
 	"motehalo/backend/internal/feature/codex/proto"
 )
 
+// TurnIdleTimeoutForEffort 根据推理强度返回匹配官方 CLI stream_idle_timeout_ms 量级的空闲无输出超时。
+func TurnIdleTimeoutForEffort(effort string) time.Duration {
+	switch strings.ToLower(strings.TrimSpace(effort)) {
+	case "max", "ultra":
+		return 300 * time.Second
+	case "xhigh":
+		return 240 * time.Second
+	case "high":
+		return 180 * time.Second
+	default:
+		return DefaultTurnIdleTimeout
+	}
+}
+
 func (s *stdioSession) RunTurn(ctx context.Context, req TurnRequest) (TurnResult, error) {
 	idleTimeout := req.IdleTimeout
 	if idleTimeout <= 0 {
-		idleTimeout = DefaultTurnIdleTimeout
+		idleTimeout = TurnIdleTimeoutForEffort(req.Effort)
 	}
 	if req.OnProgress != nil {
 		req.OnProgress(TurnProgress{Stage: "connecting"})
@@ -107,11 +121,9 @@ type turnLoopState struct {
 func (s *stdioSession) waitTurnLoop(ctx context.Context, threadID, turnID, startedModel string, idleTimeout time.Duration, onProgress func(TurnProgress)) (TurnResult, error) {
 	st := &turnLoopState{
 		threadID: threadID, turnID: turnID, responseModel: startedModel,
-		lastStage: "thinking", onProgress: onProgress,
+		lastStage: "waiting", onProgress: onProgress,
 	}
-	if onProgress != nil {
-		onProgress(TurnProgress{Stage: "thinking"})
-	}
+	st.emitProgress("waiting", "")
 	timer := time.NewTimer(idleTimeout)
 	defer timer.Stop()
 	resetIdle := func() {
@@ -153,27 +165,33 @@ func (s *stdioSession) waitTurnLoop(ctx context.Context, threadID, turnID, start
 func (st *turnLoopState) idleTimeoutErr(d time.Duration) error {
 	stageLabel := i18n.T("codex.turnStageWaiting")
 	switch st.lastStage {
+	case "reconnecting":
+		stageLabel = i18n.T("codex.turnStageReconnecting")
 	case "thinking":
 		stageLabel = i18n.T("codex.turnStageThinking")
 	case "streaming":
 		stageLabel = i18n.T("codex.turnStageStreaming", len([]rune(st.deltaBuf.String())))
 	}
 	msg := i18n.T("codex.turnIdleTimeout", d.Round(time.Second), stageLabel)
-	if st.lastErr != nil && st.lastErr.Message != "" {
-		msg += i18n.T("codex.turnLastErrorSuffix", st.lastErr.Message)
+	if st.lastErr != nil && strings.TrimSpace(st.lastErr.Error()) != "" {
+		msg += i18n.T("codex.turnLastErrorSuffix", strings.TrimSpace(st.lastErr.Error()))
 	}
 	return &RPCError{Method: "turn/start", Message: msg, IsIdleTimeout: true}
 }
 
 func (st *turnLoopState) handleNotification(method string, params json.RawMessage) (bool, TurnResult, error) {
 	switch method {
-	case "turn/started", "item/reasoning/summaryTextDelta", "item/reasoning/textDelta":
+	case "turn/started":
+		st.emitProgress("waiting", "")
+	case "item/reasoning/summaryTextDelta", "item/reasoning/textDelta":
+		st.lastErr = nil
 		st.emitProgress("thinking", "")
 	case "item/agentMessage/delta":
 		var n struct {
 			Delta string `json:"delta"`
 		}
 		if json.Unmarshal(params, &n) == nil && n.Delta != "" {
+			st.lastErr = nil
 			st.deltaBuf.WriteString(n.Delta)
 			st.emitProgress("streaming", n.Delta)
 		}
@@ -196,6 +214,7 @@ func (st *turnLoopState) handleNotification(method string, params json.RawMessag
 			if !n.WillRetry {
 				return true, st.buildResult(), rpcErr
 			}
+			st.emitProgress("reconnecting", "")
 		}
 	case "turn/completed":
 		return st.handleTurnCompleted(params)

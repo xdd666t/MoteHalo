@@ -216,6 +216,9 @@ func TestDegradeCheckAppServerSandboxStreamingAndHTMLArtifact(t *testing.T) {
 	if capturedTurnReq.Model != "gpt-6.2-sol" || capturedTurnReq.Effort != "medium" {
 		t.Fatalf("手动选择未生效：%s / %s", capturedTurnReq.Model, capturedTurnReq.Effort)
 	}
+	if capturedTurnReq.IdleTimeout != 120*time.Second {
+		t.Fatalf("expected medium effort idle timeout 120s, got %v", capturedTurnReq.IdleTimeout)
+	}
 	if !strings.Contains(capturedCfg.CodexHome, "codex_cli_homes") {
 		t.Fatalf("expected unified isolated CODEX_HOME, got %q", capturedCfg.CodexHome)
 	}
@@ -490,5 +493,82 @@ func TestDegradeCheckIdleTimeoutAndSecretRedaction(t *testing.T) {
 	res2 := waitDone()
 	if !strings.Contains(res2.Items[0].Error, "空闲超时") {
 		t.Fatalf("expected idle timeout message, got %q", res2.Items[0].Error)
+	}
+}
+
+func TestDegradeCheckMaxEffortUsesExtendedIdleTimeout(t *testing.T) {
+	dir := t.TempDir()
+	vault, err := persistence.OpenSecretVault(filepath.Join(dir, "vault.key"))
+	if err != nil {
+		t.Fatalf("vault: %v", err)
+	}
+
+	var singleIdle, traceIdle time.Duration
+	plug := New()
+	plug.DegradeSkipJitter = true
+	attachFakeCodexCLI(plug, "0.172.0", func(_ context.Context, _ appserver.LaunchConfig) (appserver.Session, error) {
+		return &fakeAppServerSession{
+			runTurnFn: func(_ context.Context, req appserver.TurnRequest) (appserver.TurnResult, error) {
+				if strings.Contains(req.Prompt, "draw pelican") {
+					singleIdle = req.IdleTimeout
+				} else {
+					traceIdle = req.IdleTimeout
+				}
+				return appserver.TurnResult{Reply: "1, 2, 3", ResponseModel: req.Model}, nil
+			},
+		}, nil
+	})
+
+	rt, err := runtime.NewRuntimeWithHome(dir, foundation.AppPaths{DataDir: dir}, nil, vault, nil, nil, plug)
+	if err != nil {
+		t.Fatalf("runtime: %v", err)
+	}
+	defer rt.Close()
+
+	ctx := context.Background()
+	jwtTok := makeTestCodexJWT("max@example.com", "ws-max-1", "team")
+	acc, _, err := rt.Repo.UpsertAccount(ctx, spi.UpsertAccountCmd{
+		Platform: PlatformID, Identity: "max@example.com", DisplayName: "Max WS",
+		Payload:           hostenv.MustMarshalJSON(Payload{AuthMode: "oauth", AccountID: "ws-max-1", PlanType: "team"}),
+		CredentialsSealed: hostenv.SealJSONMap(plug.svc.Host, map[string]any{"accessToken": jwtTok, "idToken": jwtTok}),
+	})
+	if err != nil {
+		t.Fatalf("upsert acc: %v", err)
+	}
+
+	waitDone := func() DegradeBatch {
+		deadline := time.Now().Add(5 * time.Second)
+		for time.Now().Before(deadline) {
+			if cur := plug.ActiveDegradeBatch(); cur != nil && !degrade.IsBatchRunningStatus(cur.Status) {
+				return *cur
+			}
+			time.Sleep(20 * time.Millisecond)
+		}
+		t.Fatalf("timeout waiting degrade batch")
+		return DegradeBatch{}
+	}
+
+	b1, err := plug.StartDegradeCheck(ctx, DegradeStartInput{
+		AccountIDs: []string{acc.ID}, BenchmarkID: "animation", Prompt: "draw pelican",
+		Model: "gpt-6.2-sol", ReasoningEffort: "max", Concurrency: 1,
+	})
+	if err != nil {
+		t.Fatalf("StartDegradeCheck single max: %v", err)
+	}
+	waitDone()
+	if singleIdle != 300*time.Second {
+		t.Fatalf("expected max single-prompt idle timeout 300s, got %v", singleIdle)
+	}
+	_ = plug.DismissDegradeBatch(b1.ID)
+
+	if _, err := plug.StartDegradeCheck(ctx, DegradeStartInput{
+		AccountIDs: []string{acc.ID}, BenchmarkID: "modeltrace",
+		Model: "gpt-6.2-sol", ReasoningEffort: "max", Concurrency: 1,
+	}); err != nil {
+		t.Fatalf("StartDegradeCheck modeltrace max: %v", err)
+	}
+	waitDone()
+	if traceIdle != 300*time.Second {
+		t.Fatalf("expected max modeltrace idle timeout 300s, got %v", traceIdle)
 	}
 }

@@ -35,14 +35,29 @@ function formatRunningStageLabel(item: CodexDegradeItem): string {
   const rp = item.totalRounds && item.totalRounds > 1 ? t("codex:degrade.results.roundPrefix", { current: item.roundIndex || 1, total: item.totalRounds }) : "";
   if (item.stage === "streaming") return `${rp}${t("codex:degrade.results.streaming")}${item.streamChars ? t("codex:degrade.results.streamingChars", { count: item.streamChars }) : "..."}`;
   if (item.stage === "thinking") return `${rp}${t("codex:degrade.results.thinking")}`;
+  if (item.stage === "reconnecting") return `${rp}${t("codex:degrade.results.reconnecting")}`;
+  if (item.stage === "waiting") return `${rp}${t("codex:degrade.results.waiting")}`;
   if (item.stage === "connecting") return `${rp}${t("codex:degrade.results.connecting")}`;
   return rp ? `${rp}${t("codex:degrade.results.sandboxRunning")}` : t("codex:degrade.results.appServerRunning");
+}
+
+function runningStatusBadgeLabel(item: CodexDegradeItem): string {
+  if (item.stage === "streaming" && item.streamChars) {
+    return t("codex:degrade.results.badgeStreamingChars", { count: item.streamChars });
+  }
+  if (item.stage === "thinking") return t("codex:degrade.results.badgeThinking");
+  if (item.stage === "reconnecting") return t("codex:degrade.results.badgeReconnecting");
+  if (item.stage === "waiting") return t("codex:degrade.results.badgeWaiting");
+  if (item.totalRounds && item.totalRounds > 1) {
+    return t("codex:degrade.results.badgeRound", { current: item.roundIndex || 1, total: item.totalRounds });
+  }
+  return t("codex:degrade.results.badgeConnecting");
 }
 
 function itemStatusBadge(item: CodexDegradeItem): { label: string; tone: "neutral" | "accent" | "success" | "danger" | "warning" } {
   switch (item.status) {
     case "queued": return { label: t("codex:degrade.results.badgeQueued"), tone: "neutral" };
-    case "running": return { label: item.stage === "streaming" && item.streamChars ? t("codex:degrade.results.badgeStreamingChars", { count: item.streamChars }) : item.stage === "thinking" ? t("codex:degrade.results.badgeThinking") : item.totalRounds && item.totalRounds > 1 ? t("codex:degrade.results.badgeRound", { current: item.roundIndex || 1, total: item.totalRounds }) : t("codex:degrade.results.badgeConnecting"), tone: "accent" };
+    case "running": return { label: runningStatusBadgeLabel(item), tone: "accent" };
     case "completed": return { label: t("codex:degrade.results.badgeCompleted"), tone: "success" };
     case "failed": return { label: t("codex:degrade.results.badgeFailed"), tone: "danger" };
     case "cancelled": return { label: t("codex:degrade.results.badgeCancelled"), tone: "warning" };

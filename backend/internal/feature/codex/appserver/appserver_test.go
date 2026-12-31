@@ -293,3 +293,73 @@ func TestRealInstalledCodexAppServerSmoke(t *testing.T) {
 		t.Fatalf("Close: %v", err)
 	}
 }
+
+func TestTurnIdleTimeoutForEffort(t *testing.T) {
+	cases := []struct {
+		effort string
+		want   time.Duration
+	}{
+		{"", DefaultTurnIdleTimeout},
+		{"low", 120 * time.Second},
+		{"medium", 120 * time.Second},
+		{"high", 180 * time.Second},
+		{"xhigh", 240 * time.Second},
+		{"max", 300 * time.Second},
+		{"ULTRA", 300 * time.Second},
+	}
+	for _, tc := range cases {
+		if got := TurnIdleTimeoutForEffort(tc.effort); got != tc.want {
+			t.Fatalf("TurnIdleTimeoutForEffort(%q) = %v, want %v", tc.effort, got, tc.want)
+		}
+	}
+}
+
+func TestTurnDiagnosticsStageRecoveryAndErrorDetails(t *testing.T) {
+	var stages []string
+	st := &turnLoopState{
+		lastStage: "waiting",
+		onProgress: func(p TurnProgress) {
+			stages = append(stages, p.Stage)
+		},
+	}
+	// 1. 未收到 turn/started 或推理增量前，不得误报为“模型思考中”
+	if err := st.idleTimeoutErr(120 * time.Second); !strings.Contains(err.Error(), "等待模型响应") || strings.Contains(err.Error(), "模型思考中") {
+		t.Fatalf("unexpected initial idle timeout stage: %v", err)
+	}
+
+	// 2. 收到可重试 error 后进入“重连重试中”，且保留结构化 CodexErrorInfo 与 AdditionalDetails
+	retryErrPayload := json.RawMessage(`{"willRetry":true,"error":{"message":"Reconnecting... 1/5","codexErrorInfo":"network_error","additionalDetails":"ws closed"}}`)
+	if done, _, err := st.handleNotification("error", retryErrPayload); done || err != nil {
+		t.Fatalf("expected retryable error to keep waiting, done=%v err=%v", done, err)
+	}
+	msg := st.idleTimeoutErr(300 * time.Second).Error()
+	for _, want := range []string{"5m0s", "重连重试中", "Reconnecting... 1/5", "[network_error]", "ws closed"} {
+		if !strings.Contains(msg, want) {
+			t.Fatalf("expected %q in timeout diagnostic, got %q", want, msg)
+		}
+	}
+
+	// 3. 收到推理增量说明已恢复，必须清空残留 lastErr 并切换为“模型思考中”
+	if done, _, err := st.handleNotification("item/reasoning/summaryTextDelta", json.RawMessage(`{"delta":"step"}`)); done || err != nil {
+		t.Fatalf("unexpected reasoning notification result: done=%v err=%v", done, err)
+	}
+	msg = st.idleTimeoutErr(300 * time.Second).Error()
+	if !strings.Contains(msg, "模型思考中") || strings.Contains(msg, "Reconnecting... 1/5") {
+		t.Fatalf("expected stale lastErr cleared after reasoning recovery, got %q", msg)
+	}
+
+	// 4. 再次重连后进入正文输出，同样清空残留 lastErr 并切换为“正文生成中”
+	if done, _, err := st.handleNotification("error", retryErrPayload); done || err != nil {
+		t.Fatalf("expected second retryable error to continue, done=%v err=%v", done, err)
+	}
+	if done, _, err := st.handleNotification("item/agentMessage/delta", json.RawMessage(`{"delta":"hello"}`)); done || err != nil {
+		t.Fatalf("unexpected streaming delta result: done=%v err=%v", done, err)
+	}
+	msg = st.idleTimeoutErr(300 * time.Second).Error()
+	if !strings.Contains(msg, "正文生成中") || strings.Contains(msg, "Reconnecting... 1/5") {
+		t.Fatalf("expected stale lastErr cleared after streaming recovery, got %q", msg)
+	}
+	if got := strings.Join(stages, ","); got != "reconnecting,thinking,reconnecting,streaming" {
+		t.Fatalf("unexpected stage transitions: %s", got)
+	}
+}

@@ -15,7 +15,7 @@ import (
 
 const (
 	codexDegradeTotalTimeout           = 15 * time.Minute
-	codexDegradeModelTraceRoundTimeout = 5 * time.Minute
+	codexDegradeModelTraceRoundTimeout = 6 * time.Minute
 )
 
 type degradeActiveJob struct {

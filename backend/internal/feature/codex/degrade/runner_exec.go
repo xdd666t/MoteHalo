@@ -80,7 +80,7 @@ func (e *Engine) runSinglePromptInSession(
 		Effort:                snap.Effort,
 		DeveloperInstructions: codexDegradeDeliveryInstructions,
 		WorkspaceDir:          opened.WorkspaceDir,
-		IdleTimeout:           appserver.DefaultTurnIdleTimeout,
+		IdleTimeout:           appserver.TurnIdleTimeoutForEffort(snap.Effort),
 		OnProgress:            progressFn,
 	})
 	usage := convertTokenUsage(res.Usage)
@@ -126,7 +126,7 @@ func (e *Engine) runModelTraceInSession(
 		upd := job.update(func(b *DegradeBatch) {
 			b.Items[itemIdx].RoundIndex = rIdx + 1
 			b.Items[itemIdx].TotalRounds = len(challenges)
-			b.Items[itemIdx].Stage = "thinking"
+			b.Items[itemIdx].Stage = "connecting"
 		})
 		_ = e.getStore().SaveBatch(&upd)
 
@@ -137,7 +137,7 @@ func (e *Engine) runModelTraceInSession(
 			Effort:                snap.Effort,
 			DeveloperInstructions: codexDegradeDeliveryInstructions,
 			WorkspaceDir:          opened.WorkspaceDir,
-			IdleTimeout:           appserver.DefaultTurnIdleTimeout,
+			IdleTimeout:           appserver.TurnIdleTimeoutForEffort(snap.Effort),
 			OnProgress:            makeThrottledProgressEmitter(job, itemIdx),
 		})
 		cancelRound()

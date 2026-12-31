@@ -1344,4 +1344,65 @@ describe("Codex 降智检测与浮窗交互", () => {
       await setAppLocale("zh-CN");
     }
   });
+
+  it("renders waiting and reconnecting running stage labels and badges accurately", async () => {
+    const runningBatch = {
+      id: "99999999-9999-4999-8999-999999999999",
+      revision: 1,
+      createdAt: Date.now() - 2000,
+      status: "running",
+      benchmarkId: "animation",
+      prompt: "pelican",
+      model: "gpt-6.2-sol",
+      effort: "max",
+      concurrency: 1,
+      refreshAfter: false,
+      transport: "app-server",
+      items: [
+        {
+          id: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+          accountId: "acc-wait-1",
+          accountEmail: "wait@example.com",
+          planType: "team",
+          status: "running",
+          stage: "waiting",
+          hasHtml: false,
+          startedAt: Date.now() - 1500,
+        },
+        {
+          id: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+          accountId: "acc-reconn-1",
+          accountEmail: "reconn@example.com",
+          planType: "team",
+          status: "running",
+          stage: "reconnecting",
+          hasHtml: false,
+          startedAt: Date.now() - 1500,
+        },
+      ],
+    };
+    const { backend, traceManager } = createTestEnv((method) => {
+      if (method === "codex.degradeActive") return { batch: runningBatch };
+      return undefined;
+    });
+
+    await setAppLocale("zh-CN");
+    render(
+      <AppEnvironmentProvider value={{ backend, traceManager }}>
+        <AIStoreBoundary>
+          <CodexDegradeHost />
+        </AIStoreBoundary>
+      </AppEnvironmentProvider>,
+    );
+
+    const pill = await waitFor(() => screen.getByTestId("codex-degrade-floating-pill"));
+    fireEvent.click(pill);
+
+    await waitFor(() => {
+      expect(screen.getByText("等待模型响应...")).toBeTruthy();
+      expect(screen.getByText("等待响应")).toBeTruthy();
+      expect(screen.getByText("重连重试中...")).toBeTruthy();
+      expect(screen.getByText("重连中")).toBeTruthy();
+    });
+  });
 });

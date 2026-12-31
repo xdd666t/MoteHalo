@@ -69,6 +69,7 @@
   "turnStartMissingThreadID": "thread/start response is missing thread.id",
   "turnStartParseFailed": "Failed to parse turn/start response",
   "turnStageWaiting": "Waiting for model response",
+  "turnStageReconnecting": "Reconnecting",
   "turnStageThinking": "Model thinking",
   "turnStageStreaming": "Generating text (%d chars output)",
   "turnIdleTimeout": "Official Codex CLI idle output timeout (%s, stage=%s)",

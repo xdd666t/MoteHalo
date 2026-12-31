@@ -69,6 +69,7 @@
   "turnStartMissingThreadID": "thread/start 响应缺少 thread.id",
   "turnStartParseFailed": "解析 turn/start 响应失败",
   "turnStageWaiting": "等待模型响应",
+  "turnStageReconnecting": "重连重试中",
   "turnStageThinking": "模型思考中",
   "turnStageStreaming": "正文生成中(已输出 %d 字符)",
   "turnIdleTimeout": "官方 Codex CLI 空闲无输出超时（%s，阶段=%s）",
