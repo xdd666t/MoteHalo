@@ -2214,6 +2214,12 @@ describe("@motehalo/ai-workbench", () => {
       />,
     );
 
+    // 0. 弹窗使用 xl 大尺寸，给筛选栏与候选列表留出充足空间
+    const modalEl = screen.getByTestId("autoswitch-candidate-picker-modal");
+    expect(modalEl.style.maxWidth).toBe("min(1040px, 94vw)");
+    expect(modalEl.style.height).toBe("840px");
+    expect(modalEl.style.maxHeight).toBe("88vh");
+
     // 1. 排序：ULTRA 20X -> ULTRA 5X -> PRO -> FREE
     const listEl = screen.getByTestId("candidate-picker-list");
     const renderedIds = Array.from(listEl.querySelectorAll("[data-testid^='candidate-picker-item-']")).map((el) =>

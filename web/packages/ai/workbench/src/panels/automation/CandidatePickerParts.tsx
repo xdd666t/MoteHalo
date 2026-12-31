@@ -352,7 +352,7 @@ export const CandidatePickerRow: React.FC<CandidatePickerRowProps> = ({
       <div className="flex min-w-0 flex-1 flex-col gap-1.5">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex min-w-0 flex-wrap items-center gap-1.5">
-            <span className="max-w-[260px] truncate text-xs font-semibold" style={{ color: "var(--motehalo-text-primary)" }}>
+            <span className="max-w-[420px] truncate text-xs font-semibold" style={{ color: "var(--motehalo-text-primary)" }}>
               {displayTitle}
             </span>
             {isActive && <MoteHaloBadge tone="accent">{t("aiWorkbench:candidatePicker.activeBadge")}</MoteHaloBadge>}

@@ -188,10 +188,10 @@ export const AutoSwitchCandidatePickerModal: React.FC<AutoSwitchCandidatePickerM
       title={t("aiWorkbench:candidatePicker.dialogTitle", { name: displayName })}
       subtitle={t("aiWorkbench:candidatePicker.dialogSubtitle")}
       icon={<UserCheck size={16} />}
-      size="lg"
-      fixedHeight="min(640px, 82vh)"
+      size="xl"
+      fixedHeight="840px"
       scrollable={false}
-      bodyClassName="flex min-h-0 flex-1 flex-col overflow-hidden px-5 py-4"
+      bodyClassName="flex min-h-0 flex-1 flex-col overflow-hidden px-5 py-3.5"
       testId="autoswitch-candidate-picker-modal"
       footer={
         <div className="flex w-full flex-wrap items-center justify-between gap-2">
@@ -238,7 +238,7 @@ export const AutoSwitchCandidatePickerModal: React.FC<AutoSwitchCandidatePickerM
         </div>
       }
     >
-      <div className="flex min-h-0 flex-1 flex-col gap-3">
+      <div className="flex min-h-0 flex-1 flex-col gap-2.5">
         <CandidatePickerFilterBar
           searchText={searchText}
           filterTab={filterTab}

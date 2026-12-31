@@ -9,9 +9,10 @@
 - **发版联动**：`go -C backend run ./cmd/motehalo-cli release ship --bump`（或双击 `docs/installer/a_publish_cloud_release.bat`）会自动封版推进 `version.properties` / `mygo.config.ts` / `web/package.json`、推送分支与 `v*` 标签并触发 GitHub Actions 全平台构建发布，完整读取待发章节累积的全部条目作为 GitHub Release 与热更新弹窗说明；若走 GitHub Actions 手动发版（`workflow_dispatch`），提交前先执行 `go -C backend run ./cmd/motehalo-cli changelog bump` 完成封版。
 - **面向用户的写作规范**：更新日志直接展示给软件用户，必须用中文按功能点拆分为简洁短句（推荐 `新增：...` / `优化：...` / `修复：...`，每条 1 句话），严禁堆砌源码文件路径、内部符号名或长篇技术细节；禁止修改已有的历史版本标题。
 
-## v0.2.79 (2026-12-29)
+## v0.2.79 (2026-12-31)
 - 优化：移除 Codex 账号页「更多」菜单中的「Codex 反代控制台」入口（仍可从反代卡片和任务栏浮窗打开）
 - 优化：移除 Codex 账号页「更多」菜单中的「修复历史对话」入口及手动修复弹窗，历史对话继续在切号时自动对齐并同步更新提示文案
+- 优化：放大自定义候选账号池弹窗并放宽账号标题展示宽度，显著增加候选列表可视区域。
 
 ## v0.2.78 (2026-12-29)
 - 优化：Codex 降智检测弹窗放大/还原改为平滑尺寸过渡动画。
