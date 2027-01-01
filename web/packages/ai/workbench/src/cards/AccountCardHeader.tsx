@@ -145,7 +145,12 @@ export const AccountCardHeader: React.FC<AccountCardHeaderProps> = ({
       <div className="min-w-0 flex-1">
         <div className="flex items-center justify-between gap-2">
           <div className="flex min-w-0 items-center gap-1">
-            <span className="truncate text-[13px] font-semibold" style={{ color: "var(--motehalo-text-primary)" }}>
+            <span
+              className="truncate text-[13px] font-semibold"
+              title={title}
+              data-motehalo-tooltip-truncated-only="true"
+              style={{ color: "var(--motehalo-text-primary)" }}
+            >
               {title}
             </span>
             <button
@@ -174,6 +179,7 @@ export const AccountCardHeader: React.FC<AccountCardHeaderProps> = ({
               <div
                 className="min-w-[64px] flex-1 truncate text-[11px] leading-4"
                 title={subtitle}
+                data-motehalo-tooltip-truncated-only="true"
                 style={{ color: "var(--motehalo-text-tertiary)" }}
               >
                 {subtitle}

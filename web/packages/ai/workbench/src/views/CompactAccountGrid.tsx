@@ -119,7 +119,12 @@ export const CompactAccountGrid: React.FC<CompactAccountGridProps> = ({
                 >
                   <PlatformBrandIcon platformId={item.platform} size={11} />
                 </span>
-                <span className="truncate text-xs font-semibold" style={{ color: "var(--motehalo-text-primary)" }}>
+                <span
+                  className="truncate text-xs font-semibold"
+                  title={item.title}
+                  data-motehalo-tooltip-truncated-only="true"
+                  style={{ color: "var(--motehalo-text-primary)" }}
+                >
                   {item.title}
                 </span>
                 <button

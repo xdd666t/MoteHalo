@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
 import React from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { MoteHaloGlobalTooltipHost } from "@motehalo/core-design-system";
 import { AppEnvironmentProvider, type AppEnvironment } from "@motehalo/app-desktop-ipc";
 import type { AccountDetailView, PublicAccountEnvelope } from "@motehalo/ai-sdk";
 import { AccountDetailDialog } from "../dialogs/account/AccountDetailDialog";
@@ -402,5 +403,65 @@ describe("AccountDetailDialog refactored 4-tab fixed modal", () => {
     expect(icon.style.color).toBe("var(--motehalo-warning-text)");
     expect(banner.getAttribute("data-tone")).toBe("warning");
     expect(banner.style.color).toBe("var(--motehalo-warning-text)");
+  });
+
+  it("shows full account title and subtitle on hover only when truncated, without 90ms warm popup", () => {
+    const longAccount = "emu-crowd-express-long-mailbox@duck.com";
+    const subtitleText = "dsa的工作空间";
+    vi.useFakeTimers();
+    try {
+      render(
+        <>
+          <MoteHaloGlobalTooltipHost />
+          <AccountCardHeader
+            platform="demo"
+            title={longAccount}
+            subtitle={subtitleText}
+            copyLabel="复制"
+            badges={null}
+            onCopyIdentity={vi.fn()}
+          />
+        </>,
+      );
+
+      const titleEl = screen.getByTitle(longAccount);
+      const subtitleEl = screen.getByTitle(subtitleText);
+      expect(titleEl.textContent).toBe(longAccount);
+      Object.defineProperty(titleEl, "clientWidth", { value: 120, configurable: true });
+      Object.defineProperty(titleEl, "scrollWidth", { value: 260, configurable: true });
+      Object.defineProperty(subtitleEl, "clientWidth", { value: 160, configurable: true });
+      Object.defineProperty(subtitleEl, "scrollWidth", { value: 90, configurable: true });
+
+      fireEvent.mouseOver(titleEl);
+      expect(titleEl.hasAttribute("title")).toBe(false);
+
+      act(() => {
+        vi.advanceTimersByTime(150);
+      });
+      expect(screen.queryByTestId("motehalo-global-tooltip")).toBeNull();
+
+      act(() => {
+        vi.advanceTimersByTime(250);
+      });
+      const tip = screen.getByTestId("motehalo-global-tooltip");
+      expect(tip.getAttribute("role")).toBe("tooltip");
+      expect(tip.textContent).toBe(longAccount);
+
+      fireEvent.mouseOut(titleEl, { relatedTarget: document.body });
+      expect(screen.queryByTestId("motehalo-global-tooltip")).toBeNull();
+      expect(titleEl.getAttribute("title")).toBe(longAccount);
+
+      // 未截断的副标题：移入不弹窗，且抑制原生 title
+      fireEvent.mouseOver(subtitleEl);
+      expect(subtitleEl.hasAttribute("title")).toBe(false);
+      act(() => {
+        vi.advanceTimersByTime(500);
+      });
+      expect(screen.queryByTestId("motehalo-global-tooltip")).toBeNull();
+      fireEvent.mouseOut(subtitleEl, { relatedTarget: document.body });
+      expect(subtitleEl.getAttribute("title")).toBe(subtitleText);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

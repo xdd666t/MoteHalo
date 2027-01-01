@@ -96,4 +96,88 @@ describe("MoteHaloTooltip & MoteHaloGlobalTooltipHost", () => {
     fireEvent.pointerDown(multiBtn);
     expect(screen.queryByTestId("motehalo-global-tooltip")).toBeNull();
   });
+
+  it("always waits the full 380ms on global [title] switches and only shows truncated-only titles when overflowing", () => {
+    vi.useFakeTimers();
+    render(
+      <>
+        <MoteHaloGlobalTooltipHost />
+        <button type="button" data-testid="btn-first" title="第一个提示">
+          first
+        </button>
+        <button type="button" data-testid="btn-second" title="第二个提示">
+          second
+        </button>
+        <span
+          data-testid="trunc-short"
+          title="短文本"
+          data-motehalo-tooltip-truncated-only="true"
+        >
+          短文本
+        </span>
+        <span
+          data-testid="trunc-long"
+          title="emu-crowd-express-long-mailbox@duck.com"
+          data-motehalo-tooltip-truncated-only="true"
+        >
+          emu-crowd-express-long-mailbox@duck.com
+        </span>
+      </>,
+    );
+
+    const shortEl = screen.getByTestId("trunc-short");
+    const longEl = screen.getByTestId("trunc-long");
+    Object.defineProperty(shortEl, "clientWidth", { value: 120, configurable: true });
+    Object.defineProperty(shortEl, "scrollWidth", { value: 120, configurable: true });
+    Object.defineProperty(longEl, "clientWidth", { value: 120, configurable: true });
+    Object.defineProperty(longEl, "scrollWidth", { value: 260, configurable: true });
+
+    // 先触发并关闭第一个全局提示，紧接着移到第二个提示：仍须等满 380ms，不得 90ms 快弹
+    const firstBtn = screen.getByTestId("btn-first");
+    const secondBtn = screen.getByTestId("btn-second");
+    fireEvent.mouseOver(firstBtn);
+    act(() => {
+      vi.advanceTimersByTime(400);
+    });
+    expect(screen.getByTestId("motehalo-global-tooltip").textContent).toBe("第一个提示");
+    fireEvent.mouseOut(firstBtn, { relatedTarget: document.body });
+    expect(screen.queryByTestId("motehalo-global-tooltip")).toBeNull();
+
+    fireEvent.mouseOver(secondBtn);
+    act(() => {
+      vi.advanceTimersByTime(150);
+    });
+    expect(screen.queryByTestId("motehalo-global-tooltip")).toBeNull();
+    act(() => {
+      vi.advanceTimersByTime(250);
+    });
+    expect(screen.getByTestId("motehalo-global-tooltip").textContent).toBe("第二个提示");
+    fireEvent.mouseOut(secondBtn, { relatedTarget: document.body });
+
+    // 未截断的 truncated-only 元素：不弹窗但仍抑制原生 title，移出后恢复
+    fireEvent.mouseOver(shortEl);
+    expect(shortEl.hasAttribute("title")).toBe(false);
+    act(() => {
+      vi.advanceTimersByTime(500);
+    });
+    expect(screen.queryByTestId("motehalo-global-tooltip")).toBeNull();
+    fireEvent.mouseOut(shortEl, { relatedTarget: document.body });
+    expect(shortEl.getAttribute("title")).toBe("短文本");
+
+    // 已截断的 truncated-only 元素：等待满 380ms 后完整展示
+    fireEvent.mouseOver(longEl);
+    expect(longEl.hasAttribute("title")).toBe(false);
+    act(() => {
+      vi.advanceTimersByTime(150);
+    });
+    expect(screen.queryByTestId("motehalo-global-tooltip")).toBeNull();
+    act(() => {
+      vi.advanceTimersByTime(250);
+    });
+    expect(screen.getByTestId("motehalo-global-tooltip").textContent).toBe(
+      "emu-crowd-express-long-mailbox@duck.com",
+    );
+    fireEvent.mouseOut(longEl, { relatedTarget: document.body });
+    expect(longEl.getAttribute("title")).toBe("emu-crowd-express-long-mailbox@duck.com");
+  });
 });

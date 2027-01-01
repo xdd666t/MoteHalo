@@ -337,6 +337,27 @@ function findTitleHost(target: EventTarget | null): HTMLElement | null {
   return text ? matched : null;
 }
 
+function isTextHorizontallyTruncated(el: HTMLElement): boolean {
+  if (el.scrollWidth > el.clientWidth + 1) return true;
+  if (typeof document.createRange !== "function") return false;
+  const range = document.createRange();
+  range.selectNodeContents(el);
+  if (typeof range.getBoundingClientRect !== "function") return false;
+  const contentWidth = range.getBoundingClientRect().width;
+  const elRect = el.getBoundingClientRect();
+  if (elRect.width <= 0 || contentWidth <= 0) return false;
+  const cs = window.getComputedStyle(el);
+  const padX = (parseFloat(cs.paddingLeft) || 0) + (parseFloat(cs.paddingRight) || 0);
+  return contentWidth > elRect.width - padX + 0.5;
+}
+
+function shouldShowGlobalTitleTooltip(el: HTMLElement): boolean {
+  if (el.getAttribute("data-motehalo-tooltip-truncated-only") !== "true") {
+    return true;
+  }
+  return isTextHorizontallyTruncated(el);
+}
+
 function renderTitleText(text: string): { readonly content: React.ReactNode; readonly variant: MoteHaloTooltipVariant } {
   const lines = text
     .split(/\r?\n/)
@@ -405,7 +426,6 @@ export const MoteHaloGlobalTooltipHost: React.FC = () => {
       clearTimer();
       if (visibleRef.current) {
         visibleRef.current = false;
-        markTooltipClosed();
         setVisible(null);
       }
     };
@@ -431,6 +451,27 @@ export const MoteHaloGlobalTooltipHost: React.FC = () => {
       stashedTitleRef.current = rawTitle;
       el.removeAttribute("title");
 
+      const scheduleIfEligible = () => {
+        clearTimer();
+        if (!shouldShowGlobalTitleTooltip(el)) {
+          hidePopupOnly();
+          return;
+        }
+        timerRef.current = setTimeout(() => {
+          timerRef.current = null;
+          if (
+            activeElRef.current !== el ||
+            !el.isConnected ||
+            !stashedTitleRef.current ||
+            !shouldShowGlobalTitleTooltip(el)
+          ) {
+            return;
+          }
+          visibleRef.current = true;
+          setVisible({ anchorEl: el, text: stashedTitleRef.current });
+        }, GLOBAL_OPEN_DELAY_MS);
+      };
+
       if (typeof MutationObserver !== "undefined") {
         const obs = new MutationObserver(() => {
           const updated = el.getAttribute("title")?.trim();
@@ -438,20 +479,18 @@ export const MoteHaloGlobalTooltipHost: React.FC = () => {
           stashedTitleRef.current = updated;
           el.removeAttribute("title");
           if (visibleRef.current && activeElRef.current === el) {
-            setVisible({ anchorEl: el, text: updated });
+            if (shouldShowGlobalTitleTooltip(el)) {
+              setVisible({ anchorEl: el, text: updated });
+            } else {
+              hidePopupOnly();
+            }
           }
         });
         obs.observe(el, { attributes: true, attributeFilter: ["title"] });
         observerRef.current = obs;
       }
 
-      const wait = resolveHoverDelay(GLOBAL_OPEN_DELAY_MS);
-      timerRef.current = setTimeout(() => {
-        timerRef.current = null;
-        if (activeElRef.current !== el || !el.isConnected || !stashedTitleRef.current) return;
-        visibleRef.current = true;
-        setVisible({ anchorEl: el, text: stashedTitleRef.current });
-      }, wait);
+      scheduleIfEligible();
     };
 
     activeGlobalDismiss = hidePopupOnly;

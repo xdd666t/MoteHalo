@@ -2948,6 +2948,8 @@ describe("@motehalo/ai-workbench", () => {
 
     expect(container.querySelector('input[type="checkbox"]')).toBeNull();
     expect(screen.getByTestId("compact-card-demo-c1").getAttribute("data-selected")).toBe("true");
+    expect(screen.getByTitle("alice@example.com")).toBeTruthy();
+    expect(screen.getByTitle("bob@example.com")).toBeTruthy();
 
     expect(screen.queryByTestId("footer-export-1")).toBeNull();
     const footerDetailBtn = screen.getByTestId("footer-detail-1");

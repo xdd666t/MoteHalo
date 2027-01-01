@@ -505,6 +505,7 @@ const CompactIdentityCell: React.FC<{
           <span
             className="min-w-0 truncate font-medium"
             title={row.title}
+            data-motehalo-tooltip-truncated-only="true"
             style={{ color: "var(--motehalo-text-primary)" }}
           >
             {row.title}
