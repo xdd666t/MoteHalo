@@ -1,5 +1,5 @@
 import "../../locales/zh-CN";
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { t, useAppLocale } from "@motehalo/core-i18n";
 import {
   AlertCircle,
@@ -8,7 +8,6 @@ import {
   Clock,
   Eye,
   Loader2,
-  Maximize2,
   RotateCcw,
   ShieldAlert,
   X,
@@ -21,9 +20,9 @@ import type { CodexDegradeBatch, CodexDegradeItem } from "../../types";
 import { formatCodexWindowShortLabel } from "../../codexHelpers";
 import { CODEX_DEGRADE_TAG } from "../engine/degradeTagHelper";
 import { analyzeModelTraceOutputs, loadModelTraceBank, type ModelTraceReport } from "../engine/modeltraceCore";
-import { buildDegradeSandboxDocument } from "../engine/previewSandbox";
 import { gradeDegradeReply } from "../engine/scoring";
 import { loadDegradeArtifact, retryDegradeBatchItem, useCodexDegradeStore } from "../useCodexDegradeStore";
+import { CodexDegradeHtmlPreview } from "./CodexDegradeHtmlPreview";
 
 function formatElapsed(item: CodexDegradeItem, nowMs: number): string {
   if (!item.startedAt) return "--";
@@ -157,12 +156,16 @@ export interface CodexDegradeItemCardProps {
   readonly accountExists: boolean;
   readonly isTaggedDegraded: boolean;
   readonly tagBusy: boolean;
+  readonly scrollRootRef?: React.RefObject<HTMLDivElement | null>;
+  readonly activePlay?: boolean;
+  readonly onPreviewHoverStart?: (itemId: string) => void;
+  readonly onPreviewHoverEnd?: (itemId: string) => void;
   readonly onToggleDegradeTag: (accountId: string, label: string, taggedNow: boolean) => void;
   readonly onTraceReportChange: (cacheKey: string, report: ModelTraceReport | null) => void;
   readonly onOpenDetail: (item: CodexDegradeItem) => void;
 }
 
-export const CodexDegradeItemCard: React.FC<CodexDegradeItemCardProps> = ({
+export const CodexDegradeItemCard: React.FC<CodexDegradeItemCardProps> = React.memo(({
   batch,
   item,
   density = "standard",
@@ -171,6 +174,10 @@ export const CodexDegradeItemCard: React.FC<CodexDegradeItemCardProps> = ({
   accountExists,
   isTaggedDegraded,
   tagBusy,
+  scrollRootRef,
+  activePlay = false,
+  onPreviewHoverStart,
+  onPreviewHoverEnd,
   onToggleDegradeTag,
   onTraceReportChange,
   onOpenDetail,
@@ -231,6 +238,18 @@ export const CodexDegradeItemCard: React.FC<CodexDegradeItemCardProps> = ({
   useEffect(() => {
     onTraceReportChange(cacheKey, traceReport);
   }, [cacheKey, traceReport, onTraceReportChange]);
+
+  const handlePreviewHoverStart = useCallback(() => {
+    onPreviewHoverStart?.(item.id);
+  }, [onPreviewHoverStart, item.id]);
+
+  const handlePreviewHoverEnd = useCallback(() => {
+    onPreviewHoverEnd?.(item.id);
+  }, [onPreviewHoverEnd, item.id]);
+
+  const handleOpenItemDetail = useCallback(() => {
+    onOpenDetail(item);
+  }, [onOpenDetail, item]);
 
   const handleRetry = async () => {
     if (retrying) return;
@@ -403,23 +422,16 @@ export const CodexDegradeItemCard: React.FC<CodexDegradeItemCardProps> = ({
           )}
         </div>
       ) : artifact?.html ? (
-        <button
-          type="button"
-          onClick={() => onOpenDetail(item)}
-          className={`motehalo-focus-ring motehalo-animate-fade group relative ${previewHeightCls} w-full shrink-0 cursor-pointer overflow-hidden rounded-[9px] bg-white text-left transition-[height,border-color,box-shadow] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)]`}
-          style={{ border: "1px solid var(--motehalo-border)" }}
-        >
-          <iframe
-            aria-label={t("codex:degrade.results.sandboxTitle", { label: accountLabel })}
-            sandbox="allow-scripts"
-            srcDoc={buildDegradeSandboxDocument(artifact.html, { fitToViewport: true })}
-            className="pointer-events-none h-full w-full border-0"
-          />
-          <span className="pointer-events-none absolute right-1.5 bottom-1.5 inline-flex items-center gap-1 rounded-full bg-black/65 px-2 py-0.5 text-[10px] font-medium text-white opacity-0 backdrop-blur-sm transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100">
-            <Maximize2 size={9} />
-            {t("codex:degrade.results.zoomPreview")}
-          </span>
-        </button>
+        <CodexDegradeHtmlPreview
+          html={artifact.html}
+          accountLabel={accountLabel}
+          previewHeightCls={previewHeightCls}
+          scrollRootRef={scrollRootRef}
+          activePlay={activePlay}
+          onHoverStart={handlePreviewHoverStart}
+          onHoverEnd={handlePreviewHoverEnd}
+          onOpenDetail={handleOpenItemDetail}
+        />
       ) : batch.benchmarkId === "modeltrace" ? (
         <button
           type="button"
@@ -521,4 +533,4 @@ export const CodexDegradeItemCard: React.FC<CodexDegradeItemCardProps> = ({
       )}
     </article>
   );
-};
+});

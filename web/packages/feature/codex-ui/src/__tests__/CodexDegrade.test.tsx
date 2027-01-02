@@ -14,7 +14,12 @@ import { CodexDegradeHost } from "../degrade/CodexDegradeHost";
 import { CodexWakeupToolbarExtra } from "../wakeup/CodexWakeupToolbarExtra";
 import { gradeDegradeReply } from "../degrade/engine/scoring";
 import { analyzeModelTraceOutputs, loadModelTraceBank } from "../degrade/engine/modeltraceCore";
-import { buildDegradeSandboxDocument } from "../degrade/engine/previewSandbox";
+import {
+  buildDegradeSandboxDocument,
+  DEGRADE_PREVIEW_CONTROL_MSG,
+  DEGRADE_PREVIEW_SETTLED_MSG,
+} from "../degrade/engine/previewSandbox";
+import { resetPreviewMountQueueForTest } from "../degrade/tabs/CodexDegradeHtmlPreview";
 import { openDegradeFromToolbar, resetCodexDegradeStoreForTest } from "../degrade/useCodexDegradeStore";
 import { codexAIPlugin } from "../plugin";
 import type { CodexDegradeBatch, CodexPayload, CodexQuota, CodexSettings } from "../types";
@@ -23,6 +28,7 @@ afterEach(() => {
   cleanup();
   clearAIPlatformPlugins();
   resetCodexDegradeStoreForTest();
+  resetPreviewMountQueueForTest();
 });
 
 function createTestEnv(customHandler?: (method: string, params: unknown) => unknown) {
@@ -1404,5 +1410,114 @@ describe("Codex 降智检测与浮窗交互", () => {
       expect(screen.getByText("重连重试中...")).toBeTruthy();
       expect(screen.getByText("重连中")).toBeTruthy();
     });
+  });
+
+  it("auto-pauses grid thumbnail previews with staggered mount queue, plays only one hovered card, and pauses grid while detail modal is open", async () => {
+    const thumbDoc = buildDegradeSandboxDocument("<!doctype html><html><body><svg></svg></body></html>", {
+      fitToViewport: true,
+      thumbnailMode: true,
+    });
+    expect(thumbDoc).toContain("data-mh-paused");
+    expect(thumbDoc).toContain("animation-play-state:paused");
+    expect(thumbDoc).toContain(DEGRADE_PREVIEW_CONTROL_MSG);
+    expect(thumbDoc).toContain(DEGRADE_PREVIEW_SETTLED_MSG);
+
+    const liveDoc = buildDegradeSandboxDocument("<!doctype html><html><body><svg></svg></body></html>", {
+      fitToViewport: true,
+    });
+    expect(liveDoc).not.toContain(DEGRADE_PREVIEW_CONTROL_MSG);
+
+    const items = Array.from({ length: 6 }, (_, idx) => ({
+      id: `item-anim-${idx + 1}`,
+      accountId: `acc-anim-${idx + 1}`,
+      accountEmail: `pelican${idx + 1}@example.com`,
+      planType: "team",
+      status: "completed" as const,
+      hasHtml: true,
+      replyPreview: `<html><body><svg id="p-${idx + 1}"></svg></body></html>`,
+      startedAt: Date.now() - 3000,
+      finishedAt: Date.now() - 1000,
+    }));
+    const animBatch: CodexDegradeBatch = {
+      id: "dddddddd-dddd-4ddd-8ddd-dddddddddddd",
+      revision: 1,
+      createdAt: Date.now() - 4000,
+      status: "completed",
+      finishedAt: Date.now() - 1000,
+      benchmarkId: "animation",
+      prompt: "Pelican test",
+      model: "gpt-6.3-astra",
+      effort: "high",
+      concurrency: 1,
+      refreshAfter: false,
+      transport: "app-server",
+      items,
+    };
+
+    const { backend, traceManager } = createTestEnv((method, params) => {
+      if (method === "codex.degradeActive") return { batch: animBatch };
+      if (method === "codex.degradeArtifact") {
+        const req = params as { itemId: string };
+        return {
+          rawReply: `<html><body><svg id="${req.itemId}"></svg></body></html>`,
+          html: `<!doctype html><html><body><svg id="${req.itemId}"></svg></body></html>`,
+        };
+      }
+      return undefined;
+    });
+
+    render(
+      <AppEnvironmentProvider value={{ backend, traceManager }}>
+        <AIStoreBoundary>
+          <CodexDegradeHost />
+        </AIStoreBoundary>
+      </AppEnvironmentProvider>,
+    );
+
+    const pill = await waitFor(() => screen.getByTestId("codex-degrade-floating-pill"));
+    fireEvent.click(pill);
+
+    // 1. 首批至多并发挂载 4 个缩略 iframe，避免多卡同时初始化冲爆主线程/GPU；随后全部稳定挂载
+    await waitFor(() => {
+      const grid = screen.getByTestId("codex-degrade-results-grid");
+      expect(grid.querySelectorAll("iframe").length).toBeGreaterThanOrEqual(4);
+    });
+    const grid = screen.getByTestId("codex-degrade-results-grid");
+    await waitFor(
+      () => {
+        expect(grid.querySelectorAll("iframe").length).toBe(6);
+      },
+      { timeout: 2500 },
+    );
+
+    const card1 = screen.getByTestId("codex-degrade-card-acc-anim-1");
+    const card2 = screen.getByTestId("codex-degrade-card-acc-anim-2");
+    const preview1 = card1.querySelector<HTMLButtonElement>("[data-preview-playing]")!;
+    const preview2 = card2.querySelector<HTMLButtonElement>("[data-preview-playing]")!;
+    expect(preview1.getAttribute("data-preview-playing")).toBe("false");
+    expect(preview2.getAttribute("data-preview-playing")).toBe("false");
+    expect(card1.querySelector("iframe")?.getAttribute("srcdoc") ?? "").toContain(DEGRADE_PREVIEW_CONTROL_MSG);
+
+    // 2. 悬停卡片 1 仅激活卡片 1 播放；切到卡片 2 时卡片 1 自动暂停
+    fireEvent.mouseEnter(preview1);
+    await waitFor(() => {
+      expect(preview1.getAttribute("data-preview-playing")).toBe("true");
+      expect(preview2.getAttribute("data-preview-playing")).toBe("false");
+    });
+
+    fireEvent.mouseLeave(preview1);
+    fireEvent.mouseEnter(preview2);
+    await waitFor(() => {
+      expect(preview1.getAttribute("data-preview-playing")).toBe("false");
+      expect(preview2.getAttribute("data-preview-playing")).toBe("true");
+    });
+
+    // 3. 点击打开详情灯箱时，网格预览立即全部暂停，灯箱内单独全速播放（不注入缩略暂停控制）
+    fireEvent.click(preview2);
+    const detailModal = await waitFor(() => screen.getByTestId("codex-degrade-detail-modal"));
+    expect(preview2.getAttribute("data-preview-playing")).toBe("false");
+    const detailIframe = detailModal.querySelector("iframe");
+    expect(detailIframe).toBeTruthy();
+    expect(detailIframe?.getAttribute("srcdoc") ?? "").not.toContain(DEGRADE_PREVIEW_CONTROL_MSG);
   });
 });

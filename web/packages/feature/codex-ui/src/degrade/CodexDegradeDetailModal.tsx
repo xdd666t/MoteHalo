@@ -1,5 +1,5 @@
 import "../locales/zh-CN";
-import React, { useEffect, useRef, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import { Check, ChevronLeft, ChevronRight, Copy, Download, ShieldAlert, ShieldCheck, X } from "lucide-react";
 import {
   MoteHaloBadge,
@@ -123,6 +123,10 @@ export const CodexDegradeDetailModal: React.FC<CodexDegradeDetailModalProps> = (
 
   const rawText = artifact?.rawReply ?? item?.replyPreview ?? item?.error ?? "";
   const copySource = effectiveTab === "html" && artifact?.html ? artifact.html : rawText;
+  const detailSandboxDoc = useMemo(
+    () => (artifact?.html ? buildDegradeSandboxDocument(artifact.html, { fitToViewport: true }) : ""),
+    [artifact?.html],
+  );
 
   const handleCopy = () => {
     if (!copySource) return;
@@ -345,7 +349,7 @@ export const CodexDegradeDetailModal: React.FC<CodexDegradeDetailModalProps> = (
           <iframe
             aria-label={t("codex:degrade.detail.iframeTitle")}
             sandbox="allow-scripts"
-            srcDoc={buildDegradeSandboxDocument(artifact.html, { fitToViewport: true })}
+            srcDoc={detailSandboxDoc}
             className="min-h-0 w-full flex-1 rounded-[10px] bg-white"
             style={{ border: "1px solid var(--motehalo-border)" }}
           />

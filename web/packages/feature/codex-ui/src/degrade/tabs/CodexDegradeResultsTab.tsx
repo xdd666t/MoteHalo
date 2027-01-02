@@ -1,5 +1,5 @@
 import "../../locales/zh-CN";
-import React, { useCallback, useEffect, useMemo, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { t, useAppLocale } from "@motehalo/core-i18n";
 import { ArrowLeft, Grid2x2, LayoutGrid, ShieldAlert, Square, Tag, X } from "lucide-react";
 import { useAppEnvironment, useTraceString } from "@motehalo/app-desktop-ipc";
@@ -9,7 +9,9 @@ import { CODEXTraceKeys } from "../../generated/traceKeys";
 import {
   countCodexDegradeCompleted,
   isCodexDegradeRunning,
+  type CodexDegradeArtifact,
   type CodexDegradeBatch,
+  type CodexDegradeItem,
 } from "../../types";
 import { resolveDegradeBenchmarkForBatch } from "../engine/benchmarks";
 import { CodexDegradeDetailModal } from "../CodexDegradeDetailModal";
@@ -293,6 +295,9 @@ export interface CodexDegradeResultsTabProps {
   readonly onBackToHistory: () => void;
 }
 
+const EMPTY_ARTIFACTS: Readonly<Record<string, CodexDegradeArtifact>> = {};
+const PREVIEW_HOVER_DELAY_MS = 120;
+
 export const CodexDegradeResultsTab: React.FC<CodexDegradeResultsTabProps> = ({
   batch,
   isHistoryView,
@@ -304,23 +309,92 @@ export const CodexDegradeResultsTab: React.FC<CodexDegradeResultsTabProps> = ({
   const env = useAppEnvironment();
   const codexAccounts = useAIStore((s) => s.platforms.codex?.accounts);
   const batchUpdateTags = useAIStore((s) => s.batchUpdateTags);
-  const artifacts = useCodexDegradeStore((s) => s.artifacts);
+  const benchmark = resolveDegradeBenchmarkForBatch(batch.benchmarkId, batch.prompt);
+  const hasObjectiveRules = Boolean(benchmark?.rules && benchmark.rules.length > 0);
+  const gradingArtifacts = useCodexDegradeStore((s) => (hasObjectiveRules ? s.artifacts : EMPTY_ARTIFACTS));
   const [nowMs, setNowMs] = useState(() => Date.now());
   // @ephemeral-state: 弹窗内 ModelTrace 异步分析报告映射（key 为 batchId:itemId）
   const [traceReportMap, setTraceReportMap] = useState<Record<string, ModelTraceReport | null>>({});
   const [tagBusyMap, setTagBusyMap] = useState<Record<string, boolean>>({});
   const [batchTagBusy, setBatchTagBusy] = useState(false);
+  const tagBusyMapRef = useRef(tagBusyMap);
+  tagBusyMapRef.current = tagBusyMap;
+  const batchTagBusyRef = useRef(batchTagBusy);
+  batchTagBusyRef.current = batchTagBusy;
+  const gridScrollRef = useRef<HTMLDivElement | null>(null);
+  const hoverTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [densityRaw, setDensityRaw] = useTraceString(CODEXTraceKeys.codexDegradeResultDensity);
   const density: "standard" | "compact" = densityRaw === "compact" ? "compact" : "standard";
   const isCompact = density === "compact";
   // @ephemeral-state: 结果页临时状态筛选
   const [filterMode, setFilterMode] = useState<ResultFilterMode>("all");
   const [detailItemId, setDetailItemId] = useState<string | null>(null);
+  // @ephemeral-state: 网格内悬停激活播放的单个动画预览卡片 ID（全网格至多 1 张在播）
+  const [playingItemId, setPlayingItemId] = useState<string | null>(null);
 
   useEffect(() => {
     setFilterMode("all");
     setDetailItemId(null);
+    setPlayingItemId(null);
   }, [batch.id]);
+
+  useEffect(() => {
+    if (detailItemId) {
+      if (hoverTimerRef.current) {
+        clearTimeout(hoverTimerRef.current);
+        hoverTimerRef.current = null;
+      }
+      setPlayingItemId(null);
+    }
+  }, [detailItemId]);
+
+  useEffect(() => {
+    const pauseAll = () => {
+      if (hoverTimerRef.current) {
+        clearTimeout(hoverTimerRef.current);
+        hoverTimerRef.current = null;
+      }
+      setPlayingItemId(null);
+    };
+    const onVisibilityChange = () => {
+      if (document.hidden) pauseAll();
+    };
+    document.addEventListener("visibilitychange", onVisibilityChange);
+    window.addEventListener("blur", pauseAll);
+    return () => {
+      document.removeEventListener("visibilitychange", onVisibilityChange);
+      window.removeEventListener("blur", pauseAll);
+      if (hoverTimerRef.current) {
+        clearTimeout(hoverTimerRef.current);
+        hoverTimerRef.current = null;
+      }
+    };
+  }, []);
+
+  const handlePreviewHoverStart = useCallback((itemId: string) => {
+    if (hoverTimerRef.current) {
+      clearTimeout(hoverTimerRef.current);
+      hoverTimerRef.current = null;
+    }
+    hoverTimerRef.current = setTimeout(() => {
+      hoverTimerRef.current = null;
+      if (!document.hidden) {
+        setPlayingItemId(itemId);
+      }
+    }, PREVIEW_HOVER_DELAY_MS);
+  }, []);
+
+  const handlePreviewHoverEnd = useCallback((itemId: string) => {
+    if (hoverTimerRef.current) {
+      clearTimeout(hoverTimerRef.current);
+      hoverTimerRef.current = null;
+    }
+    setPlayingItemId((prev) => (prev === itemId ? null : prev));
+  }, []);
+
+  const handleOpenDetail = useCallback((it: CodexDegradeItem) => {
+    setDetailItemId(it.id);
+  }, []);
 
   const running = isCodexDegradeRunning(batch);
   useEffect(() => {
@@ -346,7 +420,7 @@ export const CodexDegradeResultsTab: React.FC<CodexDegradeResultsTabProps> = ({
 
   const handleToggleOneTag = useCallback(
     async (accountId: string, label: string, taggedNow: boolean) => {
-      if (tagBusyMap[accountId] || batchTagBusy) return;
+      if (tagBusyMapRef.current[accountId] || batchTagBusyRef.current) return;
       setTagBusyMap((prev) => ({ ...prev, [accountId]: true }));
       try {
         await applyCodexDegradeTag(
@@ -359,7 +433,14 @@ export const CodexDegradeResultsTab: React.FC<CodexDegradeResultsTabProps> = ({
         setTagBusyMap((prev) => ({ ...prev, [accountId]: false }));
       }
     },
-    [batchUpdateTags, tagBusyMap, batchTagBusy],
+    [batchUpdateTags],
+  );
+
+  const handleCardToggleDegradeTag = useCallback(
+    (accId: string, label: string, taggedNow: boolean) => {
+      void handleToggleOneTag(accId, label, taggedNow);
+    },
+    [handleToggleOneTag],
   );
 
   const handleBatchTag = useCallback(
@@ -400,9 +481,9 @@ export const CodexDegradeResultsTab: React.FC<CodexDegradeResultsTabProps> = ({
       if (it.status !== "completed" || !untaggedSet.has(it.accountId)) continue;
       if (out.includes(it.accountId)) continue;
       const cacheKey = `${batch.id}:${it.id}`;
-      const raw = artifacts[cacheKey]?.rawReply ?? it.replyPreview ?? "";
+      const raw = gradingArtifacts[cacheKey]?.rawReply ?? it.replyPreview ?? "";
       const itemScore =
-        batch.benchmarkId !== "modeltrace"
+        hasObjectiveRules && batch.benchmarkId !== "modeltrace"
           ? gradeDegradeReply(batch.benchmarkId, batch.prompt, raw)
           : null;
       const traceReport = traceReportMap[cacheKey] ?? null;
@@ -411,12 +492,11 @@ export const CodexDegradeResultsTab: React.FC<CodexDegradeResultsTabProps> = ({
       }
     }
     return out;
-  }, [batch.id, batch.items, batch.benchmarkId, batch.prompt, batch.model, untaggedBatchIds, artifacts, traceReportMap]);
+  }, [batch.id, batch.items, batch.benchmarkId, batch.prompt, batch.model, hasObjectiveRules, untaggedBatchIds, gradingArtifacts, traceReportMap]);
 
   const doneCount = countCodexDegradeCompleted(batch);
   const totalCount = batch.items.length;
   const pct = totalCount > 0 ? Math.round((doneCount / totalCount) * 100) : 0;
-  const benchmark = resolveDegradeBenchmarkForBatch(batch.benchmarkId, batch.prompt);
   const failedCount = batch.items.filter((it) => it.status === "failed").length;
   const runningCount = batch.items.filter((it) => it.status === "running").length;
   const totalTokens = useMemo(
@@ -460,7 +540,9 @@ export const CodexDegradeResultsTab: React.FC<CodexDegradeResultsTabProps> = ({
   );
   const detailItem = detailItemId ? batch.items.find((it) => it.id === detailItemId) ?? null : null;
   const detailCacheKey = detailItem ? `${batch.id}:${detailItem.id}` : "";
-  const detailArtifact = detailCacheKey ? artifacts[detailCacheKey] ?? null : null;
+  const detailArtifact = useCodexDegradeStore((s) =>
+    detailCacheKey ? s.artifacts[detailCacheKey] ?? null : null,
+  );
   const detailTraceReport = detailCacheKey ? traceReportMap[detailCacheKey] ?? null : null;
   const detailNavIndex = detailItem ? navigableItems.findIndex((it) => it.id === detailItem.id) : -1;
 
@@ -519,13 +601,13 @@ export const CodexDegradeResultsTab: React.FC<CodexDegradeResultsTabProps> = ({
         </div>
       ) : (
         <div
+          ref={gridScrollRef}
           data-testid="codex-degrade-results-grid"
           data-density={density}
           className="grid min-h-0 flex-1 overflow-y-auto pr-0.5"
           style={{
             gridTemplateColumns: isCompact ? "repeat(auto-fill, minmax(225px, 1fr))" : "repeat(auto-fill, minmax(300px, 1fr))",
             gap: isCompact ? "8px" : "10px",
-            transition: "gap 220ms cubic-bezier(0.22, 1, 0.36, 1)",
             alignContent: "start",
           }}
         >
@@ -539,15 +621,17 @@ export const CodexDegradeResultsTab: React.FC<CodexDegradeResultsTabProps> = ({
                 item={item}
                 density={density}
                 privacyMode={privacyMode}
-                nowMs={nowMs}
+                nowMs={item.status === "running" ? nowMs : 0}
                 accountExists={accExists}
                 isTaggedDegraded={isTagged}
                 tagBusy={batchTagBusy || Boolean(tagBusyMap[item.accountId])}
-                onToggleDegradeTag={(accId, label, taggedNow) =>
-                  void handleToggleOneTag(accId, label, taggedNow)
-                }
+                scrollRootRef={gridScrollRef}
+                activePlay={!detailItem && playingItemId === item.id}
+                onPreviewHoverStart={handlePreviewHoverStart}
+                onPreviewHoverEnd={handlePreviewHoverEnd}
+                onToggleDegradeTag={handleCardToggleDegradeTag}
                 onTraceReportChange={handleTraceReportChange}
-                onOpenDetail={(it) => setDetailItemId(it.id)}
+                onOpenDetail={handleOpenDetail}
               />
             );
           })}

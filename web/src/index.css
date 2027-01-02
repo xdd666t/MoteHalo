@@ -459,31 +459,31 @@ input[type="range"] {
 /* 通用视图切换、图标交替、卡片入场、弹窗平滑缩放与折叠动画 */
 @keyframes motehaloStageIn {
   from { opacity: 0; transform: translate3d(0, 6px, 0); }
-  to { opacity: 1; transform: translate3d(0, 0, 0); }
+  to { opacity: 1; transform: none; }
 }
 @keyframes motehaloStageInFast {
   from { opacity: 0; transform: translate3d(0, 4px, 0); }
-  to { opacity: 1; transform: translate3d(0, 0, 0); }
+  to { opacity: 1; transform: none; }
 }
 @keyframes motehaloIconPop {
   from { opacity: 0; transform: scale(0.76) rotate(-8deg); }
-  to { opacity: 1; transform: scale(1) rotate(0deg); }
+  to { opacity: 1; transform: none; }
 }
 @keyframes motehaloCardIn {
   from { opacity: 0; transform: translate3d(0, 8px, 0) scale(0.985); }
-  to { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+  to { opacity: 1; transform: none; }
 }
 .motehalo-animate-stage {
-  animation: motehaloStageIn 220ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: motehaloStageIn 220ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
 }
 .motehalo-animate-stage-fast {
-  animation: motehaloStageInFast 170ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: motehaloStageInFast 170ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
 }
 .motehalo-animate-icon-pop {
-  animation: motehaloIconPop 180ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  animation: motehaloIconPop 180ms cubic-bezier(0.16, 1, 0.3, 1) backwards;
 }
 .motehalo-animate-card-in {
-  animation: motehaloCardIn 200ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: motehaloCardIn 200ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
 }
 .motehalo-dialog-resizable {
   transition:

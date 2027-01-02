@@ -67,12 +67,11 @@ function getCodexDegradeSnapshot(): CodexDegradeStoreSnapshot {
 }
 
 export function useCodexDegradeStore<T>(selector: (s: CodexDegradeStoreSnapshot) => T): T {
-  const snap = useSyncExternalStore(
+  return useSyncExternalStore(
     subscribeCodexDegradeStore,
-    getCodexDegradeSnapshot,
-    getCodexDegradeSnapshot,
+    () => selector(getCodexDegradeSnapshot()),
+    () => selector(getCodexDegradeSnapshot()),
   );
-  return selector(snap);
 }
 
 export function receiveDegradeBatch(batch: CodexDegradeBatch): void {
